@@ -1,3 +1,46 @@
+/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
+.cal-time { font-variant-numeric: tabular-nums; font-size: 0.8rem; color: var(--ink-soft); }
+.calendar-page { max-width: 72rem; }
+.calendar-nav { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
+.calendar-nav h2 { margin: 0; }
+.month { margin-top: 0.75rem; }
+.weekdays, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
+.weekdays span { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); padding: 0 0.3rem; }
+.days { list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.day { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 6rem; padding: 0.3rem; display: grid; align-content: start; gap: 0.25rem; min-width: 0; }
+.day.outside { background: transparent; color: var(--ink-soft); }
+.day.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.day-number { font-size: 0.8rem; font-weight: 600; }
+.day-title { display: none; }
+.day-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
+.cal-item { display: block; width: 100%; text-align: left; font-size: 0.78rem; padding: 0.15rem 0.35rem; border-radius: 4px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.cal-item.proposed { border-style: dashed; border-color: var(--pending); background: var(--pending-bg); }
+.cal-entry { position: relative; }
+.cal-popover { display: grid; gap: 0.35rem; margin-top: 0.3rem; padding: 0.6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  position: absolute; z-index: 3; top: 100%; left: 0; width: max-content; min-width: 15rem; max-width: 18rem; box-shadow: var(--shadow); background: var(--raised); }
+.day[data-weekday="5"] .cal-popover, .day[data-weekday="6"] .cal-popover { left: auto; right: 0; }
+/* Unsaved dates whose issue is not on a day shown (R5-11), and the issue page's date notes (R5-12). */
+.calendar-away { display: grid; gap: 0.5rem; max-width: 26rem; margin: 0.75rem 0; }
+.calendar-away-item { display: grid; gap: 0.35rem; padding: 0.6rem; background: var(--panel); border: 1px solid var(--pending); border-radius: 6px; }
+.calendar-away-item > p { margin: 0; }
+@media (max-width: 600px) {
+  /* an open editor stays visible when its issue moves next door */
+  .weekdays { display: none; }
+  .days { display: block; }
+  .day { min-height: 0; margin-bottom: 0.3rem; grid-template-columns: 1fr; }
+  .day.outside { display: none; }
+  .day.outside:has(.cal-popover) { display: grid; }
+  .day.empty { padding: 0.15rem 0.4rem; background: transparent; border-style: dashed; }
+  .day-number { display: none; }
+  .day-title { display: block; font-size: 0.85rem; font-weight: 600; }
+  .day.empty .day-title { font-weight: 400; color: var(--ink-soft); }
+  .cal-popover { position: static; width: auto; min-width: 0; max-width: none; box-shadow: none; }
+}
+/* The base button is 32 px tall; a calendar entry keeps its own size. */
+.cal-item { min-height: 0; }
+.cal-popover { background: var(--raised); }
+.day.today { border-color: var(--accent); }
+
 /* Calendar events, the agenda and the Scheduled list (wireframe features, stream A).
    Plain, accessible placeholder styling from the existing tokens; the UI port restyles it.
    Amber appears only for a date awaiting review. */

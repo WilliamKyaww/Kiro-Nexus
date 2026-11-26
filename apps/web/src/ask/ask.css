@@ -1,0 +1,50 @@
+/* ask: screen styles for the UI port (.kiro/specs/ui-port/). */
+/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
+/* Home and Ask: the composer. */
+.composer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; max-width: 46rem; }
+.composer textarea { width: 100%; }
+.composer-row { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.75rem; flex-wrap: wrap; }
+/* Home: the fixed review demo. */
+.demo { margin-top: 2rem; max-width: 46rem; padding: 1rem 1.25rem; background: var(--panel); border: 1px dashed var(--pending); border-radius: 10px; }
+.demo h2 { margin-top: 0; }
+/* Home start actions (Phase 1 repair 4) */
+.start-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0 0 1.25rem; }
+/* Ask (slice C) */
+.composer-head { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.composer label { font-weight: 600; }
+.transcript { list-style: none; padding: 0; display: grid; gap: 1rem; max-width: 52rem; }
+.turn.user .question { background: var(--accent-soft); border-radius: 8px; padding: 0.6rem 0.9rem; margin: 0; }
+.answer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1.1rem; }
+.answer-section h3 { font-size: 1rem; margin: 0.6rem 0 0.3rem; }
+.answer-section ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.answer-section.discrepancies h3 { color: var(--danger); }
+.answer-section.suggestions h3 { color: var(--ink-soft); }
+.sources { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; margin-left: 0.4rem; }
+.unsupported { color: var(--danger); font-size: 0.85rem; }
+.answer-section.unconfirmed h3 { color: var(--pending); }
+.qualifier { color: var(--pending); font-size: 0.85rem; }
+.insufficient { background: var(--pending-bg); border: 1px solid var(--pending); border-radius: 8px; padding: 0.5rem 0.75rem; }
+.fixture-banner { margin: 0 0 0.5rem; padding: 0.3rem 0.6rem; border: 1px dashed var(--pending); border-radius: 6px; color: var(--pending); font-weight: 600; font-size: 0.85rem; }
+.answer-meta { font-size: 0.85rem; margin: 0.6rem 0 0; }
+.running { display: flex; gap: 0.6rem; align-items: center; }
+.spinner { width: 0.9rem; height: 0.9rem; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; border-top-color: var(--line); }
+}
+.back-link { margin: 0 0 0.5rem; }
+/* Edit mode, first journey (run 4). Placeholder styling: Hein owns the final design. */
+.turn.edit-turn.user .question { border-left: 4px solid var(--pending); }
+.edit-card { margin-top: 0.6rem; background: var(--panel); border: 1px solid var(--pending); border-radius: 10px; padding: 0.75rem 1.1rem; }
+.edit-card h3 { font-size: 1rem; margin: 0 0 0.3rem; }
+.edit-card ol { margin: 0.4rem 0 0; padding-left: 1.3rem; display: grid; gap: 0.35rem; }
+.edit-card li { overflow-wrap: anywhere; }
+.state-tag { font-size: 0.78rem; font-weight: 700; color: var(--pending); white-space: nowrap; }
+.state-tag.state-accepted { color: var(--accent); }
+.state-tag.state-rejected, .state-tag.state-conflicted { color: var(--danger); }
+/* ---------- Appearance and the approved light look (run 6) ---------- */
+.composer, .edit-card { background: var(--raised); }
+.composer { border-color: var(--line-strong); box-shadow: var(--shadow-soft); }
+.composer:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+.answer { border-color: var(--line-strong); }
+.state-tag.state-accepted { color: var(--ok); }

@@ -1,0 +1,46 @@
+/* pages: screen styles for the UI port (.kiro/specs/ui-port/). */
+/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
+.cards-list { list-style: none; padding: 0; display: grid; gap: 0.5rem; max-width: 30rem; }
+.cards-list a { display: block; padding: 0.75rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--ink); }
+/* Settings: providers (slice C) */
+.provider-list { list-style: none; padding: 0; display: grid; gap: 0.75rem; max-width: 52rem; }
+.provider { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem 1rem; }
+.provider.selected { border-color: var(--accent); }
+.provider p { margin: 0.25rem 0; }
+.provider-head { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.chip.fixture { border-color: var(--pending); color: var(--pending); font-weight: 600; }
+.add-provider { display: grid; gap: 0.6rem; max-width: 36rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; margin-top: 1rem; }
+.add-provider h3 { margin: 0; }
+.reminder-settings { display: grid; gap: 0.6rem; max-width: 26rem; }
+.reminder-settings label { display: grid; gap: 0.2rem; }
+.reminder-settings label.check { display: flex; gap: 0.5rem; align-items: center; }
+.provider, .add-provider { border-color: var(--line-strong); }
+/* Settings → Appearance (requirement 2). */
+.appearance { max-width: 52rem; }
+.mode-choice, .palette-group { border: 1px solid var(--line-strong); border-radius: 10px; padding: 0.6rem 1rem 0.9rem; margin: 0 0 1rem; }
+.mode-choice legend, .palette-group legend { font-weight: 700; padding: 0 0.3rem; }
+.mode-option { display: flex; gap: 0.6rem; align-items: baseline; font-weight: 400; padding: 0.3rem 0; }
+.palette-hint { margin: 0 0 0.6rem; font-size: 0.875rem; }
+.palette-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: 0.75rem; }
+.palette-card { display: grid; gap: 0.25rem; align-content: start; padding: 0.6rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); cursor: pointer; font-weight: 400; }
+.palette-card:hover { background: var(--hover); }
+.palette-card[data-selected="true"] { border: 2px solid var(--accent); padding: calc(0.6rem - 1px); }
+.palette-card:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.palette-name { font-weight: 700; }
+.palette-description { font-size: 0.82rem; color: var(--ink-2); }
+.palette-selected { display: inline-flex; gap: 0.3rem; align-items: center; min-height: 1.3rem; font-size: 0.8rem; font-weight: 700; color: var(--accent-ink); }
+.palette-selected svg { width: 0.95rem; height: 0.95rem; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The preview is a tiny Nexus screen drawn with that palette's own tokens. */
+.palette-preview { display: grid; grid-template-columns: 2.2rem 1fr; height: 6.4rem; overflow: hidden; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink); font: 0.62rem/1.35 var(--font); }
+.pv-rail { display: grid; align-content: start; gap: 0.22rem; padding: 0.4rem 0.3rem; background: var(--rail); }
+.pv-dot { width: 0.7rem; height: 0.7rem; border-radius: 3px; background: var(--accent); margin-bottom: 0.15rem; }
+.pv-nav { height: 0.3rem; border-radius: 2px; background: var(--line-strong); }
+.pv-nav-on { background: var(--ink-3); }
+.pv-panel { display: grid; align-content: start; gap: 0.2rem; margin: 0.3rem 0.3rem 0.3rem 0; padding: 0.35rem 0.45rem; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+.pv-title { font-weight: 700; font-size: 0.7rem; }
+.pv-text { color: var(--ink-2); }
+.pv-select { background: var(--selection); color: var(--ink); border-radius: 2px; padding: 0 0.1rem; }
+.pv-row { display: flex; gap: 0.25rem; }
+.pv-cite { padding: 0 0.3rem; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.pv-pend { padding: 0 0.3rem; border-radius: 4px; border: 1px solid var(--pend-line); background: var(--pend-soft); color: var(--pend); font-weight: 600; }
+.pv-button { justify-self: start; padding: 0.05rem 0.45rem; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-weight: 600; }

@@ -1,0 +1,7 @@
+/* notifications: screen styles for the UI port (.kiro/specs/ui-port/). */
+/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
+/* Reminders (B4). */
+.deliveries { list-style: none; padding: 0; display: grid; gap: 0.4rem; max-width: 52rem; }
+.delivery { overflow-wrap: anywhere; }
+.delivery.missed a { color: var(--pending); }
+.away { background: var(--pending-bg); border: 1px solid var(--pending); border-radius: 10px; padding: 0.5rem 1rem; margin: 1rem 0; max-width: 52rem; }
