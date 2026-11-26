@@ -32,6 +32,29 @@
 
 ## Authorisation
 
+- **UI port (granted by Will on 2026-11-26: "Start the UI port."): in
+  progress.** Spec: `.kiro/specs/ui-port/`. Move the working app to the
+  wireframe's design (DEC-026), which Will chose on 25 November to adopt
+  without waiting for Hein. Kiro's reading, as for the earlier runs: native
+  spec self-review, routine reversible decisions and verified local commits
+  are allowed; pushing needs a separate request. Boundaries as before:
+  fictional data, Will's demos and keys left alone, the `vitest.config.ts`
+  deletion kept, no new dependency, behaviour unchanged. Astra 6.2 is
+  reviewing `67aeca0..2905f7a` meanwhile, on its own copy in
+  `.tmp/review-r7/`; leave that folder alone.
+  - **Isolation from the review (Will: "Make sure nothing interferes"):**
+    - The port is built in a detached Git worktree, `.tmp/ui-port` (no
+      branch), at `e82acd4`. Its commits stay off `main` until the review
+      report is back; then `main` is fast-forwarded to them.
+    - The main folder is left exactly as Astra found it: `HEAD` at
+      `e82acd4`, no edits, no builds and no test runs there.
+    - The worktree shares only `node_modules` (a directory junction), read
+      only. Its builds, test results and services are its own.
+    - Before every build or test run, Kiro waits until no process of
+      `.tmp/review-r7` is running, so neither side's timing-sensitive tests
+      compete for the CPU (`.tmp/kiro-port-hold/wait-for-reviewer.ps1`).
+      `mcp:smoke`, which uses the fixed port 47101, runs only then too.
+
 - **Wireframe features run (granted by Will on 2026-11-25: "You know what
   to do. Implement what's left from what we found, before we update the
   UI. Continue."): used up.** All six tasks are done and committed (the
