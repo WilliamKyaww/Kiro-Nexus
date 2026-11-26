@@ -2,9 +2,11 @@
 import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "../app";
 import type { AppState } from "../state";
+import { buildGraph } from "./build";
 
-export function graphRoutes(_state: AppState) {
-  return (_app: FastifyInstance, _ctx: RouteContext): void => {
-    // Routes are added by stream D.
+export function graphRoutes(state: AppState) {
+  return (app: FastifyInstance, _ctx: RouteContext): void => {
+    // Needs the session like every /api/v1 route (the onRequest hook in app.ts) and an open workspace.
+    app.get("/api/v1/graph", async () => buildGraph(state.requireService()));
   };
 }

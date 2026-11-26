@@ -1,0 +1,78 @@
+/* The Graph page (wireframe features, Requirement 12). Plain and accessible until the UI port:
+   only the shared tokens, notes and issues told apart by shape, strokes at 3:1 or more on the
+   canvas, and the dot grid as the one patterned surface (DESIGN.md). */
+.graph-page { max-width: 80rem; }
+.graph-summary { margin: -0.5rem 0 0.75rem; color: var(--ink-2); }
+
+.graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin: 0 0 0.75rem; }
+.graph-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.graph-filters legend { float: left; padding: 0; margin-right: 0.1rem; font-size: 0.92rem; font-weight: 600; color: var(--ink-2); }
+.graph-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; font-weight: 500; }
+.graph-toggle input { width: 1.05rem; height: 1.05rem; margin: 0; }
+.graph-toolbar button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+.graph-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; margin: 0 0 0.6rem; padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-2); }
+.graph-legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.graph-legend svg { width: 1rem; height: 1rem; flex: none; }
+.graph-legend-note { fill: var(--ink-3); }
+.graph-legend-issue { fill: var(--accent); }
+.graph-legend-unlinked { fill: var(--sunk); stroke: var(--ink-3); stroke-width: 1.6; }
+.graph-keys-hint { color: var(--ink-2); }
+
+.graph-body { display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.graph-canvas { min-width: 0; background: radial-gradient(circle at 1px 1px, var(--line-strong) 1px, var(--sunk) 0) 0 0 / 22px 22px; background-color: var(--sunk); }
+.graph-none { margin: 0; padding: 2rem 1.25rem; }
+.graph-svg { display: block; width: 100%; height: auto; }
+
+/* Links: --control-line is at least 3:1 on --sunk in every palette; a highlighted link uses the accent. */
+.graph-edge { stroke: var(--control-line); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.graph-edge.is-hot { stroke: var(--accent); stroke-width: 3px; }
+
+.graph-node { cursor: pointer; }
+.graph-node:focus, .graph-node:focus-visible { outline: none; }
+.graph-hit { fill: none; stroke: none; pointer-events: all; }
+.graph-shape { stroke: var(--sunk); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.graph-node.is-note .graph-shape { fill: var(--ink-3); }
+.graph-node.is-issue .graph-shape { fill: var(--accent); }
+/* A note with no links: a hollow, dashed ring, so it stands out without relying on colour. */
+.graph-node.is-unlinked.is-note .graph-shape { fill: var(--sunk); stroke: var(--ink-3); stroke-width: 2px; }
+.graph-ring { fill: none; stroke: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.graph-node.is-near .graph-shape, .graph-node.is-hot .graph-shape { stroke: var(--ink); stroke-width: 2px; }
+.graph-node.is-hot .graph-shape { stroke-width: 3px; }
+.graph-node.is-selected .graph-ring { stroke: var(--accent); }
+.graph-node:focus-visible .graph-ring { stroke: var(--focus); stroke-width: 3px; }
+.graph-label { fill: var(--ink-2); stroke: var(--sunk); paint-order: stroke; stroke-linejoin: round; font-family: var(--font); font-weight: 500; text-anchor: middle; pointer-events: none; }
+.graph-label.is-strong { fill: var(--ink); font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .graph-edge, .graph-shape, .graph-ring { transition: stroke 0.15s ease-out, stroke-width 0.15s ease-out; }
+}
+
+.graph-side { min-width: 0; padding: 1rem 1.1rem 1.25rem; border-left: 1px solid var(--line-strong); background: var(--surface); }
+.graph-side h2 { margin: 0 0 0.2rem; font-size: 1.05rem; overflow-wrap: anywhere; }
+.graph-side h3 { margin: 1.1rem 0 0.4rem; font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
+.graph-side p { margin: 0; font-size: 0.9rem; }
+.graph-where { color: var(--ink-2); overflow-wrap: anywhere; }
+.graph-links { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; }
+.graph-links li { display: grid; gap: 0.05rem; }
+.graph-links a { overflow-wrap: anywhere; }
+.graph-kind-tag { font-size: 0.75rem; font-weight: 600; color: var(--ink-2); }
+.graph-relation { font-size: 0.8rem; color: var(--ink-2); }
+.graph-open { display: inline-block; margin-top: 1.1rem; padding: 0.4rem 0.85rem; border: 1px solid var(--control-line); border-radius: 7px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.graph-open:hover { background: var(--hover); }
+
+.graph-list { display: grid; gap: 0.5rem; max-width: 46rem; }
+.graph-list-group h2 { margin-top: 0.75rem; }
+.graph-list-items { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.graph-list-items > li { padding: 0.65rem 0.9rem; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); }
+.graph-list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0 0 0.35rem; }
+.graph-list-head a { font-weight: 600; overflow-wrap: anywhere; }
+.graph-list-items .graph-links { padding-left: 0.9rem; }
+
+.graph-empty { max-width: 40rem; padding: 1rem 1.25rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--sunk); }
+.graph-empty p { margin: 0.25rem 0; }
+
+@media (max-width: 900px) {
+  .graph-body { grid-template-columns: minmax(0, 1fr); }
+  .graph-side { border-left: 0; border-top: 1px solid var(--line-strong); }
+}

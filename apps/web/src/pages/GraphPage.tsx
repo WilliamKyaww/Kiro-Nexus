@@ -1,9 +1,139 @@
-// Stream D (wireframe features, Requirement 12): the graph of notes and issues.
+// Stream D (wireframe features, Requirement 12): the graph of notes and issues. The drawing is
+// laid out in the browser (graph/layout.ts) from `GET /graph`; `?focus=<node id>` selects a node.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import type { GraphView } from "@nexus/schema";
+import { api } from "../api";
+import { ErrorNote } from "../components/ErrorNote";
+import "../graph/graph.css";
+import { GraphDrawing } from "../graph/GraphDrawing";
+import { GraphList } from "../graph/GraphList";
+import { GraphSide } from "../graph/GraphSide";
+import { layoutGraph, type Point } from "../graph/layout";
+import { buildModel, summary, visibleItems, type GraphItem } from "../graph/model";
+
+/** Below this width the drawing is turned to portrait, so it fills a phone screen. */
+const NARROW = "(max-width: 640px)";
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const query = window.matchMedia(NARROW);
+    const change = () => setNarrow(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  return narrow;
+}
+
 export function GraphPage() {
+  const graph = useQuery({ queryKey: ["graph"], queryFn: () => api.get<GraphView>("/graph") });
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const focusParam = params.get("focus");
+  const narrow = useNarrow();
+  const [showIssues, setShowIssues] = useState(true);
+  const [showUnlinked, setShowUnlinked] = useState(true);
+  const [asList, setAsList] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string | null>(null);
+  const drawingBox = useRef<HTMLDivElement>(null);
+
+  const model = useMemo(() => (graph.data ? buildModel(graph.data) : null), [graph.data]);
+  // The layout covers every node, so the filters hide nodes without moving the others.
+  const layout = useMemo(() => (model ? layoutGraph(model.items.map((i) => i.id), model.pairs) : null), [model]);
+  const shown = useMemo(() => {
+    if (!layout) return null;
+    if (!narrow) return layout;
+    const positions = new Map<string, Point>([...layout.positions].map(([id, p]) => [id, { x: p.y, y: p.x }]));
+    return { width: layout.height, height: layout.width, positions };
+  }, [layout, narrow]);
+  const items = useMemo(() => (model ? visibleItems(model, { issues: showIssues, unlinked: showUnlinked }) : []), [model, showIssues, showUnlinked]);
+  const inView = useMemo(() => new Set(items.map((i) => i.id)), [items]);
+
+  // ?focus=<node id> selects that node once its graph has loaded, and focuses it in the drawing.
+  const applied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!model || !focusParam || applied.current === focusParam) return;
+    applied.current = focusParam;
+    if (!model.byId.has(focusParam)) { setMissing(focusParam); return; }
+    setMissing(null);
+    setSelected(focusParam);
+    setHot(focusParam);
+    requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(focusParam)}"]`)?.focus());
+  }, [model, focusParam]);
+
+  const open = useCallback((item: GraphItem) => {
+    // Keep the node in this page's address, so Back returns to it selected.
+    applied.current = item.id;
+    setParams({ focus: item.id }, { replace: true });
+    navigate(item.href);
+  }, [navigate, setParams]);
+
+  const selectedItem = selected ? model?.byId.get(selected) ?? null : null;
+  const hidden = model ? model.items.length - items.length : 0;
+
   return (
-    <section className="page" aria-labelledby="graph-h">
+    <section className="page graph-page" aria-labelledby="graph-h">
       <h1 id="graph-h">Graph</h1>
-      <p className="muted">The graph of notes and issues is being built.</p>
+      {graph.error ? <ErrorNote error={graph.error} /> : null}
+      {graph.isPending ? <p className="muted" role="status">Loading the graph…</p> : null}
+      {model && model.items.length === 0 ? (
+        <div className="graph-empty">
+          <p>There is nothing to draw yet. Notes and issues appear here, joined by their links.</p>
+          <p><Link to="/notes">Go to Notes</Link> or <Link to="/projects">Projects</Link> to add one.</p>
+        </div>
+      ) : null}
+      {model && shown && model.items.length > 0 ? (
+        <>
+          <p className="graph-summary">
+            {summary(model)} Bigger shapes have more links.
+            {hidden > 0 ? ` ${hidden === 1 ? "1 item is" : `${hidden} items are`} hidden by the filters.` : ""}
+          </p>
+          {missing ? <p className="notice" role="status">The item asked for is not in this workspace’s graph.</p> : null}
+          <div className="graph-toolbar">
+            <fieldset className="graph-filters">
+              <legend>Show</legend>
+              <label className="graph-toggle"><input type="checkbox" checked={showIssues} onChange={(e) => setShowIssues(e.target.checked)} />Issues</label>
+              <label className="graph-toggle"><input type="checkbox" checked={showUnlinked} onChange={(e) => setShowUnlinked(e.target.checked)} />Unlinked notes</label>
+            </fieldset>
+            <button type="button" aria-pressed={asList} onClick={() => setAsList((v) => !v)}>Show as list</button>
+          </div>
+          {asList ? (
+            <GraphList items={items} model={model} />
+          ) : (
+            <>
+              <ul className="graph-legend" aria-label="Key">
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-note" cx="8" cy="8" r="5.5" /></svg>Note</li>
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><rect className="graph-legend-issue" x="2.5" y="2.5" width="11" height="11" rx="2.5" /></svg>Issue</li>
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-unlinked" cx="8" cy="8" r="5" strokeDasharray="2.6 2" /></svg>Note with no links</li>
+                <li className="graph-keys-hint" id="graph-keys">Arrow keys move along a link; Enter opens.</li>
+              </ul>
+              <div className="graph-body">
+                <div className="graph-canvas" ref={drawingBox}>
+                  {items.length > 0 ? (
+                    <GraphDrawing
+                      items={items}
+                      pairs={model.pairs}
+                      positions={shown.positions}
+                      width={shown.width}
+                      height={shown.height}
+                      selected={selected}
+                      hot={hot}
+                      onSelect={setSelected}
+                      onHot={setHot}
+                      onOpen={open}
+                    />
+                  ) : <p className="graph-none muted">The filters hide every item.</p>}
+                </div>
+                <GraphSide item={selectedItem} model={model} hiddenByFilter={!!selectedItem && !inView.has(selectedItem.id)} />
+              </div>
+            </>
+          )}
+        </>
+      ) : null}
     </section>
   );
 }

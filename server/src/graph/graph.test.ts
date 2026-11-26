@@ -1,0 +1,171 @@
+// The graph of notes and issues (wireframe features, task 5.1). A disposable copy of the
+// fictional sample, with fictional notes added on disk.
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GraphView } from "@nexus/schema";
+import { WorkspaceService, copySampleWorkspace } from "../workspace/service";
+import { buildGraph, mentionedKeys, noteLabel } from "./build";
+
+const KICKOFF = "meetings/2026-11-24 kickoff.md";
+let base: string;
+let ws: string;
+let service: WorkspaceService;
+let clock = Date.parse("2026-11-25T10:00:00Z");
+/** Write a note and give it a fresh, distinct modification time, as a later edit would have. */
+const put = async (rel: string, text: string) => {
+  const abs = join(ws, ...rel.split("/"));
+  await mkdir(join(ws, ...rel.split("/").slice(0, -1)), { recursive: true });
+  await writeFile(abs, text);
+  clock += 60_000;
+  await utimes(abs, new Date(clock), new Date(clock));
+};
+const edges = (g: GraphView) => g.edges.map((e) => `${e.from} ${e.kind} ${e.to}`);
+
+beforeEach(async () => {
+  base = await mkdtemp(join(tmpdir(), "nexus-graph-"));
+  ws = await copySampleWorkspace(join(process.cwd(), "samples", "meeting-workspace"), join(base, "ws"));
+  service = await WorkspaceService.open(ws, { lock: { pid: process.pid, instanceId: "graph", port: null, startedAt: new Date().toISOString() } });
+});
+afterEach(async () => { vi.restoreAllMocks(); await service.close(); await rm(base, { recursive: true, force: true }); });
+
+describe("the graph of notes and issues", () => {
+  it("has every note and issue as a node, and the sample's note link from NEX-1 to the kickoff note", async () => {
+    const g = await buildGraph(service);
+    expect(g.nodes).toEqual([
+      { id: `note:${KICKOFF}`, kind: "note", label: "Kickoff, 24 November 2026", path: KICKOFF },
+      { id: "issue:NEX-1", kind: "issue", label: "NEX-1 Build calendar view", key: "NEX-1", status: "in_progress" },
+    ]);
+    expect(edges(g)).toEqual([`issue:NEX-1 note-link note:${KICKOFF}`]);
+  });
+
+  it("adds a wikilink edge for each resolved link, by the shared rule, and none to itself, a missing note or an ambiguous name", async () => {
+    await put("planning/demo script.md", [
+      "# Demo script",
+      "Open [[2026-11-24 kickoff#Actions|the kickoff actions]], then [[2026-11-24 KICKOFF]] again.",
+      "This note is [[demo script]] and [[Nowhere]] does not exist.",
+      "Compare [[notes]] with the board.",
+    ].join("\n"));
+    await put("meetings/notes.md", "# Meeting notes\n");
+    await put("ideas/notes.md", "# Idea notes\n");
+    await put("meetings/weekly.md", "See [[notes]] from this folder.\n");
+    const g = await buildGraph(service);
+    expect(edges(g).filter((e) => e.includes("wikilink"))).toEqual([
+      "note:meetings/weekly.md wikilink note:meetings/notes.md",
+      `note:planning/demo script.md wikilink note:${KICKOFF}`,
+    ]);
+  });
+
+  it("ignores links and keys in fenced, indented and inline code, including a code span over two lines", async () => {
+    await put("Target.md", "# Target\n");
+    await put("Source.md", [
+      "# Source",
+      "",
+      "```",
+      "[[Target]] and NEX-1 in a fence.",
+      "```",
+      "",
+      "    [[Target]] and NEX-1 indented.",
+      "",
+      "Inline `[[Target]] NEX-1` and a span `that crosses",
+      "NEX-1 a line` here.",
+    ].join("\n"));
+    const g = await buildGraph(service);
+    expect(edges(g).filter((e) => e.startsWith("note:Source.md"))).toEqual([]);
+    expect(g.nodes.find((n) => n.id === "note:Source.md")).toMatchObject({ label: "Source" });
+  });
+
+  it("adds a mention edge for an existing issue key outside code and links, and none for a key that does not exist", async () => {
+    await put("Status.md", [
+      "# Status",
+      "NEX-1 is in progress, and **NEX-1** is said twice. NEX-9 does not exist.",
+      "Not mentions: [NEX-1](https://example.test/NEX-1), <https://example.test/NEX-1>, https://example.test/NEX-1 and [[NEX-1]].",
+    ].join("\n"));
+    const g = await buildGraph(service);
+    expect(edges(g).filter((e) => e.startsWith("note:Status.md"))).toEqual(["note:Status.md mention issue:NEX-1"]);
+  });
+
+  it("merges duplicate edges of the same kind and keeps different kinds between the same pair", async () => {
+    await put("meetings/follow-up.md", "# Follow-up\n[[2026-11-24 kickoff]], [[2026-11-24 kickoff#Actions]] and [[2026-11-24 kickoff|again]].\nNEX-1, NEX-1.\n");
+    const issue = await service.getIssue("NEX-1");
+    await service.updateIssue("NEX-1", issue.revision, { noteLinks: [...issue.noteLinks, { notePath: "meetings/follow-up.md", headingSlug: null, headingText: null }, { notePath: "meetings/follow-up.md", headingSlug: "follow-up", headingText: "Follow-up" }] });
+    const g = await buildGraph(service);
+    expect(edges(g)).toEqual([
+      `issue:NEX-1 note-link note:${KICKOFF}`,
+      "issue:NEX-1 note-link note:meetings/follow-up.md",
+      "note:meetings/follow-up.md mention issue:NEX-1",
+      `note:meetings/follow-up.md wikilink note:${KICKOFF}`,
+    ]);
+  });
+
+  it("adds no note link for a note that does not exist", async () => {
+    const issue = await service.getIssue("NEX-1");
+    await service.updateIssue("NEX-1", issue.revision, { noteLinks: [{ notePath: "gone/away.md", headingSlug: null, headingText: null }] });
+    expect(edges(await buildGraph(service))).toEqual([]);
+  });
+
+  it("labels a note by its first level-one heading outside code, otherwise its file name", () => {
+    expect(noteLabel("a/b.md", "Intro\n## Part\n# The *title*\n# Second\n")).toBe("The title");
+    expect(noteLabel("a/b.md", "```\n# Not a heading\n```\n## Only a level two\n")).toBe("b");
+    expect(noteLabel("a/Plan.MD", "#\n")).toBe("Plan");
+  });
+
+  it("keeps mentions to the preview's pattern", () => {
+    expect(mentionedKeys("NEX-12, AB-3 and nex-4 and NEX-0 and XNEX-1a.")).toEqual(["NEX-12", "AB-3"]);
+    expect(mentionedKeys("~~~\nNEX-1\n~~~\n- item\n\n      NEX-2 code in a list\n")).toEqual([]);
+    expect(mentionedKeys("- item\n\n    NEX-2 continues the item\n")).toEqual(["NEX-2"]);
+  });
+
+  it("reuses its result until a note's time or the issues file changes, and then rereads only what changed", async () => {
+    await put("planning/demo script.md", "# Demo script\n");
+    await put("ideas/graph.md", "# Graph idea\nNothing links here.\n");
+    const reads = vi.spyOn(service, "readNoteRaw");
+    // The notes read by one request (the issue routes read notes too, to resolve their links).
+    const build = async () => {
+      const before = reads.mock.calls.length;
+      const graph = await buildGraph(service);
+      return { graph, read: reads.mock.calls.slice(before).map((c) => c[0]).sort() };
+    };
+    const first = await build();
+    expect(first.read).toEqual(["ideas/graph.md", KICKOFF, "planning/demo script.md"]);
+    const again = await build();
+    expect(again.graph).toBe(first.graph);
+    expect(again.read).toEqual([]);
+
+    await put("ideas/graph.md", "# Graph idea\nNow it links to [[demo script]] and NEX-1.\n");
+    const second = await build();
+    expect(second.read).toEqual(["ideas/graph.md"]);
+    expect(edges(second.graph)).toContain("note:ideas/graph.md wikilink note:planning/demo script.md");
+    expect(edges(second.graph)).toContain("note:ideas/graph.md mention issue:NEX-1");
+
+    const issue = await service.getIssue("NEX-1");
+    await service.updateIssue("NEX-1", issue.revision, { title: "Build the calendar view", status: "done" });
+    const third = await build();
+    expect(third.read).toEqual([]);
+    expect(third.graph).not.toBe(second.graph);
+    expect(third.graph.nodes.find((n) => n.id === "issue:NEX-1")).toMatchObject({ label: "NEX-1 Build the calendar view", status: "done" });
+
+    await rm(join(ws, "ideas", "graph.md"));
+    const fourth = await buildGraph(service);
+    expect(fourth.nodes.map((n) => n.id)).not.toContain("note:ideas/graph.md");
+    expect(edges(fourth).some((e) => e.includes("ideas/graph.md"))).toBe(false);
+  });
+
+  it("builds a graph of 500 notes and 1,000 links quickly enough to ask for on every change", async () => {
+    for (let i = 0; i < 500; i++) {
+      const a = `Note ${String((i * 7 + 1) % 500).padStart(3, "0")}`;
+      const b = `Note ${String((i * 13 + 5) % 500).padStart(3, "0")}`;
+      await put(`bulk/f${i % 10}/Note ${String(i).padStart(3, "0")}.md`, `# Note ${i}\nSee [[${a}]] and [[${b}]], and NEX-1.\n`);
+    }
+    const started = performance.now();
+    const g = await buildGraph(service);
+    const cold = performance.now() - started;
+    expect(g.nodes).toHaveLength(502);
+    expect(g.edges.filter((e) => e.kind === "wikilink").length).toBeGreaterThan(900);
+    expect(cold).toBeLessThan(5000);
+    const again = performance.now();
+    await buildGraph(service);
+    expect(performance.now() - again).toBeLessThan(1000);
+  });
+});
