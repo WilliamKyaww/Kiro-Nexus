@@ -53,26 +53,34 @@ export function ReviewBar() {
     setReason("");
   };
 
+  // Changes still awaiting a decision; conflicted and unwritten ones are counted in "of N" only.
+  const awaiting = changes.filter((c) => c.state === "pending").length;
+
   return (
     <section className="review-bar" role="region" aria-label="Changes awaiting review" ref={barRef}>
       {current ? (
         <div className="review-main">
-          <p className="review-source">{current.sourceLabel}</p>
-          <p className="review-status">
-            <strong>Change {index + 1} of {changes.length}</strong>
-            <span className="review-summary"> · {current.summary}</span>
-            {current.supersedes ? <span className="correction-tag"> · Correction of a change you rejected</span> : null}
-            {current.state === "prepared" ? <span className="conflict-tag"> · Not written: {current.fileError ?? "the write did not happen"}</span> : null}
-            {current.state === "conflicted" ? <span className="conflict-tag"> · Conflict: {current.conflictReason === "ambiguous" ? "the text appears more than once" : current.file === ".nexus/issues.json" ? "the issue was edited after the change" : "the text was edited after the change"}</span> : null}
-          </p>
+          <div className="review-text">
+            <p className="review-status">
+              <strong>Change {index + 1} of {changes.length}</strong>
+              <span className="review-summary"> · {current.summary}</span>
+              {current.supersedes ? <span className="correction-tag"> · Correction of a change you rejected</span> : null}
+              {current.state === "prepared" ? <span className="conflict-tag"> · Not written: {current.fileError ?? "the write did not happen"}</span> : null}
+              {current.state === "conflicted" ? <span className="conflict-tag"> · Conflict: {current.conflictReason === "ambiguous" ? "the text appears more than once" : current.file === ".nexus/issues.json" ? "the issue was edited after the change" : "the text was edited after the change"}</span> : null}
+              {current.state === "pending" ? <> <span className="review-state" data-state="pending">Pending</span></> : null}
+              {awaiting ? <> <span className="review-open">{awaiting} awaiting review</span></> : null}
+            </p>
+            <p className="review-source">{current.sourceLabel}</p>
+          </div>
           <div className="review-actions">
             <button type="button" onClick={() => go(-1)} disabled={changes.length < 2}>Previous</button>
             <button type="button" onClick={() => go(1)} disabled={changes.length < 2}>Next</button>
             {found < 0 ? <button type="button" onClick={() => navigate(changeUrl(current))}>Show</button> : null}
             {current.state === "pending" ? (
               <>
-                <button type="button" className="primary" disabled={decide.isPending} onClick={() => decide.mutate({ change: current, action: "accept" })}>Accept</button>
+                {/* Reject, then Accept last, as the wireframe's bar has them. */}
                 <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ change: current, action: "reject" })}>Reject</button>
+                <button type="button" className="primary" disabled={decide.isPending} onClick={() => decide.mutate({ change: current, action: "accept" })}>Accept</button>
               </>
             ) : null}
             {current.state === "conflicted" ? (

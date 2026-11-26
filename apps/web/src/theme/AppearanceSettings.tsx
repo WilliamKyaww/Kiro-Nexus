@@ -25,7 +25,7 @@ export function AppearanceSettings() {
         ))}
       </fieldset>
       <p className="muted" role="status" data-testid="appearance-now">
-        Showing the {theme} theme{appearance.mode === "system" ? ", as your computer is set to" : ""}. You can also use the Dark mode switch in the side bar on any page.
+        Showing the {theme} theme{appearance.mode === "system" ? ", as your computer is set to" : ""}. You can also use the Dark mode switch in the top bar on any page.
       </p>
       <PaletteGroup theme="light" title="Light palette" hint="Used whenever Nexus shows the light theme." items={LIGHT} value={appearance.light} onPick={(id) => setAppearance({ light: id })} />
       <PaletteGroup theme="dark" title="Dark palette" hint="Used whenever Nexus shows the dark theme." items={DARK} value={appearance.dark} onPick={(id) => setAppearance({ dark: id })} />

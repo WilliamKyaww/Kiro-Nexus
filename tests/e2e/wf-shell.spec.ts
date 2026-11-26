@@ -313,13 +313,17 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await expect(page.getByRole("button", { name: "Search", exact: true })).toBeInViewport();
     await expect(page.getByRole("button", { name: "New", exact: true })).toBeInViewport();
     await expect(page.getByRole("link", { name: "Open the kickoff meeting note" })).toBeInViewport();
-    const more = page.getByRole("button", { name: "Recent notes and projects" });
+    // UI port: at 390 px the lists are in the navigation drawer, so the one button is the top
+    // bar's menu button (it replaced "Recent notes and projects").
+    const more = page.getByRole("button", { name: "Open navigation" });
     await expect(more).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("navigation", { name: "Recent notes" })).toBeHidden();
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("navigation", { name: "Recent notes" }).getByRole("link")).toHaveText(["Kickoff, 24 November 2026"]);
     await expect(page.getByRole("navigation", { name: "Projects" }).getByRole("link")).toHaveText(["Nexus hackathon NEX"]);
+    await page.keyboard.press("Escape"); // UI port: close the drawer again before the rest of the checks
+    await expect(page.getByRole("navigation", { name: "Recent notes" })).toBeHidden();
     await page.getByRole("switch", { name: "Dark mode" }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("switch", { name: "Dark mode" })).toBeInViewport();
 
@@ -349,13 +353,16 @@ test("evidence: screenshots of the shell in both themes, at desktop and 390 px",
       await page.goto(`http://127.0.0.1:${svc.port}/`);
       await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
       await shoot(`${prefix}-home`);
-      if (size === "mobile") { await page.getByRole("button", { name: "Recent notes and projects" }).click(); await shoot(`${prefix}-lists`); }
+      // UI port: on a phone the lists and the workspace switcher are in the navigation drawer.
+      if (size === "mobile") { await page.getByRole("button", { name: "Open navigation" }).click(); await shoot(`${prefix}-lists`); await page.keyboard.press("Escape"); }
       await page.getByRole("button", { name: "New", exact: true }).click();
       await shoot(`${prefix}-new-menu`);
       await page.keyboard.press("Escape");
+      if (size === "mobile") await page.getByRole("button", { name: "Open navigation" }).click();
       await sections(page).getByRole("button", { name: /^Workspace:/ }).click();
       await shoot(`${prefix}-workspace-menu`);
       await page.keyboard.press("Escape");
+      if (size === "mobile") await page.keyboard.press("Escape");
       await page.keyboard.press("Control+k");
       await page.keyboard.type("calendar");
       await expect(palette(page).getByRole("group", { name: "Notes" })).toBeVisible();

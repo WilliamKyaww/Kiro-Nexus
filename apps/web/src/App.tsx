@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
@@ -26,7 +26,8 @@ import { NewMenu } from "./shell/NewMenu";
 import { RailLists } from "./shell/RailLists";
 import { WorkspaceMenu } from "./shell/WorkspaceMenu";
 import { isPaletteShortcut } from "./shell/palette";
-import { NEEDS_WORKSPACE, focusFirstField, opensWithoutWorkspace, sections } from "./shell/pages";
+import { NEEDS_WORKSPACE, focusFirstField, opensWithoutWorkspace, sections, type PageEntry } from "./shell/pages";
+import { Icon } from "./components/Icon";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: (count, error) => count < 1 && !(error as { status?: number }).status, refetchOnWindowFocus: false } },
@@ -54,6 +55,7 @@ function LaunchScreen({ reason }: { reason: "fresh" | "expired" | "ended" }) {
   }[reason];
   return (
     <main className="launch" id="main">
+      <p className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</p>
       <h1>Open Nexus from its launcher</h1>
       <p>{message}</p>
       <p>To start a new session, run <code>npm run open</code> in the Nexus folder, or restart the desktop app.</p>
@@ -100,8 +102,29 @@ function useLiveUpdates(): boolean {
 function UnseenBadge() {
   const view = useNotifications();
   const n = view.data?.unseen ?? 0;
-  return n > 0 ? <span className="badge" aria-label={`${n} new`}>{n}</span> : null;
+  // The words around the number are for assistive technology: "Notifications, 2 new".
+  return n > 0 ? <span className="badge"><span className="visually-hidden">, </span>{n}<span className="visually-hidden"> new</span></span> : null;
 }
+
+/** One section link, or, with no workspace open, a link that says why it leads to the Workspace page. */
+function SectionLink({ section, unavailable, onUnavailable }: { section: PageEntry; unavailable: boolean; onUnavailable: (e: ReactMouseEvent) => void }) {
+  const icon = <Icon name={section.icon} />;
+  if (unavailable) {
+    return (
+      <a href={section.to} aria-disabled="true" aria-describedby="needs-workspace" onClick={onUnavailable}>
+        {icon}<span className="nav-text">{section.label}</span><Icon name="lock" className="nav-lock" />
+      </a>
+    );
+  }
+  return (
+    <NavLink to={section.to} end={section.end}>
+      {icon}<span className="nav-text">{section.label}</span>{section.to === "/notifications" ? <UnseenBadge /> : null}
+    </NavLink>
+  );
+}
+
+// At 900 px and below the side bar is a drawer (UI port, phase 1).
+const NARROW = "(max-width: 900px)";
 
 function Shell() {
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
@@ -124,42 +147,91 @@ function Shell() {
   }, []);
   const toWorkspace = (e: ReactMouseEvent) => { e.preventDefault(); navigate("/workspace", { state: focusFirstField }); };
 
+  // The drawer: the menu button opens it and focus moves in; Escape, the scrim and choosing a
+  // link close it, and focus returns to the menu button.
+  const [navOpen, setNavOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLDivElement>(null);
+  const closeNav = useCallback((returnFocus: boolean) => {
+    setNavOpen(false);
+    if (returnFocus) menuButton.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!navOpen) return;
+    const el = sidebar.current;
+    (el?.querySelector<HTMLElement>('.nav a[aria-current="page"]') ?? el?.querySelector<HTMLElement>("button, a[href]"))?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // A menu or the search dialog handles its own Escape first.
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      closeNav(true);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [navOpen, closeNav]);
+  // Wider than the drawer's breakpoint, the side bar is always shown.
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW);
+    const onChange = () => { if (!mq.matches) setNavOpen(false); };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  // A menu item that moves to another page closes the drawer too. Focus goes back to the menu
+  // button only if it is still in the closed drawer: a page that placed it keeps it.
+  useEffect(() => {
+    setNavOpen(false);
+    if (sidebar.current?.contains(document.activeElement) && window.matchMedia(NARROW).matches) menuButton.current?.focus();
+  }, [location.pathname, location.search]);
+  const onSidebarClick = (e: ReactMouseEvent) => {
+    if (navOpen && (e.target as HTMLElement).closest("a[href]")) closeNav(true);
+  };
+  // Focus leaving the drawer (Tab past its end) closes it, so nothing behind the scrim has focus.
+  const onSidebarBlur = (e: ReactFocusEvent) => {
+    const next = e.relatedTarget as Node | null;
+    if (!navOpen || !next || sidebar.current?.contains(next) || next === menuButton.current) return;
+    if (next instanceof Element && next.closest("dialog")) return;
+    setNavOpen(false);
+  };
+
+  const main = sections.filter((s) => s.to !== "/settings");
+  const foot = sections.filter((s) => s.to === "/settings");
+
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <div className="shell">
-        <div className="rail">
-          <div className="rail-top">
-            <p className="brand">Nexus</p>
+      <div className={navOpen ? "app nav-open" : "app"}>
+        <header className="topbar">
+          <button
+            type="button" ref={menuButton} className="icon-btn menu-btn" aria-label="Open navigation" aria-controls="sidebar" aria-expanded={navOpen}
+            onClick={() => setNavOpen((o) => !o)}
+          ><Icon name="menu" /></button>
+          <span className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</span>
+          <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
+          <div className="top-actions">
+            <ThemeSwitch />
             {ws ? <NewMenu /> : null}
-            <SearchButton onOpen={() => setPaletteOpen(true)} />
           </div>
-          {/* Only the section links are links here: tests and users find them by name. */}
-          <nav aria-label="Sections">
-            <WorkspaceMenu view={workspace.data} />
-            {noWorkspace ? <p className="rail-note" id="needs-workspace">{NEEDS_WORKSPACE}</p> : null}
-            <ul>
-              {sections.map((s) => (
-                <li key={s.to}>
-                  {noWorkspace && s.needsWorkspace ? (
-                    <a href={s.to} aria-disabled="true" aria-describedby="needs-workspace" onClick={toWorkspace}>
-                      {s.label}
-                      <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-                    </a>
-                  ) : (
-                    <NavLink to={s.to} end={s.end}>{s.label}{s.to === "/notifications" ? <UnseenBadge /> : null}</NavLink>
-                  )}
-                </li>
-              ))}
+        </header>
+        <div className="sidebar" id="sidebar" ref={sidebar} onClick={onSidebarClick} onBlur={onSidebarBlur}>
+          {/* Only the section links are links here: tests and users find them by name. Settings
+              is pinned to the bottom of the side bar, still inside Sections. */}
+          <nav aria-label="Sections" className="sidebar-sections">
+            <div className="sidebar-top">
+              <WorkspaceMenu view={workspace.data} />
+              {noWorkspace ? <p className="needs-workspace" id="needs-workspace"><Icon name="lock" />{NEEDS_WORKSPACE}</p> : null}
+              <ul className="nav">
+                {main.map((s) => <li key={s.to}><SectionLink section={s} unavailable={noWorkspace && s.needsWorkspace} onUnavailable={toWorkspace} /></li>)}
+              </ul>
+            </div>
+            <ul className="nav nav-foot">
+              {foot.map((s) => <li key={s.to}><SectionLink section={s} unavailable={noWorkspace && s.needsWorkspace} onUnavailable={toWorkspace} /></li>)}
             </ul>
           </nav>
           {ws ? <RailLists /> : null}
-          <div className="rail-footer">
-            <ThemeSwitch />
-            <p className={connected ? "live ok" : "live"} role="status">{connected ? "Live updates on" : "Connecting…"}</p>
-          </div>
+          <p className={connected ? "sidebar-status ok" : "sidebar-status"} role="status">{connected ? "Live updates on" : "Connecting…"}</p>
         </div>
-        <main id="main" tabIndex={-1}>
+        {navOpen ? <div className="scrim" aria-hidden="true" onClick={() => closeNav(true)} /> : null}
+        <main id="main" className="panel" tabIndex={-1}>
           {needsWorkspace ? <Navigate to="/workspace" replace /> : (
             <Routes>
               <Route path="/" element={<HomePage />} />

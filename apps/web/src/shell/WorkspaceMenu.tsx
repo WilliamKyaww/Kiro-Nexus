@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { MenuButton, type MenuEntry } from "./Menu";
+import { Icon } from "../components/Icon";
 import { focusFirstField } from "./pages";
 
 /** The folder's own name, from a Windows or POSIX path. */
@@ -38,16 +39,21 @@ export function WorkspaceMenu({ view }: { view: WorkspaceView | undefined }) {
   if (items.length) items.push({ key: "sep", separator: true });
   items.push({ key: "other", label: "Open another folder…", onSelect: () => navigate("/workspace", { state: focusFirstField }) });
   const name = open.isPending ? "Opening…" : !view ? "…" : ws ? ws.name : "none open";
+  // The tile shows the workspace's first letter, or a folder while none is open.
+  const initial = ws ? Array.from(ws.name.trim())[0]?.toLocaleUpperCase("en-GB") : undefined;
   return (
     <MenuButton
-      className="shell-workspace"
+      className="workspace-switch"
       menuClassName="workspace-menu"
       testId="workspace-switcher"
       ariaLabel={`Workspace: ${name}`}
       label={<>
-        <span className="muted">Workspace</span>
-        <strong title={ws ? `${ws.name} (${ws.root})` : undefined}>{name}</strong>
-        <svg className="shell-icon shell-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+        <span className={initial ? "ws-tile" : "ws-tile is-none"} aria-hidden="true">{initial ?? <Icon name="folder" />}</span>
+        <span className="ws-text">
+          <small>Workspace</small>
+          <strong title={ws ? `${ws.name} (${ws.root})` : undefined}>{name}</strong>
+        </span>
+        <Icon name="chevron-down" />
       </>}
       items={items}
     />

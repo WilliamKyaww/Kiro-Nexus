@@ -8,21 +8,29 @@ import { useNavigate } from "react-router";
 import type { SearchAllView } from "@nexus/schema";
 import { api } from "../api";
 import { moveActive, paletteGroups, type PaletteOption } from "./palette";
-import "./shell.css";
+import { pages } from "./pages";
+import { Icon, type IconName } from "../components/Icon";
 
 export const PALETTE_NAME = "Search notes, issues and pages";
 const DEBOUNCE_MS = 150;
 const INPUT_ID = "palette-input";
 
 const onMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+/** A page shows its section icon; an issue the board and a note section the note. */
+const optionIcon = (o: PaletteOption): IconName =>
+  o.kind === "page" ? pages.find((p) => p.to === o.to)?.icon ?? "chevron-right" : o.kind === "issue" ? "board" : "note";
 
-/** The shell's Search button. Ctrl+K and Cmd+K do the same from anywhere (see App.tsx). */
-export function SearchButton({ onOpen }: { onOpen: () => void }) {
+/**
+ * The top bar's search trigger. Its name stays "Search"; the rest of the visible text ("notes
+ * and issues", or "pages" with no workspace open) reads as a placeholder and is hidden from
+ * assistive technology. Ctrl+K and Cmd+K do the same from anywhere (see App.tsx).
+ */
+export function SearchButton({ onOpen, hasWorkspace = true }: { onOpen: () => void; hasWorkspace?: boolean }) {
   return (
-    <button type="button" className="shell-search" aria-keyshortcuts="Control+K" onClick={onOpen}>
-      <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
-      <span className="shell-search-label">Search</span>
-      <span className="shell-keys" aria-hidden="true"><kbd className="keycap">{onMac ? "Cmd" : "Ctrl"}</kbd><kbd className="keycap">K</kbd></span>
+    <button type="button" className="search" aria-keyshortcuts="Control+K" onClick={onOpen}>
+      <Icon name="search" />
+      <span className="search-text">Search<span aria-hidden="true">{hasWorkspace ? " notes and issues" : " pages"}</span></span>
+      <span className="keys" aria-hidden="true"><kbd>{onMac ? "Cmd" : "Ctrl"}</kbd><kbd>K</kbd></span>
     </button>
   );
 }
@@ -117,7 +125,7 @@ function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: 
   return (
     <div className="command-body">
       <div className="command-field">
-        <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+        <Icon name="search" />
         <label htmlFor={INPUT_ID} className="visually-hidden">{PALETTE_NAME}</label>
         <input
           id={INPUT_ID} type="text" role="combobox" autoComplete="off" spellCheck={false}
@@ -126,7 +134,7 @@ function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: 
           placeholder={hasWorkspace ? "Search notes, issues and pages" : "Go to a page"}
           value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey}
         />
-        <kbd className="keycap" aria-hidden="true">Esc</kbd>
+        <kbd aria-hidden="true">Esc</kbd>
       </div>
       <div role="listbox" id="palette-list" aria-label="Results" className="command-list">
         {groups.map((g) => (
@@ -139,6 +147,7 @@ function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: 
                 onMouseMove={() => { const i = options.indexOf(o); if (i !== active) setActive(i); }}
                 onClick={() => onOpen(o.to)}
               >
+                <Icon name={optionIcon(o)} />
                 <span className="command-option-label">{o.label}</span>
                 <span className="command-option-hint">{o.hint}</span>
               </div>

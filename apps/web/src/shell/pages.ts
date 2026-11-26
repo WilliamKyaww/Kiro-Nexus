@@ -1,5 +1,6 @@
 // The shell's sections and pages (wireframe features, Requirements 1 and 3.4). The section
 // links' names are part of the test contract: tests look them up in the "Sections" navigation.
+import type { IconName } from "../components/Icon";
 
 export interface PageEntry {
   to: string;
@@ -8,20 +9,22 @@ export interface PageEntry {
   end?: boolean;
   /** Unavailable until a workspace is open (Requirement 1.1). */
   needsWorkspace: boolean;
+  /** Its icon in the side bar and the search dialog (UI port). */
+  icon: IconName;
 }
 
 export const sections: PageEntry[] = [
-  { to: "/", label: "Home", end: true, needsWorkspace: true },
-  { to: "/notes", label: "Notes", needsWorkspace: true },
-  { to: "/graph", label: "Graph", needsWorkspace: true },
-  { to: "/projects", label: "Projects", needsWorkspace: true },
-  { to: "/calendar", label: "Calendar", needsWorkspace: true },
-  { to: "/notifications", label: "Notifications", needsWorkspace: true },
-  { to: "/settings", label: "Settings", needsWorkspace: false },
+  { to: "/", label: "Home", end: true, needsWorkspace: true, icon: "home" },
+  { to: "/notes", label: "Notes", needsWorkspace: true, icon: "note" },
+  { to: "/graph", label: "Graph", needsWorkspace: true, icon: "graph" },
+  { to: "/projects", label: "Projects", needsWorkspace: true, icon: "board" },
+  { to: "/calendar", label: "Calendar", needsWorkspace: true, icon: "calendar" },
+  { to: "/notifications", label: "Notifications", needsWorkspace: true, icon: "bell" },
+  { to: "/settings", label: "Settings", needsWorkspace: false, icon: "settings" },
 ];
 
 /** Every page the search dialog offers before any typing: the sections, then the Workspace page. */
-export const pages: PageEntry[] = [...sections, { to: "/workspace", label: "Workspace", needsWorkspace: false }];
+export const pages: PageEntry[] = [...sections, { to: "/workspace", label: "Workspace", needsWorkspace: false, icon: "folder" }];
 
 /** Paths that render without a workspace; every other path goes to the Workspace page. */
 export const opensWithoutWorkspace = (pathname: string) => pathname === "/workspace" || pathname === "/settings";

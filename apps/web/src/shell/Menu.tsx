@@ -2,7 +2,6 @@
 // switcher (wireframe features, Requirement 13). The button opens the menu and focuses its
 // first item; the arrow keys, Home and End move; Escape closes and returns focus to the button.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import "./shell.css";
 
 export interface MenuItem {
   key: string;

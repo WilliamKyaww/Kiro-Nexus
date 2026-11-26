@@ -1,15 +1,24 @@
-// Scroll a change into the part of the viewport that the fixed review bar does not cover,
-// focus it and briefly highlight it (a static outline when reduced motion is preferred).
+// Scroll a change into the part of the viewport that the sticky top bar and the floating review
+// bar do not cover, focus it and briefly highlight it (a static outline when reduced motion is
+// preferred).
 
+/** How much of the bottom of the viewport the review bar covers, its 10 px gap included. */
 export function reviewBarHeight(): number {
   const bar = document.querySelector<HTMLElement>(".review-bar");
-  return bar ? bar.getBoundingClientRect().height : 0;
+  return bar ? Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) : 0;
+}
+
+/** Where the viewport stops being covered by the sticky top bar. */
+function topBarBottom(): number {
+  const top = document.querySelector<HTMLElement>(".topbar");
+  return top ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
 }
 
 export function revealAboveBar(el: HTMLElement): void {
-  const visible = window.innerHeight - reviewBarHeight();
+  const top = topBarBottom();
+  const visible = window.innerHeight - reviewBarHeight() - top;
   const rect = el.getBoundingClientRect();
-  const offset = Math.max(16, (visible - rect.height) / 3);
+  const offset = top + Math.max(16, (visible - rect.height) / 3);
   window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - offset), behavior: "auto" });
   el.focus({ preventScroll: true });
   el.classList.remove("flash");

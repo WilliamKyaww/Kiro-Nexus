@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import type { Project } from "@nexus/schema";
 import { api } from "../api";
 import { MenuButton } from "./Menu";
+import { Icon } from "../components/Icon";
 
 /** Where New issue goes: the first project's board, or Projects to create one first. */
 export const newIssuePath = (projects: Pick<Project, "key">[] | undefined) =>
@@ -16,8 +17,8 @@ export function NewMenu() {
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   return (
     <MenuButton
-      className="shell-new primary"
-      label={<><svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New</>}
+      className="btn btn-primary new-btn"
+      label={<><Icon name="plus" /><span className="new-label">New</span></>}
       items={[
         { key: "note", label: "New note", onSelect: () => navigate("/notes?new=note") },
         { key: "issue", label: "New issue", onSelect: () => navigate(newIssuePath(projects.data?.projects)) },

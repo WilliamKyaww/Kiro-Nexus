@@ -1,0 +1,95 @@
+// The shared icon set (UI port, phase 1): the wireframe's sprite symbols, drawn as inline SVG on
+// a 24 px grid with a 1.75 stroke and round caps and joins, shown at 16 px (DESIGN.md, "Shapes").
+// An icon is decorative unless it is given a label: then it is an image with that name.
+// StatusIcon draws the status rings and PriorityIcon the priority bars and the urgent square.
+// Colours come from the stylesheet's tokens (the .i, .st and .prio rules in styles.css).
+import type { ReactNode } from "react";
+import type { IssuePriority, IssueStatus } from "@nexus/schema";
+import { priorityLabel, statusLabel } from "../format";
+
+const PATHS = {
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  home: <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />,
+  note: <path d="M7 3.5h7l4.5 4.5V20a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5zM13.5 3.5v5h5M9.5 12.5h5M9.5 16h4" />,
+  graph: <><circle cx="6" cy="6" r="2.2" /><circle cx="18" cy="8" r="2.2" /><circle cx="9" cy="18" r="2.2" /><circle cx="18" cy="18" r="2.2" /><path d="M8.2 6.4l7.6 1.2M6.5 8.1l1.9 7.8M18 10.2v5.6M11.2 18h4.6" /></>,
+  board: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9.5 4.5v15M15 4.5v15" /></>,
+  calendar: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  bell: <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14zM10 20.5a2 2 0 0 0 4 0" />,
+  settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
+  "chevron-down": <path d="m7 10 5 5 5-5" />,
+  "chevron-right": <path d="m10 7 5 5-5 5" />,
+  "chevron-left": <path d="m14 7-5 5 5 5" />,
+  folder: <path d="M3.5 7.5a1 1 0 0 1 1-1h4.6l2 2h8.4a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z" />,
+  message: <path d="M5 5.5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8.5L6 20v-3.5H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />,
+  link: <path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M13.5 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1" />,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
+  clock: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4.5l3 1.5" /></>,
+  send: <path d="M12 19V5M6 11l6-6 6 6" />,
+  // The app's own mark for a section that needs a workspace first.
+  lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof PATHS;
+
+/** A name makes the icon an image for assistive technology; without one it is hidden. */
+function a11y(label: string | undefined) {
+  return label ? { role: "img", "aria-label": label } : { "aria-hidden": true as const };
+}
+
+export function Icon({ name, label, className }: { name: IconName; label?: string; className?: string }) {
+  return (
+    <svg className={className ? `i ${className}` : "i"} viewBox="0 0 24 24" focusable="false" {...a11y(label)}>
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+const STATUS_CLASS: Record<IssueStatus, string> = { todo: "st-todo", in_progress: "st-progress", done: "st-done" };
+
+/**
+ * The status ring: empty for To do, half filled for In progress, filled with a check for Done.
+ * It is named by default ("To do", "In progress", "Done"), because a ring often carries the
+ * status alone; pass `decorative` when the status is also written beside it.
+ */
+export function StatusIcon({ status, label, decorative, className }: { status: IssueStatus; label?: string; decorative?: boolean; className?: string }) {
+  const name = decorative ? undefined : label ?? statusLabel[status];
+  return (
+    <svg className={`st ${STATUS_CLASS[status]}${className ? ` ${className}` : ""}`} viewBox="0 0 24 24" focusable="false" {...a11y(name)}>
+      {status === "done" ? (
+        <><circle cx="12" cy="12" r="8" className="st-fill" /><path d="m8.6 12.2 2.3 2.3 4.5-4.7" className="st-mark" /></>
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="7" className="st-ring" />
+          {status === "in_progress" ? <path d="M12 8.5a3.5 3.5 0 0 1 0 7z" className="st-fill" /> : null}
+        </>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Priority: three bars rising 5, 8 and 12 px, filled from the left (one for Low, two for Medium,
+ * three for High), and a filled square with an exclamation mark for Urgent. Named by default
+ * ("Low priority" and so on); pass `decorative` when the priority is also written beside it.
+ */
+export function PriorityIcon({ priority, label, decorative, className }: { priority: IssuePriority; label?: string; decorative?: boolean; className?: string }) {
+  const name = decorative ? undefined : label ?? `${priorityLabel[priority]} priority`;
+  if (priority === "urgent") {
+    return (
+      <svg className={`prio-urgent${className ? ` ${className}` : ""}`} viewBox="0 0 16 16" focusable="false" {...a11y(name)}>
+        <rect x="1" y="1" width="14" height="14" rx="3.5" className="prio-urgent-box" />
+        <path d="M8 4.3v4.4M8 11.4v.4" className="prio-urgent-mark" />
+      </svg>
+    );
+  }
+  return (
+    <span className={`prio prio-${priority}${className ? ` ${className}` : ""}`} {...(name ? { role: "img", "aria-label": name } : { "aria-hidden": true as const })}>
+      <i /><i /><i />
+    </span>
+  );
+}

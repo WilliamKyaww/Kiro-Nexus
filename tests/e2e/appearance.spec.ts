@@ -229,6 +229,13 @@ test("every palette can be chosen, says Selected in words, and meets the contras
     ...["canvas", "rail", "surface", "raised", "sunk", "hover"].flatMap((bg) => ["ink", "ink-2", "ink-3"].map((fg) => [fg, bg, 4.5] as [string, string, number])),
     ["accent-ink", "surface", 4.5], ["accent-ink", "accent-soft", 4.5], ["on-accent", "accent", 4.5], ["on-accent", "accent-hover", 4.5], ["pend", "pend-soft", 4.5], ["ok", "ok-soft", 4.5], ["bad", "bad-soft", 4.5],
     ["ink", "selection", 4.5], ["control-line", "surface", 3], ["control-line", "raised", 3], ["focus", "surface", 3], ["focus", "canvas", 3],
+    // UI port, phase 1: the pairs wireframe-appearance.spec.ts holds the wireframe to, in the
+    // app's names (the panel is --surface), and the identity tiles and the toast's focus ring.
+    ["doc-ink", "surface", 4.5], ["out-day", "surface", 4.5], ["pend", "surface", 4.5], ["ok", "surface", 4.5], ["bad", "surface", 4.5], ["on-inverse", "inverse", 4.5],
+    ["rb-ink", "rb-bg", 4.5], ["rb-ink-2", "rb-bg", 4.5], ["rb-ink-3", "rb-bg", 4.5], ["rb-ink", "rb-btn", 4.5], ["rb-on-accept", "rb-accept", 4.5], ["rb-on-accept", "rb-accept-hover", 4.5],
+    ["rb-pend", "rb-pend-bg", 4.5], ["rb-ok", "rb-ok-bg", 4.5], ["rb-bad", "rb-bad-bg", 4.5], ["rb-focus", "rb-bg", 3], ["rb-input-line", "rb-input", 3],
+    ["on-pend", "pend", 3], ["accent-icon", "raised", 3], ["st-todo", "raised", 3], ["st-progress", "raised", 3], ["st-done", "raised", 3], ["teal", "surface", 3], ["urgent", "raised", 3],
+    ["on-tile", "tile-ws", 4.5], ["on-tile", "tile-project", 4.5], ["inverse-focus", "inverse", 3],
   ];
   const failures = await page.evaluate((list) => {
     // A canvas resolves any CSS colour, including color-mix(), to its sRGB bytes.
