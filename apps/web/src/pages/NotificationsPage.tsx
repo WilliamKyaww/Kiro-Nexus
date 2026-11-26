@@ -1,10 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router";
 import type { DamagedLogDetails, Delivery, ReminderProblem, WorkspaceView } from "@nexus/schema";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
-import { notificationsKey, openPath, targetPath, useNotifications, when } from "../notifications/notifications";
+import { notificationsKey, openPath, targetPath, upcomingPath, useNotifications, useUpcoming, when } from "../notifications/notifications";
+import { describeDue } from "../issues/dueEdit";
+import "../calendar/calendar.css";
 
 /** The delivery log is damaged (R5-5): say which file, what Nexus did not do, and the two ways out. */
 function DamagedLog({ details }: { details: DamagedLogDetails }) {
@@ -54,6 +56,38 @@ function Item({ d }: { d: Delivery }) {
   );
 }
 
+/**
+ * Reminders due in the next seven days, soonest first, from accepted dates only (wireframe
+ * features, Requirement 7). A date awaiting review leaves its reminder on the accepted date.
+ */
+function Scheduled({ enabled, damaged }: { enabled: boolean | null; damaged: boolean }) {
+  const upcoming = useUpcoming();
+  const list = enabled === false || damaged ? [] : upcoming.data?.upcoming ?? [];
+  let status: ReactNode = null;
+  if (enabled === false) status = <p className="muted">Reminders are turned off, so none are scheduled.</p>;
+  else if (damaged) status = <p className="muted">None are delivered until the delivery log is repaired or replaced.</p>;
+  else if (upcoming.error) status = <ErrorNote error={upcoming.error} />;
+  else if (upcoming.data && list.length === 0) status = <p className="muted">Nothing is scheduled in the next seven days.</p>;
+  return (
+    <section className="scheduled" aria-labelledby="scheduled-h" data-testid="scheduled">
+      <h2 id="scheduled-h">Scheduled</h2>
+      <p className="muted">Reminders due in the next seven days, soonest first. A date still awaiting review never moves a reminder.</p>
+      {status}
+      {list.length ? (
+        <ul className="scheduled-list">
+          {list.map((u) => (
+            <li key={`${u.kind}:${u.targetId}:${u.at}`} className="scheduled-item" data-testid={`scheduled-${u.kind}`}>
+              <Link to={upcomingPath(u)}>{u.kind === "issue" ? `${u.targetKey} ${u.title}` : u.title}</Link>
+              <span className="muted"> · {u.kind === "issue" ? "Due" : "Starts"} {describeDue(u.due)} · reminds <time className="scheduled-when" dateTime={u.at}>{when(u.at)}</time></span>
+              {u.pendingChange ? <> <span className="scheduled-pending">stays at {describeDue(u.due)} until the new date is accepted</span></> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 /** Notifications (B4): delivered and missed reminders, and the test reminder (PRD-043, PRD-044). */
 export function NotificationsPage() {
   const client = useQueryClient();
@@ -96,6 +130,7 @@ export function NotificationsPage() {
           <ul className="deliveries">{v.away.map((d) => <Item key={d.id} d={d} />)}</ul>
         </section>
       ) : null}
+      <Scheduled enabled={v ? v.settings.enabled : null} damaged={!!damaged} />
       <h2>History</h2>
       {v && others.length === 0 ? <p className="muted">No reminders yet.</p> : null}
       <ul className="deliveries">{others.map((d) => <Item key={d.id} d={d} />)}</ul>

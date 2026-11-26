@@ -1,0 +1,81 @@
+/* Calendar events, the agenda and the Scheduled list (wireframe features, stream A).
+   Plain, accessible placeholder styling from the existing tokens; the UI port restyles it.
+   Amber appears only for a date awaiting review. */
+
+.calendar-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin: 0 0 0.75rem; }
+.calendar-toolbar .segmented button { min-height: 2rem; }
+
+/* An event on the grid or in the agenda: a neutral entry with a round dot, told apart from an
+   issue (accent fill) by its shape and fill as well as its colour. */
+.cal-item.cal-event { background: var(--raised); border-color: var(--line-strong); color: var(--ink); display: flex; gap: 0.3rem; align-items: baseline; }
+.cal-item.cal-event:hover { background: var(--sunk); }
+.event-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ink-2); transform: translateY(-0.05rem); }
+.cal-event .cal-time { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cal-event-title { min-width: 0; overflow-wrap: anywhere; }
+.cal-entry.current .cal-item { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 600; }
+.event-details p { margin: 0; overflow-wrap: anywhere; }
+.event-details-title { font-weight: 600; }
+
+/* Rows of calendar.json that Nexus cannot read in full. */
+.calendar-problems { border: 1px solid var(--bad); background: var(--bad-soft); }
+.calendar-problems h2 { margin: 0 0 0.35rem; font-size: 1rem; }
+.calendar-problems ul { margin: 0.35rem 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+
+/* The agenda: one block per day, entries in time order with a time column. */
+.agenda-from { margin: 0; }
+.agenda { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.75rem; }
+.agenda-day { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; background: var(--surface); }
+.agenda-day.today { border-color: var(--accent); }
+.agenda-date { margin: 0 0 0.4rem; font-size: 0.95rem; }
+.agenda-today { font-weight: 400; color: var(--accent-ink); }
+.agenda-entries { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.agenda-entry { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.5rem; align-items: start; }
+.agenda-when { font-size: 0.82rem; color: var(--ink-2); font-variant-numeric: tabular-nums; padding-top: 0.2rem; }
+/* The time is in the column; inside the entry it stays only for assistive technology. */
+.agenda .cal-item .cal-time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.agenda .cal-item { font-size: 0.875rem; }
+.agenda .cal-popover { position: static; width: auto; min-width: 0; max-width: 30rem; box-shadow: none; }
+.agenda-empty { color: var(--ink-2); }
+.agenda-event { display: grid; gap: 0.15rem; min-width: 0; }
+.agenda-until { font-size: 0.8rem; color: var(--ink-2); }
+
+/* The event form: a modal dialog over the page. */
+.event-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.25rem 1.4rem; border: 1px solid var(--line-strong);
+  border-radius: 14px; background: var(--raised); color: var(--ink); box-shadow: var(--shadow); }
+.event-dialog::backdrop { background: var(--scrim); }
+.event-form { display: grid; gap: 0.8rem; }
+.event-form h2 { margin: 0; font-size: 1.15rem; }
+.event-was { margin: -0.4rem 0 0; font-size: 0.875rem; }
+.event-field { display: grid; gap: 0.25rem; align-content: start; min-width: 0; }
+.event-field label { font-weight: 600; font-size: 0.92rem; }
+.event-field input, .event-field select { width: 100%; min-width: 0; }
+.event-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
+.event-check { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-items: center; }
+.event-check label { font-weight: 600; font-size: 0.92rem; display: block; }
+.event-check .event-hint { grid-column: 2; }
+.event-hint { margin: 0; font-size: 0.82rem; }
+p.notice.event-hint { margin: 0; }
+.event-note-link { font-size: 0.875rem; justify-self: start; }
+.event-form .error, .event-form .conflict { margin: 0; }
+.event-actions { padding-top: 0.25rem; border-top: 1px solid var(--line); }
+.event-actions .danger { margin-left: auto; }
+.event-dialog button.danger { border-color: var(--bad); color: var(--bad); background: var(--surface); }
+.event-dialog button.danger:hover:not(:disabled) { background: var(--bad-soft); }
+.event-confirm { border: 1px solid var(--bad); border-radius: 8px; padding: 0.6rem 0.8rem; background: var(--bad-soft); }
+.event-confirm p { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+
+/* Notifications: reminders scheduled for the next seven days. */
+.scheduled { margin: 1rem 0; max-width: 52rem; }
+.scheduled h2 { margin-top: 1.25rem; }
+.scheduled-list { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.4rem; }
+.scheduled-item { overflow-wrap: anywhere; }
+.scheduled-when { font-variant-numeric: tabular-nums; }
+/* A date awaiting review: the reminder stays on the accepted date (Requirement 7.2). */
+.scheduled-pending { display: inline-block; margin-left: 0.35rem; padding: 0 0.4rem; border: 1px solid var(--pend-line); border-radius: 5px;
+  background: var(--pend-soft); color: var(--pend); font-size: 0.82rem; font-weight: 600; }
+
+@media (max-width: 640px) {
+  .agenda-entry { grid-template-columns: 3.6rem minmax(0, 1fr); }
+  .event-dialog { padding: 1rem; }
+  .event-actions .danger { margin-left: 0; }
+}

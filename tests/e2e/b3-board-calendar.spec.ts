@@ -148,7 +148,8 @@ test("calendar: one due date shared with the board, kept after a restart, with p
 test("narrow 390 × 844: the board stacks and the month reads as a list, with nothing cut off", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(await launchUrl(svc!));
-  for (const path of ["/projects/NEX", "/calendar?month=2026-12"]) {
+  // view=month: at 390 px the calendar now opens in Agenda unless the URL asks for Month (wireframe features, Requirement 5.4).
+  for (const path of ["/projects/NEX", "/calendar?view=month&month=2026-12"]) {
     await go(page, path);
     await expect(page.locator("main")).not.toBeEmpty();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

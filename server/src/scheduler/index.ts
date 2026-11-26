@@ -1,12 +1,13 @@
 // Wires the B4 scheduler into the service lifecycle and the HTTP API.
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { ReminderSettings, ReminderSettingsPatch, type Delivery, type NotificationsView } from "@nexus/schema";
+import { ReminderSettings, ReminderSettingsPatch, type Delivery, type NotificationsView, type UpcomingView } from "@nexus/schema";
 import type { RouteContext } from "../app";
 import { NexusError } from "../errors";
-import { engineFor } from "../review";
+import { engineFor, requireEngine } from "../review";
 import type { AppState } from "../state";
 import { Scheduler, TestClock, realClock, type Clock } from "./scheduler";
+import { upcomingReminders } from "./upcoming";
 
 const schedulers = new WeakMap<AppState, Scheduler>();
 /** Whether the desktop app can show native notifications (null in the browser). */
@@ -71,6 +72,7 @@ export function installReminders(state: AppState): void {
 
 const SetClock = z.strictObject({ now: z.iso.datetime({ offset: false }) });
 const SeenRequest = z.strictObject({ upTo: z.iso.datetime({ offset: false }) });
+const UpcomingQuery = z.object({ days: z.coerce.number().int().min(1).max(31).default(7) });
 
 export function reminderRoutes(state: AppState) {
   return (app: FastifyInstance, rc: RouteContext) => {
@@ -108,6 +110,12 @@ export function reminderRoutes(state: AppState) {
       await requireScheduler(state).markSeen(new Date(upTo));
       state.publish({ type: "notifications.seen" });
       return { ok: true };
+    });
+    // Wireframe features, Requirement 7: what will remind in the next days, read only, on the scheduler's clock.
+    app.get("/api/v1/reminders/upcoming", async (request): Promise<UpcomingView> => {
+      const { days } = rc.parse(UpcomingQuery, request.query);
+      const s = requireScheduler(state);
+      return { upcoming: await upcomingReminders(s, requireEngine(state).unsettledChanges(), days) };
     });
     app.get("/api/v1/reminders/settings", async () => requireScheduler(state).settings());
     app.put("/api/v1/reminders/settings", async (request) => {
