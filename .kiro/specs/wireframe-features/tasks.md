@@ -1,6 +1,7 @@
 # Implementation plan: the features the wireframe shows
 
-- [ ] 1. Shared seams (Kiro, before the streams)
+- [x] 1. Shared seams (Kiro, before the streams)
+  - Verified: typecheck clean and 356 of 356 unit tests with the seams in place.
   - The schema fields and module stubs, the service's note times and data-file writers, the
     suggested sample path, the three route plugins, the Graph route and the new query-key
     invalidation (design, "Shared seams").

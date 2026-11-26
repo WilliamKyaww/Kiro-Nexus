@@ -4,6 +4,9 @@ import type { RouteContext } from "./app";
 import { appearanceRoutes } from "./appearance";
 import { correctionRoutes } from "./ask/correction";
 import { askRoutes, settleInterruptedRuns } from "./ask/routes";
+import { calendarRoutes } from "./calendar";
+import { graphRoutes } from "./graph";
+import { issueExtrasRoutes } from "./issues";
 import { installNotes, notesRoutes } from "./notes";
 import { installProviders, providerRoutes } from "./providers";
 import { installReview, reviewRoutes } from "./review";
@@ -11,7 +14,11 @@ import { installReminders, reminderRoutes } from "./scheduler";
 import type { AppState } from "./state";
 
 export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx: RouteContext) => void> {
-  return [reviewRoutes(state), notesRoutes(state), providerRoutes(state), askRoutes(state), correctionRoutes(state), reminderRoutes(state), appearanceRoutes(state)];
+  return [
+    reviewRoutes(state), notesRoutes(state), providerRoutes(state), askRoutes(state), correctionRoutes(state), reminderRoutes(state), appearanceRoutes(state),
+    // Wireframe features run: one plugin per stream (.kiro/specs/wireframe-features/).
+    calendarRoutes(state), issueExtrasRoutes(state), graphRoutes(state),
+  ];
 }
 
 /**

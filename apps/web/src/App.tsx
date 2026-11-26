@@ -8,6 +8,7 @@ import { NotesPage } from "./pages/NotesPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { BoardPage } from "./pages/BoardPage";
 import { CalendarPage } from "./pages/CalendarPage";
+import { GraphPage } from "./pages/GraphPage";
 import { IssuePage } from "./pages/IssuePage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
@@ -57,6 +58,7 @@ function LaunchScreen({ reason }: { reason: "fresh" | "expired" | "ended" }) {
 const sections = [
   { to: "/", label: "Home", end: true },
   { to: "/notes", label: "Notes" },
+  { to: "/graph", label: "Graph" },
   { to: "/projects", label: "Projects" },
   { to: "/calendar", label: "Calendar" },
   { to: "/notifications", label: "Notifications" },
@@ -75,11 +77,14 @@ function useLiveUpdates(): boolean {
         void client.invalidateQueries({ queryKey: ["issue"] });
         void client.invalidateQueries({ queryKey: ["projects"] });
         void client.invalidateQueries({ queryKey: ["note"] });
+        // Wireframe features (design, "Shared seams"): events, reminders, activity and the graph.
+        for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all"]) void client.invalidateQueries({ queryKey: [key] });
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
         void client.invalidateQueries({ queryKey: ["note", event.path] });
         void client.invalidateQueries({ queryKey: ["search"] });
         void client.invalidateQueries({ queryKey: ["backlinks"] }); // any note's links may point at the open one
+        for (const key of ["recent-notes", "graph", "search-all"]) void client.invalidateQueries({ queryKey: [key] });
       }
       void client.invalidateQueries({ queryKey: ["review"] }); // pending markers follow the new content
     }
@@ -138,6 +143,7 @@ function Shell() {
               <Route path="/workspace" element={<WorkspacePage />} />
               <Route path="/c/:id" element={<ConversationPage />} />
               <Route path="/notes" element={<NotesPage />} />
+              <Route path="/graph" element={<GraphPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:key" element={<BoardPage />} />
               <Route path="/issues/:key" element={<IssuePage />} />

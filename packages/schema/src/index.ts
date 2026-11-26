@@ -57,6 +57,11 @@ export const Issue = z.strictObject({
   description: z.string().max(20_000),
   status: IssueStatus,
   priority: IssuePriority,
+  /**
+   * Who is doing it: a person's name, or null. Absent and null both mean unassigned, so files
+   * from before the wireframe features run load unchanged (Requirement 10.4).
+   */
+  assignee: z.string().min(1).max(80).nullable().optional(),
   due: Due,
   rank: z.string().min(1),
   noteLinks: z.array(NoteLink).max(50),
@@ -107,6 +112,7 @@ export const CreateIssueRequest = z.strictObject({
   description: z.string().max(20_000).optional(),
   status: IssueStatus.optional(),
   priority: IssuePriority.optional(),
+  assignee: z.string().trim().min(1).max(80).nullable().optional(),
   due: Due.optional(),
   noteLinks: z.array(NoteLink).max(50).optional(),
 });
@@ -115,6 +121,7 @@ export const IssuePatch = z.strictObject({
   description: z.string().max(20_000).optional(),
   status: IssueStatus.optional(),
   priority: IssuePriority.optional(),
+  assignee: z.string().trim().min(1).max(80).nullable().optional(),
   due: Due.optional(),
   noteLinks: z.array(NoteLink).max(50).optional(),
 });
@@ -137,6 +144,8 @@ export interface NoteView {
   path: string;
   content: string;
   revision: string;
+  /** The file's last modification time, UTC ISO (wireframe features, Requirement 2). */
+  modifiedAt: string;
   headings: HeadingInfo[];
   linkedIssues: Array<{ key: string; title: string; status: IssueStatus; headingSlug: string | null; headingText: string | null; linkStatus: LinkStatus }>;
 }
@@ -165,6 +174,8 @@ export interface WorkspaceView {
   workspace: null | { root: string; name: string; workspaceId: string; timeZone: string };
   recent: Array<{ path: string; openedAt: string }>;
   openError: null | { code: string; message: string };
+  /** A folder that does not exist yet, offered for "Try the sample" (Requirement 1.4). */
+  suggestedSamplePath: string | null;
 }
 export interface ApiErrorBody { error: { code: string; message: string; details?: unknown } }
 
@@ -172,3 +183,9 @@ export * from "./review";
 export * from "./time";
 export * from "./reminders";
 export * from "./appearance";
+// Wireframe features run (.kiro/specs/wireframe-features/): one module per stream.
+export * from "./calendar";
+export * from "./board";
+export * from "./activity";
+export * from "./search";
+export * from "./graph";

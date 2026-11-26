@@ -1,6 +1,7 @@
 // HTTP surface (architecture 4.1, DEC-011).
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import fastifyStatic from "@fastify/static";
@@ -129,6 +130,7 @@ export function createApp(options: AppOptions): FastifyInstance {
       workspace: s ? { root: s.root, name: s.manifest.name, workspaceId: s.manifest.workspaceId, timeZone: s.manifest.timeZone } : null,
       recent: await state.recent(),
       openError: state.openError,
+      suggestedSamplePath: suggestSamplePath(),
     };
   });
   app.post("/api/v1/workspace/open", async (request) => {
@@ -223,4 +225,18 @@ export function createApp(options: AppOptions): FastifyInstance {
   });
 
   return app;
+}
+
+/**
+ * A folder for "Try the sample" that does not exist yet: `<home>\Documents\Nexus sample`, or the
+ * first free one of "Nexus sample 2" to "Nexus sample 20" (wireframe features, Requirement 1.4).
+ */
+export function suggestSamplePath(home = homedir()): string | null {
+  if (!home) return null;
+  const base = join(home, "Documents", "Nexus sample");
+  for (let n = 1; n <= 20; n++) {
+    const candidate = n === 1 ? base : `${base} ${n}`;
+    if (!existsSync(candidate)) return candidate;
+  }
+  return null;
 }

@@ -21,6 +21,8 @@ export const newId = (prefix: string) => `${prefix}_${ulid()}`;
 const now = () => new Date().toISOString();
 
 type CollectionName = "workspace" | "projects" | "issues";
+/** `.nexus` data files written through `updateDataFile` (wireframe features). */
+export type DataFileName = "calendar.json" | "activity.json";
 const collectionFiles: Record<CollectionName, string> = {
   workspace: "workspace.json",
   projects: "projects.json",
@@ -153,14 +155,29 @@ export class WorkspaceService {
     }
   }
 
+  /**
+   * Every note's path and last modification time (wireframe features, Requirement 2). A note
+   * that disappears between the listing and its stat is left out.
+   */
+  async listNoteTimes(): Promise<Array<{ path: string; modifiedAt: string }>> {
+    const out: Array<{ path: string; modifiedAt: string }> = [];
+    for (const path of await this.listNotes()) {
+      const info = await stat(this.notePath(path).abs).catch(() => null);
+      if (info?.isFile()) out.push({ path, modifiedAt: info.mtime.toISOString() });
+    }
+    return out;
+  }
+
   async readNote(rel: string): Promise<NoteView> {
     const raw = await this.readNoteRaw(rel);
     if (!raw) throw new NexusError("NOT_FOUND", `Note not found: ${rel}`);
     const headings = parseHeadings(raw.content);
+    const info = await stat(this.notePath(raw.rel).abs).catch(() => null);
     return {
       path: raw.rel,
       content: raw.content,
       revision: raw.revision,
+      modifiedAt: (info?.mtime ?? new Date()).toISOString(),
       headings,
       linkedIssues: this.issues.issues
         .filter((i) => i.noteLinks.some((l) => l.notePath === raw.rel))
@@ -340,9 +357,42 @@ export class WorkspaceService {
 
   // ---------------- Reminder data (B4) ----------------
 
-  /** `.nexus/reminders.json` (settings, user data) or `.nexus/calendar.json` (events, read here). */
-  async readDataFile(name: "reminders.json" | "calendar.json"): Promise<string | null> {
+  /**
+   * `.nexus/reminders.json` (settings, user data), `.nexus/calendar.json` (events) or
+   * `.nexus/activity.json` (the issue activity log, which is not a source of truth).
+   */
+  async readDataFile(name: "reminders.json" | DataFileName): Promise<string | null> {
     return readFile(join(this.root, ".nexus", name), "utf8").catch(() => null);
+  }
+
+  /**
+   * Write `calendar.json` or `activity.json` atomically and report the change. The caller holds
+   * `exclusive` (wireframe features, design "Shared seams").
+   */
+  async writeDataFileUnlocked(name: DataFileName, bytes: string): Promise<void> {
+    try {
+      await atomicWrite(join(this.root, ".nexus", name), bytes);
+    } catch (e) {
+      throw new NexusError("WRITE_FAILED", `Could not write ${name}: ${(e as Error).message}`);
+    }
+    this.emit({ type: "file.changed", path: `.nexus/${name}`, source: "nexus", revision: sha256(bytes) });
+  }
+
+  /**
+   * Read, transform and write `calendar.json` or `activity.json` as one step under `exclusive`.
+   * `update` receives the current text (null when the file does not exist) and returns the new
+   * text, or null to write nothing. It may throw to refuse the write. Returns what it wrote.
+   */
+  async updateDataFile(name: DataFileName, update: (current: string | null) => string | null | Promise<string | null>): Promise<string | null> {
+    return this.exclusive(async () => {
+      const current = await readFile(join(this.root, ".nexus", name), "utf8").catch((e) => {
+        if (isNodeError(e) && e.code === "ENOENT") return null;
+        throw new NexusError("INVALID_DATA", `Nexus could not read .nexus/${name} (${isNodeError(e) && e.code ? e.code : "read error"}).`, { file: `.nexus/${name}` });
+      });
+      const next = await update(current);
+      if (next !== null) await this.writeDataFileUnlocked(name, next);
+      return next;
+    });
   }
 
   async writeDataFile(name: "reminders.json", bytes: string): Promise<void> {
