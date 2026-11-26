@@ -33,6 +33,25 @@
 
 ## Authorisation
 
+- **Wireframe features run (granted by Will on 2026-11-25: "You know what
+  to do. Implement what's left from what we found, before we update the
+  UI. Continue."): in progress.** Spec: `.kiro/specs/wireframe-features/`.
+  - **Scope:** the features `PROJECT-HANDOVER.md` sections 6.2 and 6.3
+    found missing: section links unavailable without a workspace; note
+    times and recent notes; Ctrl+K search over notes and issues; calendar
+    events, the agenda, event click-through and scheduled reminders; card
+    ordering and adding an issue in a column; assignee; activity; the
+    graph; the New menu, workspace switcher and projects list.
+  - **Hein is unavailable** (Will, 2026-11-25), so his board and calendar
+    tasks (`.kiro/specs/board-calendar/` 4.1 to 4.3) are in this run. The
+    final visual design is the next slice, the UI port.
+  - **Kiro's reading:** "You know what to do" allows native spec
+    self-review, routine reversible decisions and verified local commits,
+    as in earlier runs. Pushing needs a separate request.
+  - **Boundaries:** fictional data; Will's demos and keys left alone; the
+    `vitest.config.ts` deletion kept; no new dependency; no change to the
+    agent's authority; the sample workspace unchanged.
+
 - **Push to GitHub (granted by Will on 2026-11-25: "please push to main,
   update the repo"): used up.** One fast-forward push of `main` to
   `origin/main` (<https://github.com/WilliamKyaww/Kiro-Nexus>), with the
@@ -205,8 +224,8 @@
     - Agent writes, reminder delivery and remote publication are outside
       this run.
 - **Previous overnight authorisation:** used up.
-- **Not authorised now:** any new slice or increment, until Will or Hein
-  names one. This includes:
+- **Not authorised now:** any new slice or increment beyond the wireframe
+  features run above, until Will names one. This includes:
   - the rest of D (the correction loop, new notes, "Restore original",
     personalised reminders);
   - fixes for findings from the run-5 review, until Will sends its report;
