@@ -1,5 +1,7 @@
 # Reviewer relay: the R6 repairs (25 November 2026)
 
+- **Superseded, not sent:** replaced on 26 November by the combined relay
+  `docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`. Send that one.
 - **Status:** written by Kiro for Will to send. No review of the repairs has happened yet.
   The record of the report will be a new section in
   `docs/reviews/2026-11-25-run6-review.md`, or a new file if Will prefers.

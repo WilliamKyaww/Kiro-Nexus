@@ -1,5 +1,7 @@
 # Reviewer relay: the wireframe features run (26 November 2026)
 
+- **Superseded, not sent:** replaced on 26 November by the combined relay
+  `docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`. Send that one.
 - **Status:** written by Kiro for Will to send. No review of this run has happened yet.
 - **Reviewer:** Astra 6.2 in the Codex extension, run by Will (DEC-021).
 - **Scope:** `4506eec..e18d3f1`, the spec, the shared seams and four feature commits. The

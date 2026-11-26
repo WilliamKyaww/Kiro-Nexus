@@ -4,9 +4,9 @@
   recorded; its relay is written)
 - **Active phase:** none authorised. The wireframe features run is done (its
   milestone log below). Next in Will's plan is the UI port to the
-  wireframe's design, which needs its own go-ahead. Two relays wait for Astra
-  6.2: `docs/reviews/relays/2026-11-25-run6-repairs.md` and
-  `docs/reviews/relays/2026-11-26-wireframe-features.md`. Slice C's live
+  wireframe's design, which needs its own go-ahead. One combined relay waits
+  for Astra 6.2: `docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`
+  (it replaces the two separate relays, which were not sent). Slice C's live
   check (task 5) is still waiting for Will's free key.
 - **Hein is unavailable** (Will, 2026-11-25): Will and Kiro continue on their
   own. `PROJECT-HANDOVER.md` was written for Hein and is kept as an overview;
@@ -550,10 +550,11 @@ Will ran. Its eleven findings were repaired in run 5
    - `npm test` runs only 13 tests;
    - `npm run test:review` and the review hooks find no tests;
    - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
-8. **Will: send the two relays to Astra 6.2**
-   (`docs/reviews/relays/2026-11-25-run6-repairs.md`, then
-   `docs/reviews/relays/2026-11-26-wireframe-features.md`), and paste each
-   report back. Also decide:
+8. **Will: send the combined relay to Astra 6.2**
+   (`docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`),
+   and paste the report back. Kiro suggested starting the UI port in
+   parallel, because the port does not touch the service code under
+   review. Also decide:
    - whether to add `unified` and `remark-parse` for link detection (R6-16);
    - whether a single **Accept** should check a note change's content, as
      group decisions now do;
@@ -627,7 +628,7 @@ Will ran. Its eleven findings were repaired in run 5
 - **Will:**
   - Authorise the UI port to the wireframe's design, the next step of the
     plan. Kiro suggests the shell first, then one screen at a time.
-  - Send the two relays to Astra 6.2 (human action 8).
+  - Send the combined relay to Astra 6.2 (human action 8).
   - Push the new commits when you want them public (nothing since `4506eec`
     is pushed).
   - Try the run-6 walkthrough: the Dark mode switch and Settings →
