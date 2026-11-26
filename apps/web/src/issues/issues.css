@@ -1,0 +1,60 @@
+/* Board ordering, adding in a column, the assignee and the activity (wireframe features,
+   stream B). Plain and accessible; the final visual design comes with the UI port. Every other
+   colour comes from the theme tokens in styles.css. */
+:root {
+  /* Assignee initials: white letters on these pass 4.5:1 (avatar.test.ts checks each one). */
+  --avatar-1: #3d5a99;
+  --avatar-2: #0f6b66;
+  --avatar-3: #7a3ea8;
+  --avatar-4: #2f6b3a;
+  --avatar-5: #a33467;
+  --avatar-6: #6b4f2e;
+  --avatar-ink: #ffffff;
+}
+
+/* ---------- Ordering within a column ---------- */
+.cards > li { position: relative; }
+.cards > li.drop-before::before, .cards > li.drop-after::after {
+  content: ""; position: absolute; left: 0.25rem; right: 0.25rem; height: 3px; border-radius: 3px; background: var(--accent); pointer-events: none;
+}
+.cards > li.drop-before::before { top: calc(-0.25rem - 2px); }
+.cards > li.drop-after::after { bottom: calc(-0.25rem - 2px); }
+.card.dragging { opacity: 0.45; }
+
+/* ---------- Add an issue in a column ---------- */
+.column-add { margin-top: 0.5rem; }
+.column-add-open { width: 100%; text-align: left; background: transparent; border: 1px dashed var(--line-strong); color: var(--ink-2); }
+.column-add-open:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+.column-add-form { display: grid; gap: 0.4rem; padding: 0.5rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; }
+.column-add-form input { width: 100%; }
+.column-add-form .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.column-add-form .hint { margin: 0; font-size: 0.8rem; color: var(--ink-3); font-weight: 400; }
+
+/* ---------- Assignee ---------- */
+.avatar {
+  display: inline-grid; place-items: center; flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  font-size: 0.72rem; font-weight: 700; line-height: 1; color: var(--avatar-ink); background: var(--avatar-1);
+}
+.avatar-2 { background: var(--avatar-2); }
+.avatar-3 { background: var(--avatar-3); }
+.avatar-4 { background: var(--avatar-4); }
+.avatar-5 { background: var(--avatar-5); }
+.avatar-6 { background: var(--avatar-6); }
+.assignee { display: inline-flex; gap: 0.35rem; align-items: center; min-width: 0; }
+.assignee-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unassigned { color: var(--ink-3); }
+.assignee-field input { min-width: 12rem; }
+
+/* ---------- Activity ---------- */
+.activity { max-width: 44rem; }
+.activity-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.activity-list > li { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; justify-content: space-between; align-items: baseline; padding: 0.55rem 0.9rem; border-top: 1px solid var(--line); }
+.activity-list > li:first-child { border-top: 0; }
+.activity-list p { margin: 0; overflow-wrap: anywhere; }
+.activity-list time { color: var(--ink-3); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.activity-outcome { font-weight: 600; }
+.activity-outcome.pending { color: var(--pend); }
+
+@media (max-width: 760px) {
+  .assignee-field input { min-width: 0; width: 100%; }
+}

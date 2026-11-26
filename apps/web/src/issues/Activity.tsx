@@ -1,0 +1,48 @@
+// The issue's activity, newest first (wireframe features, Requirement 11): manual changes and
+// each agent or demo proposal with its review outcome.
+import { useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ActivityView } from "@nexus/schema";
+import { api } from "../api";
+import { ErrorNote } from "../components/ErrorNote";
+import { useOpenChanges } from "../review/review";
+import { activityTime, describeActivity, outcomeText } from "./activityText";
+import "./issues.css";
+
+export const activityKey = (issueKey: string) => ["activity", issueKey];
+
+export function IssueActivity({ issueKey }: { issueKey: string }) {
+  const client = useQueryClient();
+  const activity = useQuery({ queryKey: activityKey(issueKey), queryFn: () => api.get<ActivityView>(`/issues/${encodeURIComponent(issueKey)}/activity`) });
+  // A review decision writes only the journal, so follow this issue's open changes too.
+  const open = useOpenChanges().filter((c) => c.recordKey === issueKey).map((c) => `${c.changeId}:${c.state}`).join(",");
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (seen.current !== null && seen.current !== open) void client.invalidateQueries({ queryKey: activityKey(issueKey) });
+    seen.current = open;
+  }, [open, issueKey, client]);
+
+  const entries = activity.data?.entries ?? [];
+  return (
+    <section className="activity" aria-labelledby="activity-h">
+      <h2 id="activity-h">Activity</h2>
+      {activity.error ? <ErrorNote error={activity.error} /> : null}
+      {activity.data?.problem ? <p className="notice" role="status">{activity.data.problem}</p> : null}
+      {activity.isPending ? <p className="muted">Loading activity…</p> : entries.length === 0 ? <p className="muted">No activity yet.</p> : (
+        <ol className="activity-list">
+          {entries.map((e) => {
+            const { lead, outcome } = describeActivity(e);
+            const when = activityTime(e.at);
+            const decided = e.decidedAt ? `Decided ${activityTime(e.decidedAt).long}` : undefined;
+            return (
+              <li key={e.id} data-testid="activity-entry">
+                <p>{lead}{outcome ? <>, <span className={`activity-outcome ${outcome}`} title={decided}>{outcomeText[outcome]}</span></> : null}.</p>
+                <time dateTime={e.at} title={when.long}>{when.short}</time>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}

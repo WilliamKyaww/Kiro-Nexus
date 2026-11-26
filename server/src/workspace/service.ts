@@ -5,12 +5,15 @@ import { basename, join, relative, resolve, sep } from "node:path";
 import { monotonicFactory } from "ulid";
 import type { z } from "zod";
 import {
-  IssuesFile, ProjectsFile, SCHEMA_VERSION, WorkspaceManifest, serialise,
-  type Issue, type IssuePatch, type IssueView, type NoteLink, type NoteView, type Project,
-  type ResolvedNoteLink,
+  ACTIVITY_LIMIT, ActivityFile, IssuesFile, ProjectsFile, SCHEMA_VERSION, WorkspaceManifest, compareRanks, freeRankBetween,
+  isRank, serialise,
+  type Issue, type IssuePatch, type IssueView, type MoveLanding, type NoteLink, type NoteView, type Project,
+  type ResolvedNoteLink, type StoredActivityEntry,
 } from "@nexus/schema";
 import { parseHeadings, resolveHeading } from "@nexus/markdown";
 import { NexusError, isNodeError } from "../errors";
+import { activityEntry, fieldChanges } from "../issues/activity";
+import { placeInColumn, type MoveIssueInput } from "../issues/placement";
 import { sameValue } from "../util/json";
 import { atomicWrite, createExclusive, sha256 } from "./atomic";
 import { acquireLock, releaseLock, type LockInfo } from "./lock";
@@ -533,9 +536,14 @@ export class WorkspaceService {
     return { ...link, status: resolved.status, resolvedSlug: resolved.slug };
   }
 
+  /**
+   * Create an issue at the end of its column (wireframe features, Requirement 9). It keeps the
+   * numbered rank of older versions ("00000002") whenever that already sorts last, and otherwise
+   * gets a rank after the column's last card. The manual route records it in the activity log.
+   */
   async createIssue(input: {
     projectId: string; title: string; description?: string; status?: Issue["status"]; priority?: Issue["priority"];
-    due?: Issue["due"]; noteLinks?: NoteLink[];
+    assignee?: string | null; due?: Issue["due"]; noteLinks?: NoteLink[];
   }): Promise<IssueView> {
     return this.exclusive(async () => {
       const project = this.projects.projects.find((p) => p.id === input.projectId);
@@ -545,18 +553,96 @@ export class WorkspaceService {
       // crash between the two file writes can never reuse a key.
       const used = this.issues.issues.filter((i) => i.projectId === project.id).map((i) => Number(i.key.split("-")[1]));
       const n = Math.max(project.nextIssueNumber, ...used.map((u) => u + 1), 1);
+      const status = input.status ?? "todo";
       const t = now();
       const issue: Issue = {
         id: newId("iss"), key: `${project.key}-${n}`, projectId: project.id, title: input.title,
-        description: input.description ?? "", status: input.status ?? "todo", priority: input.priority ?? "medium",
-        due: input.due ?? null, rank: String(n).padStart(8, "0"), noteLinks: input.noteLinks ?? [],
+        description: input.description ?? "", status, priority: input.priority ?? "medium",
+        ...(input.assignee ? { assignee: input.assignee } : {}),
+        due: input.due ?? null, rank: this.endOfColumnRank(project.id, status, String(n).padStart(8, "0")), noteLinks: input.noteLinks ?? [],
         createdAt: t, updatedAt: t, revision: 1,
       };
       await this.writeCollectionUnlocked("issues", IssuesFile, { ...this.issues, issues: [...this.issues.issues, issue] });
       const projects = this.projects.projects.map((p) => (p.id === project.id ? { ...p, nextIssueNumber: n + 1, updatedAt: t, revision: p.revision + 1 } : p));
       await this.writeCollectionUnlocked("projects", ProjectsFile, { ...this.projects, projects });
+      await this.recordActivityUnlocked([activityEntry(issue, t, { action: "created" }, newId("act"))]);
       return this.viewIssue(issue);
     });
+  }
+
+  /** A rank after the last card of a column: `numbered` when it already sorts last and is free. */
+  private endOfColumnRank(projectId: string, status: Issue["status"], numbered: string): string {
+    const inProject = this.issues.issues.filter((i) => i.projectId === projectId);
+    const ranks = inProject.map((i) => i.rank);
+    const last = inProject.filter((i) => i.status === status).map((i) => i.rank).sort(compareRanks).at(-1);
+    if (last === undefined || (compareRanks(numbered, last) > 0 && !ranks.includes(numbered))) return numbered;
+    const lastValid = inProject.filter((i) => i.status === status && isRank(i.rank)).map((i) => i.rank).sort(compareRanks).at(-1);
+    return freeRankBetween(lastValid, undefined, ranks);
+  }
+
+  /**
+   * Move an issue within its column or to another one (wireframe features, Requirement 8).
+   * `above` and `below` are the cards it lands between in the target column, as the board saw
+   * them. Only the issue's `rank` and `status` change. A stale `baseRevision` is refused, with
+   * the current issue. When the neighbours have moved meanwhile, the card goes directly after
+   * `above` if that is still in the column, otherwise directly before `below`, otherwise at the
+   * column's end; `landed` says where it went.
+   */
+  async moveIssue(key: string, move: MoveIssueInput): Promise<IssueView & { landed: MoveLanding }> {
+    return this.exclusive(async () => {
+      const current = this.issues.issues.find((i) => i.key === key || i.id === key);
+      if (!current) throw new NexusError("NOT_FOUND", `Issue not found: ${key}`);
+      if (current.revision !== move.baseRevision) {
+        throw new NexusError("REVISION_MISMATCH", "This issue changed since the board loaded.", { current: await this.viewIssue(current) });
+      }
+      const others = this.issues.issues.filter((i) => i.projectId === current.projectId && i.id !== current.id);
+      const place = placeInColumn(others.filter((i) => i.status === move.status), current, move.above, move.below, others.map((i) => i.rank));
+      if (place.rank === current.rank && move.status === current.status) return { ...(await this.viewIssue(current)), landed: place.landed };
+      const t = now();
+      const next: Issue = { ...current, status: move.status, rank: place.rank, updatedAt: t, revision: current.revision + 1 };
+      await this.writeCollectionUnlocked("issues", IssuesFile, {
+        ...this.issues,
+        issues: this.issues.issues.map((i) => (i.id === current.id ? next : i)),
+      });
+      await this.recordActivityUnlocked([activityEntry(next, t, { action: "moved", field: "status", from: current.status, to: move.status }, newId("act"))]);
+      return { ...(await this.viewIssue(next)), landed: place.landed };
+    });
+  }
+
+  /**
+   * Append manual changes to `.nexus/activity.json`, keeping the newest ACTIVITY_LIMIT. Callers
+   * hold `exclusive` and have already written the change. The log is not a source of truth: a
+   * failure here is reported as a warning and never fails or undoes the change, and a log that
+   * cannot be read or is not valid is left as it is (Requirement 11.3).
+   */
+  private async recordActivityUnlocked(entries: StoredActivityEntry[]): Promise<void> {
+    if (entries.length === 0) return;
+    const warn = (why: string) => this.events.emit("warning", `${why} The change itself was saved.`);
+    try {
+      let text: string | null = null;
+      try {
+        text = await readFile(join(this.root, ".nexus", "activity.json"), "utf8");
+      } catch (e) {
+        if (!isNodeError(e) || e.code !== "ENOENT") {
+          warn(`Nexus could not read .nexus/activity.json (${isNodeError(e) && e.code ? e.code : "read error"}), so this change is not in the issue's activity.`);
+          return;
+        }
+      }
+      let entriesBefore: StoredActivityEntry[] = [];
+      if (text !== null) {
+        let parsed: ReturnType<typeof ActivityFile.safeParse> | null = null;
+        try { parsed = ActivityFile.safeParse(JSON.parse(text)); } catch { parsed = null; }
+        if (!parsed?.success) {
+          warn(".nexus/activity.json is not valid, so Nexus left it as it is and did not add this change to the issue's activity.");
+          return;
+        }
+        entriesBefore = parsed.data.entries;
+      }
+      const bytes = serialise(ActivityFile, { schemaVersion: 1, entries: [...entriesBefore, ...entries].slice(-ACTIVITY_LIMIT) });
+      await this.writeDataFileUnlocked("activity.json", bytes);
+    } catch (e) {
+      warn(`Nexus could not record this change in .nexus/activity.json (${(e as Error).message.slice(0, 160)}).`);
+    }
   }
 
   /**
@@ -569,10 +655,12 @@ export class WorkspaceService {
     return this.exclusive(async () => {
       const current = this.issues.issues.find((i) => i.key === key || i.id === key);
       if (!current) throw new NexusError("NOT_FOUND", `Issue not found: ${key}`);
+      // An issue saved before the assignee existed has no field: that is the same as null (Requirement 10.4).
+      const comparable: Issue = { ...current, assignee: current.assignee ?? null };
       if (current.revision !== baseRevision) {
         const fields = (Object.keys(patch) as Array<keyof IssuePatch>).filter((f) => patch[f] !== undefined);
         const conflictingFields = baseValues
-          ? fields.filter((f) => !(f in baseValues) || !(sameValue(current[f], baseValues[f]) || sameValue(current[f], patch[f])))
+          ? fields.filter((f) => !(f in baseValues) || !(sameValue(comparable[f], baseValues[f]) || sameValue(comparable[f], patch[f])))
           : fields;
         if (conflictingFields.length > 0) {
           throw new NexusError("REVISION_MISMATCH", "This issue changed since you started editing.", { current: await this.viewIssue(current), conflictingFields });
@@ -580,11 +668,14 @@ export class WorkspaceService {
       }
       for (const link of patch.noteLinks ?? []) this.notePath(link.notePath);
       const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
-      const next: Issue = { ...current, ...defined, updatedAt: now(), revision: current.revision + 1 };
+      const t = now();
+      const next: Issue = { ...current, ...defined, updatedAt: t, revision: current.revision + 1 };
       await this.writeCollectionUnlocked("issues", IssuesFile, {
         ...this.issues,
         issues: this.issues.issues.map((i) => (i.id === current.id ? next : i)),
       });
+      await this.recordActivityUnlocked(fieldChanges(comparable, next, Object.keys(defined) as Array<keyof IssuePatch>)
+        .map((change) => activityEntry(next, t, change, newId("act"))));
       return this.viewIssue(next);
     });
   }

@@ -9,7 +9,9 @@ import { extraIssue } from "../issueSlots";
 import { useOpenChanges } from "../review/review";
 import { revealAboveBar } from "../review/reveal";
 import { BackToConversation } from "../ask/BackToConversation";
+import { IssueActivity, activityKey } from "../issues/Activity";
 import { acknowledge } from "../issues/acknowledge";
+import { usePeople } from "../issues/Assignee";
 import { DueDateNotes } from "../issues/DueDateEditor";
 import { describeDue, dueFromInput, dueInputValue } from "../issues/dueEdit";
 
@@ -28,6 +30,8 @@ export function IssuePage() {
   // as on the board and the calendar, so a timed deadline never becomes all-day (R5-12, DEC-023).
   const [dueFrom, setDueFrom] = useState<Due>(null);
   const dueNoteId = useId();
+  const peopleId = useId();
+  const people = usePeople();
   const [params] = useSearchParams();
   const changeParam = params.get("change");
   const openHere = useOpenChanges().filter((c) => c.recordKey === key && c.state !== "prepared");
@@ -55,6 +59,8 @@ export function IssuePage() {
     client.setQueryData(["issue", key], saved);
     void client.invalidateQueries({ queryKey: ["issues"] });
     void client.invalidateQueries({ queryKey: ["note"] });
+    void client.invalidateQueries({ queryKey: activityKey(key) });
+    void client.invalidateQueries({ queryKey: ["people"] });
   };
   const onConflict = (error: unknown) => {
     if (error instanceof ApiError && error.code === "REVISION_MISMATCH") {
@@ -90,11 +96,12 @@ export function IssuePage() {
   }
   const i = issue.data;
   // Fields being edited show the draft; every other field shows the newest value, so others' edits stay visible.
-  const value = { title: i.title, description: i.description, status: i.status, priority: i.priority, due: i.due, ...form };
+  const value = { title: i.title, description: i.description, status: i.status, priority: i.priority, assignee: i.assignee ?? null, due: i.due, ...form };
   const dirty = form !== null;
   const set = (patch: IssuePatch) => setDraft((d) => ({ values: { ...d?.values, ...patch }, base: d?.base ?? i }));
   const baseValuesFor = (patch: IssuePatch, from: IssueView): IssuePatch =>
-    Object.fromEntries(Object.keys(patch).map((f) => [f, from[f as keyof IssuePatch]])) as IssuePatch;
+    // An issue from before the assignee existed has no field; its base is "unassigned" (null).
+    Object.fromEntries(Object.keys(patch).map((f) => [f, f === "assignee" ? from.assignee ?? null : from[f as keyof IssuePatch]])) as IssuePatch;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!form) return;
@@ -104,7 +111,7 @@ export function IssuePage() {
   const changedElsewhere = editBase && form
     ? (Object.keys(form) as Array<keyof IssuePatch>).filter((f) => JSON.stringify(i[f]) !== JSON.stringify(editBase[f]))
     : [];
-  const fieldName: Record<string, string> = { title: "Title", description: "Description", status: "Status", priority: "Priority", due: "Due date", noteLinks: "Linked notes" };
+  const fieldName: Record<string, string> = { title: "Title", description: "Description", status: "Status", priority: "Priority", assignee: "Assignee", due: "Due date", noteLinks: "Linked notes" };
   const shown = (f: string, v: unknown) => (f === "due" ? describeDue((v ?? null) as Due)
     : v === null || v === undefined ? "none" : typeof v === "string" ? v : JSON.stringify(v));
   const dueDrafted = !!form && "due" in form;
@@ -161,6 +168,12 @@ export function IssuePage() {
               {Object.entries(priorityLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
+          {/* Up to 80 characters; an empty field saves as unassigned (null). Agent Edit cannot change it. */}
+          <label className="assignee-field">Assignee
+            <input value={value.assignee ?? ""} list={peopleId} maxLength={80} autoComplete="off" placeholder="Unassigned" data-field="assignee"
+              onChange={(e) => set({ assignee: e.target.value.trim() === "" ? null : e.target.value })} />
+            <datalist id={peopleId}>{people.map((n) => <option key={n} value={n} />)}</datalist>
+          </label>
           <div className="due-field">
             <label data-field-wrapper="due" className={pendingClass("due").trim() || undefined} data-change-id={pendingByField.get("due")?.changeId} tabIndex={pendingByField.has("due") ? -1 : undefined}>Due date
               <input type="date" value={dueDate} onChange={(e) => changeDue(e.target.value)} aria-describedby={dueNoteId} data-field="due" />
@@ -180,6 +193,7 @@ export function IssuePage() {
       <NoteLinks issue={i} busy={updateLinks.isPending} pendingLinks={pendingLinks}
         onChange={(noteLinks) => updateLinks.mutate({ baseRevision: i.revision, patch: { noteLinks }, baseValues: { noteLinks: i.noteLinks.map((l) => ({ notePath: l.notePath, headingSlug: l.headingSlug, headingText: l.headingText })) } })} />
       {updateLinks.error && !conflict ? <ErrorNote error={updateLinks.error} /> : null}
+      <IssueActivity issueKey={i.key} />
     </section>
   );
 }
