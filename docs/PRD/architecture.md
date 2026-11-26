@@ -2,7 +2,8 @@
 
 - **Status:** Approved by Will at `7b775cd` (2026-11-24); amendments 1-4 applied (DEC-011 to DEC-014)
 - **Last updated:** 2026-11-25 (appearance preference in the profile, DEC-028;
-  the correction loop as built, DEC-029; the run-6 review repairs, DEC-031)
+  the correction loop as built, DEC-029; the run-6 review repairs, DEC-031); 2026-11-26
+  (the wireframe features: events, ranks, assignee, activity, search and the graph, DEC-033)
 - **Traces to:** `structure.md` (PRD-xxx); intake R-*/D-*; decisions
   DEC-005 to DEC-014.
 
@@ -74,7 +75,8 @@ Each package owns its unit tests beside the source (`*.test.ts`).
 | Workspace manifest | `.nexus/workspace.json` | WorkspaceService | `workspaceId`, `name`, `timeZone`, `schemaVersion` |
 | Projects | `.nexus/projects.json` | WorkspaceService | Key (e.g. `NEX`), name, `nextIssueNumber` |
 | Issues | `.nexus/issues.json` | WorkspaceService | Shape in section 5 |
-| Calendar events | `.nexus/calendar.json` | WorkspaceService | |
+| Calendar events | `.nexus/calendar.json` | WorkspaceService | Never overwritten while it holds an invalid row (DEC-033) |
+| Activity log | `.nexus/activity.json` | WorkspaceService | Manual issue changes only; a log, not a source of truth. Agent changes are derived from the review journal when read (DEC-033) |
 | Reminder settings | `.nexus/reminders.json` | WorkspaceService | Defaults, per-item rules, personalised opt-in |
 | Delivery log | `.nexus/state/deliveries.json` | Scheduler (via WorkspaceService) | Duplicate prevention |
 | Review journal | `.nexus/reviews/<runId>.json` | ReviewJournal (via WorkspaceService) | Section 7 |
@@ -141,11 +143,12 @@ The session model below implements amendment 1 (DEC-011).
 | Area | Endpoints (indicative) |
 | --- | --- |
 | Workspace | `POST /workspace/open`, `GET /workspace`, `POST /workspace/sample` |
-| Notes | `GET /notes` (tree), `GET/PUT/DELETE /notes/{path}`, `POST /notes/move`, `GET /notes/{path}/backlinks` |
-| Search | `GET /search?q=` (section results) |
-| Projects/issues | `GET/POST /projects`, `GET/POST /issues`, `PATCH /issues/{id}` (with `baseRevision`) |
-| Calendar | `GET /calendar?from&to` (events + dated issues), `POST/PATCH/DELETE /events/{id}` |
-| Reminders | `GET/PUT /reminders/settings`, `POST /reminders/test`, `GET /notifications` |
+| Notes | `GET /notes` (tree), `GET/PUT/DELETE /notes/{path}`, `POST /notes/move`, `GET /notes/{path}/backlinks`, `GET /notes/recent?limit=5` (1 to 20; `{ notes: [{ path, title, modifiedAt }] }`, newest first) |
+| Search | `GET /search?q=` (note sections, used by the Notes page and Ask's `search_notes`); `GET /search/all?q=&limit=8` (1 to 20; `{ notes, issues }`, each group ranked on its own) |
+| Projects/issues | `GET/POST /projects`, `GET/POST /issues`, `PATCH /issues/{id}` (with `baseRevision`), `POST /issues/{key}/move` (`{ baseRevision, status, above, below }`; writes only `rank` and `status`), `GET /issues/{key}/activity` (`{ entries, problem }`, newest first), `GET /people` (`{ names }`) |
+| Calendar | As built (DEC-033): `GET /calendar/events?from&to` (`{ events, problems, writable }`; not `GET /events`, which is the event stream), `GET/PATCH/DELETE /events/{id}` (`PATCH` takes `{ baseRevision, patch }`, `DELETE` `?baseRevision=`), `POST /events`. Dated issues come from `GET /issues` |
+| Reminders | `GET/PUT /reminders/settings`, `POST /reminders/test`, `GET /notifications`, `GET /reminders/upcoming?days=1..31` (the next N days' reminders from accepted values, minus those already delivered; a pending due change is flagged) |
+| Graph | `GET /graph` (`{ nodes, edges }`: every note and issue, with their wikilinks, mentions and note links; read-only) |
 | Agent | `POST /conversations`, `POST /conversations/{id}/messages` (`mode: ask|edit`), `GET /conversations` |
 | Review | `GET /reviews?state=pending`, `POST /changes/{id}/accept`, `POST /changes/{id}/reject`, `POST /changes/{id}/feedback`, `POST /changes/{id}/correction` (retry) and `/correction/drop`, `POST /changes/{id}/resolve-conflict` |
 | Providers | `GET/POST/DELETE /providers`, `POST /providers/{id}/test`, `PUT /providers/{id}/session-key` (browser only) |
@@ -213,8 +216,9 @@ There is no accept, filesystem, shell or network tool (R-A7, PRD-051).
       "description": "Markdown text",
       "status": "todo | in_progress | done",
       "priority": "low | medium | high | urgent",
+      "assignee": null,
       "due": null,
-      "rank": "a0",
+      "rank": "00000001",
       "noteLinks": [
         { "notePath": "meetings/2026-11-24 kickoff.md",
           "headingSlug": "actions", "headingText": "Actions" }
@@ -231,7 +235,10 @@ There is no accept, filesystem, shell or network tool (R-A7, PRD-051).
   stable.
 - `due` is `null`, `{ "date": "2026-12-03" }` (all-day, local) or
   `{ "dateTime": "2026-12-03T14:00:00Z", "timeZone": "Europe/London" }`.
-- `rank` is a fractional-index string for ordering within a column.
+- `rank` orders issues within a column: a string over `0-9A-Za-z` compared by code unit,
+  placed by Nexus's own `rankBetween` so that another rank always fits between two
+  (`docs/data-format.md`, "Ranks"; DEC-033). Zero-padded numbers are valid ranks.
+- `assignee` (optional) is a person's name or `null`; absent means unassigned.
 - `revision` increments on every write to the record and is the record's
   base revision for edits and review.
 - Note revisions are the SHA-256 of the file's bytes.
@@ -265,10 +272,30 @@ Hein's fixtures use these exact strings.
   shared with the preview, so indented code is code too; a repeated heading is linked by
   its own slug (DEC-031). Note backlinks
   are computed from the files on request (`GET /notes/backlinks?path=`).
-- **Search** uses an in-memory full-text index over note sections (heading
-  path + body) and issue titles and descriptions. It is rebuilt at start and
-  updated from watcher events. Exact facts (status, due date, priority) come
-  from `query_issues`, never from the text index (R-A3).
+- **Search** uses two in-memory MiniSearch indexes with the same options: prefix matching,
+  fuzzy 0.2, and every word first, falling back to any word when nothing matches all of
+  them (DEC-033).
+  - The **note index** holds note sections (file name, heading path, body). It is built when
+    a workspace opens and updated from note change events. `GET /search` and Ask's
+    `search_notes` use only this index.
+  - The **issue index** holds each issue's key, title and description (key boosted 3,
+    title 2). It is rebuilt whenever `.nexus/issues.json` or `.nexus/projects.json` changes,
+    in Nexus or outside it, and when a workspace opens. A query that is a whole issue key
+    puts that issue first. It reflects the file on disk, so it finds an agent change still
+    awaiting review.
+
+  `GET /search/all` queries both and returns two ranked groups, which the shell's search
+  dialog (Ctrl+K) shows under Pages, Issues and Notes. Exact facts (status, due date,
+  priority) still come from `query_issues`, never from a text index (R-A3).
+- **Graph.** `GET /graph` returns every note and issue as a node (`note:<path>`,
+  `issue:<key>`) and three kinds of edge: `wikilink`, note to note by the link rule above
+  (an ambiguous or missing target, or a link to itself, adds none); `mention`, an existing
+  issue key written in a note outside code, wikilinks, Markdown links and URLs; and
+  `note-link`, from an issue to each existing note in its `noteLinks`. It is computed from
+  the files through WorkspaceService and cached per workspace by each note's modification
+  time and the issues file's hash. The browser lays it out with a deterministic
+  force-directed layout (seeded from node ids, a fixed 300 iterations, grid-limited
+  repulsion, linear springs), so the same workspace always gives the same drawing.
 
 ## 7. Change review contract
 

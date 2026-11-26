@@ -1,17 +1,16 @@
 # State
 
-- **Date updated:** 2026-11-25 (R6-1 to R6-17 repaired and recorded; relay
-  for the re-review written; MIT licence added and `main` pushed to GitHub;
-  handover to Hein written in `PROJECT-HANDOVER.md`)
-- **Active phase:** none authorised. The R6 repairs are done (the R6
-  repairs milestone log below) and wait for Astra 6.2's re-review, through
-  `docs/reviews/relays/2026-11-25-run6-repairs.md`. Slice C's live check
-  (task 5) is still waiting for Will's free key.
-- **Handover (2026-11-25):** Hein implements the remaining work from now
-  on, with Will guiding. `PROJECT-HANDOVER.md` is the starting point: what
-  works, setup, working with Kiro, Will's proposed plan, what is left, and
-  a wireframe feedback template. The plan is Will's proposal and Hein has
-  not agreed it yet.
+- **Date updated:** 2026-11-26 (the wireframe features run is done and
+  recorded; its relay is written)
+- **Active phase:** none authorised. The wireframe features run is done (its
+  milestone log below). Next in Will's plan is the UI port to the
+  wireframe's design, which needs its own go-ahead. Two relays wait for Astra
+  6.2: `docs/reviews/relays/2026-11-25-run6-repairs.md` and
+  `docs/reviews/relays/2026-11-26-wireframe-features.md`. Slice C's live
+  check (task 5) is still waiting for Will's free key.
+- **Hein is unavailable** (Will, 2026-11-25): Will and Kiro continue on their
+  own. `PROJECT-HANDOVER.md` was written for Hein and is kept as an overview;
+  its "What is left" sections 6.2 and 6.3 are now largely built.
 - **Last spec:** `.kiro/specs/backlinks-completion/` tasks 1 to 5 are done.
   Also in run 6: `.kiro/specs/appearance/` (tasks 1 to 7) and
   `.kiro/specs/edit-first-journey/` task 5a.
@@ -35,7 +34,8 @@
 
 - **Wireframe features run (granted by Will on 2026-11-25: "You know what
   to do. Implement what's left from what we found, before we update the
-  UI. Continue."): in progress.** Spec: `.kiro/specs/wireframe-features/`.
+  UI. Continue."): used up.** All six tasks are done and committed (the
+  milestone log below). Spec: `.kiro/specs/wireframe-features/`.
   - **Scope:** the features `PROJECT-HANDOVER.md` sections 6.2 and 6.3
     found missing: section links unavailable without a workspace; note
     times and recent notes; Ctrl+K search over notes and issues; calendar
@@ -325,6 +325,33 @@ R5-4, R5-5, R5-7 and R5-11 to R5-13 are resolved for the reported case, and R5-1
 R5-3, R5-6 and R5-8 to R5-10 are partly resolved. The record is
 `docs/reviews/2026-11-25-run6-review.md`. All seventeen are now repaired (below).
 
+## Milestone log (wireframe features, DEC-033)
+
+Kiro wrote and self-reviewed the spec and made the shared seams. Four Kiro sub-agents then
+built the streams in parallel, each limited to its own files and sharing one lock for builds
+and test runs. Kiro checked, combined and committed them. Every check was Kiro's, in Edge,
+with fictional data.
+
+| Task | Commit | Evidence |
+| --- | --- | --- |
+| Spec (requirements, design, tasks), self-reviewed | `3bab6f6` | n/a |
+| 1. Shared seams | `3cd3510` | Typecheck clean; 356 of 356 unit tests |
+| 2. Stream A: calendar events, agenda, event click-through, scheduled reminders | `3edd094` | 21 unit tests, `wf-calendar.spec.ts` (5); failing first in `.tmp/agent-a/before.log` |
+| 3. Stream B: card order, add in a column, assignee, activity | `e2019d7` | 44 unit tests (fast-check ranks), `wf-board.spec.ts` (8); failing first in `.tmp/agent-b/before.log` |
+| 4. Stream C: no-workspace state, Ctrl+K search, recent notes, New and workspace menus | `0ddc5b8` | 35 unit tests, `wf-shell.spec.ts` (11); failing first in `.tmp/agent-c/before.log` |
+| 5. Stream D: the graph | `e18d3f1` | 20 unit tests, `wf-graph.spec.ts` (5, with 500 notes) |
+| 6. Combined checks and records | records commit | See below |
+
+**Final checks (Kiro, at `e18d3f1`):** typecheck clean; 476 of 476 unit and integration
+tests (70 files); 99 browser and Electron tests passed with 4 screenshot runs skipped (4.2
+minutes); secret scan passed (431 files); `mcp:smoke` 6 of 6. The screenshots in
+`.tmp/agent-a` to `.tmp/agent-d` (`shots/`, both themes, 1360 and 390 px) were looked at;
+they found one defect, an event's time wrapping on the month grid, fixed in `3edd094`.
+
+**Existing tests changed on purpose:** `b3-board-calendar.spec.ts` asks for the month view
+at 390 px, where the calendar now opens in Agenda; `b1-electron.spec.ts` looks for its note
+in the Notes list, because Recent notes links to it too.
+
 ## Milestone log (R6 repairs, DEC-031)
 
 Each finding was reproduced with a failing test first. Streams A to E were Kiro
@@ -478,6 +505,20 @@ Will ran. Its eleven findings were repaired in run 5
     20,026 generated notes;
   - screen readers were not tried, and the R6-13 to R6-15 changes ran in
     Edge only.
+- **Wireframe features, not yet reviewed.** Kiro's own tests only, in Edge.
+  Known limits:
+  - Electron ran only in the existing desktop specs; screen readers and touch
+    screens were not tried (native drag and drop does not work on touch);
+  - a timed event longer than 24 hours can only be written by hand, and a
+    timed event past midnight shows on its start day only;
+  - Agent Edit's new issues still get numbered ranks, so in a column with
+    hand-written ranks they can sort above those cards;
+  - activity does not record edits made to `issues.json` outside Nexus;
+  - the issue search finds agent changes still awaiting review, because it
+    reads the file on disk (Ask is unaffected);
+  - the graph has no zoom or pan, and every node is a Tab stop;
+  - the comments in `packages/schema/src/reminders.ts` and
+    `server/src/scheduler/scheduler.ts` still say Hein's slice writes events.
 - **Electron close with an unsaved draft.** The reviewer's Electron test
   timed out when closing with a draft unsaved. It is not one of the R6
   findings, and Kiro has not investigated it beyond reading the source
@@ -509,8 +550,9 @@ Will ran. Its eleven findings were repaired in run 5
    - `npm test` runs only 13 tests;
    - `npm run test:review` and the review hooks find no tests;
    - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
-8. **Will: send the R6 repairs relay to Astra 6.2**
-   (`docs/reviews/relays/2026-11-25-run6-repairs.md`), then paste the
+8. **Will: send the two relays to Astra 6.2**
+   (`docs/reviews/relays/2026-11-25-run6-repairs.md`, then
+   `docs/reviews/relays/2026-11-26-wireframe-features.md`), and paste each
    report back. Also decide:
    - whether to add `unified` and `remark-parse` for link detection (R6-16);
    - whether a single **Accept** should check a note change's content, as
@@ -583,7 +625,11 @@ Will ran. Its eleven findings were repaired in run 5
 ## Next action
 
 - **Will:**
-  - Send the R6 repairs relay to Astra 6.2 (human action 8).
+  - Authorise the UI port to the wireframe's design, the next step of the
+    plan. Kiro suggests the shell first, then one screen at a time.
+  - Send the two relays to Astra 6.2 (human action 8).
+  - Push the new commits when you want them public (nothing since `4506eec`
+    is pushed).
   - Try the run-6 walkthrough: the Dark mode switch and Settings →
     Appearance; the J7 correction with the provider double; backlinks and
     `[[` in a note (`docs/reviews/relays/2026-11-25-run6.md`, "Trying it by
@@ -594,24 +640,14 @@ Will ran. Its eleven findings were repaired in run 5
   - Run `npm run live:check` with a free Groq key, and record the exit
     status and report in `docs/judge-ai-route.md` and here. Close Q1 only
     on exit 0.
-  - Add Hein as a collaborator on the GitHub repository, so he can push.
-- **Hein:** first, `PROJECT-HANDOVER.md`: clone, run and test (section 2),
-  then review the wireframe with the template in section 7. Then, among the
-  remaining work, task 4 of `.kiro/specs/board-calendar/tasks.md`:
-  - calendar events in `calendar.json` (4.1);
-  - the agenda view (4.2);
-  - ordering within a column (4.3);
-  - the final design (4.4).
-
-  Reminders already read `calendar.json` in the shape in
-  `docs/data-format.md`. Event reminders need nothing more from him except
-  `?event=<id>` on the calendar (reminders spec, task 6).
+- **Hein:** unavailable. His board and calendar tasks 4.1 to 4.3 are built;
+  4.4, the final design, is the UI port.
 
 ### Continuation instruction for a fresh Kiro session
 
 > Read `AGENTS.md`, this file, `BACKLOG.md` and `FEATURES.md`. Run 6's
-> authorisation and the R6 repairs authorisation are spent, so do not
-> start a new slice until Will or Hein names one. To check that everything still works, run:
+> authorisation, the R6 repairs and the wireframe features run are spent, so do not
+> start a new slice until Will names one. To check that everything still works, run:
 >
 > - `npm run typecheck`;
 > - the unit suite: `npm test` if `vitest.config.ts` has been restored,
@@ -619,8 +655,8 @@ Will ran. Its eleven findings were repaired in run 5
 > - `npm run test:e2e`;
 > - `npm run scan:secrets`.
 >
-> The expected totals are 356 unit and integration tests (50 files) and
-> 70 browser tests passing, with 2 screenshot runs skipped.
+> The expected totals are 476 unit and integration tests (70 files) and
+> 99 browser tests passing, with 4 screenshot runs skipped.
 >
 > If Will supplies a live-check result, record it in slice C task 5 and
 > in `docs/judge-ai-route.md`. Close Q1 only on exit 0 from a real free

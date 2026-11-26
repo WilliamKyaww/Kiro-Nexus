@@ -600,7 +600,47 @@ paths Kiro tested:
     around the link are kept. Shared names show their folders and insert the path.
   - Completion changes only the unsaved draft, which survives navigation until it is saved.
   - Evidence: `links.test.ts` (5 tests), `backlinks.test.ts` (3), `wikilinks.test.ts` (7)
-    and `b2-backlinks.spec.ts` (3, in two fictional workspaces).## Engineering foundations
+    and `b2-backlinks.spec.ts` (3, in two fictional workspaces).
+
+### Wireframe features: events, agenda, card order, assignee, activity, search and the graph (verified by Kiro, 2026-11-26; no human review yet)
+
+The features the wireframe showed with nothing behind them, built with AI off before the UI
+port (`.kiro/specs/wireframe-features/`, DEC-033). They have a plain, accessible UI in the
+current app; the wireframe's look comes in the next slice. Every check below was Kiro's, in
+Edge, with fictional data. Electron ran only in the existing desktop specs.
+
+- **No workspace open.** The sections that need a workspace say "Open a workspace first" and
+  lead to the Workspace page; Settings still works; "Try the sample" starts with a free
+  folder in Documents. Opening a workspace no longer bounces back to the Workspace page.
+- **Calendar events.** Create, edit and delete events (all-day or timed, with an end, a linked
+  note and a reminder switch) from the calendar or the shell's **New** menu. They show on the
+  month grid, are stored in `.nexus/calendar.json` with a revision, and a stale edit is
+  refused. A file with an invalid row is never overwritten.
+- **Agenda.** Month or Agenda, kept in the URL; Agenda opens by default on a narrow screen.
+  Days from today, entries in time order, pending dates marked.
+- **Event reminders** remind without a restart and open the event on the calendar.
+- **Scheduled reminders.** Notifications lists the next seven days' reminders from accepted
+  values, and says when a pending date keeps a reminder on the accepted date.
+- **Card order.** Drag a card between others, or use Alt+Up and Alt+Down; the order survives a
+  restart, and only the moved issue is written. Alt+Left and Alt+Right land at the end of the
+  next column. Each column has **Add an issue**.
+- **Assignee.** Set or clear a name on the issue page, with suggestions; cards and the
+  backlog show an initial on a colour that passes 4.5:1. Older files are not rewritten.
+- **Activity.** The issue page lists manual changes, and agent proposals with their review
+  outcome, newest first. A failure to write the log never fails the edit.
+- **Search everywhere.** Ctrl+K or Cmd+K, or **Search** in the shell, opens one dialog for
+  pages, issues and note sections, by keyboard. Note search and Ask are unchanged.
+- **Recent notes, projects and workspaces** in the shell, and "edited <time>" on a note.
+- **Graph.** Every note and issue with their links, mentions and note links, laid out the same
+  way each time; filters, a side panel, arrow keys along links, and a list view. 500 notes
+  lay out in about 120 ms.
+- **Evidence:** the per-stream tests in the spec's `tasks.md`; at `e18d3f1`, typecheck clean,
+  476 of 476 unit tests (70 files), 99 browser and Electron tests passed with 4 screenshot runs
+  skipped, the secret scan and `mcp:smoke`.
+- **Not verified:** screen readers; touch screens (native drag and drop does not work there;
+  the status control does); Electron for the new pages; a real model with any of these.
+
+## Engineering foundations
 
 - **Workflow documents and steering** (Kiro, 2026-11-24). `AGENTS.md`,
   `.kiro/steering/workflow.md` and `.kiro/steering/source-boundaries.md`

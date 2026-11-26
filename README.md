@@ -5,19 +5,22 @@ workspace. It runs in a normal browser and in an Electron desktop window,
 and both are useful with AI switched off. It is Will and Hein's entry in the
 Frankenstein category of Kiroween 2026.
 
-**Status:** this is an early build. Working now:
+**Status:** a working build before the final visual design. Working now, with AI off:
 
-- notes, projects, issues and heading links, which persist;
-- section search;
-- detection of outside edits, without losing unsaved text;
-- per-change review of edits, demonstrated with fixed operations (not AI);
-- read-only Ask: questions answered from your notes and issues, with
-  citations, through any OpenAI-compatible provider. So far it has been
-  tested only against a local test double, which is a fixture and not AI.
-  No live provider has been checked yet.
+- notes with section search, backlinks, `[[` link completion and protection of unsaved
+  text against outside edits;
+- projects with a board (cards ordered within columns), a backlog, assignees and each
+  issue's activity;
+- a calendar with events, a month view and an agenda, and reminders in the browser and as
+  Windows notifications;
+- Ctrl+K search across pages, issues and notes, and a graph of notes and issues;
+- per-change review of every edit, demonstrated with fixed operations (not AI);
+- light and dark themes with three palettes each.
 
-The board, calendar, reminders and agent edits arrive in later slices; see
-`STATE.md` and `BACKLOG.md`.
+Ask (questions answered with citations) and Edit (proposed changes you accept or reject one
+at a time) work through any OpenAI-compatible provider, but so far have been tested only
+against a local test double, which is a fixture and not AI. No live provider has been
+checked yet. `FEATURES.md` lists what has been verified, and `STATE.md` what comes next.
 
 ## Requirements
 

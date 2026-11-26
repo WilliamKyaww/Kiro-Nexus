@@ -30,7 +30,7 @@ Sources: [Node.js releases](https://nodejs.org/en/blog/release) and
 | Server state | **TanStack Query**, plus a small SSE hook that invalidates queries | Redux (more than this needs) |
 | Markdown editor | **CodeMirror 6** with `@codemirror/lang-markdown` | Monaco (heavy); a plain textarea (no folding, weaker accessibility) |
 | Markdown preview | **unified, remark-parse, remark-gfm, remark-rehype, rehype-sanitize**, plus Nexus wikilink and issue-key plugins in `packages/markdown` | markdown-it (we want the mdast parser shared with the service for sections) |
-| Board drag and drop | **dnd-kit**, which has built-in keyboard sensors and screen-reader announcements | Native HTML drag and drop (poor keyboard support) |
+| Board drag and drop | **dnd-kit**, which has built-in keyboard sensors and screen-reader announcements. As built (DEC-019, DEC-033): native HTML drag and drop, with Alt+Arrow keys and announcements for the keyboard | Native HTML drag and drop (poor keyboard support) |
 | Calendar | Hand-built month and agenda grid, using the date library below | FullCalendar (large, and harder to match the Nexus identity) |
 | Styling | Plain CSS with custom properties (design tokens) and CSS modules | Tailwind (fine, but tokens alone keep the identity original and simple) |
 
@@ -43,7 +43,7 @@ Sources: [Node.js releases](https://nodejs.org/en/blog/release) and
 | File watching | **chokidar** | `fs.watch` recursive (works on Windows but has rough edges with atomic renames) |
 | Full-text search | **MiniSearch**, held in memory | FlexLunr or Lunr (MiniSearch supports incremental updates); SQLite FTS (more than the MVP needs) |
 | IDs | **ulid** with type prefixes | UUID v7 (also fine) |
-| Ordering | **fractional-indexing** | Integer ranks (need renumbering) |
+| Ordering | **fractional-indexing**. As built (DEC-033): Nexus's own `rankBetween` in `packages/schema/src/board.ts`, with no dependency | Integer ranks (need renumbering) |
 | Dates and time zones | **Luxon** (IANA zones, DST-safe arithmetic). Switch to the built-in `Temporal` only if both the Node and Electron runtimes ship it unflagged at scaffold time | date-fns-tz (works, but its zone API is clumsier) |
 | Provider client | **Direct `fetch`** to the OpenAI-compatible `/chat/completions` endpoint, with our own typed tool loop | The OpenAI SDK (acceptable, but adds a dependency for one endpoint); LangChain or LangGraph (no requirement justifies them, D-S3) |
 

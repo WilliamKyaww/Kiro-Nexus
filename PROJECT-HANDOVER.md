@@ -6,6 +6,14 @@
 - **Repository:** <https://github.com/WilliamKyaww/Kiro-Nexus>, branch `main`
 - **State described:** commit `404c4bb`, plus the commit that adds this file
 
+> **Update, 26 November 2026.** Hein is unavailable, so Will and Kiro are continuing on
+> their own. The wireframe features in sections 6.2 and 6.3 are now built (calendar events
+> and the agenda, card order, assignee, activity, Ctrl+K search, recent notes, the graph,
+> the New and workspace menus, and the no-workspace state), in
+> `.kiro/specs/wireframe-features/` (DEC-033). What still applies here is the setup, how
+> Kiro works, the submission items in section 6.1 and the known limits. `STATE.md` has the
+> current position.
+
 Nexus is our Kiroween 2026 entry: a notebook and project board on your own
 computer, in one workspace folder. Notes are plain Markdown files. Issues
 live on a board and a calendar. An optional AI assistant answers questions

@@ -1,8 +1,10 @@
 # Backlog
 
-**From 25 November 2026, Hein implements the remaining work, with Will
-guiding** (`PROJECT-HANDOVER.md`). The owners below are the original slice
-owners.
+**From 25 November 2026, Hein is unavailable; Will and Kiro continue.** The
+owners below are the original slice owners. The wireframe features run
+(`.kiro/specs/wireframe-features/`, 26 November) built the features the
+wireframe showed with nothing behind them, including Hein's board and
+calendar tasks 4.1 to 4.3.
 
 This file lists incomplete work at milestone level only. Each milestone's
 tasks live in its spec's `tasks.md`; do not copy them here. Move behaviour
@@ -32,9 +34,10 @@ pass on `e61a3d4` and run 4:
   Remaining: a human must register Playwright MCP in Kiro
   (`docs/tooling.md`), then confirm that Kiro discovers it and run one tool
   call. Owner: Will.
-- [ ] **A Wireframe, final design.** `wireframe/` now holds Kiro's design
-  proposal (25 November, DEC-026), waiting for Will and then Hein.
-  Hein owns the final visual identity (PRD-010, PRD-080). Owner: Hein.
+- [ ] **A Wireframe, final design: the UI port.** `wireframe/` holds Kiro's
+  design proposal (DEC-026). Will decided on 25 November that the app moves
+  to it without waiting for Hein. Next: port the shell, then each screen,
+  keeping the accessible names the tests use. Not authorised yet.
 - [~] **B2 Notes.** Done: section search, outside edits and draft
   protection (`.kiro/specs/notes-search-watch/`), and in run 6 the
   backlinks panel and `[[` completion (`.kiro/specs/backlinks-completion/`,
@@ -43,12 +46,14 @@ pass on `e61a3d4` and run 4:
 - [~] **B3 Board and calendar** (PRD-030 to PRD-033). Owner: Hein. Spec:
   `.kiro/specs/board-calendar/`. Done (by Kiro in run 4): tasks 1 to 3,
   the board, the backlog view, status moves and the month view of dated
-  issues. Remaining: task 4, Hein's handoff (calendar events, the agenda
-  view, ordering within a column and the final design).
+  issues. Done (by Kiro, 26 November): tasks 4.1 to 4.3, calendar events,
+  the agenda and ordering within a column, plus adding an issue in a
+  column, the assignee and activity (DEC-033). Remaining: task 4.4, the
+  final design, which is the UI port.
 - [~] **B4 Reminders** (PRD-040 to PRD-044). Owner: Will. Spec:
   `.kiro/specs/reminders/`. Done (by Kiro in run 5): tasks 1 to 5, ordinary
-  reminders in the browser and Electron. Remaining:
-  - task 6, Hein's event writing and `?event=<id>`;
+  reminders in the browser and Electron, and (26 November) task 6, event
+  reminders that open the event, plus the Scheduled list. Remaining:
   - a look at a real Windows notification (STATE human action 9);
   - personalised wording (PRD-042, slice D).
 - [~] **B5 Change journal.** Done: tasks 1 to 8 and 10 of
@@ -83,7 +88,8 @@ pass on `e61a3d4` and run 4:
 - [ ] Sprints, advanced reports, multi-user sync and integrations.
 - [ ] Custom board columns, sub-tasks, attachments and comments.
 - [ ] More providers beyond the verified routes.
-- [ ] A visual graph view of notes and issues.
+- [x] A visual graph view of notes and issues. Built early, on 26 November
+  (`.kiro/specs/wireframe-features/`, DEC-033).
 - [ ] Embeddings, only if representative questions show a retrieval gap
   (R-A5).
 - [ ] Reminders that fire while the app is closed.

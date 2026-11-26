@@ -804,3 +804,38 @@ status control.
   mark changed files. Nothing in Nexus needs that.
 - *Squash the history before publishing.* History is never rewritten here (`AGENTS.md`),
   and the journal is evidence for the Kiro write-up.
+
+## DEC-033: The wireframe's features are built on the existing service, with no new dependency
+- **Status:** Accepted (Kiro, 2026-11-26, under Will's authorisation of 25 November: "Implement
+  what's left from what we found, before we update the UI"; awaiting human review). Spec:
+  `.kiro/specs/wireframe-features/`. Takes over Hein's tasks 4.1 to 4.3 of
+  `.kiro/specs/board-calendar/` and task 6 of `.kiro/specs/reminders/`, because Hein is
+  unavailable. Amends the tech stack's ordering and drag-and-drop rows.
+**Decision.**
+- **Events** live in `.nexus/calendar.json`, the file reminders already read, with a
+  `revision` per event. Nexus refuses to write the file while any row is invalid, so a
+  hand-edited mistake is never lost. The list route is `GET /calendar/events`, because
+  `GET /events` is the live event stream.
+- **Ranks** are Nexus's own strings over `0-9A-Za-z`, compared by code unit, placed by
+  `rankBetween` so another always fits and nothing is renumbered. Existing zero-padded
+  numbers stay valid. Drag and drop stays native HTML with Alt+Arrow keys (DEC-019).
+- **Assignee** is an optional name on the issue, absent for older files, which are not
+  rewritten to add it. Agent Edit cannot set it.
+- **Activity** has two sources. Manual changes are appended to `.nexus/activity.json` after
+  the change is written, and a failure there never fails the edit. Agent changes are read
+  from the review journal, so the review engine is unchanged.
+- **Search** across notes and issues uses a second index; the note index that Ask uses is
+  unchanged.
+- **The graph** is computed from the files by the service and laid out in the browser by a
+  deterministic force-directed layout of Nexus's own.
+- **Shell features** live in separate landmarks ("Recent notes", "Projects") beside
+  "Sections", so existing link lookups stay unambiguous.
+**Alternatives.**
+- *The `fractional-indexing` package and dnd-kit,* as the tech stack named. Kiro's policy
+  blocks `npm install` in this environment, and a short, property-tested function covers
+  the need.
+- *Recording agent activity in the review engine.* The engine is the most delicate code
+  here; reading its journal gives the same history without changing it.
+- *A separate events file per slice.* Two writers for one kind of record would disagree.
+- *A server-side graph layout.* The layout is presentation, and doing it in the browser keeps
+  the endpoint small and cacheable.

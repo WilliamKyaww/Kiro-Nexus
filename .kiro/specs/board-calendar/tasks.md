@@ -62,12 +62,14 @@ Hein's handoff tasks are done.
 
     Each new test fails on an export of `251188e`.
   - _Requirements: 2.2, 2.3, 3.2_
-- [ ] 4. Handoff to Hein (not started, his slice)
-  - [ ] 4.1 Calendar events: `calendar.json`, create, edit and delete
-    (PRD-033), and events on the month grid.
-  - [ ] 4.2 The agenda view.
-  - [ ] 4.3 Ordering within a column (`rank`, fractional indexing), and
-    dnd-kit if he wants it (DEC-019).
+- [~] 4. Handoff to Hein. Hein is unavailable (Will, 25 November), so Kiro built 4.1 to
+  4.3 in the wireframe features run (`.kiro/specs/wireframe-features/`, DEC-033).
+  - [x] 4.1 Calendar events: `calendar.json`, create, edit and delete
+    (PRD-033), and events on the month grid. Done in `3edd094`.
+  - [x] 4.2 The agenda view. Done in `3edd094`.
+  - [x] 4.3 Ordering within a column (`rank`). Done in `e2019d7` with Nexus's own
+    `rankBetween` and native drag and drop, not the fractional-indexing package or dnd-kit
+    (DEC-033).
   - [ ] 4.4 The final visual design of the board and the calendar, and the
     issue drawer. Today's styling is a placeholder; the classes are under
     "Board and calendar" in `apps/web/src/styles.css`.

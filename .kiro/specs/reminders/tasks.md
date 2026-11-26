@@ -59,8 +59,8 @@ fictional sample and no AI.
     8. a restart showing "While you were away" once, with no new notification;
     9. a second restart with no summary.
   - _Requirements: 6_
-- [ ] 6. Handoff to Hein (not this slice)
-  - Event writing, `?event=<id>` on the calendar, and click-through on a real
-    event, which is outstanding until his event service exists (design,
-    "Event integration points for Hein"). An event reminder currently opens
-    its month.
+- [x] 6. Event writing, `?event=<id>` on the calendar, and click-through on a real event.
+  Built by Kiro in the wireframe features run (`3edd094`, DEC-033), because Hein is
+  unavailable. An event reminder opens the calendar on its month with the event shown and
+  focused; a deleted event says so. Verified by `wf-calendar.spec.ts` (the click-through test
+  failed first) and the existing `b4-reminders.spec.ts`.

@@ -11,7 +11,12 @@ without Nexus. The authoritative schemas are the Zod definitions in
     workspace.json        identity and time zone
     projects.json         projects
     issues.json           issues (tasks)
+    calendar.json         calendar events
+    reminders.json        reminder settings
+    activity.json         manual issue changes (a log, not a source of truth)
+    conversations/        Ask and Edit conversations
     *.json.bak            previous good copy, written before each change
+    state/                the reminder delivery log and scheduler state (service state)
     reviews/<runId>.json  change-review journal (B5)
     lock                  single-writer lock while Nexus has the workspace open
 ```
@@ -74,8 +79,21 @@ writing `projects.json` therefore cannot cause a key to be reused.
 | --- | --- |
 | `status` | `todo`, `in_progress`, `done` |
 | `priority` | `low`, `medium`, `high`, `urgent` |
+| `assignee` | Optional. A person's name, 1 to 80 characters (trimmed), or `null`. Absent and `null` both mean unassigned. Nexus writes it only when someone sets or clears it, and opening a workspace never adds it. Agent Edit cannot change it |
 | `due` | `null`; `{ "date": "YYYY-MM-DD" }` for an all-day date, read in the workspace time zone; or `{ "dateTime": "<UTC ISO>", "timeZone": "<IANA>" }` |
-| `rank` | Orders issues within a column. In B1 it is a zero-padded number. Slice B3 may switch to fractional indexing |
+| `rank` | Orders issues within a board column, described below |
+
+### Ranks
+
+- A rank is a string of `0-9`, `A-Z` and `a-z`, compared by code unit (digits, then capitals,
+  then small letters, not by locale). Ties are broken by `id`.
+- A new issue keeps the zero-padded number (`00000002`) when that sorts last in its column;
+  otherwise it gets a rank after the column's last card.
+- A move gives only the moved issue a rank between its new neighbours. Ranks Nexus makes
+  never end in `0`, so another always fits and nothing is renumbered.
+- Zero-padded numbers from older workspaces are valid ranks and keep their order. A rank
+  with other characters still sorts by code unit, but Nexus does not place cards using it.
+  Agent Edit's new issues still get numbered ranks.
 | `noteLinks` | Links from the issue to notes, described below |
 
 ### Note links (DEC-006)
@@ -150,24 +168,62 @@ Schemas: `packages/schema/src/reminders.ts`. Spec: `.kiro/specs/reminders/`.
   start, the reminder fires.
 - `nativeNotifications` is used by the desktop app only.
 
-### `calendar.json` (shared event record)
+### `calendar.json` (events)
 
 ```json
 { "schemaVersion": 1, "events": [
-  { "id": "evt_…", "title": "Demo rehearsal", "start": { "dateTime": "2026-12-02T15:00:00Z", "timeZone": "Europe/London" }, "end": null, "reminder": true }
-] }
+  { "id": "evt_…", "title": "Demo rehearsal",
+    "start": { "dateTime": "2026-12-02T15:00:00.000Z", "timeZone": "Europe/London" },
+    "end": { "dateTime": "2026-12-02T16:00:00.000Z", "timeZone": "Europe/London" },
+    "reminder": true, "notePath": "meetings/2026-11-24 kickoff.md",
+    "createdAt": "…", "updatedAt": "…", "revision": 1 } ] }
 ```
 
-- Hein's calendar slice creates and edits events. Reminders only read this
-  file.
-- `start` and `end` use the same shape as an issue's `due`. Their `timeZone`
-  must be an IANA zone the runtime recognises (since run 6, R5-4).
-- Event `id`s are unique in the file (since run 6, R5-6).
-- `reminder: false` turns off that event's reminder.
-- A missing file means there are no events. Rows are checked one at a time: a
-  row that is not valid, or that repeats an `id`, is skipped and listed under
-  "Some items have no reminder" in Notifications, with its file and record.
-  Other reminders are not affected. An empty file is reported in the same way.
+- Nexus creates, edits and deletes events from the calendar (wireframe features run,
+  DEC-033). Reminders read the same file.
+- `start` is all-day `{ "date": "YYYY-MM-DD" }` or timed
+  `{ "dateTime": "<UTC ISO>", "timeZone": "<IANA>" }`. `end` is absent, `null`, or the same
+  shape as `start`. For an all-day event it is the last day, inclusive; for a timed event it
+  is an instant after the start. Zones must be IANA zones the runtime recognises (R5-4).
+- An all-day event is shown on each day from its start to its end. A timed event is shown on
+  its start day in the workspace zone, with its time there. The form reads and writes times
+  in the event's own zone (DEC-023).
+- `notePath` (optional) links a note by its path. The note must exist when the link is saved.
+- `reminder: false` turns off that event's reminder; when it is absent, the reminder is on.
+- Nexus writes `createdAt`, `updatedAt` and `revision`, with keys in the order shown. A
+  hand-written row without `revision` counts as revision 0 and gets 1 on its first change in
+  Nexus. An edit or delete sends the revision it started from; a stale one is refused (409
+  `REVISION_MISMATCH`, with the current event).
+- Event `id`s are unique in the file (R5-6).
+- **Before any write**, Nexus checks every row: only the fields above, valid values, an end
+  that matches and follows the start, and unique IDs. If any row fails, or the file is not
+  valid JSON, is empty or comes from a newer Nexus, Nexus writes nothing and the calendar
+  lists the problems. It still shows every row that reminders can read.
+- Reminders still read rows one at a time: a row that is not valid, or that repeats an `id`,
+  is skipped and listed under "Some items have no reminder" in Notifications, with its file
+  and record. Other reminders are not affected. An empty file is reported in the same way.
+- A missing file means there are no events; the first event creates it. Edits made outside
+  Nexus are picked up within about a second, without a restart.
+
+### `activity.json` (a log, not a source of truth)
+
+```json
+{ "schemaVersion": 1, "entries": [
+  { "id": "act_…", "at": "…", "issueId": "iss_…", "issueKey": "NEX-1", "actor": { "kind": "you" },
+    "action": "changed", "field": "due", "from": { "date": "2026-12-05" }, "to": { "date": "2026-12-08" } } ] }
+```
+
+- Manual issue changes are recorded when they are saved: `created`; `changed`, one entry per
+  field that changed, with `from` and `to` (a description change has neither); `linked` and
+  `unlinked`, with the `noteLinks` entry; and `moved`, with the status from and to.
+- Entries are oldest first, keeping the newest 5,000 across all issues.
+- Agent and demo changes are not stored here. An issue's Activity reads them from `reviews/`,
+  with their review outcome. An issue with no recorded creation shows its `createdAt`.
+- Deleting the file loses no workspace data. A file that cannot be read or is not valid is
+  left as it is, and no entries are added until it is fixed; the issue's Activity and the
+  service log say so, and the edit still saves. A failed write of the log never fails or
+  undoes the edit. Edits made to `issues.json` outside Nexus are not recorded, and the file is
+  not watched for outside edits.
 - The scheduler reads it again on every tick, at least every 30 seconds.
 
 ### `state/deliveries.json` (service state, not user data)

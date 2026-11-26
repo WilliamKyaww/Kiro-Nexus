@@ -46,7 +46,7 @@ All routes are under `/api/v1` and need the session, as every other route does.
 | --- | --- | --- |
 | `GET /notes/recent?limit=5` | `{ notes: [{ path, title, modifiedAt }] }`, newest first. `title` is the first level-one heading, otherwise the file name without `.md` | C |
 | `GET /search/all?q=&limit=8` | `{ notes: SearchResult[], issues: IssueSearchResult[] }`. `IssueSearchResult` is `{ key, title, status, projectKey, snippet }` | C |
-| `GET /events?from=YYYY-MM-DD&to=YYYY-MM-DD` | `{ events: EventView[], problems: ReminderProblem[], writable: boolean }`. Without dates, every event | A |
+| `GET /calendar/events?from=YYYY-MM-DD&to=YYYY-MM-DD` | `{ events: EventView[], problems: ReminderProblem[], writable: boolean }`. Without dates, every event. As built: first planned as `GET /events`, which is already the live event stream (DEC-033) | A |
 | `GET /events/:id` | `EventView`, or 404 | A |
 | `POST /events` | 201 `EventView` | A |
 | `PATCH /events/:id` | `EventView`. Body `{ baseRevision, patch }`; a stale revision is 409 `REVISION_MISMATCH` with `{ current }` | A |
