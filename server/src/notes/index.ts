@@ -1,23 +1,31 @@
-// Wires search and the external-change watcher into the service lifecycle (B2).
+// Wires search and the external-change watcher into the service lifecycle (B2), and the
+// shell's search across notes and issues and its recent notes (wireframe features, stream C).
 import type { FastifyInstance } from "fastify";
 import type { FSWatcher } from "chokidar";
+import { SEARCH_LIMIT_MAX, type RecentNotesView, type SearchAllView } from "@nexus/schema";
 import { NexusError } from "../errors";
 import type { AppState } from "../state";
 import { backlinksTo } from "./backlinks";
+import { IssueIndex } from "./issue-index";
+import { recentNotes } from "./recent";
 import { SearchIndex } from "./search";
 import { startWatcher } from "./watcher";
 
 const indexes = new WeakMap<AppState, SearchIndex>();
+const issueIndexes = new WeakMap<AppState, IssueIndex>();
 const watchers = new WeakMap<AppState, FSWatcher>();
 
 export function installNotes(state: AppState): void {
   state.onOpen.push(async (service) => {
     indexes.set(state, await SearchIndex.build(service));
+    issueIndexes.set(state, IssueIndex.build(service));
     if (process.env.NEXUS_NO_WATCH !== "1") watchers.set(state, await startWatcher(service, state.log));
   });
   state.onClose.push(async () => {
     indexes.get(state)?.dispose();
     indexes.delete(state);
+    issueIndexes.get(state)?.dispose();
+    issueIndexes.delete(state);
     await watchers.get(state)?.close();
     watchers.delete(state);
   });
@@ -29,6 +37,14 @@ export function searchIndexFor(state: AppState): SearchIndex {
   return index;
 }
 
+/** `limit` from a query string: absent means `fallback`; otherwise a whole number from 1 to 20. */
+export function parseLimit(raw: unknown, fallback: number): number {
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > SEARCH_LIMIT_MAX) throw new NexusError("VALIDATION", `limit must be a whole number from 1 to ${SEARCH_LIMIT_MAX}.`);
+  return n;
+}
+
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
     // GET /notes/{path}/backlinks in architecture 4.1, in the query form the notes API uses.
@@ -37,11 +53,26 @@ export function notesRoutes(state: AppState) {
       if (!path) throw new NexusError("VALIDATION", "path is required");
       return { backlinks: await backlinksTo(state.requireService(), path) };
     });
+    app.get("/api/v1/notes/recent", async (request): Promise<RecentNotesView> => {
+      const limit = parseLimit((request.query as { limit?: string }).limit, 5);
+      return { notes: await recentNotes(state.requireService(), limit) };
+    });
     app.get("/api/v1/search", async (request) => {
       const q = String((request.query as { q?: string }).q ?? "").slice(0, 200);
       const index = indexes.get(state);
       if (!index || !state.service) throw new NexusError("NO_WORKSPACE", "No workspace is open.");
       return { results: index.search(q) };
+    });
+    // Note sections and issues in one request, each group ranked on its own (Requirement 3.2).
+    // The note group is exactly what GET /search returns, cut to the limit.
+    app.get("/api/v1/search/all", async (request): Promise<SearchAllView> => {
+      const query = request.query as { q?: string; limit?: string };
+      const q = String(query.q ?? "").slice(0, 200);
+      const limit = parseLimit(query.limit, 8);
+      const notes = indexes.get(state);
+      const issues = issueIndexes.get(state);
+      if (!notes || !issues || !state.service) throw new NexusError("NO_WORKSPACE", "No workspace is open.");
+      return { notes: notes.search(q, limit), issues: issues.search(q, limit) };
     });
   };
 }

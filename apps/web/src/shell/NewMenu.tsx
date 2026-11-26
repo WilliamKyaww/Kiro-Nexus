@@ -1,0 +1,28 @@
+// The shell's New menu (wireframe features, Requirement 13.1). Each item opens the existing form
+// through a URL the receiving page understands (design, "URL contracts"): /notes?new=note,
+// /projects/<key>?new=issue (stream B) and /calendar?new=event (stream A).
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
+import type { Project } from "@nexus/schema";
+import { api } from "../api";
+import { MenuButton } from "./Menu";
+
+/** Where New issue goes: the first project's board, or Projects to create one first. */
+export const newIssuePath = (projects: Pick<Project, "key">[] | undefined) =>
+  projects?.length ? `/projects/${encodeURIComponent(projects[0]!.key)}?new=issue` : "/projects";
+
+export function NewMenu() {
+  const navigate = useNavigate();
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
+  return (
+    <MenuButton
+      className="shell-new primary"
+      label={<><svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>New</>}
+      items={[
+        { key: "note", label: "New note", onSelect: () => navigate("/notes?new=note") },
+        { key: "issue", label: "New issue", onSelect: () => navigate(newIssuePath(projects.data?.projects)) },
+        { key: "event", label: "New event", onSelect: () => navigate("/calendar?new=event") },
+      ]}
+    />
+  );
+}

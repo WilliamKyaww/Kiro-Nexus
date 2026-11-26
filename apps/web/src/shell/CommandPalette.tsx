@@ -1,0 +1,158 @@
+// Search notes, issues and pages from anywhere (wireframe features, Requirement 3). A modal
+// dialog with a combobox and a grouped listbox (WAI-ARIA combobox pattern): focus stays in the
+// field, the arrow keys move the active option, Enter opens it, Escape closes the dialog and
+// returns focus to where it was. Opened by the shell's Search button, Ctrl+K and Cmd+K.
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
+import type { SearchAllView } from "@nexus/schema";
+import { api } from "../api";
+import { moveActive, paletteGroups, type PaletteOption } from "./palette";
+import "./shell.css";
+
+export const PALETTE_NAME = "Search notes, issues and pages";
+const DEBOUNCE_MS = 150;
+const INPUT_ID = "palette-input";
+
+const onMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** The shell's Search button. Ctrl+K and Cmd+K do the same from anywhere (see App.tsx). */
+export function SearchButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" className="shell-search" aria-keyshortcuts="Control+K" onClick={onOpen}>
+      <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+      <span className="shell-search-label">Search</span>
+      <span className="shell-keys" aria-hidden="true"><kbd className="keycap">{onMac ? "Cmd" : "Ctrl"}</kbd><kbd className="keycap">K</kbd></span>
+    </button>
+  );
+}
+
+export function CommandPalette({ open, hasWorkspace, onClose }: { open: boolean; hasWorkspace: boolean; onClose: () => void }) {
+  const navigate = useNavigate();
+  const dialog = useRef<HTMLDialogElement>(null);
+  // Where focus was before the dialog opened; cleared when a result navigates elsewhere.
+  const returnTo = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) {
+      returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      d.showModal();
+      document.getElementById(INPUT_ID)?.focus();
+    } else if (!open && d.open) {
+      d.close();
+    }
+  }, [open]);
+
+  // Escape (the dialog's cancel), a result and a press on the backdrop all end here.
+  const onDialogClose = () => {
+    const back = returnTo.current;
+    returnTo.current = null;
+    if (back?.isConnected) back.focus();
+    onClose();
+  };
+
+  const go = (to: string) => {
+    returnTo.current = null;
+    dialog.current?.close();
+    // Focus starts at the page's content; a page that focuses something itself (the linked
+    // heading of a note, a form's first field) moves it on from there.
+    document.getElementById("main")?.focus({ preventScroll: true });
+    navigate(to);
+  };
+
+  return (
+    <dialog
+      ref={dialog} className="command-palette" aria-label={PALETTE_NAME} onClose={onDialogClose}
+      onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}
+    >
+      {open ? <PaletteBody hasWorkspace={hasWorkspace} onOpen={go} /> : null}
+    </dialog>
+  );
+}
+
+function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: (to: string) => void }) {
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(text.trim()), DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [text]);
+
+  const results = useQuery({
+    queryKey: ["search-all", query],
+    enabled: hasWorkspace && query.length > 0,
+    queryFn: () => api.get<SearchAllView>(`/search/all?q=${encodeURIComponent(query)}&limit=8`),
+    placeholderData: keepPreviousData,
+  });
+  // Pages follow the typing at once; issues and notes follow the debounced query.
+  const groups = useMemo(() => paletteGroups(text, query && hasWorkspace ? results.data : undefined, hasWorkspace), [text, query, results.data, hasWorkspace]);
+  const options: PaletteOption[] = useMemo(() => groups.flatMap((g) => g.options), [groups]);
+  const current = options.length ? options[Math.min(Math.max(active, 0), options.length - 1)] : undefined;
+  useEffect(() => { setActive(0); }, [text, query]);
+  useEffect(() => {
+    if (current) document.getElementById(current.id)?.scrollIntoView({ block: "nearest" });
+  }, [current?.id]);
+
+  const typed = text.trim();
+  const searching = hasWorkspace && typed.length > 0 && (typed !== query || results.isFetching);
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => moveActive(Math.min(i, options.length - 1), options.length, e.key === "ArrowDown" ? 1 : -1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (current) onOpen(current.to);
+    }
+  };
+
+  let status: string;
+  if (!typed) status = hasWorkspace ? `${options.length} pages. Type to search notes and issues.` : `${options.length} pages.`;
+  else if (searching) status = "Searching…";
+  else if (!options.length) status = `Nothing matches “${typed}”.`;
+  else status = `${options.length} ${options.length === 1 ? "result" : "results"}.`;
+
+  return (
+    <div className="command-body">
+      <div className="command-field">
+        <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+        <label htmlFor={INPUT_ID} className="visually-hidden">{PALETTE_NAME}</label>
+        <input
+          id={INPUT_ID} type="text" role="combobox" autoComplete="off" spellCheck={false}
+          aria-expanded={options.length > 0} aria-controls="palette-list" aria-autocomplete="list"
+          aria-activedescendant={current?.id} aria-describedby="palette-help"
+          placeholder={hasWorkspace ? "Search notes, issues and pages" : "Go to a page"}
+          value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey}
+        />
+        <kbd className="keycap" aria-hidden="true">Esc</kbd>
+      </div>
+      <div role="listbox" id="palette-list" aria-label="Results" className="command-list">
+        {groups.map((g) => (
+          <div role="group" key={g.id} aria-labelledby={`command-group-${g.id}`} className="command-group">
+            <div role="presentation" id={`command-group-${g.id}`} className="command-group-label">{g.label}</div>
+            {g.options.map((o) => (
+              <div
+                role="option" key={o.id} id={o.id} aria-selected={o.id === current?.id} className="command-option" data-kind={o.kind}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseMove={() => { const i = options.indexOf(o); if (i !== active) setActive(i); }}
+                onClick={() => onOpen(o.to)}
+              >
+                <span className="command-option-label">{o.label}</span>
+                <span className="command-option-hint">{o.hint}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {typed && !searching && !options.length ? <p className="command-empty">No pages, issues or notes match “{typed}”.</p> : null}
+      {results.error ? <p className="command-empty" role="alert">Search is not available right now. {(results.error as Error).message}</p> : null}
+      {!hasWorkspace ? <p className="command-empty">Open a workspace to search its notes and issues.</p> : null}
+      <p className="command-help">
+        <span id="palette-help">Arrow keys move, Enter opens, Esc closes.</span>
+        <span className="visually-hidden" role="status" aria-live="polite">{status}</span>
+      </p>
+    </div>
+  );
+}

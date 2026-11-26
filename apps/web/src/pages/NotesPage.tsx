@@ -14,6 +14,7 @@ import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
 import { BackToConversation } from "../ask/BackToConversation";
 import { checkCitedSection, resolveHeadingParam, type HeadingAlias, type HeadingRef } from "../notes/headings";
+import { NoteEdited } from "../shell/NoteEdited";
 
 /** Workspace identity that scopes drafts; "none" before a workspace is known. */
 function useWorkspaceId(): string {
@@ -66,6 +67,18 @@ function NewNoteForm({ existing }: { existing: string[] }) {
   const client = useQueryClient();
   const [title, setTitle] = useState("");
   const [folder, setFolder] = useState("");
+  // The shell's New note opens /notes?new=note: focus the title, then drop the flag so that a
+  // reload or Back does not take focus again (wireframe features, Requirement 13.1).
+  const [params, setParams] = useSearchParams();
+  const titleField = useRef<HTMLInputElement>(null);
+  const wantsNew = params.get("new") === "note";
+  useEffect(() => {
+    if (!wantsNew) return;
+    titleField.current?.focus();
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [wantsNew, params, setParams]);
   const create = useMutation({
     mutationFn: (input: { path: string; content: string }) => api.post<NoteView>("/notes", input),
     onSuccess: (note) => {
@@ -83,7 +96,7 @@ function NewNoteForm({ existing }: { existing: string[] }) {
   };
   return (
     <form className="new-note" onSubmit={submit} aria-label="Create a note">
-      <label>Title<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meeting notes" required /></label>
+      <label>Title<input ref={titleField} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meeting notes" required /></label>
       <label>Folder (optional)<input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="meetings" list="known-folders" /></label>
       <datalist id="known-folders">
         {[...new Set(existing.map((p) => p.split("/").slice(0, -1).join("/")).filter(Boolean))].map((f) => <option key={f} value={f} />)}
@@ -264,6 +277,7 @@ function NoteEditor({ wsId, path, heading, allNotes }: { wsId: string; path: str
           </div>
           <button type="button" className="primary" onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
           <span className="save-state" role="status">{status}</span>
+          <NoteEdited modifiedAt={n.modifiedAt} />
         </div>
         {restored && draft !== null && !conflict && !diskChanged ? (
           <div className="notice" role="note" data-testid="draft-restored">

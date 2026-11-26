@@ -38,6 +38,9 @@ export function SettingsPage() {
   const client = useQueryClient();
   const providers = useProviders();
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
+  // Settings opens with no workspace too (wireframe features, Requirement 1.3): appearance and
+  // providers belong to the profile; the workspace and reminder sections say none is open.
+  const ws = workspace.data?.workspace ?? null;
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: providersKey }), client.invalidateQueries({ queryKey: ["ask", "status"] })]);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -61,8 +64,10 @@ export function SettingsPage() {
 
       <AppearanceSettings />
 
-      <h2>Workspace</h2>
-      <p>{workspace.data?.workspace ? <>Open: <strong>{workspace.data.workspace.name}</strong> <span className="muted">({workspace.data.workspace.root})</span></> : "No workspace is open."} <Link to="/workspace">Change workspace</Link></p>
+      <section aria-labelledby="settings-workspace-h" id="settings-workspace">
+        <h2 id="settings-workspace-h">Workspace</h2>
+        <p>{ws ? <>Open: <strong>{ws.name}</strong> <span className="muted">({ws.root})</span></> : "No workspace is open."} <Link to="/workspace">{ws ? "Change workspace" : "Open a workspace"}</Link></p>
+      </section>
 
       <h2>AI provider</h2>
       <p>
@@ -97,7 +102,12 @@ export function SettingsPage() {
       {providers.isSuccess && providers.data.profiles.length === 0 ? <p className="muted">No provider yet. AI is off.</p> : null}
       {providers.data ? <AddProvider templates={providers.data.templates} onAdded={(text) => { setMessage(text); void refresh(); }} testAfter={(id) => test.mutate(id)} /> : null}
 
-      <RemindersSettings />
+      {ws ? <RemindersSettings /> : workspace.isSuccess ? (
+        <section aria-labelledby="reminders-h" id="reminders">
+          <h2 id="reminders-h">Reminders</h2>
+          <p>No workspace is open. Reminder settings belong to a workspace, so open one to change them.</p>
+        </section>
+      ) : null}
     </section>
   );
 }

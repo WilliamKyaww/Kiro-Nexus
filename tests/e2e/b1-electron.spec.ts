@@ -56,7 +56,8 @@ test("desktop window is sandboxed, shows the same UI and keeps a note across rel
   app = await launch(profile, ws);
   win = await app.firstWindow();
   await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
-  await win.getByRole("link", { name: "Desktop note" }).click();
+  // Scoped to the note list: the shell's Recent notes now links to this note too (wireframe features 4.4).
+  await win.getByRole("complementary", { name: "Notes" }).getByRole("link", { name: "Desktop note" }).click();
   await expect(win.getByText("Written in Electron.")).toBeVisible();
   await app.close();
 });

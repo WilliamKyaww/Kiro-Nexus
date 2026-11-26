@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
@@ -20,6 +20,13 @@ import { setProgress } from "./ask/ask";
 import { extraShell } from "./slices";
 import { ThemeSwitch } from "./theme/ThemeSwitch";
 import { loadAppearance, receiveAppearance } from "./theme/appearance";
+// Wireframe features, stream C: search, the New menu, the workspace switcher and the lists.
+import { CommandPalette, SearchButton } from "./shell/CommandPalette";
+import { NewMenu } from "./shell/NewMenu";
+import { RailLists } from "./shell/RailLists";
+import { WorkspaceMenu } from "./shell/WorkspaceMenu";
+import { isPaletteShortcut } from "./shell/palette";
+import { NEEDS_WORKSPACE, focusFirstField, opensWithoutWorkspace, sections } from "./shell/pages";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: (count, error) => count < 1 && !(error as { status?: number }).status, refetchOnWindowFocus: false } },
@@ -54,16 +61,6 @@ function LaunchScreen({ reason }: { reason: "fresh" | "expired" | "ended" }) {
     </main>
   );
 }
-
-const sections = [
-  { to: "/", label: "Home", end: true },
-  { to: "/notes", label: "Notes" },
-  { to: "/graph", label: "Graph" },
-  { to: "/projects", label: "Projects" },
-  { to: "/calendar", label: "Calendar" },
-  { to: "/notifications", label: "Notifications" },
-  { to: "/settings", label: "Settings" },
-];
 
 function useLiveUpdates(): boolean {
   const client = useQueryClient();
@@ -114,28 +111,54 @@ function Shell() {
   // A click on a native desktop notification arrives here (B4). Main allows only reminder paths.
   useEffect(() => window.nexusNative?.onNavigate?.((path) => { if (path.startsWith("/notifications/open?")) navigate(path); }), [navigate]);
   const ws = workspace.data?.workspace;
-  const needsWorkspace = workspace.isSuccess && !ws && location.pathname !== "/workspace";
+  // Known to have no workspace (not merely still loading): the sections that need one are
+  // unavailable, and their addresses go to the Workspace page (Requirement 1).
+  const noWorkspace = workspace.isSuccess && !ws;
+  const needsWorkspace = noWorkspace && !opensWithoutWorkspace(location.pathname);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  // Ctrl+K and Cmd+K open search from anywhere, text fields included (Requirement 3.3).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (isPaletteShortcut(e)) { e.preventDefault(); setPaletteOpen(true); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  const toWorkspace = (e: ReactMouseEvent) => { e.preventDefault(); navigate("/workspace", { state: focusFirstField }); };
 
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
       <div className="shell">
-        <nav className="rail" aria-label="Sections">
-          <p className="brand">Nexus</p>
-          <ul>
-            {sections.map((s) => (
-              <li key={s.to}><NavLink to={s.to} end={s.end}>{s.label}{s.to === "/notifications" ? <UnseenBadge /> : null}</NavLink></li>
-            ))}
-          </ul>
+        <div className="rail">
+          <div className="rail-top">
+            <p className="brand">Nexus</p>
+            {ws ? <NewMenu /> : null}
+            <SearchButton onOpen={() => setPaletteOpen(true)} />
+          </div>
+          {/* Only the section links are links here: tests and users find them by name. */}
+          <nav aria-label="Sections">
+            <WorkspaceMenu view={workspace.data} />
+            {noWorkspace ? <p className="rail-note" id="needs-workspace">{NEEDS_WORKSPACE}</p> : null}
+            <ul>
+              {sections.map((s) => (
+                <li key={s.to}>
+                  {noWorkspace && s.needsWorkspace ? (
+                    <a href={s.to} aria-disabled="true" aria-describedby="needs-workspace" onClick={toWorkspace}>
+                      {s.label}
+                      <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                    </a>
+                  ) : (
+                    <NavLink to={s.to} end={s.end}>{s.label}{s.to === "/notifications" ? <UnseenBadge /> : null}</NavLink>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {ws ? <RailLists /> : null}
           <div className="rail-footer">
             <ThemeSwitch />
-            <NavLink to="/workspace" className="workspace-link">
-              <span className="muted">Workspace</span>
-              <strong title={ws ? ws.name : undefined}>{ws ? ws.name : "None open"}</strong>
-            </NavLink>
             <p className={connected ? "live ok" : "live"} role="status">{connected ? "Live updates on" : "Connecting…"}</p>
           </div>
-        </nav>
+        </div>
         <main id="main" tabIndex={-1}>
           {needsWorkspace ? <Navigate to="/workspace" replace /> : (
             <Routes>
@@ -157,6 +180,7 @@ function Shell() {
         </main>
       </div>
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
+      <CommandPalette open={paletteOpen} hasWorkspace={!!ws} onClose={() => setPaletteOpen(false)} />
     </>
   );
 }
