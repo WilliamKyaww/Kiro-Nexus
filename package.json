@@ -17,6 +17,8 @@
     "open": "node scripts/open.mjs",
     "stop": "node scripts/stop.mjs",
     "desktop": "node scripts/build.mjs && node scripts/desktop.mjs",
+    "package:win": "node scripts/package-win.mjs",
+    "package:smoke": "node scripts/package-smoke.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:review": "vitest run server/src/review",

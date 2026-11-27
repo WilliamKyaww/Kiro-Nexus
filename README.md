@@ -45,6 +45,21 @@ npm install
 npm run try          # build, copy the fictional sample to .tmp/try, open the browser
 ```
 
+### The Windows package (no Node.js needed to run it)
+
+A portable zip of the desktop app, with nothing to install (DEC-037). To make it:
+
+```powershell
+npm run package:win    # builds, then writes out\Nexus-0.1.0-win32-x64.zip (about 150 MB)
+npm run package:smoke  # optional: unzips it into a temporary folder and checks a first run
+```
+
+To run it, unzip the folder anywhere you can write to and double-click `Nexus.exe`. The
+build is not signed, so Windows SmartScreen may say it protected your PC: choose **More
+info**, then **Run anyway**. On the Workspace page, under **Try the sample**, choose **Copy
+and open**. The package keeps its settings in `%APPDATA%\Nexus`, the same profile as
+`npm start`. To remove it, delete the folder. `README.txt` inside the zip says the same.
+
 ### A second sample: the making of Nexus
 
 `samples/making-of-nexus/` is Nexus's own build log, kept in Nexus: 37 linked notes in
@@ -237,6 +252,7 @@ npm test             # unit and integration tests (runs the real service process
 npm run test:e2e     # builds, then Playwright: browser journeys in Edge plus Electron tests
 npm run scan:secrets # looks for the test keys and real key shapes in files, builds and test output
 npm run mcp:smoke    # dev tooling: Playwright MCP smoke test against the wireframe
+npm run package:win  # Windows zip in out\, then npm run package:smoke to check it
 ```
 
 The wireframe is in `wireframe/index.html`. It uses fictional data and runs
