@@ -1,12 +1,14 @@
-// One rule for [[wikilinks]], shared by the preview, the backlinks and completion
-// (architecture 6, DEC-006; .kiro/specs/backlinks-completion, requirement 1).
+// One rule for [[wikilinks]] and issue-key mentions, shared by the preview, the backlinks, the
+// graph and completion (architecture 6, DEC-006; .kiro/specs/backlinks-completion,
+// requirement 1). Since R7-14 the preview places what this finds (preview-links.ts) instead of
+// searching its own tree, so it links what the backlinks and the graph count wherever its tree
+// can hold the link.
 
-const LINK = /\[\[([^[\]|#\n]+)(?:#([^[\]|\n]+))?(?:\|([^[\]\n]+))?\]\]/g;
-
-/** The pattern the preview turns into links: a fresh copy, so callers do not share its lastIndex. */
-export const wikilinkRegExp = () => new RegExp(LINK.source, "g");
-/** Markdown nodes whose text the preview does not search for links (with code, R6-16). */
-export const wikilinkIgnore = ["link", "linkReference", "inlineCode", "code"] as const;
+// `\|` separates the alias too, as a table cell needs it written (R7-14).
+const LINK = /\[\[([^[\]|#\n]+?)(?:#([^[\]|\n]+?))?(?:\\?\|([^[\]\n]+))?\]\]/dg;
+/** An issue key, as the preview links it when the issue exists (PRD-020). */
+const KEY = /\b([A-Z][A-Z0-9]{1,9}-[1-9][0-9]*)\b/g;
+const HAS_KEY = /[A-Z][A-Z0-9]{1,9}-[1-9]/;
 
 export interface LinkInNote {
   target: string;
@@ -16,7 +18,18 @@ export interface LinkInNote {
   line: number;
   column: number;
   lineText: string;
+  /** The link as written in the line. */
   raw: string;
+  /** The columns of the alias in the line, without the spaces around it, or null. */
+  aliasSpan: [number, number] | null;
+}
+
+/** An issue-key-shaped word where the preview shows a mention (if the issue exists). */
+export interface MentionInNote {
+  key: string;
+  /** Zero-based line, and the column of the key's first letter. */
+  line: number;
+  column: number;
 }
 
 // Which lines are code, by CommonMark's block rules (R6-16). The preview (remark) renders a
@@ -25,8 +38,9 @@ export interface LinkInNote {
 // indented continuation is ordinary text, and an indented line cannot interrupt a paragraph.
 // Code spans are found per paragraph or heading, so one may cross a line break.
 // Checked against the preview's own parser (remark-parse with remark-gfm) on generated notes.
-// Not modelled: HTML blocks, tables, link reference definitions, and the text of inline links,
-// autolinks and HTML, which the preview does not link either.
+// Within a line, linkSpans finds what the preview renders as a link of its own (R7-14).
+// Not modelled: HTML blocks, the cells of a table (an unescaped | splits a [[link]] there), and
+// link reference definitions and the links that use them.
 type Box = { kind: "quote" } | { kind: "item"; indent: number; empty: boolean };
 type Leaf = { kind: "fence"; char: string; length: number; depth: number } | { kind: "indented" } | { kind: "para"; id: number } | null;
 /** One line's block context: whether it is code, and which paragraph (or heading) holds its text. */
@@ -179,17 +193,129 @@ function visibleLines(lines: readonly string[]): Array<string | null> {
   return out;
 }
 
-/** Every [[link]] outside code (fenced, indented and inline), as the preview renders them. */
-export function linksIn(markdown: string): LinkInNote[] {
-  const out: LinkInNote[] = [];
+// What the preview renders as a link of its own (R7-14). A [[link]] or an issue key that
+// overlaps one is part of that link, not a link or mention of its own. Each pattern follows the
+// preview's parser; where they differ, these find a little more, which is the safe side: a
+// match left out here is left out of the preview too.
+/** Inline links and images, with up to two levels of brackets in their text. */
+const INLINE_LINK = /!?\[(?:\\.|[^[\]\\\n]|\[(?:\\.|[^[\]\\\n]|\[(?:\\.|[^[\]\\\n])*\])*\])*\]\((?:[^()\n]|\([^()\n]*\))*\)/g;
+const AUTOLINK = /<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>/g;
+const AUTOLINK_EMAIL = /<[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*>/g;
+/** Inline HTML: a tag or a comment, which the preview shows as text, not as Markdown. */
+const HTML_TAG = /<\/?[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^'\n]*'|"[^"\n]*"))?)*\s*\/?>|<!--.*?-->/g;
+// GFM's literal autolinks, with the patterns and checks of mdast-util-gfm-autolink-literal.
+const GFM_URL = /(?<![\da-z])(https?:\/\/|www(?=\.))([\w-]*\.[\w\-.]*)([^\t\n\r ]*)/gi;
+const GFM_EMAIL = /(?<![\w+\-.]|(?:^|[^\d@A-Za-z])(?:mailto|xmpp):)([\w+\-.]+)@([\w-]+(?:\.[\w-]+)+)/g;
+const GFM_PROTOCOL_EMAIL = /(?<![\w+\-.@])(?:mailto|xmpp):([\w+\-.]+)@([\w-]+(?:\.[\w-]+)+)(\/(?:[\w\-/]|\.(?=[\dA-Za-z]))*)?/g;
+const PUNCTUATION = /[\p{P}\p{S}]/u;
+const URL_TRAIL = new Set(["!", "\"", "&", "'", ")", ",", ".", ":", ";", "<", ">", "?", "]", "}"]);
+const count = (s: string, ch: string) => s.split(ch).length - 1;
+
+function correctDomain(domain: string): boolean {
+  const parts = domain.split(".");
+  const bad = (p: string | undefined) => p !== undefined && p !== "" && (p.includes("_") || !/[\dA-Za-z]/.test(p));
+  return parts.length >= 2 && !bad(parts[parts.length - 1]) && !bad(parts[parts.length - 2]);
+}
+
+/** The URL without its trailing punctuation, keeping a closing bracket that an opening one pairs. */
+function trimUrl(url: string): string {
+  let end = url.length;
+  while (end > 0 && URL_TRAIL.has(url[end - 1]!)) end--;
+  let out = url.slice(0, end);
+  let trail = url.slice(end);
+  let closing = count(out, ")");
+  const opening = count(out, "(");
+  for (let at = trail.indexOf(")"); at !== -1 && opening > closing; at = trail.indexOf(")")) {
+    out += trail.slice(0, at + 1);
+    trail = trail.slice(at + 1);
+    closing++;
+  }
+  return out;
+}
+
+/** The column ranges of a line (code spans blanked) that the preview renders as links of their own. */
+function linkSpans(line: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  const all = (re: RegExp) => { for (const m of line.matchAll(re)) out.push([m.index, m.index + m[0].length]); };
+  if (line.includes("](")) all(INLINE_LINK);
+  if (line.includes("<")) { all(AUTOLINK); all(AUTOLINK_EMAIL); all(HTML_TAG); }
+  if (line.includes(".")) {
+    for (const m of line.matchAll(GFM_URL)) {
+      const before = line[m.index - 1];
+      if (before !== undefined && !/\s/.test(before) && !PUNCTUATION.test(before)) continue;
+      const www = /^w/i.test(m[1]!);
+      const protocol = www ? "" : m[1]!;
+      const domain = www ? m[1]! + m[2]! : m[2]!;
+      if (PUNCTUATION.test(domain[0] ?? "") || !correctDomain(domain)) continue;
+      out.push([m.index, m.index + protocol.length + trimUrl(domain + m[3]!).length]);
+    }
+  }
+  if (line.includes("@")) {
+    for (const re of [GFM_EMAIL, GFM_PROTOCOL_EMAIL]) {
+      for (const m of line.matchAll(re)) if (!/[\d\-_]$/.test(m[2]!)) out.push([m.index, m.index + m[0].length]);
+    }
+  }
+  return out;
+}
+
+export interface NoteLinks {
+  links: LinkInNote[];
+  mentions: MentionInNote[];
+}
+
+/**
+ * Every [[link]] and issue-key mention where the preview renders one: outside code (fenced,
+ * indented and inline) and outside links of their own (Markdown links, autolinks, URLs, email
+ * addresses and inline HTML). A key inside a [[link]] is part of that link.
+ */
+export function noteLinks(markdown: string): NoteLinks {
+  const links: LinkInNote[] = [];
+  const mentions: MentionInNote[] = [];
+  if (!markdown.includes("[[") && !HAS_KEY.test(markdown)) return { links, mentions };
   const lines = markdown.split(/\r?\n/);
   visibleLines(lines).forEach((visible, line) => {
     if (visible === null) return;
-    for (const m of visible.matchAll(LINK)) {
-      out.push({ target: (m[1] ?? "").trim(), heading: m[2]?.trim() || null, alias: m[3]?.trim() || null, line, column: m.index ?? 0, lineText: lines[line]!, raw: m[0] });
+    const hasLink = visible.includes("[[");
+    const hasKey = HAS_KEY.test(visible);
+    if (!hasLink && !hasKey) return;
+    const raw = lines[line]!;
+    const spans = linkSpans(visible);
+    const inSpan = (from: number, to: number) => spans.some(([a, b]) => a < to && b > from);
+    let rest = visible;
+    if (hasLink) {
+      for (const m of visible.matchAll(LINK)) {
+        const from = m.index;
+        const to = from + m[0].length;
+        if (inSpan(from, to)) continue;
+        // The parts as written: code spans are blank in `visible`, so the columns are the same.
+        const part = (k: number) => { const at = m.indices?.[k]; return at ? raw.slice(at[0], at[1]) : null; };
+        const alias = part(3);
+        const aliasAt = m.indices?.[3];
+        const aliasText = alias?.trim() || null;
+        const lead = alias ? alias.length - alias.trimStart().length : 0;
+        links.push({
+          target: (part(1) ?? "").trim(), heading: part(2)?.trim() || null, alias: aliasText,
+          line, column: from, lineText: raw, raw: raw.slice(from, to),
+          aliasSpan: aliasText && aliasAt ? [aliasAt[0] + lead, aliasAt[0] + lead + aliasText.length] : null,
+        });
+        rest = rest.slice(0, from) + " ".repeat(to - from) + rest.slice(to);
+      }
+    }
+    if (hasKey) {
+      for (const m of rest.matchAll(KEY)) if (!inSpan(m.index, m.index + m[1]!.length)) mentions.push({ key: m[1]!, line, column: m.index });
     }
   });
-  return out;
+  return { links, mentions };
+}
+
+/** Every [[link]] where the preview renders one (see noteLinks). */
+export function linksIn(markdown: string): LinkInNote[] {
+  return noteLinks(markdown).links;
+}
+
+/** Every issue-key mention where the preview renders one (see noteLinks). */
+export function mentionsIn(markdown: string): MentionInNote[] {
+  return noteLinks(markdown).mentions;
 }
 
 /** Whether a position in the note is inside code, where [[ starts no link (completion, R6-16). */

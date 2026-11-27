@@ -1,33 +1,22 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { findAndReplace } from "mdast-util-find-and-replace";
 import type { Root } from "mdast";
 import { Link } from "react-router";
-import { parseHeadings, resolveNoteTarget, slugOf, wikilinkIgnore, wikilinkRegExp } from "@nexus/markdown";
+import { parseHeadings, placePreviewLinks, resolveNoteTarget, slugOf } from "@nexus/markdown";
 import type { IssueStatus } from "@nexus/schema";
 import { notePathParam } from "../api";
 import { statusLabel } from "../format";
 import { StatusIcon } from "./Icon";
 
-// The same pattern and the same skipped nodes as linksIn, so the backlinks find the links the
-// preview shows and no others (backlinks-completion 1.3, R6-16).
-const wikilink = wikilinkRegExp();
-const issueKey = /\b([A-Z][A-Z0-9]{1,9}-[1-9][0-9]*)\b/g;
-
-/** Turn [[wikilinks]] and known issue keys into nexus: links. Raw HTML is never rendered. */
+/**
+ * Turn [[wikilinks]] and known issue keys into nexus: links. They are found in the note's text
+ * by the rule the backlinks and the graph use, and placed in the tree at their offsets, so the
+ * preview links exactly what those count (R7-14). Raw HTML is never rendered.
+ */
 function remarkNexusLinks(options: { issueKeys: ReadonlySet<string> }) {
-  return (tree: Root) => {
-    findAndReplace(tree, [
-      [wikilink, (_all: string, target: string, heading?: string, alias?: string) => ({
-        type: "link" as const,
-        url: `nexus-note:${encodeURIComponent(target.trim())}${heading ? `#${encodeURIComponent(heading.trim())}` : ""}`,
-        children: [{ type: "text" as const, value: alias?.trim() || (heading ? `${target.trim()} › ${heading.trim()}` : target.trim()) }],
-      })],
-      [issueKey, (all: string, key: string) => (options.issueKeys.has(key)
-        ? { type: "link" as const, url: `nexus-issue:${key}`, children: [{ type: "text" as const, value: all }] }
-        : false)],
-    ], { ignore: [...wikilinkIgnore] });
+  return (tree: Root, file: { value?: unknown }) => {
+    placePreviewLinks(tree, typeof file.value === "string" ? file.value : String(file.value ?? ""), options.issueKeys);
   };
 }
 

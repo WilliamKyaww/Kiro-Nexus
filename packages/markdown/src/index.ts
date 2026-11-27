@@ -2,6 +2,7 @@
 import GithubSlugger from "github-slugger";
 
 export * from "./links";
+export * from "./preview-links";
 
 export interface Heading {
   depth: number;

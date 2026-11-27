@@ -117,10 +117,14 @@ describe("the graph of notes and issues", () => {
     expect(mentionedKeys("- item\n\n    NEX-2 continues the item\n")).toEqual(["NEX-2"]);
   });
 
-  it("reuses its result until a note's time or the issues file changes, and then rereads only what changed", async () => {
+  // Changed on purpose for R7-13: every request now reads each note to compare its content, as a
+  // modification time can stay the same while the text changes (graph-r7.test.ts). What is reused
+  // is the parsed note and, while nothing changed, the whole result.
+  it("reuses its result while no note's content and not the issues file changed, reading each note to compare", async () => {
     await put("planning/demo script.md", "# Demo script\n");
     await put("ideas/graph.md", "# Graph idea\nNothing links here.\n");
     const reads = vi.spyOn(service, "readNoteRaw");
+    const all = ["ideas/graph.md", KICKOFF, "planning/demo script.md"];
     // The notes read by one request (the issue routes read notes too, to resolve their links).
     const build = async () => {
       const before = reads.mock.calls.length;
@@ -128,21 +132,22 @@ describe("the graph of notes and issues", () => {
       return { graph, read: reads.mock.calls.slice(before).map((c) => c[0]).sort() };
     };
     const first = await build();
-    expect(first.read).toEqual(["ideas/graph.md", KICKOFF, "planning/demo script.md"]);
+    expect(first.read).toEqual(all);
     const again = await build();
     expect(again.graph).toBe(first.graph);
-    expect(again.read).toEqual([]);
+    expect(again.read).toEqual(all);
 
     await put("ideas/graph.md", "# Graph idea\nNow it links to [[demo script]] and NEX-1.\n");
     const second = await build();
-    expect(second.read).toEqual(["ideas/graph.md"]);
+    expect(second.graph).not.toBe(first.graph);
+    expect(second.read).toEqual(all);
     expect(edges(second.graph)).toContain("note:ideas/graph.md wikilink note:planning/demo script.md");
     expect(edges(second.graph)).toContain("note:ideas/graph.md mention issue:NEX-1");
 
     const issue = await service.getIssue("NEX-1");
     await service.updateIssue("NEX-1", issue.revision, { title: "Build the calendar view", status: "done" });
     const third = await build();
-    expect(third.read).toEqual([]);
+    expect(third.read).toEqual(all);
     expect(third.graph).not.toBe(second.graph);
     expect(third.graph.nodes.find((n) => n.id === "issue:NEX-1")).toMatchObject({ label: "NEX-1 Build the calendar view", status: "done" });
 
