@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "act_01KAS00000000000000000010Q",
+      "at": "2026-11-24T09:20:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZC",
+      "issueKey": "NEX-1",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "created"
+    },
+    {
+      "id": "act_01KAS00000000000000000010R",
+      "at": "2026-11-24T09:21:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZC",
+      "issueKey": "NEX-1",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "changed",
+      "field": "assignee",
+      "from": null,
+      "to": "Hein"
+    },
+    {
+      "id": "act_01KAS00000000000000000010S",
+      "at": "2026-11-24T09:40:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZY",
+      "issueKey": "SUB-4",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "created"
+    },
+    {
+      "id": "act_01KAS00000000000000000010T",
+      "at": "2026-11-25T10:00:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZT",
+      "issueKey": "NEX-15",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "created"
+    },
+    {
+      "id": "act_01KAS00000000000000000010V",
+      "at": "2026-11-25T21:00:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZC",
+      "issueKey": "NEX-1",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "changed",
+      "field": "assignee",
+      "from": "Hein",
+      "to": "Kiro"
+    },
+    {
+      "id": "act_01KAS00000000000000000010W",
+      "at": "2026-11-25T21:05:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZC",
+      "issueKey": "NEX-1",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "moved",
+      "field": "status",
+      "from": "todo",
+      "to": "in_progress"
+    },
+    {
+      "id": "act_01KAS00000000000000000010X",
+      "at": "2026-11-26T09:00:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZT",
+      "issueKey": "NEX-15",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "changed",
+      "field": "priority",
+      "from": "medium",
+      "to": "low"
+    },
+    {
+      "id": "act_01KAS00000000000000000010Y",
+      "at": "2026-11-26T12:00:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZY",
+      "issueKey": "SUB-4",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "changed",
+      "field": "due",
+      "from": null,
+      "to": {
+        "date": "2026-12-03"
+      }
+    },
+    {
+      "id": "act_01KAS00000000000000000010Z",
+      "at": "2026-11-26T18:00:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZC",
+      "issueKey": "NEX-1",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "moved",
+      "field": "status",
+      "from": "in_progress",
+      "to": "done"
+    },
+    {
+      "id": "act_01KAS000000000000000000110",
+      "at": "2026-11-26T20:00:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZK",
+      "issueKey": "NEX-8",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "created"
+    },
+    {
+      "id": "act_01KAS000000000000000000111",
+      "at": "2026-11-26T20:30:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZK",
+      "issueKey": "NEX-8",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "moved",
+      "field": "status",
+      "from": "todo",
+      "to": "in_progress"
+    },
+    {
+      "id": "act_01KAS000000000000000000112",
+      "at": "2026-11-27T00:30:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZK",
+      "issueKey": "NEX-8",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "moved",
+      "field": "status",
+      "from": "in_progress",
+      "to": "done"
+    },
+    {
+      "id": "act_01KAS000000000000000000113",
+      "at": "2026-11-27T00:35:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZS",
+      "issueKey": "NEX-14",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "created"
+    },
+    {
+      "id": "act_01KAS000000000000000000114",
+      "at": "2026-11-27T00:36:00.000Z",
+      "issueId": "iss_01KAS0000000000000000000ZS",
+      "issueKey": "NEX-14",
+      "actor": {
+        "kind": "you"
+      },
+      "action": "moved",
+      "field": "status",
+      "from": "todo",
+      "to": "in_progress"
+    }
+  ]
+}

@@ -9,6 +9,9 @@
   (`docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`)
   on 26 November. Slice C's live check (task 5) is still waiting for Will's
   free key.
+- **Also done on 27 November, at Will's request:** a second sample
+  workspace, `samples/making-of-nexus/`, built from the project's own
+  history (DEC-035). It is committed in the worktree, after the UI port.
 - **Hein is unavailable** (Will, 2026-11-25): Will and Kiro continue on their
   own. `PROJECT-HANDOVER.md` was written for Hein and is kept as an overview;
   its "What is left" sections 6.2 and 6.3 are now largely built.
@@ -372,8 +375,8 @@ graph's 500-note timing test (1,144 ms against 1,000 ms); it passed 10 of 10 alo
 every later full run. Screenshots of every screen in both themes at 1360 and 390 px are in
 `.tmp/ui-port/.tmp/port-final2/`.
 
-**Left:** record the R7 report, then fast-forward `main` to `b625478` and the records
-commit, and remove the worktree. The worktree's `node_modules` is a junction to the main
+**Left:** record the R7 report, then fast-forward `main` to the worktree's `HEAD` (the
+port, its records and the second sample), and remove the worktree. The worktree's `node_modules` is a junction to the main
 folder's: remove the junction itself first (`cmd /c rmdir`), never recursively, then run
 `git worktree remove .tmp/ui-port`.
 

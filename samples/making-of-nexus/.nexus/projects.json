@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "projects": [
+    {
+      "id": "prj_01KAS0000000000000000000Z9",
+      "key": "NEX",
+      "name": "Nexus app",
+      "nextIssueNumber": 16,
+      "createdAt": "2026-11-24T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "prj_01KAS0000000000000000000ZA",
+      "key": "SUB",
+      "name": "Kiroween submission",
+      "nextIssueNumber": 10,
+      "createdAt": "2026-11-24T09:30:00.000Z",
+      "updatedAt": "2026-11-24T09:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "prj_01KAS0000000000000000000ZB",
+      "key": "REV",
+      "name": "Reviews and repairs",
+      "nextIssueNumber": 8,
+      "createdAt": "2026-11-24T21:00:00.000Z",
+      "updatedAt": "2026-11-24T21:00:00.000Z",
+      "revision": 1
+    }
+  ]
+}

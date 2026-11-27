@@ -882,3 +882,30 @@ status control.
   with no visual change.
 - *Truncating a long model chip* so Send stays on the composer's first row. It would hide the
   receiving host or "(test double)", which the user needs to see, so the row wraps instead.
+
+## DEC-035: A second sample workspace tells how Nexus was built, from real project history
+- **Status:** Accepted (Kiro, 2026-11-27, at Will's request: "populate the notes, graph,
+  projects, calendar page with data regarding this development process … I'll leave the
+  full creative freedom of populating our sampled data up to you"; awaiting human review).
+**Decision.**
+- **A second sample,** `samples/making-of-nexus/` ("The making of Nexus"): 37 notes in eight
+  folders with 119 wikilinks, three projects (NEX, SUB, REV) with 31 issues, 12 calendar
+  events up to the submission on 4 December, and 14 manual activity entries.
+- **Real project history, not fictional data.** It departs from the rule in `AGENTS.md` that
+  demos use only fictional data, because Will asked for it. It holds only what the public
+  repository already records, condensed. It names only the people and tools the repository
+  already names, and has no personal details, private paths, credentials or internal-tool
+  names.
+- **The fictional kickoff sample stays the default.** "Try the sample", `npm run try`, the
+  tests, the fixed review demo and the judges' synthetic sample all keep using
+  `samples/meeting-workspace/`. The new sample is used by no test. It has its own kickoff
+  note and NEX-1, so the fixed demo also works in it.
+- **Checked by loading it** into the built service. Every record loads, every issue's note
+  link resolves, and the calendar reports no problems. Every wikilink names a note and
+  heading that exist, except `[[Retrospective]]`, which is missing on purpose. Only
+  *Ideas for after the hackathon* has no links. The fixed demo runs.
+**Alternatives.**
+- *Replacing the kickoff sample.* More than 30 tests, the fixed demo and `PRODUCT.md`'s
+  evidence depend on it, and the judges need a fictional sample.
+- *Generating the workspace at run time.* A folder that can be read without Nexus is the
+  point of the product, so the sample is plain files.

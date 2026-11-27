@@ -1,0 +1,730 @@
+{
+  "schemaVersion": 1,
+  "issues": [
+    {
+      "id": "iss_01KAS0000000000000000000ZC",
+      "key": "NEX-1",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Build the calendar view",
+      "description": "Month and agenda views of dated issues and events. Planned for Hein at the kickoff; Kiro built it in the wireframe features run (DEC-033).",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": {
+        "date": "2026-11-26"
+      },
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "meetings/2026-11-24 kickoff.md",
+          "headingSlug": "actions",
+          "headingText": "Actions"
+        },
+        {
+          "notePath": "runs/Wireframe features run.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-24T09:20:00.000Z",
+      "updatedAt": "2026-11-26T18:00:00.000Z",
+      "revision": 5
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZD",
+      "key": "NEX-2",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Workspace core: notes, issues and one local service",
+      "description": "B1. Markdown notes and JSON records in a folder you own, with one local service as the single writer for the browser and the desktop app (DEC-005).",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000002",
+      "noteLinks": [
+        {
+          "notePath": "runs/Overnight run.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-24T09:25:00.000Z",
+      "updatedAt": "2026-11-24T23:10:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZE",
+      "key": "NEX-3",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Review agent changes one at a time",
+      "description": "B5. The write-ahead review journal, Reject that undoes only its own region, recovery after a crash, and the review bar.",
+      "status": "done",
+      "priority": "urgent",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000003",
+      "noteLinks": [
+        {
+          "notePath": "decisions/DEC-007 Review journal.md",
+          "headingSlug": null,
+          "headingText": null
+        },
+        {
+          "notePath": "runs/Overnight run.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-24T09:26:00.000Z",
+      "updatedAt": "2026-11-25T02:30:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZF",
+      "key": "NEX-4",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Read-only Ask with citations",
+      "description": "Slice C. Every claim cites a note heading or an issue, and the server checks each answer. Only the test double has answered so far.",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000004",
+      "noteLinks": [
+        {
+          "notePath": "decisions/DEC-017 Ask is read-only.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-24T09:27:00.000Z",
+      "updatedAt": "2026-11-24T16:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZG",
+      "key": "NEX-5",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Edit proposes changes for review",
+      "description": "Edit proposes typed operations; Nexus fills every base value and writes them for review (DEC-020).",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000005",
+      "noteLinks": [
+        {
+          "notePath": "runs/Runs 4 to 6.md",
+          "headingSlug": "run-4",
+          "headingText": "Run 4"
+        }
+      ],
+      "createdAt": "2026-11-24T09:28:00.000Z",
+      "updatedAt": "2026-11-24T20:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZH",
+      "key": "NEX-6",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Reminders that are delivered at most once",
+      "description": "B4. A delivery log, so a reminder never fires twice, and \"While you were away\" for those that came due while Nexus was closed (DEC-009, DEC-025).",
+      "status": "done",
+      "priority": "medium",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000006",
+      "noteLinks": [
+        {
+          "notePath": "runs/Runs 4 to 6.md",
+          "headingSlug": "run-5",
+          "headingText": "Run 5"
+        }
+      ],
+      "createdAt": "2026-11-24T09:29:00.000Z",
+      "updatedAt": "2026-11-24T23:50:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZJ",
+      "key": "NEX-7",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Graph of notes and issues",
+      "description": "Every note and issue with their links, mentions and note links, laid out the same way each time. Arrow keys follow links.",
+      "status": "done",
+      "priority": "medium",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000007",
+      "noteLinks": [
+        {
+          "notePath": "runs/Wireframe features run.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-25T21:00:00.000Z",
+      "updatedAt": "2026-11-26T17:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZK",
+      "key": "NEX-8",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Port the app to the wireframe's design",
+      "description": "DEC-034. The shell, a drawn icon set, every screen and the floating review bar, built in a separate worktree while the R7 review ran.",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": {
+        "date": "2026-11-27"
+      },
+      "rank": "00000008",
+      "noteLinks": [
+        {
+          "notePath": "runs/UI port.md",
+          "headingSlug": null,
+          "headingText": null
+        },
+        {
+          "notePath": "meetings/2026-11-25 wireframe review.md",
+          "headingSlug": "actions",
+          "headingText": "Actions"
+        }
+      ],
+      "createdAt": "2026-11-26T20:00:00.000Z",
+      "updatedAt": "2026-11-27T00:30:00.000Z",
+      "revision": 3
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZM",
+      "key": "NEX-9",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Run the live check with a free Groq key (Q1)",
+      "description": "`npm run build`, then `npm run live:check`, and paste the key at the masked prompt. Q1 closes only on exit 0.",
+      "status": "todo",
+      "priority": "high",
+      "assignee": "Will",
+      "due": {
+        "date": "2026-11-30"
+      },
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "Open questions.md",
+          "headingSlug": "q1-live-ai",
+          "headingText": "Q1 live AI"
+        }
+      ],
+      "createdAt": "2026-11-24T17:00:00.000Z",
+      "updatedAt": "2026-11-24T17:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZN",
+      "key": "NEX-10",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Package the Windows zip",
+      "description": "Slice E. The desktop app as a zip that judges can unpack and run, built with Electron Forge.",
+      "status": "todo",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": {
+        "date": "2026-12-02"
+      },
+      "rank": "00000002",
+      "noteLinks": [
+        {
+          "notePath": "submission/Judge instructions.md",
+          "headingSlug": "the-windows-app",
+          "headingText": "The Windows app"
+        }
+      ],
+      "createdAt": "2026-11-24T17:05:00.000Z",
+      "updatedAt": "2026-11-24T17:05:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZP",
+      "key": "NEX-11",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Find out why the desktop app hangs on close with an unsaved draft",
+      "description": "Reported in the run-6 review. Not investigated yet.",
+      "status": "todo",
+      "priority": "medium",
+      "due": null,
+      "rank": "00000003",
+      "noteLinks": [
+        {
+          "notePath": "Open questions.md",
+          "headingSlug": "smaller-ones",
+          "headingText": "Smaller ones"
+        }
+      ],
+      "createdAt": "2026-11-25T23:00:00.000Z",
+      "updatedAt": "2026-11-25T23:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZQ",
+      "key": "NEX-12",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Decide what happened to vitest.config.ts",
+      "description": "Restore it with `git restore vitest.config.ts`, or replace it. Until then the full unit suite needs the copy in `.tmp/`.",
+      "status": "todo",
+      "priority": "low",
+      "assignee": "Will",
+      "due": null,
+      "rank": "00000004",
+      "noteLinks": [
+        {
+          "notePath": "Lessons learned.md",
+          "headingSlug": "the-missing-config",
+          "headingText": "The missing config"
+        }
+      ],
+      "createdAt": "2026-11-24T19:00:00.000Z",
+      "updatedAt": "2026-11-24T19:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZR",
+      "key": "NEX-13",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Bigger tap targets for the phone calendar's dots",
+      "description": "The month dots are 8 px with a 16 px tap area, under the 24 px guideline where two sit side by side. On a phone the calendar opens in Agenda, which has full-size entries.",
+      "status": "todo",
+      "priority": "low",
+      "due": null,
+      "rank": "00000005",
+      "noteLinks": [
+        {
+          "notePath": "reviews/UI port design review.md",
+          "headingSlug": "what-stays",
+          "headingText": "What stays"
+        }
+      ],
+      "createdAt": "2026-11-27T00:20:00.000Z",
+      "updatedAt": "2026-11-27T00:20:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZS",
+      "key": "NEX-14",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Fast-forward main once the R7 review is back",
+      "description": "Record the report, reproduce each finding before fixing it, then fast-forward `main` to the UI port and remove the worktree.",
+      "status": "in_progress",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "runs/UI port.md",
+          "headingSlug": "what-is-left",
+          "headingText": "What is left"
+        },
+        {
+          "notePath": "reviews/R7 review.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-27T00:35:00.000Z",
+      "updatedAt": "2026-11-27T00:36:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZT",
+      "key": "NEX-15",
+      "projectId": "prj_01KAS0000000000000000000Z9",
+      "title": "Update the opening of README.md",
+      "description": "It still says the board, the calendar, reminders and agent edits are not built yet. They are.",
+      "status": "todo",
+      "priority": "low",
+      "assignee": "Kiro",
+      "due": {
+        "date": "2026-11-26"
+      },
+      "rank": "00000006",
+      "noteLinks": [],
+      "createdAt": "2026-11-25T10:00:00.000Z",
+      "updatedAt": "2026-11-26T09:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZV",
+      "key": "SUB-1",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Decide how judges get AI (Q5)",
+      "description": "A team relay, the judge's own free key, or a local model. No paid account and no bundled private key (PRD-091).",
+      "status": "todo",
+      "priority": "urgent",
+      "assignee": "Will",
+      "due": {
+        "date": "2026-12-01"
+      },
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "Open questions.md",
+          "headingSlug": "q5-judge-route",
+          "headingText": "Q5 judge route"
+        }
+      ],
+      "createdAt": "2026-11-24T09:35:00.000Z",
+      "updatedAt": "2026-11-24T09:35:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZW",
+      "key": "SUB-2",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Request Kiro credits (requests close 20:00 GMT)",
+      "description": "Only if we want them.",
+      "status": "todo",
+      "priority": "high",
+      "assignee": "Will",
+      "due": {
+        "dateTime": "2026-12-01T20:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "rank": "00000002",
+      "noteLinks": [
+        {
+          "notePath": "submission/Submission checklist.md",
+          "headingSlug": "rules",
+          "headingText": "Rules"
+        }
+      ],
+      "createdAt": "2026-11-24T09:36:00.000Z",
+      "updatedAt": "2026-11-24T09:36:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZX",
+      "key": "SUB-3",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Rehearse the demo journey end to end",
+      "description": "The whole journey in the demo script, on a fresh copy of the sample, timed.",
+      "status": "todo",
+      "priority": "high",
+      "assignee": "Will",
+      "due": {
+        "date": "2026-12-02"
+      },
+      "rank": "00000003",
+      "noteLinks": [
+        {
+          "notePath": "submission/Demo script.md",
+          "headingSlug": "the-journey",
+          "headingText": "The journey"
+        }
+      ],
+      "createdAt": "2026-11-24T09:37:00.000Z",
+      "updatedAt": "2026-11-24T09:37:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZY",
+      "key": "SUB-4",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Record the demo video (under three minutes)",
+      "description": "Public on YouTube, no unlicensed music or marks.",
+      "status": "todo",
+      "priority": "urgent",
+      "assignee": "Will",
+      "due": {
+        "date": "2026-12-03"
+      },
+      "rank": "00000004",
+      "noteLinks": [
+        {
+          "notePath": "submission/Demo script.md",
+          "headingSlug": "before-recording",
+          "headingText": "Before recording"
+        },
+        {
+          "notePath": "submission/Demo script.md",
+          "headingSlug": "the-journey",
+          "headingText": "The journey"
+        }
+      ],
+      "createdAt": "2026-11-24T09:40:00.000Z",
+      "updatedAt": "2026-11-26T12:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS0000000000000000000ZZ",
+      "key": "SUB-5",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Write the Kiro usage write-up",
+      "description": "How specs, steering, hooks, skills, MCP and sub-agents were used, drawn from the journal. Kiro drafts it and Will finishes it.",
+      "status": "in_progress",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": {
+        "date": "2026-12-03"
+      },
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "submission/Kiro write-up.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-24T09:41:00.000Z",
+      "updatedAt": "2026-11-27T00:40:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000100",
+      "key": "SUB-6",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Final rules recheck against the live Devpost rules",
+      "description": "Reread kiroween.devpost.com/rules and record any change and its date.",
+      "status": "todo",
+      "priority": "high",
+      "assignee": "Will",
+      "due": {
+        "date": "2026-12-04"
+      },
+      "rank": "00000005",
+      "noteLinks": [
+        {
+          "notePath": "submission/Submission checklist.md",
+          "headingSlug": "rules",
+          "headingText": "Rules"
+        }
+      ],
+      "createdAt": "2026-11-24T09:42:00.000Z",
+      "updatedAt": "2026-11-24T09:42:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS000000000000000000101",
+      "key": "SUB-7",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Submit on Devpost, four hours early",
+      "description": "Submission closes at 22:00 UK time. Aim for 18:00.",
+      "status": "todo",
+      "priority": "urgent",
+      "assignee": "Will",
+      "due": {
+        "dateTime": "2026-12-04T18:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "rank": "00000006",
+      "noteLinks": [
+        {
+          "notePath": "submission/Submission checklist.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-24T09:43:00.000Z",
+      "updatedAt": "2026-11-24T09:43:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS000000000000000000102",
+      "key": "SUB-8",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Choose an open-source licence",
+      "description": "MIT, \"Copyright (c) 2026 William Kyaww and Hein\" (DEC-032).",
+      "status": "done",
+      "priority": "medium",
+      "assignee": "Will",
+      "due": null,
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "submission/Submission checklist.md",
+          "headingSlug": "repository",
+          "headingText": "Repository"
+        }
+      ],
+      "createdAt": "2026-11-24T09:44:00.000Z",
+      "updatedAt": "2026-11-25T12:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000103",
+      "key": "SUB-9",
+      "projectId": "prj_01KAS0000000000000000000ZA",
+      "title": "Publish the repository with its full history",
+      "description": "Pushed to GitHub on 25 November, with every commit public.",
+      "status": "done",
+      "priority": "medium",
+      "assignee": "Will",
+      "due": null,
+      "rank": "00000002",
+      "noteLinks": [
+        {
+          "notePath": "submission/Submission checklist.md",
+          "headingSlug": "repository",
+          "headingText": "Repository"
+        }
+      ],
+      "createdAt": "2026-11-24T09:45:00.000Z",
+      "updatedAt": "2026-11-25T12:05:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000104",
+      "key": "REV-1",
+      "projectId": "prj_01KAS0000000000000000000ZB",
+      "title": "Fix the phase 1 defects from Will's first run",
+      "description": "Partial review runs, lost drafts, overwritten issue edits and a review bar that covered the phone screen.",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "reviews/Phase 1 defects.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-24T21:00:00.000Z",
+      "updatedAt": "2026-11-24T23:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000105",
+      "key": "REV-2",
+      "projectId": "prj_01KAS0000000000000000000ZB",
+      "title": "Repair the 11 run-4 findings",
+      "description": "R4-1 to R4-11, each with a test that failed first (DEC-022 to DEC-024).",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000002",
+      "noteLinks": [
+        {
+          "notePath": "runs/Runs 4 to 6.md",
+          "headingSlug": "run-5",
+          "headingText": "Run 5"
+        }
+      ],
+      "createdAt": "2026-11-24T21:05:00.000Z",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000106",
+      "key": "REV-3",
+      "projectId": "prj_01KAS0000000000000000000ZB",
+      "title": "Repair the 17 run-6 findings",
+      "description": "R6-1 to R6-17, each reproduced with a failing test first (DEC-031).",
+      "status": "done",
+      "priority": "urgent",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000003",
+      "noteLinks": [
+        {
+          "notePath": "reviews/Run 6 review.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-25T22:00:00.000Z",
+      "updatedAt": "2026-11-26T09:30:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000107",
+      "key": "REV-4",
+      "projectId": "prj_01KAS0000000000000000000ZB",
+      "title": "R7: review the R6 repairs and the wireframe features",
+      "description": "Astra 6.2 in Codex, from one combined relay covering `67aeca0..2905f7a`.",
+      "status": "in_progress",
+      "priority": "high",
+      "assignee": "Astra",
+      "due": null,
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "reviews/R7 review.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-26T18:30:00.000Z",
+      "updatedAt": "2026-11-26T19:00:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000108",
+      "key": "REV-5",
+      "projectId": "prj_01KAS0000000000000000000ZB",
+      "title": "Design review of the UI port",
+      "description": "A fresh sub-agent with no history compared every screen with the wireframe. Two material findings and nine minor ones fixed.",
+      "status": "done",
+      "priority": "medium",
+      "assignee": "Kiro",
+      "due": null,
+      "rank": "00000004",
+      "noteLinks": [
+        {
+          "notePath": "reviews/UI port design review.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-26T23:30:00.000Z",
+      "updatedAt": "2026-11-27T00:15:00.000Z",
+      "revision": 2
+    },
+    {
+      "id": "iss_01KAS000000000000000000109",
+      "key": "REV-6",
+      "projectId": "prj_01KAS0000000000000000000ZB",
+      "title": "R8: review the UI port",
+      "description": "Its relay is written and waits until `main` has the port.",
+      "status": "todo",
+      "priority": "high",
+      "assignee": "Astra",
+      "due": null,
+      "rank": "00000001",
+      "noteLinks": [
+        {
+          "notePath": "runs/UI port.md",
+          "headingSlug": "what-is-left",
+          "headingText": "What is left"
+        }
+      ],
+      "createdAt": "2026-11-27T00:38:00.000Z",
+      "updatedAt": "2026-11-27T00:38:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "iss_01KAS00000000000000000010A",
+      "key": "REV-7",
+      "projectId": "prj_01KAS0000000000000000000ZB",
+      "title": "Hein looks at the new design when he is back",
+      "description": "He keeps the final say on the visual identity.",
+      "status": "todo",
+      "priority": "low",
+      "assignee": "Hein",
+      "due": null,
+      "rank": "00000002",
+      "noteLinks": [
+        {
+          "notePath": "product/Design system.md",
+          "headingSlug": null,
+          "headingText": null
+        }
+      ],
+      "createdAt": "2026-11-25T16:00:00.000Z",
+      "updatedAt": "2026-11-25T16:00:00.000Z",
+      "revision": 1
+    }
+  ]
+}

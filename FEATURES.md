@@ -689,6 +689,23 @@ disabled **Send** while AI is off. Built in the worktree `.tmp/ui-port` (commits
   specs; Firefox and Safari (the tests use Edge). Phone month dots are below WCAG 2.2's 24 px
   target where two sit together; on a phone the calendar opens in Agenda.
 
+### Second sample: the making of Nexus (checked by Kiro, 2026-11-27; no human review yet)
+
+`samples/making-of-nexus/` is Nexus's own build log, from real project history (DEC-035),
+opened by copying it and typing its path on the Workspace page (README, "A second sample").
+It has 37 linked notes in folders and three projects (NEX, SUB, REV) with 31 issues, with
+assignees, due dates, note links and activity. Its 12 events run up to the submission.
+
+- **Evidence (Kiro, in the worktree):**
+  - A copy loaded into the built service with no problems: every record, every issue's note
+    link, and a calendar with no problems.
+  - The graph has 68 nodes and 208 edges, and only one unlinked note.
+  - Eleven reminders are scheduled. Search, backlinks and the fixed review demo work.
+  - Every wikilink names a note and heading that exist, except one missing on purpose.
+  - Screenshots of Home, notes, Graph, the boards, an issue, the calendar and Notifications,
+    looked at.
+- **Not verified:** Ask and Edit in this workspace, with the test double or a real model.
+
 ## Engineering foundations
 
 - **Workflow documents and steering** (Kiro, 2026-11-24). `AGENTS.md`,

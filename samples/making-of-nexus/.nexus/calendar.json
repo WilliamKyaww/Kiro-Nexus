@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "events": [
+    {
+      "id": "evt_01KAS00000000000000000010B",
+      "title": "Kickoff",
+      "start": {
+        "dateTime": "2026-11-24T09:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "end": {
+        "dateTime": "2026-11-24T09:45:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "reminder": false,
+      "notePath": "meetings/2026-11-24 kickoff.md",
+      "createdAt": "2026-11-24T08:50:00.000Z",
+      "updatedAt": "2026-11-24T08:50:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010C",
+      "title": "Overnight run",
+      "start": {
+        "date": "2026-11-24"
+      },
+      "reminder": false,
+      "notePath": "runs/Overnight run.md",
+      "createdAt": "2026-11-24T22:00:00.000Z",
+      "updatedAt": "2026-11-24T22:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010D",
+      "title": "Wireframe review",
+      "start": {
+        "dateTime": "2026-11-25T15:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "end": {
+        "dateTime": "2026-11-25T15:30:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "reminder": false,
+      "notePath": "meetings/2026-11-25 wireframe review.md",
+      "createdAt": "2026-11-25T14:50:00.000Z",
+      "updatedAt": "2026-11-25T14:50:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010E",
+      "title": "Handover",
+      "start": {
+        "dateTime": "2026-11-25T19:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "end": {
+        "dateTime": "2026-11-25T19:30:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "reminder": false,
+      "notePath": "meetings/2026-11-25 handover.md",
+      "createdAt": "2026-11-25T18:55:00.000Z",
+      "updatedAt": "2026-11-25T18:55:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010F",
+      "title": "R7 review by Astra",
+      "start": {
+        "date": "2026-11-26"
+      },
+      "end": {
+        "date": "2026-11-28"
+      },
+      "reminder": false,
+      "notePath": "reviews/R7 review.md",
+      "createdAt": "2026-11-26T18:30:00.000Z",
+      "updatedAt": "2026-11-26T18:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010G",
+      "title": "UI port lands in its worktree",
+      "start": {
+        "date": "2026-11-27"
+      },
+      "reminder": false,
+      "notePath": "runs/UI port.md",
+      "createdAt": "2026-11-27T00:30:00.000Z",
+      "updatedAt": "2026-11-27T00:30:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010H",
+      "title": "Weekly sync",
+      "start": {
+        "dateTime": "2026-12-01T10:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "end": {
+        "dateTime": "2026-12-01T10:45:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "reminder": true,
+      "notePath": "meetings/2026-12-01 weekly sync.md",
+      "createdAt": "2026-11-27T00:45:00.000Z",
+      "updatedAt": "2026-11-27T00:45:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010J",
+      "title": "Feature freeze",
+      "start": {
+        "date": "2026-12-02"
+      },
+      "reminder": true,
+      "notePath": "submission/Submission checklist.md",
+      "createdAt": "2026-11-24T09:50:00.000Z",
+      "updatedAt": "2026-11-24T09:50:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010K",
+      "title": "Demo rehearsal",
+      "start": {
+        "dateTime": "2026-12-02T15:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "end": {
+        "dateTime": "2026-12-02T16:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "reminder": true,
+      "notePath": "submission/Demo script.md",
+      "createdAt": "2026-11-26T12:00:00.000Z",
+      "updatedAt": "2026-11-26T12:00:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010M",
+      "title": "Record the demo video",
+      "start": {
+        "dateTime": "2026-12-03T13:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "end": {
+        "dateTime": "2026-12-03T16:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "reminder": true,
+      "notePath": "submission/Demo script.md",
+      "createdAt": "2026-11-26T12:05:00.000Z",
+      "updatedAt": "2026-11-26T12:05:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010N",
+      "title": "Submission closes",
+      "start": {
+        "dateTime": "2026-12-04T22:00:00.000Z",
+        "timeZone": "Europe/London"
+      },
+      "reminder": true,
+      "notePath": "submission/Submission checklist.md",
+      "createdAt": "2026-11-24T09:50:00.000Z",
+      "updatedAt": "2026-11-24T09:50:00.000Z",
+      "revision": 1
+    },
+    {
+      "id": "evt_01KAS00000000000000000010P",
+      "title": "Sleep",
+      "start": {
+        "date": "2026-12-05"
+      },
+      "end": {
+        "date": "2026-12-06"
+      },
+      "reminder": false,
+      "createdAt": "2026-11-27T00:50:00.000Z",
+      "updatedAt": "2026-11-27T00:50:00.000Z",
+      "revision": 1
+    }
+  ]
+}
