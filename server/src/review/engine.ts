@@ -3,7 +3,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  ISSUE_REF, Issue, IssuesFile, OPEN_STATES, ProposedOperation, ReviewRun, serialise,
+  ISSUE_REF, Issue, IssuesFile, OPEN_STATES, ProposedOperation, ReviewRun, compareRanks, freeRankBetween, isRank, serialise,
   type ChangeRecord, type ChangeView, type Correction, type FileEntry, type IssuesFile as IssuesFileT, type NoteLink, type RunOutcome,
 } from "@nexus/schema";
 import { parseHeadings } from "@nexus/markdown";
@@ -13,7 +13,10 @@ import { sha256 } from "../workspace/atomic";
 import { newId, type WorkspaceService } from "../workspace/service";
 import { addIssue, addLink, applyRecordChange, canonical, createdUnchanged, hasLink, removeIssue, removeLink, sameValue, setField, validFieldValue } from "./records";
 import { slugMoves } from "../notes/align";
-import { applyEdits, changeSection, locate, locateChange, normaliseSpan, scopeOf, splice, uniqueInSection, type LocateResult, type SpanEdit } from "./spans";
+import {
+  anchorDeletion, applyEdits, changeSection, foundAgainAt, locate, locateChange, normaliseSpan, scopeOf, spanLines, splice,
+  type LineRange, type LocateResult, type SpanContext, type SpanEdit,
+} from "./spans";
 
 /** How often a note text names an issue key as a whole word. */
 const mentions = (text: string, key: string) => (text.match(new RegExp(`(?<![A-Za-z0-9-])${key.replace(/[-]/g, "\\-")}(?![0-9])`, "g")) ?? []).length;
@@ -172,7 +175,8 @@ export class ReviewEngine {
         const content = notes.get(change.file);
         if (content != null && (change.state === "pending" || change.state === "conflicted")) {
           const loc = this.locateNoteChange(content, change);
-          if (loc.status === "ok") lines = { start: loc.start, end: loc.start + loc.length - 1 };
+          // A deletion between two lines has no lines of its own to show (R7-4).
+          if (loc.status === "ok" && loc.length > 0) lines = { start: loc.start, end: loc.start + loc.length - 1 };
         }
       } else {
         const issue = this.service.listIssues().find((i) => i.id === change.target.recordId);
@@ -308,11 +312,13 @@ export class ReviewEngine {
         if (op.kind !== "record.create") continue;
         const project = this.service.listProjects().find((p) => p.key === op.projectKey);
         if (!project) { errors.push({ opId: op.opId, reason: `Project not found: ${op.projectKey}` }); continue; }
-        const used = [...issuesNow.issues, ...created.values()].filter((i) => i.projectId === project.id).map((i) => Number(i.key.split("-")[1]));
+        const inProject = [...issuesNow.issues, ...created.values()].filter((i) => i.projectId === project.id);
+        const used = inProject.map((i) => Number(i.key.split("-")[1]));
         const n = Math.max(project.nextIssueNumber, ...used.map((u) => u + 1), 1);
+        const status = op.status ?? "todo";
         created.set(op.opId, Issue.parse({
           id: newId("iss"), key: `${project.key}-${n}`, projectId: project.id, title: op.title, description: op.description ?? "",
-          status: op.status ?? "todo", priority: op.priority ?? "medium", due: op.due ?? null, rank: String(n).padStart(8, "0"),
+          status, priority: op.priority ?? "medium", due: op.due ?? null, rank: endOfColumnRank(inProject, status, String(n).padStart(8, "0")),
           noteLinks: [], createdAt, updatedAt: createdAt, revision: 1,
         }));
       }
@@ -376,24 +382,16 @@ export class ReviewEngine {
             continue;
           }
         }
-        // An Edit change is found again by its lines in its own section, so its new lines must be
-        // the only copy there once written; otherwise a later Reject could not tell them from the
-        // other copy (R6-1).
-        const repeated = group.findIndex((o, i) => !!o.scope
-          && !uniqueInSection(result.content, { before: edits[i]!.before, after: edits[i]!.after, context: result.placed[i]!.context, scope: o.scope }, result.placed[i]!.start));
-        if (repeated >= 0) {
-          errors.push({ opId: group[repeated]!.opId, reason: "The new lines would appear more than once in the section, so Nexus could not tell later which of them this change wrote. Make the new lines different from the other lines of the section." });
-          continue;
-        }
         // Lines that another change still awaiting a decision has written, or will write. A
         // change whose lines can no longer be found (edited by hand, then a conflict) still owns
         // the region between its saved neighbouring lines. An Edit change owns at least its own
         // section; when even that is unknown, the note takes no new edit until the change is
-        // decided (R5-9, R6-1).
+        // decided (R5-9, R6-1). A deletion owns both of its neighbouring lines, which are all
+        // that find its place again (R7-4).
         let unlocated: ChangeRecord | null = null;
         const busy = open.filter((c) => c.kind === "note.replaceSpan" && c.file === rel).flatMap((c): Array<{ start: number; end: number; lost?: ChangeRecord }> => {
           const loc = c.state === "prepared" ? locate(raw.content, String(c.before), null) : this.locateNoteChange(raw.content, c);
-          if (loc.status === "ok") return [{ start: loc.start, end: loc.start + Math.max(loc.length, 1) }];
+          if (loc.status === "ok") return [loc.length === 0 ? { start: Math.max(loc.start - 1, 0), end: loc.start + 1 } : { start: loc.start, end: loc.start + loc.length }];
           if (c.state === "prepared") return [];
           const region = regionBetween(raw.content, c.context);
           const where = changeSection(raw.content, c, this.slugMapFor(c));
@@ -409,8 +407,23 @@ export class ReviewEngine {
           errors.push({ opId: group[0]!.opId, reason: `A change awaiting a decision in this note (“${summarise(unlocated)}”) can no longer be located, so Nexus cannot tell which lines it covers. Decide it first.` });
           continue;
         }
-        const blockers = group.map((_, i) => {
-          const l = result.located[i]!;
+        // A deletion is recorded with the blank lines around it, so that a Reject can put its
+        // lines back exactly where they were (R7-4).
+        const recorded = anchorDeletions(raw.content, result, edits, busy);
+        // An Edit change is found again by its lines and neighbours in its own section, so it must
+        // be found again once written; otherwise a later Reject could not tell its lines from
+        // another copy (R6-1), or a deletion's place from another (R7-4). Repeated lines are
+        // allowed when the neighbours tell them apart, as in a checklist.
+        const lost = group.findIndex((o, i) => !!o.scope
+          && !foundAgainAt(result.content, { before: recorded[i]!.before, after: recorded[i]!.after, context: recorded[i]!.placed.context, scope: o.scope }, recorded[i]!.placed.start));
+        if (lost >= 0) {
+          errors.push({ opId: group[lost]!.opId, reason: spanLines(recorded[lost]!.after).some((l) => l.trim() !== "")
+            ? "The new lines would repeat other lines of the section in the same place, so Nexus could not tell later which of them this change wrote. Make the new lines, or the lines next to them, different from the other copy."
+            : "Nexus could not tell later where the deleted lines were, because the lines around them appear like that elsewhere in the section. Include a neighbouring line in the edit." });
+          continue;
+        }
+        const blockers = recorded.map((r) => {
+          const l = r.located;
           return busy.find((b) => l.start < b.end && b.start < l.start + l.length);
         });
         const clash = blockers.findIndex((b) => b !== undefined);
@@ -422,7 +435,7 @@ export class ReviewEngine {
           continue;
         }
         files.push({ path: rel, beforeHash: raw.revision, afterHash: sha256(result.content), state: "planned", error: null });
-        group.forEach((o, i) => changes.push(mkChange(o, { before: edits[i]!.before, after: edits[i]!.after, context: result.placed[i]!.context, scope: o.scope ?? null })));
+        group.forEach((o, i) => changes.push(mkChange(o, { before: recorded[i]!.before, after: recorded[i]!.after, context: recorded[i]!.placed.context, scope: o.scope ?? null })));
       }
 
       // Records: one issues.json entry for the whole run. Order: new issues, field edits, links.
@@ -725,12 +738,14 @@ export class ReviewEngine {
         continue;
       }
       const result = applyEdits(raw.content, edits.edits);
-      // As for a proposal: an Edit change's new lines must be the only copy in their section (R6-1).
-      const repeated = result.ok ? candidates.findIndex((c, i) => !!c.scope
-        && !uniqueInSection(result.content, { before: c.before, after: c.after, context: result.placed[i]!.context, scope: c.scope }, result.placed[i]!.start)) : -1;
-      if (repeated >= 0) {
-        const bad = candidates[repeated]!;
-        conflict(bad, "retry: the new lines would repeat other lines of the section");
+      // As for a proposal: a deletion is anchored on the blank lines around it (R7-4), and an Edit
+      // change must be found again once written (R6-1).
+      const recorded = result.ok ? anchorDeletions(raw.content, result, edits.edits, []) : [];
+      const lost = result.ok ? candidates.findIndex((c, i) => !!c.scope
+        && !foundAgainAt(result.content, { before: recorded[i]!.before, after: recorded[i]!.after, context: recorded[i]!.placed.context, scope: c.scope }, recorded[i]!.placed.start)) : -1;
+      if (lost >= 0) {
+        const bad = candidates[lost]!;
+        conflict(bad, "retry: once written, the change could not be told apart from other lines of the section");
         candidates = candidates.filter((c) => c !== bad);
         continue;
       }
@@ -738,7 +753,11 @@ export class ReviewEngine {
         file.beforeHash = raw.revision;
         file.afterHash = sha256(result.content);
         file.appliedAt = at;
-        candidates.forEach((c, i) => { c.context = result.placed[i]!.context; });
+        candidates.forEach((c, i) => {
+          c.before = recorded[i]!.before;
+          c.after = recorded[i]!.after;
+          c.context = recorded[i]!.placed.context;
+        });
         return "planned";
       }
       const bad = candidates[result.index]!;
@@ -824,22 +843,36 @@ export class ReviewEngine {
   /**
    * Whether what a dependency provides is really in the files now: it was accepted, or it is a
    * new issue that the user kept after a conflict ("Keep current version"), so it still exists.
+   * An accepted new issue or link that was removed by hand since provides nothing (R7-3).
    */
   private stands(dep: ChangeRecord): boolean {
-    if (dep.state === "accepted") return true;
-    if (dep.kind === "record.create" && dep.state === "rejected") return this.service.listIssues().some((i) => i.id === dep.target.recordId);
+    const issue = () => this.service.listIssues().find((i) => i.id === dep.target.recordId);
+    if (dep.state === "accepted") {
+      if (dep.kind === "record.create") return !!issue();
+      if (dep.kind === "record.addLink") { const i = issue(); return !!i && hasLink(i, dep.after as NoteLink); }
+      return true;
+    }
+    if (dep.kind === "record.create" && dep.state === "rejected") return !!issue();
     return false;
+  }
+
+  /** Why a dependency that does not stand blocks an Accept, in the words the user reads. */
+  private static unavailable(d: ChangeRecord): string {
+    if (d.state === "prepared") return "was never written (use Retry or Discard)";
+    if (d.state === "conflicted") return "is in conflict (decide it first)";
+    if (d.state === "accepted") return "was accepted, but is no longer in the files";
+    return "was rejected";
   }
 
   /**
    * Whether a pending change's own target is still in the files: its issue, and its link (R5-2).
-   * With `content` (a group decision, also when recovery completes one), what it proposed must be
-   * there too (R6-2): a note change's new lines, found by the same rules as a reversal, and a
-   * field's proposed value. A note deletion leaves no lines to look for, so it is not checked.
+   * With `content`, what it proposed must be there too (R6-2, and for a single Accept R7-3): a
+   * note change's new lines, found by the same rules as a reversal, and a field's proposed value.
+   * A note deletion leaves no new lines (or only blank ones), so it is not checked.
    */
   private async present(change: ChangeRecord, content: boolean): Promise<{ ok: true } | { ok: false; reason: "missing" | "ambiguous" | "changed" }> {
     if (change.kind === "note.replaceSpan") {
-      if (!content || String(change.after ?? "") === "") return { ok: true };
+      if (!content || spanLines(String(change.after ?? "")).every((l) => l.trim() === "")) return { ok: true };
       const raw = await this.service.readNoteRaw(change.file).catch(() => null);
       if (!raw) return { ok: false, reason: "missing" };
       const loc = this.locateNoteChange(raw.content, change);
@@ -878,12 +911,7 @@ export class ReviewEngine {
       if (change.state !== "pending") throw new NexusError("CONFLICT", `This change is ${change.state} and cannot be accepted.`);
       const deps = this.dependencies(change).filter((d) => !this.stands(d));
       const blocked = deps.filter((d) => d.state !== "pending");
-      if (blocked.length) {
-        const why = (d: ChangeRecord) => d.state === "prepared" ? "was never written (use Retry or Discard)" : d.state === "conflicted" ? "is in conflict (decide it first)" : "was rejected";
-        throw new NexusError("CONFLICT", `This change needs ${blocked.map((d) => `“${summarise(d)}”, which ${why(d)}`).join("; ")}. It cannot be accepted on its own.`, {
-          reason: "dependency-unavailable", changes: blocked.map((d) => ({ changeId: d.changeId, summary: summarise(d), state: d.state })),
-        });
-      }
+      if (blocked.length) throw this.dependencyUnavailable(blocked);
       if (deps.length && !opts.withDependencies) {
         throw new NexusError("CONFLICT", "This change depends on another change that is still awaiting review. Accept them together.", {
           reason: "needs-dependencies", changes: deps.map((d) => ({ changeId: d.changeId, summary: summarise(d) })),
@@ -892,6 +920,12 @@ export class ReviewEngine {
       // Prerequisites first, so that no accepted change ever needs one that is not.
       await this.decideGroup("accept", [...deps.reverse(), change], `accepted with ${change.changeId}`);
       return this.viewOf(changeId);
+    });
+  }
+
+  private dependencyUnavailable(blocked: ChangeRecord[]): NexusError {
+    return new NexusError("CONFLICT", `This change needs ${blocked.map((d) => `“${summarise(d)}”, which ${ReviewEngine.unavailable(d)}`).join("; ")}. It cannot be accepted on its own.`, {
+      reason: "dependency-unavailable", changes: blocked.map((d) => ({ changeId: d.changeId, summary: summarise(d), state: d.state })),
     });
   }
 
@@ -911,15 +945,27 @@ export class ReviewEngine {
     // Check the decision against the files as they are now, also when recovery finishes one
     // that was saved before a crash and the files were edited while Nexus was closed (R5-2).
     if (action === "accept") {
+      // A change that needs something already decided which no longer provides it (an accepted
+      // new issue removed by hand since, for example while Nexus was closed in the middle of this
+      // decision) is not accepted, and neither is the rest of the group: they stay pending, the
+      // files stay as the user left them, and Accept says what is missing (R7-3).
+      const blocked = uniqueChanges(members.filter((m) => m.state === "pending")
+        .flatMap((m) => this.dependencies(m).filter((d) => d.state !== "pending" && !this.stands(d))));
+      if (blocked.length) {
+        await clearDecision();
+        this.publish({ type: "review.updated" });
+        throw this.dependencyUnavailable(blocked);
+      }
       // A change whose issue or link is no longer in the files cannot be accepted, and nothing
       // that needs it is accepted either.
-      // In a group, each member's own content is checked as well (R6-2): a note line replaced by
-      // hand is not accepted as if the proposed line were there, and the issue and link it was
+      // Each member's own content is checked as well, for a single Accept too (R6-2, R7-3): a
+      // note line replaced by hand is not accepted as if the proposed line were there, a field
+      // set by hand since is not accepted as the proposed value, and the issue and link it was
       // to be accepted with stay pending for the user.
       const gone: Array<{ m: ChangeRecord; reason: "missing" | "ambiguous" | "changed" }> = [];
       for (const m of members) {
         if (m.state !== "pending") continue;
-        const p = await this.present(m, members.length > 1);
+        const p = await this.present(m, true);
         if (!p.ok) gone.push({ m, reason: p.reason });
       }
       if (gone.length) {
@@ -1275,6 +1321,38 @@ export class ReviewEngine {
 }
 
 const uniqueChanges = (list: ChangeRecord[]) => list.filter((c, i) => list.indexOf(c) === i);
+
+/**
+ * The rank of a new issue an Edit proposes, by the rule of a manual create
+ * (`WorkspaceService.endOfColumnRank`): its numbered rank ("00000002") when no card has it and it
+ * already sorts after the column's last card, and otherwise a free rank after the column's last
+ * valid rank, so it never takes a hand-written rank or sorts above the column's cards.
+ */
+function endOfColumnRank(inProject: Issue[], status: Issue["status"], numbered: string): string {
+  const ranks = inProject.map((i) => i.rank);
+  const column = inProject.filter((i) => i.status === status).map((i) => i.rank).sort(compareRanks);
+  const last = column.at(-1);
+  // Free in the whole project, also when the column is empty (R7-10).
+  if (!ranks.includes(numbered) && (last === undefined || compareRanks(numbered, last) > 0)) return numbered;
+  return freeRankBetween(column.filter(isRank).at(-1), undefined, ranks);
+}
+
+type Applied = Extract<ReturnType<typeof applyEdits>, { ok: true }>;
+type Recorded = { before: string; after: string; located: { start: number; length: number }; placed: { start: number; length: number; context: SpanContext } };
+
+/**
+ * Each edit as the journal records it: a deletion anchored on the blank lines around it where
+ * that is possible (R7-4, `anchorDeletion`), and every other edit as it was applied. `busy` are
+ * lines other changes cover, which an anchor may not reach into.
+ */
+function anchorDeletions(original: string, result: Applied, edits: SpanEdit[], busy: LineRange[]): Recorded[] {
+  return edits.map((e, i) => {
+    const as: Recorded = { before: e.before, after: e.after, located: result.located[i]!, placed: result.placed[i]! };
+    if (spanLines(e.after).length > 0) return as;
+    const others = result.located.filter((_, j) => j !== i).map((l) => ({ start: l.start, end: l.start + l.length }));
+    return anchorDeletion(original, result.content, as.located, as.placed, e.range, [...others, ...busy]) ?? as;
+  });
+}
 
 /**
  * The lines between a change's saved neighbouring lines, when each neighbour is found exactly

@@ -43,9 +43,14 @@ export function removeLink(file: IssuesFile, recordId: string, link: NoteLink, a
   };
 }
 
-/** The fields a person can change on an issue a change created: if they differ, newer work exists. */
+/**
+ * The fields a person can change on an issue a change created: if they differ, newer work exists.
+ * That includes an assignment and a move within the column, which change only `assignee` and
+ * `rank` (R7-1). Absent and null both mean unassigned, so an assignment cleared again is no work.
+ */
 export function createdUnchanged(current: Issue, created: Issue): boolean {
-  return (["title", "description", "status", "priority", "due", "noteLinks"] as const).every((f) => sameValue(current[f], created[f]));
+  return (["title", "description", "status", "priority", "due", "rank", "noteLinks"] as const).every((f) => sameValue(current[f], created[f]))
+    && (current.assignee ?? null) === (created.assignee ?? null);
 }
 
 /**

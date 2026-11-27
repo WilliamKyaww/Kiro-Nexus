@@ -52,6 +52,7 @@ export function contextAt(lines: string[], start: number, length: number): SpanC
 export function locate(content: string, text: string, context: SpanContext | null): LocateResult {
   const lines = docLines(content);
   const span = spanLines(text);
+  if (span.length === 0) return context ? locateGap(lines, context, { start: 0, end: lines.length }) : { status: "missing" };
   const found = occurrences(lines, span);
   if (found.length === 0) return { status: "missing" };
   if (found.length === 1) {
@@ -68,6 +69,34 @@ export function locate(content: string, text: string, context: SpanContext | nul
     if (matching.length === 1) return { status: "ok", start: matching[0]!, length: span.length };
   }
   return { status: "ambiguous", count: found.length };
+}
+
+/**
+ * Where a deletion's lines were, for a change whose new text is empty (architecture 7.4, R7-4):
+ * the place between its saved neighbouring lines where they are adjacent, with nothing between
+ * them, and the only such place in `range`. A `null` neighbour is the start or the end of the
+ * note. Blank lines between the neighbours would leave open where among them the lines were, so
+ * that is `ambiguous`. A deletion Nexus records now keeps those blank lines in its span instead
+ * (`anchorDeletion`), so only older journals, a deletion that could not be anchored and a gap
+ * edited by hand reach that case.
+ */
+function locateGap(lines: string[], context: SpanContext, range: LineRange): LocateResult {
+  const blank = (j: number) => (lines[j] ?? "").trim() === "";
+  const gaps: Array<{ at: number; tight: boolean }> = [];
+  const starts = context.lineBefore === null ? [-1] : lines.flatMap((l, i) => (l === context.lineBefore ? [i] : []));
+  for (const i of starts) {
+    // The place is after the region's first line (a section's heading), or at the note's start.
+    const inRange = i >= range.start || (i === -1 && range.start === 0);
+    if (!inRange || i >= range.end) continue;
+    let j = i + 1;
+    while (j < lines.length && blank(j)) j++;
+    const next = j < lines.length ? lines[j]! : null;
+    if (next !== context.lineAfter || j > range.end) continue;
+    gaps.push({ at: j, tight: j === i + 1 });
+  }
+  if (gaps.length === 0) return { status: "missing" };
+  if (gaps.length > 1 || !gaps[0]!.tight) return { status: "ambiguous", count: gaps.length };
+  return { status: "ok", start: gaps[0]!.at, length: 0 };
 }
 
 /** What identifies a note change in the current text: its lines, its neighbours and its section. */
@@ -90,8 +119,9 @@ export interface NoteChangeIdentity {
  */
 export type ChangeSection = { kind: "note" } | { kind: "section"; range: LineRange } | { kind: "unknown" };
 
+// The first line with text: a deletion's span may start with the blank lines around it (R7-4).
 const startsWithHeading = (text: unknown) => {
-  const first = spanLines(String(text ?? ""))[0];
+  const first = spanLines(String(text ?? "")).find((l) => l.trim() !== "");
   return first !== undefined && parseHeadings(first).length > 0;
 };
 
@@ -109,14 +139,17 @@ export function changeSection(content: string, change: NoteChangeIdentity, mapSl
 
 /**
  * Find the lines a note change wrote (its `after` text) in `content`, by the same rules for
- * reversal, the accepted text, the review bar and overlap checks. Never guesses (R6-1):
+ * reversal, the accepted text, the review bar and overlap checks. Never guesses (R6-1, R7-2):
  * - Without a scope, `locate` decides, as in run 5.
  * - In its own section, a repeated text is the occurrence whose two saved neighbours both match.
- *   A sole occurrence is the change unless it keeps neither saved neighbour while one of them is
- *   still elsewhere in the section: then it is other text, and the change is `missing`.
- *   (A proposal's new lines are unique in their section when written; see `uniqueInSection`.)
+ *   A sole occurrence is the change only if no saved neighbour that it lacks is still elsewhere
+ *   in the section. Such a neighbour is evidence that the change's place is there, with its text
+ *   revised by hand, and that this is a copy (R7-2): one neighbour that matches does not
+ *   outweigh it. With both neighbours edited in place, the sole occurrence is still the change.
+ *   (A proposal's new lines must be found again once written; see `foundAgainAt`.)
  * - When its section is unknown, a sole occurrence must keep a saved neighbour, and neither
  *   saved neighbour may be elsewhere in the note.
+ * - A deletion (no new lines) is the place between its saved neighbours (`locateGap`).
  */
 export function locateChange(content: string, change: NoteChangeIdentity, mapSlug?: (slug: string) => string): LocateResult {
   const where = changeSection(content, change, mapSlug);
@@ -125,6 +158,7 @@ export function locateChange(content: string, change: NoteChangeIdentity, mapSlu
   const lines = docLines(content);
   const span = spanLines(text);
   const range = where.kind === "section" ? where.range : { start: 0, end: lines.length };
+  if (span.length === 0) return change.context ? locateGap(lines, change.context, range) : { status: "missing" };
   const found = occurrences(lines, span).filter((i) => i >= range.start && i < range.end);
   if (found.length === 0) return { status: "missing" };
   const context = change.context;
@@ -144,27 +178,68 @@ export function locateChange(content: string, change: NoteChangeIdentity, mapSlu
   const elsewhere = (saved: string | null, actual: string | null) => saved !== null && saved !== actual
     && lines.some((l, j) => j >= range.start && j < range.end && (j < at || j >= at + span.length) && l === saved);
   const contradicted = elsewhere(context.lineBefore, c.lineBefore) || elsewhere(context.lineAfter, c.lineAfter);
-  if (where.kind === "section") return keeps || !contradicted ? ok(at) : { status: "missing" };
+  if (where.kind === "section") return contradicted ? { status: "missing" } : ok(at);
   return keeps && !contradicted ? ok(at) : { status: "missing" };
 }
 
 /**
- * Whether a scoped change's new lines, just written at `start`, are the only copy in its section,
- * so that the change can be found again later (R6-1). Changes without a section are not checked.
+ * Whether a scoped change, just written at `start`, is found there again by `locateChange`, so
+ * that a later Reject can tell its lines from any other (R6-1). New lines may repeat other lines
+ * of the section, as when ticking one of two checklist items with the same text, as long as
+ * their saved neighbours tell the copies apart; a deletion must leave a place that its
+ * neighbours identify. Changes without a section are not checked.
  */
-export function uniqueInSection(content: string, change: NoteChangeIdentity, start: number): boolean {
-  const where = changeSection(content, change);
-  const span = spanLines(String(change.after ?? ""));
-  if (span.length === 0) return true;
-  if (where.kind === "section") {
-    const found = occurrences(docLines(content), span).filter((i) => i >= where.range.start && i < where.range.end);
-    return found.length === 1 && found[0] === start;
-  }
-  if (where.kind === "unknown") {
-    const loc = locateChange(content, change);
-    return loc.status === "ok" && loc.start === start;
-  }
-  return true;
+export function foundAgainAt(content: string, change: NoteChangeIdentity, start: number): boolean {
+  if (changeSection(content, change).kind === "note") return true;
+  const loc = locateChange(content, change);
+  return loc.status === "ok" && loc.start === start;
+}
+
+/** Text for whole lines, in the form spans are stored in (each line ends in a newline). */
+const spanText = (lines: string[]) => (lines.length ? lines.join("\n") + "\n" : "");
+
+/**
+ * Anchor a deletion on the blank lines around it (R7-4). A deletion leaves no lines to find
+ * again, only a place between its neighbouring lines, and blank lines there would leave open
+ * where among them the deleted lines were. So the change is recorded as replacing that whole
+ * run of blank lines: `before` is the deleted lines with the blank lines around them, and
+ * `after` the blank lines that remain. The text written is the same either way, and a Reject
+ * puts every line back where it was.
+ *
+ * `original` and `result` are the note before and after its edits; `located` is where the
+ * deletion's lines were in `original`, and `placed` where the place is in `result`. Returns null
+ * when there are no blank lines there, or when the run reaches outside the edit's `range` or
+ * into lines that `busy` (other edits, other changes) cover: the deletion is then kept as it was
+ * proposed.
+ */
+export function anchorDeletion(original: string, result: string, located: { start: number; length: number }, placed: { start: number }, range: LineRange | undefined, busy: LineRange[]):
+  | { before: string; after: string; located: { start: number; length: number }; placed: { start: number; length: number; context: SpanContext } }
+  | null {
+  const o = docLines(original);
+  const r = docLines(result);
+  const blank = (l: string | undefined) => l !== undefined && l.trim() === "";
+  const s = placed.start;
+  let a = s;
+  while (a > 0 && blank(r[a - 1])) a--;
+  let b = s;
+  while (b < r.length && blank(r[b])) b++;
+  if (a === b) return null;
+  const from = located.start - (s - a);
+  const to = located.start + located.length + (b - s);
+  if (from < 0 || to > o.length) return null;
+  if (range && (from < range.start || to > range.end)) return null;
+  if (busy.some((x) => x.start < to && from < x.end)) return null;
+  // The blank lines must be the same lines on both sides of the edit; anything else is not a run
+  // this deletion alone produced.
+  const lead = o.slice(from, located.start);
+  const tail = o.slice(located.start + located.length, to);
+  if (lead.join("\n") !== r.slice(a, s).join("\n") || tail.join("\n") !== r.slice(s, b).join("\n")) return null;
+  return {
+    before: spanText(o.slice(from, to)),
+    after: spanText(r.slice(a, b)),
+    located: { start: from, length: to - from },
+    placed: { start: a, length: b - a, context: contextAt(r, a, b - a) },
+  };
 }
 
 /** Replace `length` lines at `start` with `replacement`, preserving the file's line endings. */

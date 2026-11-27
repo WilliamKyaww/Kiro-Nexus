@@ -105,11 +105,14 @@ describe("R6-1: a note change is found again only in its own section", () => {
     expect(await read(PLAN)).toContain("Draft Monday's notes by noon.");
   });
 
-  it("an edit whose new lines would repeat other lines of its section is refused, so the change can always be found again", async () => {
-    await service.createNote(PLAN, "# Week plan\n\n## Monday\n\nChecklist\nPublish it.\nChecklist\nDraft it.\n\n## Tuesday\n\nRest.\n");
+  // Changed on purpose in the R7 repairs: a repeat is now allowed when the copies' neighbouring
+  // lines tell them apart (an ordinary checklist edit; repairs-r7.test.ts). The case refused here
+  // is a repeat between the same neighbours, which no later Reject could tell from the other copy.
+  it("an edit whose new lines would repeat other lines of its section in the same place is refused, so the change can always be found again", async () => {
+    await service.createNote(PLAN, "# Week plan\n\n## Monday\n\nChecklist\nPublish it.\nChecklist\nDraft it.\nChecklist\n\n## Tuesday\n\nRest.\n");
     await expect(editRun("r61e", [{ path: PLAN, headingSlug: "monday" }], [{ op: "edit_note", note: PLAN, heading: "monday", before: "Draft it.", after: "Publish it." }]))
-      .rejects.toMatchObject({ code: "VALIDATION", details: [expect.objectContaining({ reason: expect.stringMatching(/more than once in the section/) })] });
-    expect(await read(PLAN)).toContain("Checklist\nDraft it.\n");
+      .rejects.toMatchObject({ code: "VALIDATION", details: [expect.objectContaining({ reason: expect.stringMatching(/could not tell later which of them this change wrote/) })] });
+    expect(await read(PLAN)).toContain("Checklist\nDraft it.\nChecklist\n");
   });
 
   it("still reverses its own lines after a neighbouring line under the same heading was edited, and after Tuesday was renamed", async () => {
