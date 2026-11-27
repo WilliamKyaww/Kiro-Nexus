@@ -65,6 +65,25 @@ export function describeActivity(e: ActivityEntry): { lead: string; outcome: Act
   return { lead: proposal(e as ActivityEntry & { actor: { kind: "agent" | "demo"; label: string } }), outcome: e.outcome ?? null };
 }
 
+/** One side of a description change: the lines it removed or added. */
+export interface DiffSide { label: "Removed" | "Added"; text: string; blank: boolean }
+
+export const DIFF_SUMMARY = "Show what changed";
+export const DIFF_TRUNCATED = "More changed than is shown here.";
+export const DIFF_BLANK = "Blank lines only.";
+
+/**
+ * The lines a description change removed and added (R7-17), for the disclosure under its
+ * sentence, or null when the entry has none: another field, or an entry saved before R7-17.
+ */
+export function descriptionChange(e: ActivityEntry): { sides: DiffSide[]; truncated: boolean } | null {
+  if (e.field !== "description" || !e.diff) return null;
+  const side = (label: DiffSide["label"], lines: string[]): DiffSide[] =>
+    lines.length ? [{ label, text: lines.join("\n"), blank: lines.every((l) => l.trim() === "") }] : [];
+  const sides = [...side("Removed", e.diff.removed), ...side("Added", e.diff.added)];
+  return sides.length ? { sides, truncated: e.diff.truncated } : null;
+}
+
 /** The whole sentence, as a screen reader hears it. */
 export function activitySentence(e: ActivityEntry): string {
   const { lead, outcome } = describeActivity(e);

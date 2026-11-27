@@ -228,6 +228,50 @@ export function valuesIn(text: string): StatedValues {
   return out;
 }
 
+/**
+ * Words that state a date as a deadline (R7-5): "due on 5 December", "by 5 December",
+ * "scheduled for 5 December", and after the date, "a 5 December deadline". Only an issue's due
+ * field establishes a deadline; a dated note can establish the meeting's date, never the due date.
+ */
+const DEADLINE_BEFORE = /\b(?:due|deadlines?|scheduled|planned|expected|targets?|targeted)\b/i;
+/** These make a deadline only just before the date: "by 5 December", but not "created by Hein on 5 December". */
+const DEADLINE_JUST_BEFORE = /\b(?:by|before|until|till|set (?:for|to))\s+(?:the\s+)?$/i;
+const DEADLINE_AFTER = /^[\s,]*(?:[A-Za-z’']+\s+){0,2}?(?:deadlines?|due)\b/i;
+/** Words that only join one date to the next ("due on 5 December or 24 November"), so the second continues the first. */
+const JOINING_WORDS = new Set(["on", "the", "of", "and", "or", "also", "then", "either"]);
+const MONTH_WORD = new RegExp(`^${MONTH}$`, "i");
+/** The words of a text other than the parts of a date ("5th", "December", "2026"). */
+const wordsBesideDates = (text: string) => (text.toLowerCase().match(/[a-z0-9’']+/g) ?? []).filter((w) => !/^\d/.test(w) && !MONTH_WORD.test(w));
+
+/**
+ * For each clause, whether each date it states (in `valuesIn` order) is stated as a deadline
+ * (R7-5): a deadline word comes before it since the clause's previous date ("by", "before" and
+ * "until" only just before it), or "deadline" or "due" comes just after it. A
+ * date joined to the previous one by "and" or "or" alone continues it, so in "due on 5 December
+ * and 24 November" both are deadlines, and so is a clause that is nothing but a date.
+ */
+export function deadlinesIn(clauses: string[]): boolean[][] {
+  let last: boolean | null = null;
+  return clauses.map((clause) => {
+    const { dates, statuses } = valuesIn(clause);
+    let rest = clause;
+    for (const s of [...dates, ...statuses]) rest = rest.slice(0, s.start) + " ".repeat(s.end - s.start) + rest.slice(s.end);
+    const bare = wordsBesideDates(rest).every((w) => JOINING_WORDS.has(w));
+    let from = 0;
+    return dates.map((d, i) => {
+      const before = clause.slice(from, d.end);
+      const joined = wordsBesideDates(clause.slice(from, d.start)).every((w) => JOINING_WORDS.has(w));
+      let deadline: boolean;
+      if (i > 0 && joined) deadline = last!;
+      else if (i === 0 && bare && last !== null) deadline = last;
+      else deadline = DEADLINE_BEFORE.test(before) || DEADLINE_JUST_BEFORE.test(clause.slice(from, d.start)) || DEADLINE_AFTER.test(clause.slice(d.end));
+      from = d.end;
+      last = deadline;
+      return deadline;
+    });
+  });
+}
+
 export function statusesIn(text: string): StatusValue[] {
   return valuesIn(text).statuses.map(({ status, negated }) => ({ status, negated }));
 }
@@ -331,6 +375,26 @@ function actionInSection(action: string, sectionText: string): boolean {
   });
 }
 
+/** Words that make a note or meeting the subject of a clause, besides the words of a cited note's name. */
+const NOTE_SUBJECT_WORDS = new Set(["note", "notes", "meeting", "meetings", "minutes"]);
+
+/**
+ * Whether a clause speaks of a cited note rather than an issue (R7-5): outside the values it
+ * states, it uses "note", "meeting" or "minutes", or a word of a cited note's name ("kickoff")
+ * that is not also a word of the issue's title. Dates and numbers in a name do not count.
+ */
+export function noteIsSubject(clause: string, noteNames: string[], titles: string[]): boolean {
+  const { dates, statuses } = valuesIn(clause);
+  let rest = clause;
+  for (const s of [...dates, ...statuses]) rest = rest.slice(0, s.start) + " ".repeat(s.end - s.start) + rest.slice(s.end);
+  const words = wordsBesideDates(rest);
+  if (words.some((w) => NOTE_SUBJECT_WORDS.has(w))) return true;
+  const title = contentWords(titles.join(" "));
+  const name = [...contentWords(wordsBesideDates(noteNames.join(" ")).join(" "))].filter((w) => !title.has(w));
+  const have = contentWords(words.join(" "));
+  return name.some((w) => have.has(w));
+}
+
 export function validateAnswer(raw: unknown, handles: HandleRegistry, coverage: IssueCoverage): ValidatedAnswer {
   const parsed = RawAnswer.safeParse(raw);
   const a = parsed.success ? parsed.data : { facts: [], discrepancies: [], suggestions: [], tracking: [], insufficientEvidence: true, insufficientReason: "The model's answer could not be read." };
@@ -407,11 +471,14 @@ export function validateAnswer(raw: unknown, handles: HandleRegistry, coverage: 
   // 2. Free-text facts and discrepancies.
   // a. One that cites an issue record is checked against the fields the run read (R5-3), clause
   //    by clause (R6-6): each date or status a clause states, negated or not, must agree with a
-  //    cited source. A date may be the record's due date or appear in a cited note section; a
-  //    status may be the record's, or the checkbox of an action the clause is about in a cited
-  //    section (the note's side of a discrepancy). A clause's values are compared with the
-  //    record it names, else the one it names by title, else the previous clause's, else every
-  //    record cited.
+  //    cited source. A date stated as a deadline ("due on", "by", "a 5 December deadline") must
+  //    be the record's due date (R7-5); in a discrepancy, a clause about the note that names no
+  //    issue may instead give a deadline the cited section writes. Any other date may be the
+  //    record's due date, a date in its title or description, or the date of a cited note (the
+  //    meeting's). A status may be the record's, or the checkbox of an action the clause is
+  //    about in a cited section (the note's side of a discrepancy). A clause's values are
+  //    compared with the record it names, else the one it names by title, else the previous
+  //    clause's, else every record cited.
   // b. When the answer gives tracking entries, they are the checked statement about each action
   //    (R4-4). A statement about one of those actions, or citing or naming the issue Nexus
   //    confirmed tracks one, is recorded only as an ordinary statement about that issue: it
@@ -432,7 +499,7 @@ export function validateAnswer(raw: unknown, handles: HandleRegistry, coverage: 
       : "Not confirmed: Nexus checks whether an action is tracked only through its own sentences above, not through the model's wording.";
   };
   /** Which cited issue records agree with a stated value, and a qualifier if a value agrees with no cited source. */
-  const checkValues = (item: AnswerItem): { agrees: Set<string>; problem: string | null } => {
+  const checkValues = (item: AnswerItem, list: AnswerItem[]): { agrees: Set<string>; problem: string | null } => {
     const agrees = new Set<string>();
     const cited = citedRecords(item);
     if (cited.length === 0) return { agrees, problem: null };
@@ -442,10 +509,16 @@ export function validateAnswer(raw: unknown, handles: HandleRegistry, coverage: 
       return datesIn(`${c.target.kind === "note" ? c.target.path : ""} ${c.label} ${handles.evidenceOf(h)?.sectionText ?? ""}`);
     });
     const noteTasks = notes.flatMap((h) => handles.evidenceOf(h)?.tasks ?? []);
+    // The dates a cited note writes in its lines, headings left out: the deadlines it can give
+    // on its side of a discrepancy. Its file name and headings date the meeting (R7-5).
+    const noteLineDates = notes.flatMap((h) => (handles.evidenceOf(h)?.sectionText ?? "").split(/\r?\n/).filter((l) => !/^\s{0,3}#{1,6}(\s|$)/.test(l)).flatMap((l) => datesIn(l)));
+    const noteNames = notes.flatMap((h) => { const c = handles.get(h)!; return c.target.kind === "note" ? [c.label, (c.target.path.split("/").pop() ?? "").replace(/\.md$/i, "")] : []; });
+    const clauses = clausesOf(item.text);
+    const deadlines = deadlinesIn(clauses);
     const wrongAbout = new Set<(typeof cited)[number]>();
     const wrongTasks = new Set<{ text: string; done: boolean }>();
     let previous: typeof cited | null = null;
-    for (const clause of clausesOf(item.text)) {
+    for (const [ci, clause] of clauses.entries()) {
       const { dates, statuses } = valuesIn(clause);
       const named = cited.filter((x) => keyForm(x.rec.key).test(clause));
       const titled = cited.filter((x) => matchStrength(clause, { title: x.rec.title, description: "" }).level === "strong");
@@ -459,12 +532,23 @@ export function validateAnswer(raw: unknown, handles: HandleRegistry, coverage: 
       // in a description is not the due date, so none of them shows that the statement is
       // about the record's values. A negated value that the record holds contradicts it.
       let wrong = false;
-      for (const d of dates) {
+      for (const [i, d] of dates.entries()) {
         const due = about.filter((x) => dueDates(x.rec.due).some((a) => sameDate(d.date, a)));
         if (d.negated) { if (due.length) wrong = true; continue; }
         due.forEach((x) => agrees.add(x.h));
+        if (due.length) continue;
+        if (deadlines[ci]![i]) {
+          // A deadline is established only by the due field of the record the clause is about
+          // (R7-5), never by the note's date or a date in a description. The note's side of a
+          // discrepancy may give a deadline the cited note writes, in a clause whose subject is
+          // the note and that names no issue.
+          const noteSide = list === discrepancies && named.length === 0 && noteIsSubject(clause, noteNames, about.map((x) => x.rec.title)) && noteLineDates.some((a) => sameDate(d.date, a));
+          if (!noteSide) wrong = true;
+          continue;
+        }
+        // Any other date may be the meeting's (a cited note's date) or one the record's text gives.
         const elsewhere = about.some((x) => datesIn(`${x.rec.title} ${x.rec.description}`).some((a) => sameDate(d.date, a))) || noteDates.some((a) => sameDate(d.date, a));
-        if (due.length === 0 && !elsewhere) wrong = true;
+        if (!elsewhere) wrong = true;
       }
       for (const s of statuses) {
         const hits = about.filter((x) => (x.rec.status === s.status) !== s.negated);
@@ -491,7 +575,7 @@ export function validateAnswer(raw: unknown, handles: HandleRegistry, coverage: 
     }),
   ];
   const place = (list: AnswerItem[], item: AnswerItem) => {
-    const values = checkValues(item);
+    const values = checkValues(item, list);
     if (values.problem) { unconfirmed.push({ ...item, qualifier: values.problem }); return; }
     // Only statements that cite what a tracking claim rests on (a section of actions, or an
     // issue record) can restate one.

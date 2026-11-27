@@ -15,7 +15,25 @@ export const ActivityAction = z.enum(["created", "changed", "linked", "unlinked"
 /** The issue fields a manual change can record. */
 export const ActivityField = z.enum(["title", "description", "status", "priority", "assignee", "due", "noteLinks"]);
 
-/** One manual change, as stored. `from` and `to` are the field's values (none for a description). */
+/** At most this many lines, and this many characters, on each side of a description's diff. */
+export const DIFF_LINES = 20;
+export const DIFF_CHARS = 1_000;
+
+/**
+ * What a description edit changed (R7-17): the lines it removed and the lines it added, in
+ * order, without the lines both texts share. Each side holds at most DIFF_LINES lines and
+ * DIFF_CHARS characters; `truncated` says that more changed than is kept.
+ */
+export const DescriptionDiff = z.strictObject({
+  removed: z.array(z.string().max(DIFF_CHARS)).max(DIFF_LINES),
+  added: z.array(z.string().max(DIFF_CHARS)).max(DIFF_LINES),
+  truncated: z.boolean(),
+});
+
+/**
+ * One manual change, as stored. `from` and `to` are the field's values; a description change
+ * has neither, and records `diff` instead (entries saved before R7-17 have no `diff`).
+ */
 export const StoredActivityEntry = z.strictObject({
   id: z.string().regex(/^act_[0-9A-HJKMNP-TV-Z]{26}$/),
   at: IsoInstant,
@@ -26,6 +44,7 @@ export const StoredActivityEntry = z.strictObject({
   field: ActivityField.optional(),
   from: z.unknown().optional(),
   to: z.unknown().optional(),
+  diff: DescriptionDiff.optional(),
 });
 
 /** Newest last, at most ACTIVITY_LIMIT entries across all issues. */
@@ -61,11 +80,13 @@ export const ActivityEntry = z.strictObject({
   field: ActivityField.optional(),
   from: z.unknown().optional(),
   to: z.unknown().optional(),
+  diff: DescriptionDiff.optional(),
   outcome: ActivityOutcome.optional(),
   decidedAt: IsoInstant.optional(),
   changeId: z.string().optional(),
 });
 
+export type DescriptionDiff = z.infer<typeof DescriptionDiff>;
 export type ActivityAction = z.infer<typeof ActivityAction>;
 export type ActivityField = z.infer<typeof ActivityField>;
 export type StoredActivityEntry = z.infer<typeof StoredActivityEntry>;

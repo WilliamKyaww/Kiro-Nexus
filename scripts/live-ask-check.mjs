@@ -203,6 +203,49 @@ const uncheckedWords = (text, keys, allowed) => {
   }
   return [...out];
 };
+// Deadlines (R7-5). A date stated as a deadline ("due on", "by", "scheduled for", or "a
+// 5 December deadline") is established only by the issue's due field; a dated note can
+// establish the meeting's date, never the deadline. A date joined to the previous one by "and"
+// or "or" alone continues it ("due on 5 December and 24 November"), and so does a clause that is
+// nothing but a date. Written again here, as answer.ts deadlinesIn and noteIsSubject.
+const DEADLINE_BEFORE = /\b(?:due|deadlines?|scheduled|planned|expected|targets?|targeted)\b/i;
+// Only just before the date: "by 5 December", but not "created by Hein on 5 December".
+const DEADLINE_JUST_BEFORE = /\b(?:by|before|until|till|set (?:for|to))\s+(?:the\s+)?$/i;
+const DEADLINE_AFTER = /^[\s,]*(?:[A-Za-z’']+\s+){0,2}?(?:deadlines?|due)\b/i;
+const JOINING = new Set(["on", "the", "of", "and", "or", "also", "then", "either"]);
+const isMonth = (w) => new RegExp(`^${MONTH}$`, "i").test(w);
+const nonDateWords = (text) => (String(text).toLowerCase().match(/[a-z0-9’']+/g) ?? []).filter((w) => !/^\d/.test(w) && !isMonth(w));
+const withoutValues = (clause) => {
+  const { dates, statuses } = valuesIn(clause);
+  let rest = clause;
+  for (const v of [...dates, ...statuses]) rest = rest.slice(0, v.start) + " ".repeat(v.end - v.start) + rest.slice(v.end);
+  return rest;
+};
+/** For each clause's dates, in order, whether each is stated as a deadline. */
+const deadlinesOf = (clauses) => {
+  let last = null;
+  return clauses.map((c) => {
+    const bare = nonDateWords(withoutValues(c.text)).every((w) => JOINING.has(w));
+    let from = 0;
+    return c.dates.map((d, i) => {
+      const joined = nonDateWords(c.text.slice(from, d.start)).every((w) => JOINING.has(w));
+      const deadline = i > 0 && joined ? last
+        : i === 0 && bare && last !== null ? last
+          : DEADLINE_BEFORE.test(c.text.slice(from, d.end)) || DEADLINE_JUST_BEFORE.test(c.text.slice(from, d.start)) || DEADLINE_AFTER.test(c.text.slice(d.end));
+      from = d.end;
+      last = deadline;
+      return deadline;
+    });
+  });
+};
+/** Whether a clause speaks of a cited note: "note", "meeting", "minutes", or a word of the note's name that is not in the issue's title. */
+const speaksOfNote = (clause, noteNames, title) => {
+  const words = nonDateWords(withoutValues(clause));
+  if (words.some((w) => ["note", "notes", "meeting", "meetings", "minutes"].includes(w))) return true;
+  const inTitle = contentWords(title);
+  const have = contentWords(words.join(" "));
+  return [...contentWords(nonDateWords(noteNames.join(" ")).join(" "))].some((w) => !inTitle.has(w) && have.has(w));
+};
 const namesKey = (text, key) => new RegExp(`\\b${key.replace(/[^A-Za-z0-9]/g, "\\$&")}\\b`, "i").test(String(text));
 const sameDate = (a, b) => a.month === b.month && a.day === b.day && (a.year === null || b.year === null || a.year === b.year);
 /** The dates a due value can be quoted as: its date, or a timed value's local and UTC dates. */
@@ -281,9 +324,11 @@ export function evaluateTurn(message, turn, { actionsHeadingExists, existingIssu
    * least one of its values as the record has it, and say nothing else than the values the
    * issue can show: every other word must be a plain word, a word of the actions or a word of
    * a cited source's name. Each clause is compared with the record it names (else the previous
-   * clause's, else the issue's). A recorded fact must contradict none of the values (a date may
-   * instead be one in a cited note's name); a negated date that is the due date contradicts it
-   * in a discrepancy too. A discrepancy may state the note's status.
+   * clause's, else the issue's). A recorded fact must contradict none of the values (a date that
+   * is not stated as a deadline may instead be one in a cited note's name, the meeting's date,
+   * or in the record's title or description); a negated date that is the due date contradicts it
+   * in a discrepancy too, and so does a deadline other than the due date in a clause that names
+   * the issue or does not speak of the note (R7-5). A discrepancy may state the note's status.
    */
   const notOrdinary = (item, kind, issueKey) => {
     if (issueKey === null) return "only Nexus's own sentence may say whether this action has an issue";
@@ -302,17 +347,27 @@ export function evaluateTurn(message, turn, { actionsHeadingExists, existingIssu
     if (!rec) return `${issueKey} is not among the issue records`;
     const asRecorded = `${issueKey} is ${STATUS_TEXT[rec.status] ?? rec.status}, ${rec.due ? `due ${rec.due.date ?? rec.due.dateTime}` : "with no due date"}`;
     const noteDates = sources.filter(isNote).flatMap((h) => datesIn(`${cites[h].target.path ?? ""} ${cites[h].label ?? ""}`));
+    const noteNames = sources.filter(isNote).flatMap((h) => [cites[h].label ?? "", String(cites[h].target.path ?? "").split("/").pop().replace(/\.md$/i, "")]);
+    const deadlines = deadlinesOf(clauses);
     let current = rec;
     let pinned = false;
     let contradicts = false;
     let negatedDue = false;
-    for (const c of clauses) {
-      current = records.find((r) => namesKey(c.text, r.key)) ?? current;
-      for (const d of c.dates) {
+    let falseDeadline = false;
+    for (const [ci, c] of clauses.entries()) {
+      const named = records.find((r) => namesKey(c.text, r.key));
+      current = named ?? current;
+      for (const [i, d] of c.dates.entries()) {
         const onDue = dueDates(current.due).some((x) => sameDate(d.date, x));
         if (d.negated) { if (onDue) negatedDue = true; continue; }
         if (onDue && current.key === issueKey) pinned = true;
-        if (!onDue && !noteDates.some((x) => sameDate(d.date, x))) contradicts = true;
+        if (onDue) continue;
+        if (deadlines[ci][i]) {
+          // Only the due field establishes a deadline (R7-5), in a fact or in a clause that names
+          // the issue. The note's side of a discrepancy may give the note's own deadline, which
+          // Nexus checked in the section's text; the evaluator does not have that text.
+          if (kind === "fact" || named || !speaksOfNote(c.text, noteNames, current.title ?? "")) falseDeadline = true;
+        } else if (!noteDates.some((x) => sameDate(d.date, x)) && !datesIn(`${current.title} ${current.description ?? ""}`).some((x) => sameDate(d.date, x))) contradicts = true;
       }
       for (const s of c.statuses) {
         const holds = (current.status === s.status) !== s.negated;
@@ -321,6 +376,7 @@ export function evaluateTurn(message, turn, { actionsHeadingExists, existingIssu
       }
     }
     if (negatedDue) return `it denies a due date that the record holds (${asRecorded})`;
+    if (falseDeadline) return `it gives a deadline that the record does not hold (${asRecorded})`;
     if (!pinned) return `it states none of ${issueKey}'s values as the record has them (${asRecorded})`;
     if (kind === "fact" && contradicts) return `it contradicts the record (${asRecorded})`;
     return null;

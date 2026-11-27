@@ -201,7 +201,9 @@ describe("the activity log", () => {
       ["moved", "status", "todo", "done"],
     ]);
     expect(log.every((e) => e.actor.kind === "you" && e.issueId === made.id && /^act_/.test(e.id))).toBe(true);
-    expect(JSON.stringify(log)).not.toContain("A long fictional description");
+    // Changed on purpose by R7-17: a description change now keeps a bounded record of the lines
+    // removed and added (at most 20 lines and 1,000 characters a side), still with no from or to.
+    expect(log.find((e) => e.field === "description")).toMatchObject({ diff: { removed: [], added: ["A long fictional description."], truncated: false } });
     expect(warnings).toEqual([]);
   });
 

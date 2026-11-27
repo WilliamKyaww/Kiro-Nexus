@@ -7,7 +7,7 @@ import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { useOpenChanges } from "../review/review";
-import { activityTime, describeActivity, outcomeText } from "./activityText";
+import { activityTime, describeActivity, descriptionChange, DIFF_BLANK, DIFF_SUMMARY, DIFF_TRUNCATED, outcomeText } from "./activityText";
 import "./issues.css";
 
 export const activityKey = (issueKey: string) => ["activity", issueKey];
@@ -22,6 +22,25 @@ function ActorMark({ kind }: { kind: ActivityEntry["actor"]["kind"] }) {
     <span className={`act-mark act-${kind}`} aria-hidden="true">
       {kind === "you" ? <Icon name="person" /> : kind === "unrecorded" ? <Icon name="plus" /> : <Icon name="message" />}
     </span>
+  );
+}
+
+/**
+ * The lines a description change removed and added (R7-17), closed until asked for, so the
+ * timeline stays one sentence an entry. The labels, not the colours, say which side is which.
+ */
+function DescriptionChange({ change }: { change: NonNullable<ReturnType<typeof descriptionChange>> }) {
+  return (
+    <details className="activity-diff">
+      <summary>{DIFF_SUMMARY}</summary>
+      {change.sides.map((s) => (
+        <div key={s.label} className={`activity-diff-side ${s.label === "Removed" ? "removed" : "added"}`}>
+          <p className="activity-diff-label">{s.label}</p>
+          {s.blank ? <p className="activity-diff-note">{DIFF_BLANK}</p> : <pre>{s.text}</pre>}
+        </div>
+      ))}
+      {change.truncated ? <p className="activity-diff-note">{DIFF_TRUNCATED}</p> : null}
+    </details>
   );
 }
 
@@ -48,14 +67,18 @@ export function IssueActivity({ issueKey }: { issueKey: string }) {
             const { lead, outcome } = describeActivity(e);
             const when = activityTime(e.at);
             const decided = e.decidedAt ? `Decided ${activityTime(e.decidedAt).long}` : undefined;
+            const change = descriptionChange(e);
             return (
               <li key={e.id} data-testid="activity-entry">
                 <ActorMark kind={e.actor.kind} />
-                <p className="activity-text">
-                  {lead}{outcome ? <>, <span className={`activity-outcome ${outcome}`} title={decided}>{outcomeText[outcome]}</span></> : null}.
-                  <span className="activity-sep" aria-hidden="true"> · </span>
-                  <time dateTime={e.at} title={when.long}>{when.short}</time>
-                </p>
+                <div className="activity-body">
+                  <p className="activity-text">
+                    {lead}{outcome ? <>, <span className={`activity-outcome ${outcome}`} title={decided}>{outcomeText[outcome]}</span></> : null}.
+                    <span className="activity-sep" aria-hidden="true"> · </span>
+                    <time dateTime={e.at} title={when.long}>{when.short}</time>
+                  </p>
+                  {change ? <DescriptionChange change={change} /> : null}
+                </div>
               </li>
             );
           })}
