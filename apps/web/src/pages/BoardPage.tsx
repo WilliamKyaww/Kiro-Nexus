@@ -2,26 +2,33 @@
 // second view. Cards are ordered by rank within each column (wireframe features, Requirement 8):
 // a drag drops between the cards under the pointer, Alt+Up and Alt+Down move a card within its
 // column, and Alt+Left and Alt+Right move it to the end of the next column. The status control
-// stays a field edit. Placeholder styling: the final design comes with the UI port.
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+// stays a field edit. The layout is the wireframe's board view (UI port, phase 2): the title row,
+// Board and Backlog as tabs, three columns on the Well, and the wireframe's cards and table.
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { ChangeView, Issue, IssueStatus, IssueView, Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
-import { formatDue, priorityLabel, statusLabel } from "../format";
-import { AddInColumn } from "../issues/AddInColumn";
+import { Icon, PriorityIcon, StatusIcon } from "../components/Icon";
+import { priorityLabel, statusLabel } from "../format";
+import { useAddInColumn } from "../issues/AddInColumn";
 import { AssigneeBadge } from "../issues/Assignee";
+import { initialOf } from "../issues/avatar";
 import { STATUSES, boardOrder, columnOf, dropMove, isCurrentPlace, keyboardMove, moveSentence, slotAt, type MoveTarget } from "../issues/board";
 import { DueDateEditor } from "../issues/DueDateEditor";
+import { DueTag, isOverdue, useWorkspaceDay } from "../issues/DueTag";
 import { dueView, hasPendingChange } from "../issues/proposed";
 import { fieldErrorMessage, useIssueField } from "../issues/useIssueField";
 import { moveErrorMessage, useMoveIssue } from "../issues/useMoveIssue";
+import { linkLabel } from "../review/IssuePending";
 import { useOpenChanges } from "../review/review";
 import "../issues/issues.css";
 
 const DRAG_TYPE = "text/x-nexus-issue";
 const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] as const;
+type Drop = { status: IssueStatus; slot: number };
+type Day = ReturnType<typeof useWorkspaceDay>;
 
 export function BoardPage() {
   const { key = "" } = useParams();
@@ -37,6 +44,8 @@ export function BoardPage() {
     queryFn: () => api.get<{ issues: Issue[] }>(`/issues?projectId=${encodeURIComponent(project!.id)}`),
   });
   const changes = useOpenChanges();
+  // What the last move on the board did, or why nothing moved, for the live region.
+  const [announce, setAnnounce] = useState("");
   const [title, setTitle] = useState("");
   const newIssue = useRef<HTMLInputElement>(null);
   const create = useMutation({
@@ -54,31 +63,41 @@ export function BoardPage() {
   const list = [...(issues.data?.issues ?? [])].sort(boardOrder);
   return (
     <section className="page board-page" aria-labelledby="project-h">
-      <p className="path"><Link to="/projects">Projects</Link> / {key}</p>
-      <h1 id="project-h">{project ? `${project.key} ${project.name}` : key}</h1>
-      <div className="segmented" role="group" aria-label="View">
-        <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}>Board</button>
-        <button type="button" aria-pressed={view === "backlog"} onClick={() => setParams({ view: "backlog" })}>Backlog</button>
+      <p className="crumbs"><Link to="/projects">Projects</Link><Icon name="chevron-right" /><strong>{project?.name ?? key}</strong></p>
+      <div className="view-head">
+        <div className="title-row">
+          <span className="proj-tile" aria-hidden="true">{initialOf(project?.name ?? key)}</span>
+          {/* The key comes first, so the heading's name stays "NEX Nexus hackathon"; the chip shows after the name. */}
+          <h1 id="project-h">{project ? <><span className="key-chip">{project.key}</span> {project.name}</> : key}</h1>
+        </div>
+        <form className="board-new" onSubmit={(e) => { e.preventDefault(); create.mutate(); }} aria-label="Create an issue">
+          <label>New issue<input ref={newIssue} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Write the judge instructions" required /></label>
+          <button type="submit" disabled={create.isPending || !project}>Create issue</button>
+          {create.error ? <ErrorNote error={create.error} /> : null}
+        </form>
+        {/* The live region sits at the right of the tabs, so a move's sentence never shifts the board. */}
+        <div className="board-tabs-row">
+          <div className="board-tabs" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === "board"} onClick={() => { setAnnounce(""); setParams({}); }}>Board</button>
+            <button type="button" aria-pressed={view === "backlog"} onClick={() => { setAnnounce(""); setParams({ view: "backlog" }); }}>Backlog</button>
+          </div>
+          <p className="board-announce" role="status" aria-live="polite">{announce}</p>
+        </div>
       </div>
-      <form className="inline-form" onSubmit={(e) => { e.preventDefault(); create.mutate(); }} aria-label="Create an issue">
-        <label>New issue<input ref={newIssue} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Write the judge instructions" required /></label>
-        <button type="submit" disabled={create.isPending || !project}>Create issue</button>
-        {create.error ? <ErrorNote error={create.error} /> : null}
-      </form>
-      {issues.isSuccess && list.length === 0 ? <p className="muted">No issues yet.</p> : null}
-      {view === "board" ? <Board issues={list} changes={changes} projectId={project?.id} /> : <Backlog projectKey={key} issues={list} changes={changes} />}
+      {issues.isSuccess && list.length === 0 ? <p className="muted board-empty">No issues yet.</p> : null}
+      {view === "board" ? <Board issues={list} changes={changes} projectId={project?.id} setAnnounce={setAnnounce} /> : <Backlog projectKey={key} issues={list} changes={changes} />}
     </section>
   );
 }
 
-function Board({ issues, changes, projectId }: { issues: Issue[]; changes: ChangeView[]; projectId: string | undefined }) {
+function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; setAnnounce: (text: string) => void }) {
   const field = useIssueField();
   const move = useMoveIssue();
-  const [announce, setAnnounce] = useState("");
+  const day = useWorkspaceDay();
   // The card a keyboard move is waiting to focus, once it shows in its new place.
   const [focusTarget, setFocusTarget] = useState<{ key: string; status: IssueStatus; rank: string | null } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  const [drop, setDrop] = useState<{ status: IssueStatus; slot: number } | null>(null);
+  const [drop, setDrop] = useState<Drop | null>(null);
   const cardRefs = useRef(new Map<string, HTMLElement>());
   // Keep focus on a card that the keyboard moved, once it has re-rendered in its new place
   // (moving the element, or a new one in another column, would otherwise drop focus).
@@ -142,69 +161,96 @@ function Board({ issues, changes, projectId }: { issues: Issue[]; changes: Chang
 
   return (
     <>
-      <p className="muted board-help">Drag a card to where it should go, or focus a card and press Alt with an arrow key: Up or Down moves it within its column, Left or Right to the end of the next column.</p>
-      <p className="board-announce" role="status" aria-live="polite">{announce}</p>
-      <div className="board">
-        {STATUSES.map((status) => {
-          const column = columnOf(issues, status);
-          const others = column.filter((i) => i.key !== dragging);
-          const here = drop?.status === status;
-          const before = here ? others[drop.slot]?.key ?? null : null;
-          const afterLast = here && drop.slot >= others.length ? others.at(-1)?.key ?? null : null;
-          return (
-            <section key={status} className={`board-column${here ? " drop" : ""}`} aria-labelledby={`col-${status}`}
-              data-testid={`column-${status}`}
-              onDragOver={onDragOver(status)}
-              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop((d) => (d?.status === status ? null : d)); }}
-              onDrop={onDrop(status)}>
-              <h2 id={`col-${status}`}>{statusLabel[status]} <span className="count">{column.length}</span></h2>
-              <ul className="cards">
-                {column.map((issue) => (
-                  <li key={issue.id} className={[before === issue.key ? "drop-before" : "", afterLast === issue.key ? "drop-after" : ""].join(" ").trim() || undefined}>
-                    <Card issue={issue} changes={changes} dragging={dragging === issue.key}
-                      refCallback={(el) => { if (el) cardRefs.current.set(issue.key, el); else cardRefs.current.delete(issue.key); }}
-                      onKeyDown={onKey(issue)} onMove={(s) => changeStatus(issue, s)} busy={field.isPending}
-                      onDragStart={() => setDragging(issue.key)} onDragEnd={() => { setDragging(null); setDrop(null); }} />
-                  </li>
-                ))}
-              </ul>
-              <AddInColumn projectId={projectId} status={status} onAdded={(made) => setAnnounce(`${made.key} added to the end of ${statusLabel[status]}.`)} />
-            </section>
-          );
-        })}
+      <p className="board-hint">Drag a card to where it should go, or focus a card and press Alt with an arrow key: Up or Down moves it within its column, Left or Right to the end of the next column.</p>
+      <div className="columns">
+        {STATUSES.map((status) => (
+          <Column key={status} status={status} issues={issues} changes={changes} projectId={projectId} day={day}
+            dragging={dragging} drop={drop} cardRefs={cardRefs} busy={field.isPending}
+            onDragOver={onDragOver(status)} onDrop={onDrop(status)}
+            onDragLeave={() => setDrop((d) => (d?.status === status ? null : d))}
+            onKey={onKey} onMove={changeStatus} onDragStart={setDragging} onDragEnd={() => { setDragging(null); setDrop(null); }}
+            onAdded={(made) => setAnnounce(`${made.key} added to the end of ${statusLabel[status]}.`)} />
+        ))}
       </div>
     </>
   );
 }
 
-function Card({ issue, changes, refCallback, onKeyDown, onMove, busy, dragging, onDragStart, onDragEnd }: {
-  issue: Issue; changes: ChangeView[]; refCallback: (el: HTMLElement | null) => void;
+function Column({ status, issues, changes, projectId, day, dragging, drop, cardRefs, busy, onDragOver, onDrop, onDragLeave, onKey, onMove, onDragStart, onDragEnd, onAdded }: {
+  status: IssueStatus; issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; day: Day;
+  dragging: string | null; drop: Drop | null; cardRefs: RefObject<Map<string, HTMLElement>>; busy: boolean;
+  onDragOver: (e: DragEvent<HTMLElement>) => void; onDrop: (e: DragEvent<HTMLElement>) => void; onDragLeave: () => void;
+  onKey: (issue: Issue) => (e: KeyboardEvent<HTMLElement>) => void; onMove: (issue: Issue, status: IssueStatus) => void;
+  onDragStart: (key: string) => void; onDragEnd: () => void; onAdded: (issue: IssueView) => void;
+}) {
+  const add = useAddInColumn({ projectId, status, onAdded });
+  const column = columnOf(issues, status);
+  const others = column.filter((i) => i.key !== dragging);
+  const here = drop?.status === status;
+  const before = here ? others[drop.slot]?.key ?? null : null;
+  const afterLast = here && drop.slot >= others.length ? others.at(-1)?.key ?? null : null;
+  return (
+    <section className={`col${here ? " drop" : ""}`} aria-labelledby={`col-${status}`} data-testid={`column-${status}`}
+      onDragOver={onDragOver}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onDragLeave(); }}
+      onDrop={onDrop}>
+      <div className="col-head">
+        <StatusIcon status={status} decorative />
+        <h2 id={`col-${status}`}>{statusLabel[status]} <span className="col-count">{column.length}</span></h2>
+        {add.button}
+      </div>
+      <ul className="cards">
+        {column.map((issue) => (
+          <li key={issue.id} className={[before === issue.key ? "drop-before" : "", afterLast === issue.key ? "drop-after" : ""].join(" ").trim() || undefined}>
+            <Card issue={issue} changes={changes} overdue={isOverdue(dueView(issue, changes).accepted, issue.status, day)} dragging={dragging === issue.key}
+              refCallback={(el) => { if (el) cardRefs.current.set(issue.key, el); else cardRefs.current.delete(issue.key); }}
+              onKeyDown={onKey(issue)} onMove={(s) => onMove(issue, s)} busy={busy}
+              onDragStart={() => onDragStart(issue.key)} onDragEnd={onDragEnd} />
+          </li>
+        ))}
+      </ul>
+      {column.length === 0 && !add.open ? <p className="col-empty">Drop issues here</p> : null}
+      {add.form}
+    </section>
+  );
+}
+
+function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, dragging, onDragStart, onDragEnd }: {
+  issue: Issue; changes: ChangeView[]; overdue: boolean; refCallback: (el: HTMLElement | null) => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void; onMove: (s: IssueStatus) => void; busy: boolean;
   dragging: boolean; onDragStart: () => void; onDragEnd: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const due = dueView(issue, changes);
   const pending = hasPendingChange(issue, changes);
+  const priority = `${priorityLabel[issue.priority]} priority`;
+  const linked = issue.noteLinks.length === 1 ? `Linked to ${linkLabel(issue.noteLinks[0]!)}` : `Linked to ${issue.noteLinks.length} notes`;
   return (
     <article ref={refCallback} className={`card${dragging ? " dragging" : ""}`} tabIndex={0} draggable data-status={issue.status} data-rank={issue.rank} data-testid={`card-${issue.key}`}
+      data-state={pending ? "pending" : undefined}
       aria-label={`${issue.key} ${issue.title}, ${statusLabel[issue.status]}${issue.assignee ? `, assigned to ${issue.assignee}` : ""}`}
       onKeyDown={onKeyDown}
       onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, issue.key); e.dataTransfer.effectAllowed = "move"; onDragStart(); }}
       onDragEnd={onDragEnd}>
-      <p className="card-title"><Link to={`/issues/${issue.key}`}><span className="issue-key">{issue.key}</span> {issue.title}</Link></p>
-      <p className="card-meta">
+      <div className="card-top">
+        {/* The key is read with the title, in the link. */}
+        <span className="key" aria-hidden="true">{issue.key}</span>
         <AssigneeBadge name={issue.assignee} />
-        <span className={`chip priority-${issue.priority}`}>{priorityLabel[issue.priority]}</span>
-        <span>Due {formatDue(due.accepted)}{due.proposed !== null ? <span className="proposed-tag"> · proposed {formatDue(due.proposed)}</span> : null}</span>
-        {pending ? <span className="pending-badge">Pending review</span> : null}
-      </p>
+      </div>
+      <Link className="card-title" to={`/issues/${issue.key}`} draggable={false}><span className="visually-hidden">{issue.key} </span>{issue.title}</Link>
+      <div className="card-meta">
+        <span className="card-prio" title={priority}><PriorityIcon priority={issue.priority} decorative /><span className="visually-hidden">{priority}</span></span>
+        <DueTag due={due} overdue={overdue} prefix />
+        {pending ? <span className="pending-tag">Pending<span className="visually-hidden"> review</span></span> : null}
+        {issue.noteLinks.length ? <span className="card-note" title={linked}><Icon name="link" /><span className="visually-hidden">{linked}</span></span> : null}
+      </div>
       <div className="card-actions">
-        <label className="compact">Status
+        <span className="card-status">
           <select value={issue.status} disabled={busy} onChange={(e) => onMove(e.target.value as IssueStatus)} aria-label={`Status of ${issue.key}`}>
             {STATUSES.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
           </select>
-        </label>
-        <button type="button" className="link-button" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>Change due date</button>
+        </span>
+        <button type="button" className="card-due" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>Change due date</button>
       </div>
       {editing ? <DueDateEditor issue={issue} pendingReview={due.proposed !== null} onDone={() => setEditing(false)} /> : null}
     </article>
@@ -212,25 +258,27 @@ function Card({ issue, changes, refCallback, onKeyDown, onMove, busy, dragging, 
 }
 
 function Backlog({ projectKey, issues, changes }: { projectKey: string; issues: Issue[]; changes: ChangeView[] }) {
+  const day = useWorkspaceDay();
   return (
-    <table className="issues">
-      <caption className="visually-hidden">Issues in {projectKey}</caption>
-      <thead><tr><th scope="col">Key</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Assignee</th><th scope="col">Due</th></tr></thead>
-      <tbody>
-        {issues.map((i) => {
-          const due = dueView(i, changes);
-          return (
-            <tr key={i.id}>
-              <td><Link to={`/issues/${i.key}`}>{i.key}</Link></td>
-              <td>{i.title}</td>
-              <td>{statusLabel[i.status]}</td>
-              <td>{priorityLabel[i.priority]}</td>
-              <td><AssigneeBadge name={i.assignee} showName /></td>
-              <td>{formatDue(due.accepted)}{due.proposed !== null ? <span className="proposed-tag"> · proposed {formatDue(due.proposed)}</span> : null}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="backlog">
+      <table className="table">
+        <caption className="visually-hidden">Issues in {projectKey}</caption>
+        <thead><tr><th scope="col">Issue</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Due</th><th scope="col">Assignee</th></tr></thead>
+        <tbody>
+          {issues.map((i) => {
+            const due = dueView(i, changes);
+            return (
+              <tr key={i.id}>
+                <td><Link className="cell-title" to={`/issues/${i.key}`}><span className="key">{i.key}</span> {i.title}</Link></td>
+                <td><span className="cell-st"><StatusIcon status={i.status} decorative /><span className="cell-label">{statusLabel[i.status]}</span></span></td>
+                <td><span className="cell-st"><PriorityIcon priority={i.priority} decorative /><span className="cell-label">{priorityLabel[i.priority]}</span></span></td>
+                <td><DueTag due={due} overdue={isOverdue(due.accepted, i.status, day)} empty={<span className="muted">None</span>} /></td>
+                <td><AssigneeBadge name={i.assignee} showName /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

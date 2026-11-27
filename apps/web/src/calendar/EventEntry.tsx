@@ -26,22 +26,25 @@ export function EventEntry({ event, timeZone, open, current, writable, notes, on
   const missing = event.notePath && notes ? !notes.includes(event.notePath) : false;
   return (
     <div className={`cal-entry${current ? " current" : ""}`} data-testid={`event-${event.id}`}>
+      {/* A Lagoon dot, then the time and the title (DESIGN.md, "Calendar Entries"). */}
       <button type="button" className="cal-item cal-event" aria-expanded={open} aria-current={current ? "true" : undefined}
         data-event-id={event.id} onClick={onToggle}>
         <span className="event-dot" aria-hidden="true" />
-        {time ? <><span className="cal-time" title={own}>{time}</span> </> : null}
-        <span className="cal-event-title">{event.title}</span>
+        <span className="cal-label">
+          {time ? <><span className="cal-time" title={own}>{time}</span> </> : null}
+          <span className="cal-event-title">{event.title}</span>
+        </span>
       </button>
       {open ? (
         <div className="cal-popover event-details">
-          <p className="event-details-title">{event.title}</p>
-          <p>{describeWhen(event, timeZone)}</p>
+          <p className="event-details-title"><span className="event-dot" aria-hidden="true" />{event.title}</p>
+          <p className="event-details-when">{describeWhen(event, timeZone)}</p>
           {event.reminder === false ? <p className="muted">No reminder.</p> : null}
           {event.notePath ? (missing
             ? <p className="muted">The linked note, <code>{event.notePath}</code>, is not in this workspace.</p>
-            : <Link to={notePathParam(event.notePath)}>Open {noteName(event.notePath)}</Link>) : null}
+            : <Link className="link" to={notePathParam(event.notePath)}>Open {noteName(event.notePath)}</Link>) : null}
           <div className="row">
-            <button type="button" onClick={() => onEdit(event)} disabled={!writable}>Edit event</button>
+            <button type="button" className="btn" onClick={() => onEdit(event)} disabled={!writable}>Edit event</button>
           </div>
         </div>
       ) : null}

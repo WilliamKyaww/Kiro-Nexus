@@ -13,7 +13,10 @@ const OPEN = new Set(["prepared", "pending", "rejecting", "conflicted"]);
 
 export const allChangesKey = ["review", "all"] as const;
 
-/** The changes an Edit turn proposed, with their current review state and a link to each. */
+/**
+ * The changes an Edit turn proposed, with their current review state and a link to each. The
+ * card is neutral; each change's state is a tag, amber only while it awaits review.
+ */
 export function EditCard({ message, conversationId }: { message: Message; conversationId: string }) {
   const edit = message.edit ?? null;
   const all = useQuery({
@@ -36,14 +39,14 @@ export function EditCard({ message, conversationId }: { message: Message; conver
       <li key={c.changeId} data-testid={`proposed-change-${c.kind}`}>
         {OPEN.has(state) ? <Link to={`${changeUrl(v ?? c)}${from}`}>{c.summary}</Link> : <span>{c.summary}</span>}
         {" "}<span className={`state-tag state-${state}`}>{STATE_TEXT[state] ?? state}</span>
-        {c.dependsOn.length ? <span className="muted"> · needs {c.dependsOn.map((d) => summaryOf.get(d) ?? "another change").join(", ")}</span> : null}
+        {c.dependsOn.length ? <span className="edit-needs"> · needs {c.dependsOn.map((d) => summaryOf.get(d) ?? "another change").join(", ")}</span> : null}
       </li>
     );
   };
   return (
     <section className="edit-card" aria-label="Proposed changes">
       <h3>Proposed changes</h3>
-      <p className="muted">
+      <p className="edit-intro">
         Nexus wrote these to your files for review. Each one stays only if you accept it; rejecting one undoes it.
         {label ? ` Source: ${label}.` : ""}
       </p>

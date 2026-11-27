@@ -4,13 +4,17 @@ import { useLocation, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { wantsFirstField } from "../shell/pages";
+import { exactTime, relativeTime, useNow } from "../shell/time";
 import "../shell/shell.css";
 
+/** Open a folder, copy the sample or reopen a recent one, in Settings-like groups (UI port, stream E). */
 export function WorkspacePage() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const now = useNow();
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
   const [path, setPath] = useState("");
   // Starts as the service's suggestion, a free folder in Documents, until the user edits it
@@ -37,36 +41,59 @@ export function WorkspacePage() {
   useEffect(() => { if (wantsFirstField(location.state)) firstField.current?.focus(); }, [location.key, location.state]);
 
   return (
-    <section className="page" aria-labelledby="ws-h">
-      <h1 id="ws-h">Workspace</h1>
-      {ws ? <p>Open now: <strong>{ws.name}</strong> <span className="muted">({ws.root})</span></p> : <p>No workspace is open. Choose a folder to keep your notes and projects in.</p>}
+    <section className="page set-view workspace-view" aria-labelledby="ws-h">
+      <header className="view-head">
+        <div>
+          <h1 id="ws-h">Workspace</h1>
+          {ws
+            ? <p className="sub">Open now: <strong>{ws.name}</strong> <span className="ws-root">({ws.root})</span></p>
+            : <p className="sub">No workspace is open. Choose a folder to keep your notes and projects in.</p>}
+        </div>
+      </header>
       {workspace.data?.openError ? <p className="error" role="alert">{workspace.data.openError.message}</p> : null}
 
-      <form className="inline-form" onSubmit={(e: FormEvent) => { e.preventDefault(); open.mutate(path.trim()); }} aria-label="Open a folder">
-        <h2>Open a folder</h2>
-        <label>Folder path<input ref={firstField} value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus" required /></label>
-        {window.nexusNative ? <button type="button" onClick={() => void browse()}>Browse…</button> : null}
-        <button type="submit" disabled={open.isPending}>Open</button>
-        <p className="muted">Nexus stores notes as .md files and project data in a .nexus folder inside it.</p>
-        {open.error ? <ErrorNote error={open.error} /> : null}
-      </form>
+      <section className="set-group" aria-labelledby="ws-open-h">
+        <form className="ws-form" onSubmit={(e: FormEvent) => { e.preventDefault(); open.mutate(path.trim()); }} aria-label="Open a folder">
+          <h2 id="ws-open-h">Open a folder</h2>
+          <label>Folder path<input ref={firstField} value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus" required /></label>
+          <p className="set-hint">Nexus stores notes as .md files and project data in a .nexus folder inside it.</p>
+          <div className="ws-actions">
+            {window.nexusNative ? <button type="button" className="btn" onClick={() => void browse()}>Browse…</button> : null}
+            <button type="submit" className="btn btn-primary" disabled={open.isPending}>Open</button>
+          </div>
+          {open.error ? <ErrorNote error={open.error} /> : null}
+        </form>
+      </section>
 
-      <form className="inline-form" onSubmit={(e: FormEvent) => { e.preventDefault(); sample.mutate(sampleValue.trim()); }} aria-label="Copy the sample workspace">
-        <h2>Try the sample</h2>
-        <label>New folder for a copy of the fictional sample<input value={sampleValue} onChange={(e) => setSamplePath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus sample" required className="ws-path-field" size={Math.min(60, Math.max(30, sampleValue.length + 2))} /></label>
-        <button type="submit" disabled={sample.isPending}>Copy and open</button>
-        {sample.error ? <ErrorNote error={sample.error} /> : null}
-      </form>
+      <section className="set-group" aria-labelledby="ws-sample-h">
+        <form className="ws-form" onSubmit={(e: FormEvent) => { e.preventDefault(); sample.mutate(sampleValue.trim()); }} aria-label="Copy the sample workspace">
+          <h2 id="ws-sample-h">Try the sample</h2>
+          <label>New folder for a copy of the fictional sample<input value={sampleValue} onChange={(e) => setSamplePath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus sample" required className="ws-path-field" size={Math.min(60, Math.max(30, sampleValue.length + 2))} /></label>
+          <div className="ws-actions">
+            <button type="submit" className="btn btn-primary" disabled={sample.isPending}>Copy and open</button>
+          </div>
+          {sample.error ? <ErrorNote error={sample.error} /> : null}
+        </form>
+      </section>
 
       {workspace.data?.recent.length ? (
-        <>
-          <h2>Recent</h2>
-          <ul className="plain">
+        <section className="set-group" aria-labelledby="ws-recent-h">
+          <h2 id="ws-recent-h">Recent</h2>
+          <ul className="rows-boxed ws-recent">
             {workspace.data.recent.map((r) => (
-              <li key={r.path}><button type="button" className="link-button" onClick={() => open.mutate(r.path)}>{r.path}</button></li>
+              <li key={r.path}>
+                <button type="button" className="row" onClick={() => open.mutate(r.path)}>
+                  <Icon name="folder" className="row-icon" />
+                  <span className="row-main">
+                    <span className="ws-recent-path">{r.path}</span>
+                    <small>Opened <time dateTime={r.openedAt} title={exactTime(r.openedAt)}>{relativeTime(r.openedAt, now)}</time></small>
+                  </span>
+                  {ws?.root === r.path ? <span className="row-meta">Open now</span> : <Icon name="chevron-right" className="row-go" />}
+                </button>
+              </li>
             ))}
           </ul>
-        </>
+        </section>
       ) : null}
     </section>
   );

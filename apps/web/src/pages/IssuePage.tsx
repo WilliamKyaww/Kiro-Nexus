@@ -1,24 +1,42 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+// An issue (PRD-030): its title and description beside the properties, then its linked notes and
+// activity. The layout is the wireframe's issue view (UI port, phase 2): crumbs, the title with its
+// key, the body, and a 290 px properties column pinned below the top bar. Every field stays in
+// one form that saves with "Save issue".
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
-import type { ChangeView, Due, IssuePatch, IssueView, NoteLink, NoteView } from "@nexus/schema";
+import type { ChangeView, Due, IssuePatch, IssueView, NoteLink, NoteView, Project } from "@nexus/schema";
 import { ApiError, api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
-import { priorityLabel, statusLabel } from "../format";
+import { Icon, PriorityIcon, StatusIcon } from "../components/Icon";
+import { formatDue, priorityLabel, statusLabel } from "../format";
 import { extraIssue } from "../issueSlots";
 import { useOpenChanges } from "../review/review";
 import { revealAboveBar } from "../review/reveal";
 import { BackToConversation } from "../ask/BackToConversation";
 import { IssueActivity, activityKey } from "../issues/Activity";
 import { acknowledge } from "../issues/acknowledge";
-import { usePeople } from "../issues/Assignee";
+import { Avatar, usePeople } from "../issues/Assignee";
 import { DueDateNotes } from "../issues/DueDateEditor";
 import { describeDue, dueFromInput, dueInputValue } from "../issues/dueEdit";
+import "../issues/issues.css";
+
+/**
+ * The title is a one-line field drawn as the heading's text, so it wraps like one. Enter saves,
+ * as it did in a single-line input: it presses the form's Save button, which does nothing while
+ * that button is disabled. Line breaks never reach the title.
+ */
+function saveOnEnter(e: KeyboardEvent<HTMLTextAreaElement>) {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  e.preventDefault();
+  e.currentTarget.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+}
 
 export function IssuePage() {
   const { key = "" } = useParams();
   const client = useQueryClient();
   const issue = useQuery({ queryKey: ["issue", key], queryFn: () => api.get<IssueView>(`/issues/${encodeURIComponent(key)}`) });
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   // The unsaved field values, and the editing base: the issue as it was when the first field
   // was changed. They live in one state object so that a save acknowledgement can update
   // both together.
@@ -122,78 +140,119 @@ export function IssuePage() {
     set({ due: dueFromInput(dueShape, date) });
   };
 
+  const projectName = projects.data?.projects.find((p) => p.key === i.projectKey)?.name ?? i.projectKey;
+  const dueChange = pendingByField.get("due");
+  const dueWas = (dueChange?.before ?? null) as Due;
+
   return (
     <section className="page issue-page" aria-labelledby="issue-h">
       <BackToConversation />
-      <p className="path"><Link to="/projects">Projects</Link> / <Link to={`/projects/${i.projectKey}`}>{i.projectKey}</Link> / {i.key}</p>
-      <h1 id="issue-h"><span className="issue-key">{i.key}</span> {i.title}</h1>
-      <ReusedKey issueKey={i.key} />
-      {extraIssue.aboveFields.map((Slot, n) => <Slot key={n} issue={i} />)}
-      {conflict ? (
-        <div className="conflict" role="alert" data-testid="issue-conflict">
-          <p><strong>Someone else changed {conflict.fields.length ? conflict.fields.map((f) => fieldName[f] ?? f).join(", ") : "this issue"} since you started editing.</strong> Your edits are still in the form. Nothing was saved.</p>
-          <ul className="plain">
-            {conflict.fields.map((f) => (
-              <li key={f}>{fieldName[f] ?? f}: theirs “{shown(f, conflict.current[f as keyof IssueView])}”, yours “{shown(f, form?.[f as keyof IssuePatch])}”</li>
-            ))}
-          </ul>
-          <div className="row">
-            <button type="button" onClick={() => {
-              const rest = Object.fromEntries(Object.entries(form ?? {}).filter(([f]) => !conflict.fields.includes(f))) as IssuePatch;
-              client.setQueryData(["issue", key], conflict.current);
-              setDraft(Object.keys(rest).length ? { values: rest, base: conflict.current } : null);
-              setConflict(null);
-            }}>Use theirs for {conflict.fields.length > 1 ? "these fields" : "this field"}</button>
-            <button type="button" onClick={() => {
-              if (!form) return;
-              update.mutate({ baseRevision: conflict.current.revision, patch: form, baseValues: baseValuesFor(form, conflict.current) });
-            }}>Keep mine</button>
-          </div>
-        </div>
-      ) : changedElsewhere.length ? (
-        <p className="notice" role="status" data-testid="changed-elsewhere">
-          {changedElsewhere.map((f) => fieldName[f] ?? f).join(", ")} changed elsewhere while you were editing. Saving will ask which version to keep.
-        </p>
-      ) : null}
-      <form className="fields-form" onSubmit={submit} aria-label="Issue details">
-        <label>Title<input value={value.title} onChange={(e) => set({ title: e.target.value })} required data-field="title" /></label>
-        <div className="field-row">
-          <label>Status
-            <select value={value.status} onChange={(e) => set({ status: e.target.value as IssuePatch["status"] })} data-field="status">
-              {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-          <label>Priority
-            <select value={value.priority} onChange={(e) => set({ priority: e.target.value as IssuePatch["priority"] })} data-field="priority">
-              {Object.entries(priorityLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-          {/* Up to 80 characters; an empty field saves as unassigned (null). Agent Edit cannot change it. */}
-          <label className="assignee-field">Assignee
-            <input value={value.assignee ?? ""} list={peopleId} maxLength={80} autoComplete="off" placeholder="Unassigned" data-field="assignee"
-              onChange={(e) => set({ assignee: e.target.value.trim() === "" ? null : e.target.value })} />
-            <datalist id={peopleId}>{people.map((n) => <option key={n} value={n} />)}</datalist>
-          </label>
-          <div className="due-field">
-            <label data-field-wrapper="due" className={pendingClass("due").trim() || undefined} data-change-id={pendingByField.get("due")?.changeId} tabIndex={pendingByField.has("due") ? -1 : undefined}>Due date
-              <input type="date" value={dueDate} onChange={(e) => changeDue(e.target.value)} aria-describedby={dueNoteId} data-field="due" />
-              {pendingByField.has("due") ? <span className="pending-badge">{pendingByField.get("due")!.state === "conflicted" ? "Conflict" : "Pending review"}</span> : null}
+      <div className="issue-layout">
+        {/* The form spans both columns; the linked notes and activity sit outside it, in the first. */}
+        <form className="issue-form" onSubmit={submit} aria-label="Issue details">
+          <div className="issue-head">
+            <p className="crumbs">
+              <Link to="/projects">Projects</Link><Icon name="chevron-right" />
+              <Link to={`/projects/${i.projectKey}`}>{projectName}</Link><Icon name="chevron-right" />
+              <strong aria-current="page">{i.key}</strong>
+            </p>
+            {/* The heading names the saved issue; the title field beside it is drawn as its text. */}
+            <div className="issue-title">
+              <h1 id="issue-h"><span className="issue-key">{i.key}</span><span className="visually-hidden"> {i.title}</span></h1>
+              <label className="issue-title-field"><span className="visually-hidden">Title</span>
+                <textarea rows={1} value={value.title} onChange={(e) => set({ title: e.target.value.replace(/[\r\n]+/g, "") })} onKeyDown={saveOnEnter}
+                  required data-field="title" />
+              </label>
+            </div>
+            <ReusedKey issueKey={i.key} />
+            {extraIssue.aboveFields.map((Slot, n) => <Slot key={n} issue={i} />)}
+            {conflict ? (
+              <div className="conflict" role="alert" data-testid="issue-conflict">
+                <p><strong>Someone else changed {conflict.fields.length ? conflict.fields.map((f) => fieldName[f] ?? f).join(", ") : "this issue"} since you started editing.</strong> Your edits are still in the form. Nothing was saved.</p>
+                <ul className="plain">
+                  {conflict.fields.map((f) => (
+                    <li key={f}>{fieldName[f] ?? f}: theirs “{shown(f, conflict.current[f as keyof IssueView])}”, yours “{shown(f, form?.[f as keyof IssuePatch])}”</li>
+                  ))}
+                </ul>
+                <div className="row">
+                  <button type="button" onClick={() => {
+                    const rest = Object.fromEntries(Object.entries(form ?? {}).filter(([f]) => !conflict.fields.includes(f))) as IssuePatch;
+                    client.setQueryData(["issue", key], conflict.current);
+                    setDraft(Object.keys(rest).length ? { values: rest, base: conflict.current } : null);
+                    setConflict(null);
+                  }}>Use theirs for {conflict.fields.length > 1 ? "these fields" : "this field"}</button>
+                  <button type="button" onClick={() => {
+                    if (!form) return;
+                    update.mutate({ baseRevision: conflict.current.revision, patch: form, baseValues: baseValuesFor(form, conflict.current) });
+                  }}>Keep mine</button>
+                </div>
+              </div>
+            ) : changedElsewhere.length ? (
+              <p className="notice" role="status" data-testid="changed-elsewhere">
+                {changedElsewhere.map((f) => fieldName[f] ?? f).join(", ")} changed elsewhere while you were editing. Saving will ask which version to keep.
+              </p>
+            ) : null}
+            <label className="issue-desc"><span className="issue-section-label">Description</span>
+              <textarea rows={3} value={value.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description" data-field="description" />
             </label>
-            <DueDateNotes id={dueNoteId} shape={dueShape} date={dueDate} />
           </div>
+          <aside className="props" aria-label="Properties">
+            <div className="props-list">
+              <label className="prop"><span className="prop-name">Status</span>
+                <span className="prop-value">
+                  <StatusIcon status={value.status} decorative />
+                  <select value={value.status} onChange={(e) => set({ status: e.target.value as IssuePatch["status"] })} data-field="status">
+                    {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </span>
+              </label>
+              <label className="prop"><span className="prop-name">Priority</span>
+                <span className="prop-value">
+                  <PriorityIcon priority={value.priority} decorative />
+                  <select value={value.priority} onChange={(e) => set({ priority: e.target.value as IssuePatch["priority"] })} data-field="priority">
+                    {Object.entries(priorityLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </span>
+              </label>
+              <div className="prop-due">
+                <label data-field-wrapper="due" className={`prop${pendingClass("due")}`} data-change-id={dueChange?.changeId} tabIndex={dueChange ? -1 : undefined}>
+                  <span className="prop-name">Due date</span>
+                  <span className="prop-value">
+                    <input type="date" value={dueDate} onChange={(e) => changeDue(e.target.value)} aria-describedby={dueNoteId} data-field="due" />
+                    {dueChange ? <span className="was">was {dueWas ? formatDue(dueWas) : "no date"}</span> : null}
+                    {dueChange ? <span className="pending-badge">{dueChange.state === "conflicted" ? "Conflict" : "Pending review"}</span> : null}
+                  </span>
+                </label>
+                <DueDateNotes id={dueNoteId} shape={dueShape} date={dueDate} />
+              </div>
+              {/* Up to 80 characters; an empty field saves as unassigned (null). Agent Edit cannot change it. */}
+              <label className="prop assignee-field"><span className="prop-name">Assignee</span>
+                <span className="prop-value">
+                  {value.assignee ? <Avatar name={value.assignee} /> : null}
+                  <input value={value.assignee ?? ""} list={peopleId} maxLength={80} autoComplete="off" placeholder="Unassigned" data-field="assignee"
+                    onChange={(e) => set({ assignee: e.target.value.trim() === "" ? null : e.target.value })} />
+                  <datalist id={peopleId}>{people.map((n) => <option key={n} value={n} />)}</datalist>
+                </span>
+              </label>
+              <div className="prop"><span className="prop-name">Project</span>
+                <span className="prop-value"><span className="proj-dot" aria-hidden="true" />{projectName}</span>
+              </div>
+            </div>
+            <div className="props-save">
+              <button type="submit" className="primary" disabled={!dirty || update.isPending}>{update.isPending ? "Saving…" : "Save issue"}</button>
+              {dirty ? <button type="button" onClick={() => { setDraft(null); setConflict(null); }}>Discard changes</button> : null}
+              <span className="save-state" role="status">{dirty ? "Unsaved changes" : `Saved · revision ${i.revision}`}</span>
+            </div>
+            {update.error && !conflict ? <ErrorNote error={update.error} /> : null}
+          </aside>
+        </form>
+        <div className="issue-extra">
+          <NoteLinks issue={i} busy={updateLinks.isPending} pendingLinks={pendingLinks}
+            onChange={(noteLinks) => updateLinks.mutate({ baseRevision: i.revision, patch: { noteLinks }, baseValues: { noteLinks: i.noteLinks.map((l) => ({ notePath: l.notePath, headingSlug: l.headingSlug, headingText: l.headingText })) } })} />
+          {updateLinks.error && !conflict ? <ErrorNote error={updateLinks.error} /> : null}
+          <IssueActivity issueKey={i.key} />
         </div>
-        <label>Description<textarea rows={4} value={value.description} onChange={(e) => set({ description: e.target.value })} data-field="description" /></label>
-        <div className="row">
-          <button type="submit" className="primary" disabled={!dirty || update.isPending}>{update.isPending ? "Saving…" : "Save issue"}</button>
-          {dirty ? <button type="button" onClick={() => { setDraft(null); setConflict(null); }}>Discard changes</button> : null}
-          <span className="save-state" role="status">{dirty ? "Unsaved changes" : `Saved · revision ${i.revision}`}</span>
-        </div>
-        {update.error && !conflict ? <ErrorNote error={update.error} /> : null}
-      </form>
-      <NoteLinks issue={i} busy={updateLinks.isPending} pendingLinks={pendingLinks}
-        onChange={(noteLinks) => updateLinks.mutate({ baseRevision: i.revision, patch: { noteLinks }, baseValues: { noteLinks: i.noteLinks.map((l) => ({ notePath: l.notePath, headingSlug: l.headingSlug, headingText: l.headingText })) } })} />
-      {updateLinks.error && !conflict ? <ErrorNote error={updateLinks.error} /> : null}
-      <IssueActivity issueKey={i.key} />
+      </div>
     </section>
   );
 }
@@ -270,26 +329,26 @@ function NoteLinks({ issue, onChange, busy, pendingLinks }: { issue: IssueView; 
             <li key={`${l.notePath}#${l.headingSlug}`} className={pending ? `pending-field${pending.state === "conflicted" ? " conflicted" : ""}` : undefined}
               data-change-id={pending?.changeId} tabIndex={pending ? -1 : undefined}>
               {l.status === "note-missing" ? (
-                <span className="broken-link">{l.notePath} (note not found)</span>
+                <span className="broken-link"><Icon name="note" />{l.notePath} (note not found)</span>
               ) : (
-                <Link to={notePathParam(l.notePath, l.resolvedSlug)} data-testid="open-linked-note">
-                  {l.notePath.replace(/\.md$/i, "")}{l.headingText ? ` › ${l.headingText}` : ""}
+                <Link className="linked-note" to={notePathParam(l.notePath, l.resolvedSlug)} data-testid="open-linked-note">
+                  <Icon name="note" />{l.notePath.replace(/\.md$/i, "")}{l.headingText ? ` › ${l.headingText}` : ""}
                 </Link>
               )}
-              {l.status === "heading-missing" ? <span className="muted"> (heading not found; opens the note)</span> : null}
+              {l.status === "heading-missing" ? <span className="muted linked-hint"> (heading not found; opens the note)</span> : null}
               {pending ? <span className="pending-badge">{pending.state === "conflicted" ? "Conflict" : "Pending review"}</span> : null}
               {/* A proposed link is kept or undone with Accept or Reject above, not removed by hand. */}
               {pending ? null : (
-                <button type="button" className="link-button" disabled={busy}
+                <button type="button" className="icon-btn linked-remove" disabled={busy} title="Remove link"
                   onClick={() => onChange(issue.noteLinks.filter((_, idx) => idx !== n).map(plain))}
-                  aria-label={`Remove link to ${l.notePath}${l.headingText ? ` › ${l.headingText}` : ""}`}>Remove</button>
+                  aria-label={`Remove link to ${l.notePath}${l.headingText ? ` › ${l.headingText}` : ""}`}><Icon name="x" /></button>
               )}
             </li>
             );
           })}
         </ul>
       )}
-      <form className="inline-form" onSubmit={add} aria-label="Link a note">
+      <form className="link-form" onSubmit={add} aria-label="Link a note">
         <label>Note
           <select value={notePath} onChange={(e) => setNotePath(e.target.value)} data-testid="link-note">
             <option value="">Choose a note…</option>

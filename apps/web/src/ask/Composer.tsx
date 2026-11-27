@@ -4,11 +4,15 @@ import { Link, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { useAsk, useAskStatus } from "./ask";
 
 /**
  * The composer. Ask only reads. Edit, chosen explicitly for one message at a time, lets Nexus
  * propose changes that are written for review and kept only when the user accepts them.
+ * On Home it is the wireframe's composer: the text, then a tool row of the Ask and Edit
+ * segments, context chips, the provider link and Send. In a conversation it is the compact
+ * one-row version, with its context chips under it.
  */
 export function Composer({ conversationId, busy = false }: { conversationId?: string; busy?: boolean }) {
   const status = useAskStatus();
@@ -17,6 +21,7 @@ export function Composer({ conversationId, busy = false }: { conversationId?: st
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
   const [mode, setMode] = useState<"ask" | "edit">("ask");
+  const compact = conversationId !== undefined;
   const available = status.data?.available === true;
   const editAvailable = available && status.data?.edit?.available === true;
   const editing = mode === "edit" && editAvailable;
@@ -34,39 +39,55 @@ export function Composer({ conversationId, busy = false }: { conversationId?: st
   };
   const p = status.data?.profile;
   const editTitle = !available ? "Set up an AI provider first" : !editAvailable ? (status.data?.edit?.message ?? "This model cannot propose changes") : undefined;
+
+  const segments = (
+    <div className="seg" role="group" aria-label="Mode">
+      <button type="button" aria-pressed={!editing} onClick={() => setMode("ask")}>Ask</button>
+      <button type="button" aria-pressed={editing} disabled={!editAvailable} title={editTitle} onClick={() => setMode("edit")}>Edit</button>
+    </div>
+  );
+  const chips = (
+    <>
+      <span className="chip"><Icon name="folder" /><span className="sr-only">Workspace: </span>{workspace.data?.workspace?.name ?? "none"}</span>
+      {available && p ? (
+        <span className="chip" data-testid="model-chip">{p.fixture ? <span className="fixture-mark" aria-hidden="true" /> : null}Model: {p.model} via {p.receivingHost}{p.fixture ? " (test double)" : ""}</span>
+      ) : (
+        <span className="chip" id="ai-off"><span className="off-dot" aria-hidden="true" />AI is off</span>
+      )}
+      {!available ? <Link className="link" to="/settings">Open Settings</Link> : null}
+    </>
+  );
+  const send = (
+    <button type="submit" className="btn btn-primary btn-send" disabled={!available || !question.trim() || ask.isPending || busy}>
+      <Icon name="send" /><span>{ask.isPending ? "Sending…" : "Send"}</span>
+    </button>
+  );
+
   return (
-    <form className="composer" onSubmit={submit} aria-label="Ask about your notes and projects">
-      <div className="composer-head">
-        <div className="segmented" role="group" aria-label="Mode">
-          <button type="button" aria-pressed={!editing} onClick={() => setMode("ask")}>Ask</button>
-          <button type="button" aria-pressed={editing} disabled={!editAvailable} title={editTitle} onClick={() => setMode("edit")}>Edit</button>
+    <form className={compact ? "composer-form composer-form-compact" : "composer-form"} onSubmit={submit} aria-label="Ask about your notes and projects">
+      <div className={compact ? "composer composer-compact" : "composer"}>
+        <label htmlFor="composer" className="sr-only">{editing ? "Describe the changes for Nexus to propose" : "Ask about your notes and projects"}</label>
+        <textarea id="composer" rows={compact ? 1 : 3} value={question} onChange={(e) => setQuestion(e.target.value)}
+          disabled={!available || busy} aria-describedby="composer-mode-note"
+          placeholder={!available ? "Set up an AI provider to ask questions" : editing ? "Create the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e); }} />
+        <div className="composer-bar">
+          {segments}
+          {compact ? null : chips}
+          {send}
         </div>
-        <span className="muted" id="composer-mode-note">
+      </div>
+      <div className="composer-notes">
+        {compact ? <div className="composer-chips">{chips}</div> : null}
+        <p id="composer-mode-note">
           {editing
             ? "Edit proposes changes to your notes and issues. Nexus writes them for you to review one at a time, and keeps only what you accept."
             : "Ask only reads. It never changes your notes or issues."}
-        </span>
+        </p>
+        {!available ? <p>{status.data?.message ?? "Checking AI…"} Notes and projects work fully without it.</p> : null}
+        {available && p ? <p>{editing ? "Edit" : "Ask"} sends excerpts of the notes and issues it reads to {p.receivingHost}.</p> : null}
+        {available && !editAvailable && status.data?.edit?.message ? <p>{status.data.edit.message}</p> : null}
       </div>
-      <label htmlFor="composer">{editing ? "Describe the changes for Nexus to propose" : "Ask about your notes and projects"}</label>
-      <textarea id="composer" rows={3} value={question} onChange={(e) => setQuestion(e.target.value)}
-        disabled={!available || busy} aria-describedby="composer-mode-note"
-        placeholder={!available ? "Set up an AI provider to ask questions" : editing ? "Create the missing issue, link it to its meeting note and update the note line" : "Which action from the kickoff still has no issue?"}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e); }} />
-      <div className="composer-row">
-        <span className="chip">Workspace: {workspace.data?.workspace?.name ?? "none"}</span>
-        {available && p ? (
-          <span className="chip" data-testid="model-chip">Model: {p.model} via {p.receivingHost}{p.fixture ? " (test double)" : ""}</span>
-        ) : (
-          <span className="chip" id="ai-off">AI is off</span>
-        )}
-        {!available ? (
-          <span className="muted">{status.data?.message ?? "Checking AI…"} <Link to="/settings">Open Settings</Link>. Notes and projects work fully without it.</span>
-        ) : (
-          <button type="submit" className="primary" disabled={!question.trim() || ask.isPending || busy}>{ask.isPending ? "Sending…" : "Send"}</button>
-        )}
-      </div>
-      {available && p ? <p className="muted">{editing ? "Edit" : "Ask"} sends excerpts of the notes and issues it reads to {p.receivingHost}.</p> : null}
-      {available && !editAvailable && status.data?.edit?.message ? <p className="muted">{status.data.edit.message}</p> : null}
       {ask.error ? <ErrorNote error={ask.error} /> : null}
     </form>
   );

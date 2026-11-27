@@ -75,9 +75,33 @@ export function GraphPage() {
   const selectedItem = selected ? model?.byId.get(selected) ?? null : null;
   const hidden = model ? model.items.length - items.length : 0;
 
+  const drawn = !!(model && shown && model.items.length > 0);
+
+  // The wireframe's view: the title and summary with the filters beside them, then the canvas
+  // and its side panel, with the key under the canvas (UI port, phase 2).
   return (
     <section className="page graph-page" aria-labelledby="graph-h">
-      <h1 id="graph-h">Graph</h1>
+      <header className="view-head graph-head">
+        <div className="graph-title">
+          <h1 id="graph-h">Graph</h1>
+          {drawn ? (
+            <p className="sub graph-summary">
+              {summary(model!)} Bigger shapes have more links.
+              {hidden > 0 ? ` ${hidden === 1 ? "1 item is" : `${hidden} items are`} hidden by the filters.` : ""}
+            </p>
+          ) : null}
+        </div>
+        {drawn ? (
+          <div className="graph-toolbar">
+            <fieldset className="graph-filters">
+              <legend className="visually-hidden">Show</legend>
+              <label className="graph-toggle"><input type="checkbox" checked={showIssues} onChange={(e) => setShowIssues(e.target.checked)} />Issues</label>
+              <label className="graph-toggle"><input type="checkbox" checked={showUnlinked} onChange={(e) => setShowUnlinked(e.target.checked)} />Unlinked notes</label>
+            </fieldset>
+            <button type="button" className="btn graph-list-button" aria-pressed={asList} onClick={() => setAsList((v) => !v)}>Show as list</button>
+          </div>
+        ) : null}
+      </header>
       {graph.error ? <ErrorNote error={graph.error} /> : null}
       {graph.isPending ? <p className="muted" role="status">Loading the graph…</p> : null}
       {model && model.items.length === 0 ? (
@@ -86,31 +110,13 @@ export function GraphPage() {
           <p><Link to="/notes">Go to Notes</Link> or <Link to="/projects">Projects</Link> to add one.</p>
         </div>
       ) : null}
-      {model && shown && model.items.length > 0 ? (
+      {drawn && model && shown ? (
         <>
-          <p className="graph-summary">
-            {summary(model)} Bigger shapes have more links.
-            {hidden > 0 ? ` ${hidden === 1 ? "1 item is" : `${hidden} items are`} hidden by the filters.` : ""}
-          </p>
           {missing ? <p className="notice" role="status">The item asked for is not in this workspace’s graph.</p> : null}
-          <div className="graph-toolbar">
-            <fieldset className="graph-filters">
-              <legend>Show</legend>
-              <label className="graph-toggle"><input type="checkbox" checked={showIssues} onChange={(e) => setShowIssues(e.target.checked)} />Issues</label>
-              <label className="graph-toggle"><input type="checkbox" checked={showUnlinked} onChange={(e) => setShowUnlinked(e.target.checked)} />Unlinked notes</label>
-            </fieldset>
-            <button type="button" aria-pressed={asList} onClick={() => setAsList((v) => !v)}>Show as list</button>
-          </div>
           {asList ? (
             <GraphList items={items} model={model} />
           ) : (
             <>
-              <ul className="graph-legend" aria-label="Key">
-                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-note" cx="8" cy="8" r="5.5" /></svg>Note</li>
-                <li><svg aria-hidden="true" viewBox="0 0 16 16"><rect className="graph-legend-issue" x="2.5" y="2.5" width="11" height="11" rx="2.5" /></svg>Issue</li>
-                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-unlinked" cx="8" cy="8" r="5" strokeDasharray="2.6 2" /></svg>Note with no links</li>
-                <li className="graph-keys-hint" id="graph-keys">Arrow keys move along a link; Enter opens.</li>
-              </ul>
               <div className="graph-body">
                 <div className="graph-canvas" ref={drawingBox}>
                   {items.length > 0 ? (
@@ -130,6 +136,12 @@ export function GraphPage() {
                 </div>
                 <GraphSide item={selectedItem} model={model} hiddenByFilter={!!selectedItem && !inView.has(selectedItem.id)} />
               </div>
+              <ul className="graph-legend" aria-label="Key">
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-note" cx="8" cy="8" r="5.5" /></svg>Note</li>
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><rect className="graph-legend-issue" x="2.5" y="2.5" width="11" height="11" rx="2.5" /></svg>Issue</li>
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-unlinked" cx="8" cy="8" r="5" strokeDasharray="2.6 2" /></svg>Note with no links</li>
+                <li className="graph-keys-hint" id="graph-keys">Arrow keys move along a link; Enter opens.</li>
+              </ul>
             </>
           )}
         </>

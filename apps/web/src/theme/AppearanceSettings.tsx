@@ -1,6 +1,7 @@
 // Settings → Appearance (run 6, appearance requirement 2). Choices apply at once; there is no
 // Save step. Each palette card previews its own tokens and marks the selected one in words.
 import type { Appearance } from "@nexus/schema";
+import { Icon } from "../components/Icon";
 import { setAppearance, useAppearance } from "./appearance";
 import { DARK, LIGHT, type PaletteInfo } from "./palettes";
 
@@ -13,7 +14,7 @@ const MODES: Array<{ id: Appearance["mode"]; label: string; hint: string }> = [
 export function AppearanceSettings() {
   const { appearance, theme, saveError } = useAppearance();
   return (
-    <section aria-labelledby="appearance-h" id="appearance" className="appearance">
+    <section aria-labelledby="appearance-h" id="appearance" className="set-group appearance">
       <h2 id="appearance-h">Appearance</h2>
       <fieldset className="mode-choice">
         <legend>Mode</legend>
@@ -24,7 +25,7 @@ export function AppearanceSettings() {
           </label>
         ))}
       </fieldset>
-      <p className="muted" role="status" data-testid="appearance-now">
+      <p className="appearance-now" role="status" data-testid="appearance-now">
         Showing the {theme} theme{appearance.mode === "system" ? ", as your computer is set to" : ""}. You can also use the Dark mode switch in the top bar on any page.
       </p>
       <PaletteGroup theme="light" title="Light palette" hint="Used whenever Nexus shows the light theme." items={LIGHT} value={appearance.light} onPick={(id) => setAppearance({ light: id })} />
@@ -49,7 +50,7 @@ function PaletteGroup<Id extends string>({ theme, title, hint, items, value, onP
               <span className="palette-name">{p.name}</span>
               <span className="palette-description">{p.description}</span>
               <span className="palette-selected" aria-hidden={!selected}>
-                {selected ? (<><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>Selected</>) : null}
+                {selected ? (<><Icon name="check" />Selected</>) : null}
               </span>
             </label>
           );

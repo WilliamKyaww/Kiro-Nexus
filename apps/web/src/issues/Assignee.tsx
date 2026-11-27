@@ -6,12 +6,17 @@ import { api } from "../api";
 import { avatarColour, initialOf } from "./avatar";
 import "./issues.css";
 
+/** The initial on its colour, hidden from assistive technology: the words beside it name the person. */
+export function Avatar({ name }: { name: string }) {
+  const colour = avatarColour(name);
+  return <span className={`avatar${colour > 1 ? ` avatar-${colour}` : ""}`} aria-hidden="true">{initialOf(name)}</span>;
+}
+
 export function AssigneeBadge({ name, showName = false }: { name: string | null | undefined; showName?: boolean }) {
   if (!name) return showName ? <span className="unassigned">Unassigned</span> : null;
-  const colour = avatarColour(name);
   return (
     <span className="assignee" title={`Assigned to ${name}`} data-testid="assignee">
-      <span className={`avatar${colour > 1 ? ` avatar-${colour}` : ""}`} aria-hidden="true">{initialOf(name)}</span>
+      <Avatar name={name} />
       {showName ? <span className="assignee-name">{name}</span> : <span className="visually-hidden">Assigned to {name}</span>}
     </span>
   );

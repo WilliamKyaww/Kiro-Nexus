@@ -64,7 +64,8 @@ test("at 390 px the switch is reachable and works", async ({ page }) => {
 });
 
 test("at desktop width the switch fits on one line and stays in view at the bottom of a long page", async ({ page }) => {
-  await page.setViewportSize({ width: 1360, height: 700 });
+  // 440, not 700: the ported issue page puts its properties beside the body, so it is shorter and needs a lower window to scroll.
+  await page.setViewportSize({ width: 1360, height: 440 });
   await open(page);
   await page.goto(`http://127.0.0.1:${svc!.port}/issues/NEX-1`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();

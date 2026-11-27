@@ -1,8 +1,8 @@
-// "Saved · edited <time>" in the note toolbar (wireframe features, Requirement 2.2). It sits
-// beside the save status, which keeps its own text, with the exact time on hover and in words
-// for assistive technology.
+// "Saved · edited <time>" in the note bar (wireframe features, Requirement 2.2). It sits beside
+// the save status, which keeps its own text, with the exact time on hover and in words for
+// assistive technology. Its rules are in notes/notes.css since the UI port.
 import { exactTime, relativeTime, useNow } from "./time";
-import "./shell.css";
+import "../notes/notes.css";
 
 export function NoteEdited({ modifiedAt }: { modifiedAt: string | undefined }) {
   const now = useNow(30_000);

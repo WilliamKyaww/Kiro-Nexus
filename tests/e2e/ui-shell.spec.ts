@@ -84,7 +84,8 @@ test("at 1360 px: a sticky 52 px top bar, a 236 px side bar with Settings at the
 
   // The window scrolls, not the panel: the top bar and the side bar stay in view.
   await page.goto(`http://127.0.0.1:${svc!.port}/issues/NEX-1`);
-  await page.setViewportSize({ width: 1360, height: 600 });
+  // 440, not 600: the ported issue page puts its properties beside the body, so it is shorter and needs a lower window to scroll.
+  await page.setViewportSize({ width: 1360, height: 440 });
   await expect(page.getByRole("heading", { name: "NEX-1 Build calendar view" })).toBeVisible();
   await page.mouse.move(700, 400);
   await page.mouse.wheel(0, 3000);

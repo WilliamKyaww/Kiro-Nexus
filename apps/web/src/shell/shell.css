@@ -1,10 +1,22 @@
 /* The shell's top bar, side bar, menus and search dialog are in styles.css since the UI port
-   (phase 1). What is left here belongs to two screens: the Workspace page's sample folder and the
-   note's edited time. Tokens from styles.css only, no colour literals. */
+   (phase 1). What is left here belongs to two screens: the Workspace page and the note's edited
+   time. Tokens from styles.css only, no colour literals. */
 
-/* ---------- The Workspace page's sample folder, wide enough for the suggested path ---------- */
-.inline-form .ws-path-field { max-width: 100%; }
-
-/* ---------- When a note was edited (Requirement 2.2) ---------- */
-.note-toolbar .note-edited { margin-left: -0.5rem; font-size: 0.85rem; color: var(--ink-2); }
-.note-toolbar .note-edited time { text-decoration: underline dotted; text-underline-offset: 0.2em; cursor: help; }
+/* ---------- The Workspace page (UI port, stream E) ---------- */
+/* Its groups are Settings' (pages/pages.css); paths are long, so each field sits above its control. */
+.ws-root { color: var(--ink-3); overflow-wrap: anywhere; }
+.ws-form { display: grid; gap: 10px; }
+.ws-form > h2 { margin: 0 0 2px; }
+.ws-form > label { max-width: 640px; color: var(--ink-2); }
+.ws-form > label > input { width: 100%; }
+.ws-form > .set-hint { max-width: 640px; margin: -4px 0 0; }
+.ws-form > .error { margin: 0; }
+.ws-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The sample folder, wide enough for the suggested path. */
+.ws-path-field { max-width: 100%; }
+/* Recent workspaces: boxed rows of buttons, the path in the file-path face. */
+.ws-recent .row { display: flex; width: 100%; min-height: 0; justify-content: flex-start; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font: 400 14px/1.5 var(--font); text-align: left; }
+.ws-recent .row:hover:not(:disabled) { border-color: var(--line); background: var(--sunk); }
+.ws-recent > li:last-child > .row { border-bottom: 0; }
+.ws-recent .row:focus-visible { outline-offset: -2px; }
+.ws-recent-path { color: var(--ink); font: 13px/1.45 var(--mono); overflow-wrap: anywhere; }

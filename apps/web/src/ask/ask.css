@@ -1,50 +1,125 @@
-/* ask: screen styles for the UI port (.kiro/specs/ui-port/). */
-/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
-/* Home and Ask: the composer. */
-.composer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; max-width: 46rem; }
-.composer textarea { width: 100%; }
-.composer-row { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.75rem; flex-wrap: wrap; }
-/* Home: the fixed review demo. */
-.demo { margin-top: 2rem; max-width: 46rem; padding: 1rem 1.25rem; background: var(--panel); border: 1px dashed var(--pending); border-radius: 10px; }
-.demo h2 { margin-top: 0; }
-/* Home start actions (Phase 1 repair 4) */
-.start-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0 0 1.25rem; }
-/* Ask (slice C) */
-.composer-head { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.5rem; }
-.composer label { font-weight: 600; }
-.transcript { list-style: none; padding: 0; display: grid; gap: 1rem; max-width: 52rem; }
-.turn.user .question { background: var(--accent-soft); border-radius: 8px; padding: 0.6rem 0.9rem; margin: 0; }
-.answer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1.1rem; }
-.answer-section h3 { font-size: 1rem; margin: 0.6rem 0 0.3rem; }
-.answer-section ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
-.answer-section.discrepancies h3 { color: var(--danger); }
-.answer-section.suggestions h3 { color: var(--ink-soft); }
-.sources { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; margin-left: 0.4rem; }
-.unsupported { color: var(--danger); font-size: 0.85rem; }
-.answer-section.unconfirmed h3 { color: var(--pending); }
-.qualifier { color: var(--pending); font-size: 0.85rem; }
-.insufficient { background: var(--pending-bg); border: 1px solid var(--pending); border-radius: 8px; padding: 0.5rem 0.75rem; }
-.fixture-banner { margin: 0 0 0.5rem; padding: 0.3rem 0.6rem; border: 1px dashed var(--pending); border-radius: 6px; color: var(--pending); font-weight: 600; font-size: 0.85rem; }
-.answer-meta { font-size: 0.85rem; margin: 0.6rem 0 0; }
-.running { display: flex; gap: 0.6rem; align-items: center; }
-.spinner { width: 0.9rem; height: 0.9rem; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; border-top-color: var(--line); }
+/* Home, the conversation and the Ask components, in the wireframe's design (UI port, stream E;
+   wireframe.css "Home and conversation", DESIGN.md). Tokens from styles.css only, no colour
+   literals. Amber is not used here: it means only "awaiting review", so it appears only on a
+   proposed change's state tag and a due date awaiting review. */
+
+/* ---------- Home: centred at 760 px, starting 5vh down ---------- */
+.page.home { max-width: 760px; margin: 0 auto; padding-top: 5vh; }
+.home h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
+.home .lede { margin: 6px 0 22px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* With AI off these are the real next steps, so they sit right under the composer. */
+.start-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 36px; }
+.home-grid h2 { margin: 0 0 6px; color: var(--ink-3); font-size: 13px; }
+.home-grid .row strong .key { margin-right: 2px; }
+.home-empty { margin: 0; padding: 9px 0; color: var(--ink-3); }
+.home-due { display: inline-flex; flex: none; align-items: center; gap: 6px; }
+/* Try the review flow: a dashed strong hairline on the Well marks changes that are not yet real. */
+.try { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; margin-top: 32px; padding: 16px 18px; border: 1px dashed var(--line-2); border-radius: 12px; background: var(--sunk); }
+.try h2 { margin: 0 0 2px; color: var(--ink); font-size: 14px; }
+.try p { max-width: 56ch; margin: 0; color: var(--ink-2); }
+.try-error { grid-column: 1 / -1; }
+.try-error .error { margin: 0; }
+
+/* ---------- The composer ---------- */
+/* Panel white, a strong hairline, 14 px corners and the composer shadow. Focus inside it turns
+   the border to the focus colour (3:1 on the panel) and adds the 3 px Iris Mist ring. */
+.composer-form { margin: 0; }
+.composer { padding: 14px 14px 10px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--raised); box-shadow: var(--composer-shadow); transition: border-color 0.15s, box-shadow 0.15s; }
+.composer:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-soft), var(--composer-shadow); }
+.composer textarea { display: block; width: 100%; min-height: 0; padding: 2px 2px 10px; border: 0; border-radius: 0; outline: none; resize: none; background: transparent; color: var(--ink); font-size: 15px; line-height: 1.55; caret-color: var(--focus); }
+.composer textarea:focus-visible { outline: none; }
+/* Disabled while AI is off: the box says so in words, so its text stays readable. */
+.composer textarea:disabled { opacity: 1; cursor: not-allowed; }
+.composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.composer .btn-send { margin-left: auto; }
+.composer-bar .link { padding: 0 2px; }
+.off-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--faint); }
+/* What Ask reads and where it sends excerpts, under the box. */
+.composer-notes { display: grid; gap: 2px; margin: 8px 2px 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
+.composer-notes p { max-width: 80ch; margin: 0; }
+.composer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 6px; }
+/* The compact one-row version takes follow-ups: 12 px corners, the text growing with what is typed. */
+.composer-form-compact { margin-top: 18px; }
+.composer-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 8px 8px 14px; border-radius: 12px; }
+.composer-compact textarea { flex: 1 1 260px; width: auto; min-height: 30px; max-height: 40vh; padding: 4px 0; overflow-y: auto; field-sizing: content; }
+.composer-compact .composer-bar { flex: none; flex-wrap: nowrap; margin-left: auto; }
+
+/* ---------- The conversation: centred at 760 px ---------- */
+.page.conversation { max-width: 760px; margin: 0 auto; }
+.conversation h1 { margin-bottom: 22px; }
+.transcript { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.transcript > li { min-width: 0; }
+/* The question: a bubble on the right, with the "Edit" tag beside it on an Edit turn. */
+.msg-user { display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; }
+.msg-user .question { max-width: 72%; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; background: var(--sunk); overflow-wrap: anywhere; }
+.msg-user .ask-tag { margin-top: 10px; }
+.ask-tag { display: inline-flex; align-items: center; flex: none; padding: 1px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 650; line-height: 1.45; }
+/* The answer: a bordered card on the panel, the meta line first, then its sections. */
+.answer { padding: 18px 22px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-wrap: anywhere; }
+.answer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 4px; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.fixture-banner { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; padding: 7px 10px; border: 1px dashed var(--line-2); border-radius: 7px; background: var(--sunk); color: var(--ink-2); font-size: 12.5px; font-weight: 550; line-height: 1.4; }
+.insufficient { margin: 12px 0 4px; padding: 10px 14px; border: 1px dashed var(--line-2); border-radius: 9px; background: var(--sunk); color: var(--ink); }
+.answer-section h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 4px; font-size: 13px; font-weight: 650; }
+/* Each section's small marker: Fern for recorded facts, Brick for discrepancies, the accent for
+   suggestions, and a hollow Brick square for what the evidence does not confirm. */
+.answer-section h3::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--st-done); }
+.answer-section.discrepancies h3::before { background: var(--bad); }
+.answer-section.suggestions h3::before { background: var(--accent); }
+.answer-section.unconfirmed h3::before { border: 1.5px solid var(--bad); background: transparent; }
+.answer-section ul { margin: 0 0 6px; padding-left: 18px; list-style: disc; }
+.answer-section li { margin: 6px 0; line-height: 1.7; }
+.answer-section li::marker { color: var(--faint); }
+.sources { display: inline; }
+.sources .cite { margin: 0 0 0 4px; }
+.cite-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.unsupported { color: var(--bad); font-size: 12.5px; font-weight: 550; }
+.qualifier { color: var(--ink-2); font-size: 12.5px; font-weight: 550; }
+.answer-note { margin: 10px 0 0; color: var(--ink-3); font-size: 12.5px; }
+.answer-scope { margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; line-height: 1.5; }
+/* A run under way, and a turn that failed or was cancelled. */
+.running { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink-2); }
+.running-text { flex: 1; min-width: 0; }
+.spinner { width: 14px; height: 14px; flex: none; border: 2px solid var(--line-2); border-top-color: var(--accent); border-radius: 50%; animation: nx-spin 0.8s linear infinite; }
+@keyframes nx-spin { to { transform: rotate(360deg); } }
+.transcript .error, .transcript .notice { margin: 0; }
+.transcript .error p, .transcript .notice p { margin: 0 0 8px; }
+.transcript .error .row span { color: var(--ink); font-weight: 400; }
+.convo-hint { max-width: 80ch; margin: 10px 2px 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
+
+/* ---------- The changes an Edit proposed ---------- */
+/* A neutral card; each change's state is a tag, amber only while it awaits review. */
+.edit-card { margin-top: 12px; padding: 14px 18px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.edit-card h3 { margin: 0 0 2px; font-size: 13px; font-weight: 650; }
+.edit-intro { margin: 0; color: var(--ink-3); font-size: 12.5px; }
+.edit-card ol { display: grid; gap: 6px; margin: 10px 0 2px; padding-left: 20px; }
+.edit-card li { padding-left: 2px; line-height: 1.6; overflow-wrap: anywhere; }
+.edit-card li::marker { color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.edit-needs { color: var(--ink-3); font-size: 12.5px; }
+.state-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--sunk); color: var(--ink-2); font-size: 11.5px; font-weight: 650; line-height: 1; white-space: nowrap; vertical-align: 1px; }
+.state-tag.state-pending { border-color: var(--pend-line); background: var(--pend-soft); color: var(--pend); }
+.state-tag.state-accepted { border-color: color-mix(in srgb, var(--ok) 35%, var(--panel)); background: var(--ok-soft); color: var(--ok); }
+.state-tag.state-rejected, .state-tag.state-conflicted, .state-tag.state-prepared { border-color: var(--bad-line); background: var(--bad-soft); color: var(--bad); }
+.edit-card .error { margin: 10px 0 2px; }
+
+/* ---------- Back to the conversation, on a note or issue opened from a citation ---------- */
+.back-link { margin: 0 0 10px; font-size: 13px; }
+.back-link a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-weight: 550; text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
+.back-link a:hover { text-decoration-color: currentColor; }
+.back-link .i { width: 14px; height: 14px; }
+
+/* ---------- Narrower screens ---------- */
+@media (max-width: 640px) {
+  /* Home: "Try the review flow" moves above the lists, which stack. */
+  .page.home { display: flex; flex-direction: column; padding-top: 4px; }
+  .home h1 { font-size: 25px; }
+  .home .try { order: 1; grid-template-columns: minmax(0, 1fr); justify-items: start; margin-top: 18px; padding: 14px 16px; }
+  .home .home-grid { order: 2; grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 28px; }
+  .msg-user .question { max-width: 88%; }
+  .answer { padding: 14px 16px 8px; }
+  .edit-card { padding: 12px 14px 10px; }
 }
-.back-link { margin: 0 0 0.5rem; }
-/* Edit mode, first journey (run 4). Placeholder styling: Hein owns the final design. */
-.turn.edit-turn.user .question { border-left: 4px solid var(--pending); }
-.edit-card { margin-top: 0.6rem; background: var(--panel); border: 1px solid var(--pending); border-radius: 10px; padding: 0.75rem 1.1rem; }
-.edit-card h3 { font-size: 1rem; margin: 0 0 0.3rem; }
-.edit-card ol { margin: 0.4rem 0 0; padding-left: 1.3rem; display: grid; gap: 0.35rem; }
-.edit-card li { overflow-wrap: anywhere; }
-.state-tag { font-size: 0.78rem; font-weight: 700; color: var(--pending); white-space: nowrap; }
-.state-tag.state-accepted { color: var(--accent); }
-.state-tag.state-rejected, .state-tag.state-conflicted { color: var(--danger); }
-/* ---------- Appearance and the approved light look (run 6) ---------- */
-.composer, .edit-card { background: var(--raised); }
-.composer { border-color: var(--line-strong); box-shadow: var(--shadow-soft); }
-.composer:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
-.answer { border-color: var(--line-strong); }
-.state-tag.state-accepted { color: var(--ok); }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; border-top-color: var(--line-2); }
+}

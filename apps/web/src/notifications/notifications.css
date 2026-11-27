@@ -1,7 +1,40 @@
-/* notifications: screen styles for the UI port (.kiro/specs/ui-port/). */
-/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
-/* Reminders (B4). */
-.deliveries { list-style: none; padding: 0; display: grid; gap: 0.4rem; max-width: 52rem; }
-.delivery { overflow-wrap: anywhere; }
-.delivery.missed a { color: var(--pending); }
-.away { background: var(--pending-bg); border: 1px solid var(--pending); border-radius: 10px; padding: 0.5rem 1rem; margin: 1rem 0; max-width: 52rem; }
+/* Notifications (UI port, phase 2, stream H): the wireframe's list view (wireframe/wireframe.css,
+   "Notifications and settings"). Centred at 860 px; groups are small headings over boxed rows.
+   Missed reminders are not amber: amber means only a change awaiting review. Tokens only. */
+
+.notifications.page { max-width: 860px; margin-inline: auto; }
+.notifications .view-head { flex-wrap: nowrap; }
+.notif-title { min-width: 0; }
+.notif-title .sub { max-width: 62ch; font-size: 13px; line-height: 1.5; }
+.notif-test { display: flex; flex: none; align-items: center; gap: 10px; }
+.notif-sent { color: var(--ink-3); font-size: 12.5px; }
+
+/* Groups: While you were away, Scheduled and History. */
+.notif-group { margin-top: 24px; }
+.notifications .group-h { margin: 0 0 8px; color: var(--ink-3); font-size: 12px; font-weight: 600; }
+.notifications .group-note { margin: -4px 0 10px; color: var(--ink-3); font-size: 12.5px; }
+
+/* A row: the item is a link, and the whole row answers to it. */
+.notif-row { position: relative; }
+.notif-row:hover { background: var(--sunk); }
+.notif-row .row-main strong a { color: var(--ink); text-decoration: none; }
+.notif-row .row-main strong a::after { content: ""; position: absolute; inset: 0; }
+.notif-row .row-main strong a:focus-visible { outline: none; }
+.notif-row:has(a:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.notif-row .row-main small { overflow-wrap: anywhere; }
+.notif-row .row-icon { flex: none; }
+/* New since the list was last seen: the iris dot in the row's margin, and the word. The margins
+   take the dot and its gap back, so the icons stay in one column. */
+.notifications .unread { width: 7px; height: 7px; flex: none; margin: 0 -6px 0 -11px; border-radius: 50%; background: var(--accent); }
+.notif-row .row-meta { flex: none; }
+.scheduled-when { font-variant-numeric: tabular-nums; }
+/* A date awaiting review leaves the reminder on the accepted date; said on its own line. */
+.scheduled-pending { display: block; }
+.scheduled-pending::first-letter { text-transform: uppercase; }
+
+/* Phones (the wireframe's 640 px): the head stacks, with the test reminder under the title. */
+@media (max-width: 640px) {
+  .notifications .view-head { flex-wrap: wrap; }
+  .notif-test { flex-direction: row-reverse; justify-content: flex-end; }
+  .rows-boxed .notif-row { padding: 12px 14px; }
+}

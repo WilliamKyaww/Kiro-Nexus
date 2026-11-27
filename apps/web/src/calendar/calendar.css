@@ -1,124 +1,175 @@
-/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
-.cal-time { font-variant-numeric: tabular-nums; font-size: 0.8rem; color: var(--ink-soft); }
-.calendar-page { max-width: 72rem; }
-.calendar-nav { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
-.calendar-nav h2 { margin: 0; }
-.month { margin-top: 0.75rem; }
-.weekdays, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
-.weekdays span { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); padding: 0 0.3rem; }
-.days { list-style: none; margin: 0.25rem 0 0; padding: 0; }
-.day { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 6rem; padding: 0.3rem; display: grid; align-content: start; gap: 0.25rem; min-width: 0; }
-.day.outside { background: transparent; color: var(--ink-soft); }
-.day.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.day-number { font-size: 0.8rem; font-weight: 600; }
+/* The calendar (UI port, phase 2, stream H): the wireframe's calendar (wireframe/wireframe.css,
+   "Calendar") and DESIGN.md, "Calendar Entries". The month keeps its ol of li.day cells and is
+   drawn as the wireframe's table: a hairline grid with 12 px outer corners. Amber appears only for
+   a date awaiting review (the Amber Lamp Rule); an unsaved date is not one. Tokens only. */
+
+.calendar-page.page { max-width: none; }
+
+/* ---------- The head: navigation and title, then the legend, the views and New event ---------- */
+.cal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin: 0 0 10px; }
+.cal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.cal-title { margin: 0 0 0 10px; font: 650 22px/1.25 var(--font-display); letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.cal-nav-agenda { align-items: baseline; column-gap: 12px; }
+.cal-nav-agenda .cal-title { margin-left: 0; }
+.agenda-from { margin: 0; color: var(--ink-3); font-size: 13px; }
+.cal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--ink-3); font-size: 12px; }
+.lg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lg::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 2px; }
+.lg-issue::before { background: var(--accent); }
+.lg-event::before { background: var(--teal); border-radius: 50%; }
+.lg-proposed::before { background: var(--pend); }
+.cal-zone { margin: 0 0 14px; color: var(--ink-3); font-size: 12.5px; }
+.cal-foot { margin: 14px 0 0; color: var(--ink-3); font-size: 12.5px; }
+
+/* ---------- The month grid ---------- */
+/* No clipping anywhere in the grid, so a date editor or an event's details can open over the
+   next row; the corner cells round their own backgrounds instead. */
+.month { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.weekdays span { padding: 8px 10px; color: var(--ink-3); font-size: 11.5px; font-weight: 600; }
+/* The rows share the window's height below the head, less the review bar while it is open. */
+.days { --bar-space: 0px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+body:has(.review-bar) .days { --bar-space: calc(var(--review-bar-h, 64px) + 20px); }
+li.day { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: max(84px, calc((100dvh - 244px - var(--bar-space)) / var(--weeks, 6))); padding: 6px 6px 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+li.day:nth-child(7n) { border-right: 0; }
+li.day:nth-last-child(-n + 7) { border-bottom: 0; }
+li.day:nth-last-child(7) { border-bottom-left-radius: 11px; }
+li.day:last-child { border-bottom-right-radius: 11px; }
+li.day.outside { background: var(--sunk); }
+.day-number { display: inline-grid; place-items: center; align-self: flex-start; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; color: var(--ink); font-size: 12.5px; font-weight: 550; font-variant-numeric: tabular-nums; }
+li.day.outside .day-number { color: var(--out-day); }
+li.day.today .day-number { background: var(--accent); color: var(--on-accent); }
+/* The long name ("Saturday 5 December") is in the cell's own name. */
 .day-title { display: none; }
-.day-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
-.cal-item { display: block; width: 100%; text-align: left; font-size: 0.78rem; padding: 0.15rem 0.35rem; border-radius: 4px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
-.cal-item.proposed { border-style: dashed; border-color: var(--pending); background: var(--pending-bg); }
-.cal-entry { position: relative; }
-.cal-popover { display: grid; gap: 0.35rem; margin-top: 0.3rem; padding: 0.6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
-  position: absolute; z-index: 3; top: 100%; left: 0; width: max-content; min-width: 15rem; max-width: 18rem; box-shadow: var(--shadow); background: var(--raised); }
-.day[data-weekday="5"] .cal-popover, .day[data-weekday="6"] .cal-popover { left: auto; right: 0; }
-/* Unsaved dates whose issue is not on a day shown (R5-11), and the issue page's date notes (R5-12). */
-.calendar-away { display: grid; gap: 0.5rem; max-width: 26rem; margin: 0.75rem 0; }
-.calendar-away-item { display: grid; gap: 0.35rem; padding: 0.6rem; background: var(--panel); border: 1px solid var(--pending); border-radius: 6px; }
-.calendar-away-item > p { margin: 0; }
-@media (max-width: 600px) {
-  /* an open editor stays visible when its issue moves next door */
-  .weekdays { display: none; }
-  .days { display: block; }
-  .day { min-height: 0; margin-bottom: 0.3rem; grid-template-columns: 1fr; }
-  .day.outside { display: none; }
-  .day.outside:has(.cal-popover) { display: grid; }
-  .day.empty { padding: 0.15rem 0.4rem; background: transparent; border-style: dashed; }
-  .day-number { display: none; }
-  .day-title { display: block; font-size: 0.85rem; font-weight: 600; }
-  .day.empty .day-title { font-weight: 400; color: var(--ink-soft); }
-  .cal-popover { position: static; width: auto; min-width: 0; max-width: none; box-shadow: none; }
-}
-/* The base button is 32 px tall; a calendar entry keeps its own size. */
-.cal-item { min-height: 0; }
-.cal-popover { background: var(--raised); }
-.day.today { border-color: var(--accent); }
+.day-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.day-items > li { min-width: 0; }
 
-/* Calendar events, the agenda and the Scheduled list (wireframe features, stream A).
-   Plain, accessible placeholder styling from the existing tokens; the UI port restyles it.
-   Amber appears only for a date awaiting review. */
+/* ---------- Entries: 12 px with 5 px corners ---------- */
+.cal-entry { position: relative; min-width: 0; }
+.cal-item { display: flex; align-items: center; justify-content: flex-start; gap: 5px; width: 100%; min-width: 0; min-height: 0; padding: 1px 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink-2); font: 400 12px/1.45 var(--font); text-align: left; text-decoration: none; white-space: nowrap; transition: background-color 0.12s, border-color 0.12s; }
+.cal-item:focus-visible { outline-offset: 1px; }
+.cal-item .st { width: 13px; height: 13px; }
+.cal-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cal-item .key { color: inherit; font-weight: 550; opacity: 0.8; }
+.cal-time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* A due issue: Deep Iris on Iris Mist. Done: struck through on the Well. */
+.cal-issue { background: var(--accent-soft); color: var(--accent-ink); }
+.cal-issue .cal-time { color: inherit; }
+.cal-issue:hover { background: var(--cite-hover); }
+.cal-issue[aria-expanded="true"] { border-color: var(--accent-line); }
+.cal-issue.is-done { background: var(--sunk); color: var(--ink-3); }
+.cal-issue.is-done .cal-label { text-decoration: line-through; }
+.cal-issue.is-done:hover { background: var(--hover); }
+/* A proposed date awaiting review: a dashed amber hairline on the amber wash. */
+.cal-issue[data-state="pending"], .cal-issue[data-state="pending"]:hover { border: 1px dashed var(--pend-line); background: var(--pend-soft); color: var(--pend); }
+.cal-tag { flex: none; font-size: 11px; font-weight: 650; }
+/* In a month cell the dashed amber edge and the legend carry "proposed", so the title keeps the
+   room, as in the wireframe; the word stays for assistive technology. Agenda shows it. */
+.day-items .cal-tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The accepted date while a proposed one waits: the date it would replace, drawn as a ghost. */
+.cal-issue[data-state="was"] { border: 1px dashed var(--pend-line); background: transparent; color: var(--pend); }
+.cal-issue[data-state="was"]:hover { background: var(--pend-wash); }
+/* An event: a Lagoon dot, its time and its title. */
+.cal-event .event-dot, .event-details-title .event-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--teal); }
+.cal-event:hover, .cal-event[aria-expanded="true"] { background: var(--sunk); }
+li.day.outside .cal-event:hover, li.day.outside .cal-event[aria-expanded="true"] { background: var(--hover); }
+.cal-event-title { color: var(--ink-2); }
+/* The event a reminder opened. */
+.cal-entry.current .cal-item { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.cal-entry.current .cal-event-title { color: var(--ink); }
 
-.calendar-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin: 0 0 0.75rem; }
-.calendar-toolbar .segmented button { min-height: 2rem; }
+/* ---------- The date editor and an event's details, over the grid ---------- */
+.cal-popover { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; display: grid; gap: 8px; width: max-content; min-width: 240px; max-width: 300px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--ink); box-shadow: var(--pop); font-size: 13px; line-height: 1.45; white-space: normal; }
+li.day[data-weekday="5"] .cal-popover, li.day[data-weekday="6"] .cal-popover { left: auto; right: 0; }
+.cal-popover p { margin: 0; overflow-wrap: anywhere; }
+.cal-popover .link { justify-self: start; }
+.cal-popover-title, .event-details-title { font-size: 13.5px; font-weight: 600; }
+.cal-popover-title .key { margin-right: 2px; }
+.event-details-title { display: flex; align-items: center; gap: 7px; }
+.event-details-when { color: var(--ink-2); }
+.event-details .row { margin-top: 2px; }
 
-/* An event on the grid or in the agenda: a neutral entry with a round dot, told apart from an
-   issue (accent fill) by its shape and fill as well as its colour. */
-.cal-item.cal-event { background: var(--raised); border-color: var(--line-strong); color: var(--ink); display: flex; gap: 0.3rem; align-items: baseline; }
-.cal-item.cal-event:hover { background: var(--sunk); }
-.event-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ink-2); transform: translateY(-0.05rem); }
-.cal-event .cal-time { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cal-event-title { min-width: 0; overflow-wrap: anywhere; }
-.cal-entry.current .cal-item { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 600; }
-.event-details p { margin: 0; overflow-wrap: anywhere; }
-.event-details-title { font-weight: 600; }
+/* Rows of calendar.json that Nexus cannot read in full: the shared problem panel, above the grid. */
+.calendar-problems { margin: 0 0 14px; }
 
-/* Rows of calendar.json that Nexus cannot read in full. */
-.calendar-problems { border: 1px solid var(--bad); background: var(--bad-soft); }
-.calendar-problems h2 { margin: 0 0 0.35rem; font-size: 1rem; }
-.calendar-problems ul { margin: 0.35rem 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+/* Unsaved dates whose issue is not on a day shown (R5-11): a plain card, not amber, because an
+   unsaved date is not a change awaiting review. */
+.calendar-away { display: grid; gap: 10px; max-width: 440px; margin: 0 0 14px; }
+.calendar-away-item { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--raised); font-size: 13px; }
+.calendar-away-item > p { margin: 0; overflow-wrap: anywhere; }
 
-/* The agenda: one block per day, entries in time order with a time column. */
-.agenda-from { margin: 0; }
-.agenda { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.75rem; }
-.agenda-day { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem; background: var(--surface); }
-.agenda-day.today { border-color: var(--accent); }
-.agenda-date { margin: 0 0 0.4rem; font-size: 0.95rem; }
-.agenda-today { font-weight: 400; color: var(--accent-ink); }
-.agenda-entries { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-.agenda-entry { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.5rem; align-items: start; }
-.agenda-when { font-size: 0.82rem; color: var(--ink-2); font-variant-numeric: tabular-nums; padding-top: 0.2rem; }
+/* ---------- The agenda: one section per day, entries in time order with a time column ---------- */
+.agenda { max-width: 720px; margin: 0; padding: 0; list-style: none; }
+.agenda-day { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.agenda-date { margin: 0 0 8px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.agenda-today { color: var(--accent-ink); }
+.agenda-entries { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.agenda-entry { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; }
+.agenda-when { padding-top: 7px; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.agenda .cal-item { padding: 6px 10px; font-size: 13.5px; }
+.agenda .cal-item .st { width: 15px; height: 15px; }
+.agenda .cal-label { white-space: normal; overflow-wrap: anywhere; }
+.agenda .cal-tag { font-size: 12px; }
 /* The time is in the column; inside the entry it stays only for assistive technology. */
 .agenda .cal-item .cal-time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.agenda .cal-item { font-size: 0.875rem; }
-.agenda .cal-popover { position: static; width: auto; min-width: 0; max-width: 30rem; box-shadow: none; }
-.agenda-empty { color: var(--ink-2); }
-.agenda-event { display: grid; gap: 0.15rem; min-width: 0; }
-.agenda-until { font-size: 0.8rem; color: var(--ink-2); }
+.agenda .cal-popover { position: static; width: auto; min-width: 0; max-width: 420px; margin-top: 6px; box-shadow: none; }
+.agenda-empty { color: var(--ink-3); }
+.agenda-event { display: grid; gap: 2px; min-width: 0; }
+.agenda-until { padding-left: 10px; color: var(--ink-3); font-size: 12px; }
 
-/* The event form: a modal dialog over the page. */
-.event-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.25rem 1.4rem; border: 1px solid var(--line-strong);
-  border-radius: 14px; background: var(--raised); color: var(--ink); box-shadow: var(--shadow); }
+/* ---------- The event form: a dialog in the system, over the scrim ---------- */
+.event-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--ink); box-shadow: var(--pop); }
 .event-dialog::backdrop { background: var(--scrim); }
-.event-form { display: grid; gap: 0.8rem; }
-.event-form h2 { margin: 0; font-size: 1.15rem; }
-.event-was { margin: -0.4rem 0 0; font-size: 0.875rem; }
-.event-field { display: grid; gap: 0.25rem; align-content: start; min-width: 0; }
-.event-field label { font-weight: 600; font-size: 0.92rem; }
+.event-form { display: grid; gap: 14px; }
+.event-form h2 { margin: 0; font: 650 19px/1.3 var(--font-display); letter-spacing: -0.01em; }
+.event-was { margin: -8px 0 0; font-size: 13px; }
+.event-field { display: grid; gap: 5px; align-content: start; min-width: 0; }
 .event-field input, .event-field select { width: 100%; min-width: 0; }
-.event-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
-.event-check { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-items: center; }
-.event-check label { font-weight: 600; font-size: 0.92rem; display: block; }
+.event-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.event-check { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; }
+.event-check input { width: 16px; height: 16px; margin: 0; }
+.event-check label { display: block; font-weight: 550; }
 .event-check .event-hint { grid-column: 2; }
-.event-hint { margin: 0; font-size: 0.82rem; }
+.event-hint { margin: 0; font-size: 12.5px; }
 p.notice.event-hint { margin: 0; }
-.event-note-link { font-size: 0.875rem; justify-self: start; }
+.event-note-link { justify-self: start; font-size: 13px; }
 .event-form .error, .event-form .conflict { margin: 0; }
-.event-actions { padding-top: 0.25rem; border-top: 1px solid var(--line); }
+.event-actions { margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--line); }
 .event-actions .danger { margin-left: auto; }
-.event-dialog button.danger { border-color: var(--bad); color: var(--bad); background: var(--surface); }
-.event-dialog button.danger:hover:not(:disabled) { background: var(--bad-soft); }
-.event-confirm { border: 1px solid var(--bad); border-radius: 8px; padding: 0.6rem 0.8rem; background: var(--bad-soft); }
-.event-confirm p { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.event-dialog .btn.danger { border-color: var(--bad-line); background: var(--raised); color: var(--bad); }
+.event-dialog .btn.danger:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-soft); }
+.event-confirm { padding: 12px 14px; border: 1px solid var(--bad-line); border-radius: 9px; background: var(--bad-soft); }
+.event-confirm p { margin: 0 0 10px; overflow-wrap: anywhere; }
 
-/* Notifications: reminders scheduled for the next seven days. */
-.scheduled { margin: 1rem 0; max-width: 52rem; }
-.scheduled h2 { margin-top: 1.25rem; }
-.scheduled-list { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.4rem; }
-.scheduled-item { overflow-wrap: anywhere; }
-.scheduled-when { font-variant-numeric: tabular-nums; }
-/* A date awaiting review: the reminder stays on the accepted date (Requirement 7.2). */
-.scheduled-pending { display: inline-block; margin-left: 0.35rem; padding: 0 0.4rem; border: 1px solid var(--pend-line); border-radius: 5px;
-  background: var(--pend-soft); color: var(--pend); font-size: 0.82rem; font-weight: 600; }
-
+/* ---------- Phones (the wireframe's 640 px) ---------- */
+/* The calendar opens in Agenda. In Month the cells shrink to 58 px and each entry is an 8 px dot
+   in its colour family; its words stay for assistive technology, and a tap opens its details
+   across the grid's width. */
 @media (max-width: 640px) {
-  .agenda-entry { grid-template-columns: 3.6rem minmax(0, 1fr); }
-  .event-dialog { padding: 1rem; }
+  .cal-head { gap: 12px; }
+  .cal-title { font-size: 19px; }
+  .cal-tools { width: 100%; justify-content: space-between; }
+  .cal-legend { order: 1; flex-basis: 100%; }
+  .is-agenda .cal-legend { display: none; }
+  .weekdays span { padding: 6px 0; font-size: 11px; text-align: center; }
+  li.day { min-height: 58px; gap: 2px; padding: 3px; }
+  .day-number { min-width: 22px; height: 22px; padding: 0 4px; font-size: 12px; }
+  .day-items { display: flex; flex-wrap: wrap; gap: 3px; padding-left: 2px; }
+  .day-items .cal-entry { position: static; }
+  .day-items .cal-item { position: relative; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; }
+  /* A larger target than the dot itself. */
+  .day-items .cal-item::before { content: ""; position: absolute; inset: -4px; }
+  .day-items .cal-item > .st, .day-items .cal-item > .event-dot { display: none; }
+  .day-items .cal-label, .day-items .cal-tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .day-items .cal-issue, .day-items .cal-issue:hover { background: var(--accent); }
+  .day-items .cal-issue.is-done, .day-items .cal-issue.is-done:hover { background: var(--st-done); }
+  .day-items .cal-issue[data-state="pending"], .day-items .cal-issue[data-state="pending"]:hover { border: 0; background: var(--pend); }
+  .day-items .cal-issue[data-state="was"], .day-items .cal-issue[data-state="was"]:hover { border: 1.5px solid var(--pend); background: transparent; }
+  .day-items .cal-event, .day-items .cal-event:hover, li.day.outside .day-items .cal-event:hover { background: var(--teal); }
+  .day-items .cal-item[aria-expanded="true"], .day-items .cal-entry.current .cal-item { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--ink-2); }
+  .day-items .cal-popover, li.day[data-weekday] .day-items .cal-popover { top: auto; right: 0; left: 0; width: auto; min-width: 0; max-width: none; margin-top: 8px; }
+  .agenda-entry { grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+  .event-dialog { padding: 16px; }
   .event-actions .danger { margin-left: 0; }
 }

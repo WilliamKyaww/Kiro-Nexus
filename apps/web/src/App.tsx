@@ -108,6 +108,7 @@ function UnseenBadge() {
 
 /** One section link, or, with no workspace open, a link that says why it leads to the Workspace page. */
 function SectionLink({ section, unavailable, onUnavailable }: { section: PageEntry; unavailable: boolean; onUnavailable: (e: ReactMouseEvent) => void }) {
+  const { pathname } = useLocation();
   const icon = <Icon name={section.icon} />;
   if (unavailable) {
     return (
@@ -116,8 +117,11 @@ function SectionLink({ section, unavailable, onUnavailable }: { section: PageEnt
       </a>
     );
   }
+  // An issue belongs to Projects and a conversation to Home: the section is raised as in the
+  // wireframe, while aria-current="page" stays for the link to the page itself.
+  const within = (section.to === "/projects" && /^\/issues\//.test(pathname)) || (section.to === "/" && /^\/c\//.test(pathname));
   return (
-    <NavLink to={section.to} end={section.end}>
+    <NavLink to={section.to} end={section.end} className={({ isActive }) => (isActive ? "active" : within ? "active is-within" : undefined)}>
       {icon}<span className="nav-text">{section.label}</span>{section.to === "/notifications" ? <UnseenBadge /> : null}
     </NavLink>
   );
@@ -246,7 +250,7 @@ function Shell() {
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/notifications/open" element={<OpenNotificationPage />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<PlaceholderPage title="Not found" body="This page does not exist." />} />
+              <Route path="*" element={<PlaceholderPage title="Not found" body="This page does not exist." action={{ to: "/", label: "Go to Home" }} />} />
             </Routes>
           )}
         </main>

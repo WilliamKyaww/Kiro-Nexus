@@ -5,7 +5,10 @@ import { findAndReplace } from "mdast-util-find-and-replace";
 import type { Root } from "mdast";
 import { Link } from "react-router";
 import { parseHeadings, resolveNoteTarget, slugOf, wikilinkIgnore, wikilinkRegExp } from "@nexus/markdown";
+import type { IssueStatus } from "@nexus/schema";
 import { notePathParam } from "../api";
+import { statusLabel } from "../format";
+import { StatusIcon } from "./Icon";
 
 // The same pattern and the same skipped nodes as linksIn, so the backlinks find the links the
 // preview shows and no others (backlinks-completion 1.3, R6-16).
@@ -39,10 +42,13 @@ interface PreviewData {
   from: string | null;
   /** A zero-based source line to mark, from a backlink (backlinks-completion 2.2). */
   targetLine: number | null;
+  /** Each known issue's status, so a mention shows its status ring (UI port). */
+  issueStatus: ReadonlyMap<string, IssueStatus>;
 }
 // Renderers are module-level and stable, so React never remounts the DOM nodes
 // (a remount would drop focus from a highlighted change). Data flows through context.
-const PreviewContext = createContext<PreviewData>({ slugByLine: new Map(), targetSlug: null, pending: [], notes: [], from: null, targetLine: null });
+const noStatus: ReadonlyMap<string, IssueStatus> = new Map();
+const PreviewContext = createContext<PreviewData>({ slugByLine: new Map(), targetSlug: null, pending: [], notes: [], from: null, targetLine: null, issueStatus: noStatus });
 
 type NodeProps = { node?: { position?: { start: { line: number }; end?: { line: number } } }; children?: ReactNode; className?: string };
 
@@ -80,7 +86,7 @@ function BlockRenderer({ tag: Tag, node, children, className }: NodeProps & { ta
 const noteName = (p: string) => p.replace(/\.md$/i, "");
 
 function LinkRenderer({ href, children }: { href?: string; children?: ReactNode }) {
-  const { notes, from } = useContext(PreviewContext);
+  const { notes, from, issueStatus } = useContext(PreviewContext);
   if (href?.startsWith("nexus-note:")) {
     const [rawName = "", rawHeading] = href.slice("nexus-note:".length).split("#");
     const name = decodeURIComponent(rawName);
@@ -94,9 +100,19 @@ function LinkRenderer({ href, children }: { href?: string; children?: ReactNode 
         </span>
       );
     }
-    return <Link to={notePathParam(r.path, rawHeading ? slugOf(decodeURIComponent(rawHeading)) : null)}>{children}</Link>;
+    return <Link to={notePathParam(r.path, rawHeading ? slugOf(decodeURIComponent(rawHeading)) : null)} className="wikilink">{children}</Link>;
   }
-  if (href?.startsWith("nexus-issue:")) return <Link to={`/issues/${href.slice("nexus-issue:".length)}`} className="issue-mention">{children}</Link>;
+  if (href?.startsWith("nexus-issue:")) {
+    // The mention chip, led by the issue's status ring. The name says the status in words; the
+    // text stays the key alone, as written in the note.
+    const key = href.slice("nexus-issue:".length);
+    const status = issueStatus.get(key);
+    return (
+      <Link to={`/issues/${key}`} className="mention issue-mention" aria-label={status ? `${key}, ${statusLabel[status]}` : undefined}>
+        {status ? <StatusIcon status={status} decorative /> : null}{children}
+      </Link>
+    );
+  }
   return <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
 }
 
@@ -114,10 +130,12 @@ const components: Components = {
 
 const urlTransform = (url: string) => (url.startsWith("nexus-note:") || url.startsWith("nexus-issue:") ? url : defaultUrlTransform(url));
 
-export function MarkdownPreview({ content, notes, issueKeys, targetSlug, pending = [], path = null, targetLine = null }: {
+export function MarkdownPreview({ content, notes, issueKeys, issueStatus = noStatus, targetSlug, pending = [], path = null, targetLine = null }: {
   content: string;
   notes: readonly string[];
   issueKeys: ReadonlySet<string>;
+  /** Each known issue's status, for the ring on its mention chip. */
+  issueStatus?: ReadonlyMap<string, IssueStatus>;
   targetSlug: string | null;
   /** Zero-based source line ranges of changes awaiting review. */
   pending?: PendingBlock[];
@@ -127,7 +145,7 @@ export function MarkdownPreview({ content, notes, issueKeys, targetSlug, pending
   targetLine?: number | null;
 }) {
   const slugByLine = useMemo(() => new Map(parseHeadings(content).map((h) => [h.line + 1, h.slug])), [content]);
-  const data = useMemo(() => ({ slugByLine, targetSlug, pending, notes, from: path, targetLine }), [slugByLine, targetSlug, pending, notes, path, targetLine]);
+  const data = useMemo(() => ({ slugByLine, targetSlug, pending, notes, from: path, targetLine, issueStatus }), [slugByLine, targetSlug, pending, notes, path, targetLine, issueStatus]);
   const plugins = useMemo(() => [remarkGfm, [remarkNexusLinks, { issueKeys }]] as NonNullable<Parameters<typeof Markdown>[0]["remarkPlugins"]>, [issueKeys]);
   return (
     <PreviewContext.Provider value={data}>

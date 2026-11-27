@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { AnswerCard } from "../ask/AnswerCard";
 import { Composer } from "../ask/Composer";
 import { EditCard } from "../ask/EditCard";
@@ -12,8 +13,8 @@ function Running({ message }: { message: Message }) {
   const activity = useProgress(message.runId);
   return (
     <div className="running" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" /> {activity ?? "Working…"}
-      <button type="button" onClick={() => message.runId && void cancelRun(message.runId)}>Cancel</button>
+      <span className="spinner" aria-hidden="true" /> <span className="running-text">{activity ?? "Working…"}</span>
+      <button type="button" className="btn" onClick={() => message.runId && void cancelRun(message.runId)}>Cancel</button>
     </div>
   );
 }
@@ -26,17 +27,17 @@ function RetryButton({ message, edit, disabled, onRetry }: { message: Message; e
   const [asking, setAsking] = useState(false);
   const proposed = message.edit?.changes.length ?? 0;
   // A correction turn retries the same bound correction; the service refuses a second one.
-  if (message.correctionOf) return <button type="button" disabled={disabled} onClick={onRetry}>Retry correction</button>;
+  if (message.correctionOf) return <button type="button" className="btn" disabled={disabled} onClick={onRetry}>Retry correction</button>;
   if (asking) {
     return (
       <div className="row" role="group" aria-label="Retry this Edit">
         <span>This Edit already proposed {proposed === 1 ? "a change" : `${proposed} changes`}, listed below, which you can still review. Send the request again anyway?</span>
-        <button type="button" className="primary" disabled={disabled} onClick={() => { setAsking(false); onRetry(); }}>Retry Edit anyway</button>
-        <button type="button" onClick={() => setAsking(false)}>Cancel</button>
+        <button type="button" className="btn btn-primary" disabled={disabled} onClick={() => { setAsking(false); onRetry(); }}>Retry Edit anyway</button>
+        <button type="button" className="btn" onClick={() => setAsking(false)}>Cancel</button>
       </div>
     );
   }
-  return <button type="button" disabled={disabled} onClick={() => (edit && proposed ? setAsking(true) : onRetry())}>{edit ? "Retry Edit" : "Retry"}</button>;
+  return <button type="button" className="btn" disabled={disabled} onClick={() => (edit && proposed ? setAsking(true) : onRetry())}>{edit ? "Retry Edit" : "Retry"}</button>;
 }
 
 export function ConversationPage() {
@@ -66,20 +67,27 @@ export function ConversationPage() {
     }
   }, [conversation.data, client, id, navigate]);
 
-  if (conversation.error) return <section className="page"><ErrorNote error={conversation.error} /><Link to="/">Home</Link></section>;
-  if (!conversation.data) return <section className="page" aria-busy="true"><p className="muted">Loading conversation…</p></section>;
+  if (conversation.error) return <section className="page conversation"><ErrorNote error={conversation.error} /><Link className="link" to="/">Home</Link></section>;
+  if (!conversation.data) return <section className="page conversation" aria-busy="true"><p className="muted">Loading conversation…</p></section>;
   const c = conversation.data;
   const busy = c.messages.some((m) => m.status === "running");
   const userTurn = (index: number) => [...c.messages.slice(0, index)].reverse().find((m) => m.role === "user");
 
   return (
     <section className="page conversation" aria-labelledby="conv-h">
-      <p className="path"><Link to="/">Home</Link> / Conversation</p>
+      <p className="crumbs"><Link to="/">Home</Link><Icon name="chevron-right" /><strong>Conversation</strong></p>
       <h1 id="conv-h">{c.title}</h1>
       <ol className="transcript">
         {c.messages.map((m, i) => (
           <li key={m.id} className={`turn ${m.role}${m.authority === "edit" ? " edit-turn" : ""}`}>
-            {m.role === "user" ? <p className="question"><strong>{m.authority === "edit" ? "You asked Nexus to edit:" : "You asked:"}</strong> {m.text}</p> : null}
+            {/* The question as a bubble on the right; an Edit turn has a small "Edit" tag beside it, and
+                assistive technology hears who asked for what. */}
+            {m.role === "user" ? (
+              <div className="msg-user">
+                {m.authority === "edit" ? <span className="ask-tag" aria-hidden="true">Edit</span> : null}
+                <p className="question"><span className="sr-only">{m.authority === "edit" ? "You asked Nexus to edit:" : "You asked:"} </span>{m.text}</p>
+              </div>
+            ) : null}
             {m.role === "assistant" && m.status === "running" ? <Running message={m} /> : null}
             {m.role === "assistant" && m.status === "complete" ? <AnswerCard message={m} conversationId={c.id} /> : null}
             {m.role === "assistant" && (m.status === "failed" || m.status === "cancelled") ? (
@@ -94,7 +102,7 @@ export function ConversationPage() {
                     const turn = userTurn(i);
                     retry.mutate({ question: turn?.text ?? "", conversationId: c.id, mode: turn?.authority ?? "ask" }, { onSuccess: () => void client.invalidateQueries({ queryKey: ["conversation", c.id] }) });
                   }} />
-                {m.error?.code === "PROVIDER_AUTH" ? <> <Link to="/settings">Check the key in Settings</Link></> : null}
+                {m.error?.code === "PROVIDER_AUTH" ? <> <Link className="link" to="/settings">Check the key in Settings</Link></> : null}
               </div>
             ) : null}
             {m.role === "assistant" && m.status !== "running" ? <EditCard message={m} conversationId={c.id} /> : null}
@@ -102,8 +110,8 @@ export function ConversationPage() {
         ))}
       </ol>
       <div ref={endRef} />
-      <p className="muted">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Ask never changes your files. Edit proposes changes that you accept or reject one at a time.</p>
       <Composer conversationId={c.id} busy={busy} />
+      <p className="convo-hint">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Edit proposes changes that you accept or reject one at a time.</p>
     </section>
   );
 }

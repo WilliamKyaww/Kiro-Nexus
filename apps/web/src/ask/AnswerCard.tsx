@@ -1,5 +1,18 @@
 import { Link } from "react-router";
+import { Icon } from "../components/Icon";
+import { exactTime } from "../shell/time";
 import { citationHref, type AnswerItem, type Message } from "./ask";
+
+/** "today, 14:05", or "24 Nov, 14:05" on another day, in the browser's zone. */
+function answeredAt(iso: string, now: Date = new Date()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+  if (day(at) === day(now)) return `today, ${time}`;
+  const sameYear = at.getFullYear() === now.getFullYear();
+  return `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(at)}, ${time}`;
+}
 
 function Sources({ item, message, conversationId }: { item: AnswerItem; message: Message; conversationId: string }) {
   if (!item.sources.length) return null;
@@ -8,7 +21,11 @@ function Sources({ item, message, conversationId }: { item: AnswerItem; message:
       {item.sources.map((h) => {
         const c = message.answer?.citations[h];
         if (!c) return null;
-        return <Link key={h} className="citation" to={citationHref(c, conversationId, message.at)} title={`Open ${c.label}`}>{c.label}</Link>;
+        return (
+          <Link key={h} className="cite" to={citationHref(c, conversationId, message.at)} title={`Open ${c.label}`}>
+            <Icon name={c.target.kind === "issue" ? "board" : "note"} /><span className="cite-label">{c.label}</span>
+          </Link>
+        );
       })}
     </span>
   );
@@ -33,13 +50,25 @@ function Section({ title, items, message, conversationId, kind }: { title: strin
   );
 }
 
-/** A validated answer: recorded facts, discrepancies and suggestions are kept apart. */
+/**
+ * A validated answer: recorded facts, discrepancies and suggestions are kept apart. It sits on
+ * the panel like a note (DESIGN.md: the AI gets no look of its own): the mode tag and who
+ * answered first, each section with its small marker, and what Nexus consulted at the foot.
+ */
 export function AnswerCard({ message, conversationId }: { message: Message; conversationId: string }) {
   const a = message.answer;
   if (!a) return null;
+  const meta = message.meta;
   return (
     <article className="answer" aria-label="Answer">
-      {message.meta?.fixture ? <p className="fixture-banner">Answer from the local test double: a fixed, rule-based fixture, not AI.</p> : null}
+      <p className="answer-meta">
+        <span className="ask-tag">{message.authority === "edit" ? "Edit" : "Ask"}</span>
+        <span>
+          {meta ? <>Answered by {meta.model} via {meta.receivingHost}{meta.mode === "retrieval-first" ? " (retrieval-first mode)" : ""} · </> : null}
+          <time dateTime={message.at} title={exactTime(message.at)}>{answeredAt(message.at)}</time>
+        </span>
+      </p>
+      {meta?.fixture ? <p className="fixture-banner"><span className="fixture-mark" aria-hidden="true" />Answer from the local test double: a fixed, rule-based fixture, not AI.</p> : null}
       {a.insufficientEvidence ? (
         <p className="insufficient" role="note"><strong>Not enough evidence.</strong> {a.insufficientReason ?? "The workspace does not contain enough to answer this."}</p>
       ) : null}
@@ -47,14 +76,9 @@ export function AnswerCard({ message, conversationId }: { message: Message; conv
       <Section title="Not confirmed by the evidence" items={a.unconfirmed ?? []} message={message} conversationId={conversationId} kind="unconfirmed" />
       <Section title="Discrepancies" items={a.discrepancies} message={message} conversationId={conversationId} kind="discrepancies" />
       <Section title="Suggestions (not established facts)" items={a.suggestions} message={message} conversationId={conversationId} kind="suggestions" />
-      {a.removedCitations > 0 ? <p className="muted">Nexus removed {a.removedCitations} citation{a.removedCitations === 1 ? "" : "s"} that did not match any source it retrieved.</p> : null}
-      {message.meta?.rejectedToolCalls.length ? <p className="muted">Nexus blocked an attempt to use {message.meta.rejectedToolCalls.join(", ")}: Ask is read-only.</p> : null}
-      {message.meta ? (
-        <p className="answer-meta muted">
-          {message.meta.scopeNote} Answered by {message.meta.model} via {message.meta.receivingHost}
-          {message.meta.mode === "retrieval-first" ? " (retrieval-first mode)" : ""}.
-        </p>
-      ) : null}
+      {a.removedCitations > 0 ? <p className="answer-note">Nexus removed {a.removedCitations} citation{a.removedCitations === 1 ? "" : "s"} that did not match any source it retrieved.</p> : null}
+      {meta?.rejectedToolCalls.length ? <p className="answer-note">Nexus blocked an attempt to use {meta.rejectedToolCalls.join(", ")}: Ask is read-only.</p> : null}
+      {meta ? <p className="answer-scope">{meta.scopeNote}</p> : null}
     </article>
   );
 }

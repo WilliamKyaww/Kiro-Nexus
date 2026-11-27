@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+// The Notes page in the wireframe's three panes (UI port, phase 2): the files, the note under a
+// sticky note bar, and the note's details. Its behaviour is unchanged; notes/notes.css lays it out.
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import type { BacklinkView, Issue, NoteView, WorkspaceView } from "@nexus/schema";
+import type { BacklinkView, Issue, IssueStatus, NoteView, WorkspaceView } from "@nexus/schema";
 import { lineInDraft } from "@nexus/markdown";
 import { ApiError, api, notePathParam } from "../api";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon, StatusIcon } from "../components/Icon";
+import { statusLabel } from "../format";
+import "../notes/notes.css";
 import { extraNotes } from "../noteSlots";
 import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
@@ -32,33 +37,69 @@ export function NotesPage() {
   const withDrafts = new Set(drafts.paths(wsId));
 
   return (
-    <div className={path ? "notes-layout has-note" : "notes-layout"}>
-      <aside className="note-list" aria-label="Notes">
-        <h1 className="section-title">Notes</h1>
+    <div className={path ? "notes view-flush has-note" : "notes view-flush"}>
+      <aside className="files" aria-label="Notes">
+        <h1 className="pane-title">Notes</h1>
         <NoteSearch />
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
-        <NewNoteForm existing={notes.data?.notes ?? []} />
         {notes.error ? <ErrorNote error={notes.error} /> : null}
-        <ul className="tree">
-          {(notes.data?.notes ?? []).map((p) => {
-            const parts = p.split("/");
-            const name = (parts.pop() ?? p).replace(/\.md$/i, "");
-            return (
-              <li key={p}>
-                <Link to={notePathParam(p)} aria-current={p === path ? "page" : undefined}>
-                  {parts.length ? <span className="folder">{parts.join(" / ")} / </span> : null}{name}
-                  {withDrafts.has(p) ? <span className="draft-dot"> · unsaved draft</span> : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        {notes.isSuccess && notes.data.notes.length === 0 ? <p className="muted">No notes yet. Create one above.</p> : null}
+        <FileTree paths={notes.data?.notes ?? []} current={path} withDrafts={withDrafts} />
+        {notes.isSuccess && notes.data.notes.length === 0 ? <p className="muted files-empty">No notes yet. Create one below.</p> : null}
+        <NewNoteForm existing={notes.data?.notes ?? []} />
       </aside>
       {path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} /> : (
-        <section className="note-empty"><p>Choose a note, or create one.</p></section>
+        <section className="note-empty"><Icon name="note" /><p>Choose a note, or create one.</p></section>
       )}
     </div>
+  );
+}
+
+/**
+ * The file tree: notes at the top of the workspace first, then one group per folder, in the
+ * order the service lists them. An unsaved draft is a dot after the name, and its words for
+ * assistive technology (" · unsaved draft") are part of the link's name.
+ */
+function FileTree({ paths, current, withDrafts }: { paths: readonly string[]; current: string | null; withDrafts: ReadonlySet<string> }) {
+  const groups = new Map<string, string[]>();
+  for (const p of paths) {
+    const folder = p.split("/").slice(0, -1).join(" / ");
+    groups.set(folder, [...(groups.get(folder) ?? []), p]);
+  }
+  const top = groups.get("") ?? [];
+  const folders = [...groups].filter(([folder]) => folder !== "");
+  const noteLink = (p: string) => {
+    const name = (p.split("/").pop() ?? p).replace(/\.md$/i, "");
+    return (
+      <li key={p}>
+        <Link to={notePathParam(p)} aria-current={p === current ? "page" : undefined} title={p}>
+          <Icon name="note" /><span className="tree-name">{name}</span>
+          {withDrafts.has(p) ? <span className="draft-dot" title="Unsaved draft"><span className="visually-hidden"> · unsaved draft</span></span> : null}
+        </Link>
+      </li>
+    );
+  };
+  // On narrow screens the tree is a row of chips that scrolls sideways: bring the open note's chip
+  // into the row's view. Only the row scrolls, never the page.
+  const tree = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const row = tree.current;
+    const chip = row?.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
+    const box = row.getBoundingClientRect();
+    const at = chip.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right) row.scrollLeft += at.left - box.left - 16;
+  }, [current, paths.length]);
+  if (paths.length === 0) return null;
+  return (
+    <ul className="tree" ref={tree}>
+      {top.map(noteLink)}
+      {folders.map(([folder, inside]) => (
+        <li key={`folder:${folder}`} className="tree-folder">
+          <span className="folder"><Icon name="folder" /><span className="folder-name">{folder}</span></span>
+          <ul>{inside.map(noteLink)}</ul>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -72,18 +113,27 @@ function NewNoteForm({ existing }: { existing: string[] }) {
   const [params, setParams] = useSearchParams();
   const titleField = useRef<HTMLInputElement>(null);
   const wantsNew = params.get("new") === "note";
+  // At 900 px and below, while a note is open, the fields wait behind a "New note" button so the
+  // note starts near the top (notes.css); on wider screens, or with no note open, they always show.
+  const [open, setOpen] = useState(false);
+  const focusTitle = useRef(false);
   useEffect(() => {
     if (!wantsNew) return;
-    titleField.current?.focus();
+    if (open) titleField.current?.focus();
+    else { focusTitle.current = true; setOpen(true); }
     const next = new URLSearchParams(params);
     next.delete("new");
     setParams(next, { replace: true });
-  }, [wantsNew, params, setParams]);
+  }, [wantsNew, params, setParams, open]);
+  useEffect(() => {
+    if (open && focusTitle.current) { focusTitle.current = false; titleField.current?.focus(); }
+  }, [open]);
   const create = useMutation({
     mutationFn: (input: { path: string; content: string }) => api.post<NoteView>("/notes", input),
     onSuccess: (note) => {
       void client.invalidateQueries({ queryKey: ["notes"] });
       setTitle("");
+      setOpen(false);
       navigate(notePathParam(note.path) + "&edit=1");
     },
   });
@@ -95,13 +145,18 @@ function NewNoteForm({ existing }: { existing: string[] }) {
     create.mutate({ path: `${dir ? dir + "/" : ""}${clean}.md`, content: `# ${clean}\n\n` });
   };
   return (
-    <form className="new-note" onSubmit={submit} aria-label="Create a note">
+    <form className={open ? "new-note is-open" : "new-note"} onSubmit={submit} aria-label="Create a note">
+      <p className="pane-title">New note</p>
+      {/* Shown only on narrow screens with a note open: it reveals the fields and moves focus to the title. */}
+      <button type="button" className="btn new-note-toggle" onClick={() => { focusTitle.current = true; setOpen(true); }}>
+        <Icon name="plus" />New note
+      </button>
       <label>Title<input ref={titleField} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meeting notes" required /></label>
       <label>Folder (optional)<input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="meetings" list="known-folders" /></label>
       <datalist id="known-folders">
         {[...new Set(existing.map((p) => p.split("/").slice(0, -1).join("/")).filter(Boolean))].map((f) => <option key={f} value={f} />)}
       </datalist>
-      <button type="submit" disabled={create.isPending}>Create note</button>
+      <button type="submit" className="btn" disabled={create.isPending}><Icon name="plus" />Create note</button>
       {create.error ? <ErrorNote error={create.error} /> : null}
     </form>
   );
@@ -122,6 +177,7 @@ function NoteEditor({ wsId, path, heading, allNotes }: { wsId: string; path: str
   const note = useQuery({ queryKey: ["note", path], queryFn: () => api.get<NoteView>(`/notes/content?path=${encodeURIComponent(path)}`) });
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
   const issueKeys = useMemo(() => new Set((issues.data?.issues ?? []).map((i) => i.key)), [issues.data]);
+  const issueStatus = useMemo(() => new Map<string, IssueStatus>((issues.data?.issues ?? []).map((i) => [i.key, i.status])), [issues.data]);
   const stored = useSyncExternalStore(drafts.subscribe, () => drafts.get(wsId, path));
   const draft = stored?.text ?? null;
   const changeParam = params.get("change");
@@ -260,136 +316,173 @@ function NoteEditor({ wsId, path, heading, allNotes }: { wsId: string; path: str
     await client.invalidateQueries({ queryKey: ["note", path] });
     await client.invalidateQueries({ queryKey: ["notes"] });
   };
-  if (note.error && !deletedOutside) return <section className="note-main"><ErrorNote error={note.error} /></section>;
-  if (!note.data) return <section className="note-main" aria-busy="true"><p className="muted">Loading note…</p></section>;
+  if (note.error && !deletedOutside) return <section className="note-main note-state"><ErrorNote error={note.error} /></section>;
+  if (!note.data) return <section className="note-main note-state" aria-busy="true"><p className="muted">Loading note…</p></section>;
   const n = note.data;
   const status = save.isPending ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
 
   return (
     <>
       <section className="note-main" aria-labelledby="note-title">
-        <BackToConversation />
-        <div className="note-toolbar">
-          <p className="path" id="note-title">{n.path}</p>
-          <div className="segmented" role="group" aria-label="View">
-            <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>Preview</button>
-            <button type="button" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}>Edit</button>
+        <div className="note-bar">
+          <p className="crumbs note-path" id="note-title"><PathCrumbs path={n.path} /></p>
+          <div className="note-bar-actions">
+            <span className="saved"><span className="save-state" role="status">{status}</span><NoteEdited modifiedAt={n.modifiedAt} /></span>
+            <div className="seg" role="group" aria-label="View">
+              <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>Preview</button>
+              <button type="button" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}>Edit</button>
+            </div>
+            {/* Primary only while there is something to save; otherwise a quiet, disabled button. */}
+            <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
           </div>
-          <button type="button" className="primary" onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
-          <span className="save-state" role="status">{status}</span>
-          <NoteEdited modifiedAt={n.modifiedAt} />
         </div>
-        {restored && draft !== null && !conflict && !diskChanged ? (
-          <div className="notice" role="note" data-testid="draft-restored">
-            <p>Your unsaved draft of this note is restored. Save it, or discard it to see the file.</p>
-            <button type="button" className="link-button" onClick={discardDraft}>Discard draft</button>
+        <div className="doc-wrap">
+          <div className="doc-col">
+            <BackToConversation />
+            {restored && draft !== null && !conflict && !diskChanged ? (
+              <div className="notice" role="note" data-testid="draft-restored">
+                <p>Your unsaved draft of this note is restored. Save it, or discard it to see the file.</p>
+                <button type="button" className="link-button" onClick={discardDraft}>Discard draft</button>
+              </div>
+            ) : null}
+            {heading && !targetSlug && (!headingMissing || !aliases.isPending) ? <p className="notice">The linked heading was not found in this note. It may have been renamed.</p> : null}
+            {resolved?.moved ? (
+              <p className="notice" role="status" data-testid="heading-moved">Another heading with the same name was added above this section since the answer was given. This is the section the answer read.</p>
+            ) : resolved?.uncertain ? (
+              <p className="notice" role="status" data-testid="heading-uncertain">This note has more than one heading with this name, and Nexus cannot tell which one the answer read. Check the others with the same name too.</p>
+            ) : resolved?.via ? (
+              <p className="notice" role="status" data-testid="heading-alias">
+                {resolved.via.reason === "pending-rename"
+                  ? <>This heading has a rename awaiting review. It now reads “{resolved.via.toText}”.</>
+                  : resolved.via.reason === "renamed"
+                    ? <>This heading was renamed to “{resolved.via.toText}” by an accepted change.</>
+                    : <>A proposed rename of this heading was rejected, so it reads “{resolved.via.toText}” again.</>}
+              </p>
+            ) : null}
+            {conflict ? (
+              <div className="conflict" role="alert" data-testid="compare">
+                <p><strong>The file and your draft differ.</strong> Compare them, then choose which to keep. Nothing is overwritten until you choose.</p>
+                <div className="compare">
+                  <section aria-label="On disk now">
+                    <h3>On disk now</h3>
+                    <pre data-testid="compare-disk">{conflict.content}</pre>
+                  </section>
+                  <section aria-label="Your draft">
+                    <h3>Your draft</h3>
+                    <pre data-testid="compare-draft">{draft ?? ""}</pre>
+                  </section>
+                </div>
+                <div className="row">
+                  <button type="button" onClick={() => { discardDraft(); void client.invalidateQueries({ queryKey: ["note", path] }); }}>Load latest (discard mine)</button>
+                  <button type="button" onClick={() => { if (draft !== null) save.mutate({ content: draft, baseRevision: conflict.revision }); }}>Overwrite with mine</button>
+                  <button type="button" className="link-button" onClick={() => setConflict(null)}>Keep editing</button>
+                </div>
+              </div>
+            ) : null}
+            {deletedOutside ? (
+              <div className="conflict" role="alert" data-testid="deleted-outside">
+                <p><strong>This note was deleted outside the editor.</strong> Your unsaved text is kept here.</p>
+                <div className="row"><button type="button" onClick={() => void recreate()}>Recreate with my text</button></div>
+              </div>
+            ) : null}
+            {diskChanged && !deletedOutside ? (
+              <div className="conflict" role="alert" data-testid="disk-changed">
+                <p><strong>This note was changed outside the editor.</strong> Your unsaved text is kept. Compare to see both versions.</p>
+                <div className="row">
+                  <button type="button" onClick={discardDraft}>Load the new version (discard mine)</button>
+                  <button type="button" onClick={() => setConflict({ content: n.content, revision: n.revision })}>Compare and choose</button>
+                </div>
+              </div>
+            ) : null}
+            {openChanges.length > 0 ? (
+              <p className="notice" role="note">
+                {openChanges.length === 1 ? "1 change in this note is" : `${openChanges.length} changes in this note are`} awaiting review
+                {mode === "edit" ? ". Switch to Preview to see where." : ". Use the review bar to accept or reject."}
+              </p>
+            ) : null}
+            {mode === "preview" && passageUncertain ? (
+              <div className="notice" role="status" data-testid="passage-uncertain">
+                <p>Your unsaved draft of this note differs from the saved version, and Nexus cannot tell where the link is in the draft, so nothing is marked.</p>
+                <button type="button" className="link-button" ref={showSavedButton} onClick={() => setShowSaved(true)}>Show the saved version</button>
+              </div>
+            ) : null}
+            {mode === "preview" && showSaved && lineParam !== null ? (
+              <div className="notice" role="status" data-testid="passage-saved">
+                <p>This is the saved version, with the linked passage marked. Your unsaved draft is kept.</p>
+                <button type="button" className="link-button" onClick={() => { backToDraft.current = true; setShowSaved(false); }}>Back to my draft</button>
+              </div>
+            ) : null}
+            {extraNotes.aboveContent.map((Slot, i) => <Slot key={i} path={n.path} />)}
+            {mode === "edit" ? (
+              <div className="note-source">
+                <label htmlFor="note-editor" className="visually-hidden">Markdown for {n.path}</label>
+                <WikilinkEditor id="note-editor" value={text} onChange={setText} notes={allNotes} path={n.path} describedBy="save-help" />
+                <p id="save-help" className="note-source-help">Ctrl+S saves. Type [[ to link a note, then # for one of its headings. Nexus writes exactly this text to the .md file. Unsaved drafts stay in this tab when you switch pages.</p>
+              </div>
+            ) : (
+              <div ref={previewRef} className="note-doc">
+                <MarkdownPreview content={showSaved ? n.content : text} notes={allNotes} issueKeys={issueKeys} issueStatus={issueStatus} targetSlug={targetSlug} pending={draft === null || showSaved ? pendingBlocks : []} path={n.path} targetLine={passageLine} />
+              </div>
+            )}
+            {save.error && !(save.error instanceof ApiError && save.error.code === "REVISION_MISMATCH") ? <ErrorNote error={save.error} /> : null}
           </div>
-        ) : null}
-        {heading && !targetSlug && (!headingMissing || !aliases.isPending) ? <p className="notice">The linked heading was not found in this note. It may have been renamed.</p> : null}
-        {resolved?.moved ? (
-          <p className="notice" role="status" data-testid="heading-moved">Another heading with the same name was added above this section since the answer was given. This is the section the answer read.</p>
-        ) : resolved?.uncertain ? (
-          <p className="notice" role="status" data-testid="heading-uncertain">This note has more than one heading with this name, and Nexus cannot tell which one the answer read. Check the others with the same name too.</p>
-        ) : resolved?.via ? (
-          <p className="notice" role="status" data-testid="heading-alias">
-            {resolved.via.reason === "pending-rename"
-              ? <>This heading has a rename awaiting review. It now reads “{resolved.via.toText}”.</>
-              : resolved.via.reason === "renamed"
-                ? <>This heading was renamed to “{resolved.via.toText}” by an accepted change.</>
-                : <>A proposed rename of this heading was rejected, so it reads “{resolved.via.toText}” again.</>}
-          </p>
-        ) : null}
-        {conflict ? (
-          <div className="conflict" role="alert" data-testid="compare">
-            <p><strong>The file and your draft differ.</strong> Compare them, then choose which to keep. Nothing is overwritten until you choose.</p>
-            <div className="compare">
-              <section aria-label="On disk now">
-                <h3>On disk now</h3>
-                <pre data-testid="compare-disk">{conflict.content}</pre>
-              </section>
-              <section aria-label="Your draft">
-                <h3>Your draft</h3>
-                <pre data-testid="compare-draft">{draft ?? ""}</pre>
-              </section>
-            </div>
-            <div className="row">
-              <button type="button" onClick={() => { discardDraft(); void client.invalidateQueries({ queryKey: ["note", path] }); }}>Load latest (discard mine)</button>
-              <button type="button" onClick={() => { if (draft !== null) save.mutate({ content: draft, baseRevision: conflict.revision }); }}>Overwrite with mine</button>
-              <button type="button" className="link-button" onClick={() => setConflict(null)}>Keep editing</button>
-            </div>
-          </div>
-        ) : null}
-        {deletedOutside ? (
-          <div className="conflict" role="alert" data-testid="deleted-outside">
-            <p><strong>This note was deleted outside the editor.</strong> Your unsaved text is kept here.</p>
-            <div className="row"><button type="button" onClick={() => void recreate()}>Recreate with my text</button></div>
-          </div>
-        ) : null}
-        {diskChanged && !deletedOutside ? (
-          <div className="conflict" role="alert" data-testid="disk-changed">
-            <p><strong>This note was changed outside the editor.</strong> Your unsaved text is kept. Compare to see both versions.</p>
-            <div className="row">
-              <button type="button" onClick={discardDraft}>Load the new version (discard mine)</button>
-              <button type="button" onClick={() => setConflict({ content: n.content, revision: n.revision })}>Compare and choose</button>
-            </div>
-          </div>
-        ) : null}
-        {openChanges.length > 0 ? (
-          <p className="notice" role="note">
-            {openChanges.length === 1 ? "1 change in this note is" : `${openChanges.length} changes in this note are`} awaiting review
-            {mode === "edit" ? ". Switch to Preview to see where." : ". Use the review bar to accept or reject."}
-          </p>
-        ) : null}
-        {mode === "preview" && passageUncertain ? (
-          <div className="notice" role="status" data-testid="passage-uncertain">
-            <p>Your unsaved draft of this note differs from the saved version, and Nexus cannot tell where the link is in the draft, so nothing is marked.</p>
-            <button type="button" className="link-button" ref={showSavedButton} onClick={() => setShowSaved(true)}>Show the saved version</button>
-          </div>
-        ) : null}
-        {mode === "preview" && showSaved && lineParam !== null ? (
-          <div className="notice" role="status" data-testid="passage-saved">
-            <p>This is the saved version, with the linked passage marked. Your unsaved draft is kept.</p>
-            <button type="button" className="link-button" onClick={() => { backToDraft.current = true; setShowSaved(false); }}>Back to my draft</button>
-          </div>
-        ) : null}
-        {extraNotes.aboveContent.map((Slot, i) => <Slot key={i} path={n.path} />)}
-        {mode === "edit" ? (
-          <div className="editor">
-            <label htmlFor="note-editor" className="visually-hidden">Markdown for {n.path}</label>
-            <WikilinkEditor id="note-editor" value={text} onChange={setText} notes={allNotes} path={n.path} describedBy="save-help" />
-            <span id="save-help" className="muted">Ctrl+S saves. Type [[ to link a note, then # for one of its headings. Nexus writes exactly this text to the .md file. Unsaved drafts stay in this tab when you switch pages.</span>
-          </div>
-        ) : (
-          <div ref={previewRef}>
-            <MarkdownPreview content={showSaved ? n.content : text} notes={allNotes} issueKeys={issueKeys} targetSlug={targetSlug} pending={draft === null || showSaved ? pendingBlocks : []} path={n.path} targetLine={passageLine} />
-          </div>
-        )}
-        {save.error && !(save.error instanceof ApiError && save.error.code === "REVISION_MISMATCH") ? <ErrorNote error={save.error} /> : null}
+        </div>
       </section>
-      <aside className="note-side" aria-label="About this note">
-        <h2>Outline</h2>
-        {n.headings.length === 0 ? <p className="muted">No headings.</p> : (
-          <ul className="outline">
-            {n.headings.map((h) => (
-              <li key={h.slug} style={{ paddingLeft: `${(h.depth - 1) * 0.75}rem` }}>
-                <Link to={notePathParam(n.path, h.slug)}>{h.text || "(untitled)"}</Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        <h2>Linked issues</h2>
-        {n.linkedIssues.length === 0 ? <p className="muted">No issues link to this note yet. Link one from an issue page.</p> : (
-          <ul className="linked">
-            {n.linkedIssues.map((l) => (
-              <li key={`${l.key}-${l.headingSlug}`}>
-                <Link to={`/issues/${l.key}`}>{l.key} {l.title}</Link>
-                <span className="muted"> · {l.headingText ? `to ${l.headingText}` : "whole note"}{l.linkStatus !== "ok" ? " (heading not found)" : ""}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+      <aside className="details note-side" aria-label="About this note">
+        <section className="details-group">
+          <h2>Outline</h2>
+          {n.headings.length === 0 ? <p className="muted">No headings.</p> : (
+            <ol className="outline">
+              {n.headings.map((h) => (
+                <li key={h.slug} data-depth={Math.min(h.depth, 4)}>
+                  <Link to={notePathParam(n.path, h.slug)}>{h.text || "(untitled)"}</Link>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+        <section className="details-group">
+          <div className="details-head"><h2>Linked issues</h2>{n.linkedIssues.length ? <span className="count">{n.linkedIssues.length}</span> : null}</div>
+          {n.linkedIssues.length === 0 ? <p className="muted">No issues link to this note yet. Link one from an issue page.</p> : (
+            <ul className="mini mini-issues">
+              {n.linkedIssues.map((l) => (
+                <li key={`${l.key}-${l.headingSlug}`}>
+                  <Link className="mini-issue" to={`/issues/${l.key}`}>
+                    <span className="mini-issue-top"><StatusIcon status={l.status} decorative /><span><span className="key">{l.key}</span> {l.title}</span></span>
+                    <span className="mini-issue-meta">
+                      <span>{statusLabel[l.status]}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{l.headingText ? `to ${l.headingText}` : "whole note"}</span>
+                      {l.linkStatus !== "ok" ? <span className="mini-issue-flag">heading not found</span> : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         <Backlinks path={n.path} />
+        <p className="details-group note-graph">
+          <Link className="mini-graph" to={`/graph?focus=${encodeURIComponent(`note:${n.path}`)}`}><Icon name="graph" />Show in graph</Link>
+        </p>
       </aside>
+    </>
+  );
+}
+
+/** The note's path as breadcrumbs. Its text is exactly the path, so the separators are a drawn
+ * chevron with a hidden slash. */
+function PathCrumbs({ path }: { path: string }) {
+  const parts = path.split("/");
+  const name = parts.pop() ?? path;
+  return (
+    <>
+      {parts.map((folder, i) => (
+        <Fragment key={i}>
+          <span className="crumb">{folder}</span><Icon name="chevron-right" /><span className="visually-hidden">/</span>
+        </Fragment>
+      ))}
+      <strong>{name}</strong>
     </>
   );
 }
@@ -404,8 +497,8 @@ function Backlinks({ path }: { path: string }) {
   const q = useQuery({ queryKey: ["backlinks", path], queryFn: () => api.get<{ backlinks: BacklinkView[] }>(`/notes/backlinks?path=${encodeURIComponent(path)}`) });
   const list = q.data?.backlinks ?? [];
   return (
-    <section aria-labelledby="backlinks-h">
-      <h2 id="backlinks-h">Backlinks</h2>
+    <section className="details-group" aria-labelledby="backlinks-h">
+      <div className="details-head"><h2 id="backlinks-h">Backlinks</h2>{list.length ? <span className="count">{list.length}</span> : null}</div>
       {q.error ? <ErrorNote error={q.error} /> : q.isPending ? <p className="muted">Looking for links…</p> : list.length === 0 ? (
         <p className="muted">No notes link here yet. Type [[ in a note to link this one.</p>
       ) : (
@@ -414,8 +507,8 @@ function Backlinks({ path }: { path: string }) {
             const others = b.candidates.filter((c) => c !== path).map(shortName);
             return (
               <li key={`${b.source}:${b.line}:${b.heading ?? ""}`}>
-                <Link to={`${notePathParam(b.source)}&line=${b.line}&link=${encodeURIComponent(b.raw)}`} className="backlink-source">
-                  {shortName(b.source)}{b.sectionText ? <span className="muted"> › {b.sectionText}</span> : null}
+                <Link to={`${notePathParam(b.source)}&line=${b.line}&link=${encodeURIComponent(b.raw)}`} className="mini-row backlink-source">
+                  <Icon name="note" /><span className="backlink-title">{shortName(b.source)}{b.sectionText ? <span className="backlink-section"> › {b.sectionText}</span> : null}</span>
                 </Link>
                 <p className="backlink-context">{b.context}</p>
                 {b.headingStatus === "missing" ? <p className="backlink-flag">It asks for the heading “{b.heading}”, which this note does not have.</p> : null}

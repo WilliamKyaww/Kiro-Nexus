@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { ReminderSettings, WorkspaceView } from "@nexus/schema";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { notificationsKey, useNotifications } from "../notifications/notifications";
 import { AppearanceSettings } from "../theme/AppearanceSettings";
 
@@ -34,6 +35,11 @@ async function storeKey(profileId: string, key: string): Promise<void> {
   else await api.put(`/providers/${encodeURIComponent(profileId)}/session-key`, { key });
 }
 
+/**
+ * Settings, as the wireframe's: centred at 860 px, one group per subject, each with its heading
+ * (UI port, stream E). Appearance and providers belong to the profile; the workspace and
+ * reminder groups say so when no workspace is open.
+ */
 export function SettingsPage() {
   const client = useQueryClient();
   const providers = useProviders();
@@ -59,56 +65,89 @@ export function SettingsPage() {
   });
 
   return (
-    <section className="page settings" aria-labelledby="settings-h">
-      <h1 id="settings-h">Settings</h1>
+    <section className="page set-view settings" aria-labelledby="settings-h">
+      <header className="view-head">
+        <div>
+          <h1 id="settings-h">Settings</h1>
+          {ws ? <p className="sub">{ws.name} workspace</p> : null}
+        </div>
+      </header>
 
       <AppearanceSettings />
 
-      <section aria-labelledby="settings-workspace-h" id="settings-workspace">
+      <section className="set-group" aria-labelledby="settings-workspace-h" id="settings-workspace">
         <h2 id="settings-workspace-h">Workspace</h2>
-        <p>{ws ? <>Open: <strong>{ws.name}</strong> <span className="muted">({ws.root})</span></> : "No workspace is open."} <Link to="/workspace">{ws ? "Change workspace" : "Open a workspace"}</Link></p>
+        {ws ? (
+          <dl className="set-list">
+            <div><dt>Name</dt><dd>{ws.name}</dd></div>
+            <div><dt>Folder</dt><dd><code>{ws.root}</code></dd></div>
+            <div><dt>Time zone</dt><dd>{ws.timeZone}</dd></div>
+          </dl>
+        ) : <p className="set-intro">No workspace is open.</p>}
+        <p className="set-foot"><Link className="link" to="/workspace">{ws ? "Change workspace" : "Open a workspace"}</Link></p>
       </section>
 
-      <h2>AI provider</h2>
-      <p>
-        Ask sends short excerpts of the notes and issues it retrieves to the provider you choose, and nothing else.
-        Notes and projects work without a provider. Free plans may use what you send for training, so use fictional
-        data until you are happy with that.
-      </p>
-      <p className="muted" role="status" aria-live="polite">{message ?? ""}</p>
-      {providers.error ? <ErrorNote error={providers.error} /> : null}
-      <ul className="provider-list">
-        {(providers.data?.profiles ?? []).map((p) => {
-          const selected = providers.data?.selectedId === p.id;
-          return (
-            <li key={p.id} className={selected ? "provider selected" : "provider"} aria-label={`Provider ${p.name}`}>
-              <div className="provider-head">
-                <strong>{p.name}</strong> {selected ? <span className="chip">In use</span> : null}
-                {p.capabilities.fixture ? <span className="chip fixture">Test double (fixture, not AI)</span> : null}
-              </div>
-              <p className="muted">Model <code>{p.model}</code> · sends excerpts to <strong>{p.receivingHost}</strong></p>
-              <p>Tool calling: <strong>{capLabel(p.capabilities.toolCalling)}</strong> · Structured output: <strong>{capLabel(p.capabilities.structuredOutput)}</strong> · {storageLabel(p)}</p>
-              {p.capabilities.detail ? <p className="muted">{p.capabilities.detail}</p> : null}
-              <div className="row">
-                {!selected ? <button type="button" onClick={() => select.mutate(p.id)}>Use this provider</button> : null}
-                <button type="button" onClick={() => test.mutate(p.id)} disabled={test.isPending || !p.hasKey}>{test.isPending && test.variables === p.id ? "Testing…" : "Test"}</button>
-                <KeyButton profile={p} onDone={() => { setMessage(`Key stored for ${p.name}.`); void refresh(); }} />
-                <button type="button" onClick={() => remove.mutate(p.id)}>Remove</button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {providers.isSuccess && providers.data.profiles.length === 0 ? <p className="muted">No provider yet. AI is off.</p> : null}
-      {providers.data ? <AddProvider templates={providers.data.templates} onAdded={(text) => { setMessage(text); void refresh(); }} testAfter={(id) => test.mutate(id)} /> : null}
+      <section className="set-group" aria-labelledby="settings-ai-h">
+        <h2 id="settings-ai-h">AI provider</h2>
+        <p className="set-intro">
+          Ask sends short excerpts of the notes and issues it retrieves to the provider you choose, and nothing else.
+          Notes and projects work without a provider. Free plans may use what you send for training, so use fictional
+          data until you are happy with that.
+        </p>
+        <p className="set-status" role="status" aria-live="polite">{message ?? ""}</p>
+        {providers.error ? <ErrorNote error={providers.error} /> : null}
+        {providers.data?.profiles.length ? (
+          <ul className="rows-boxed provider-list">
+            {providers.data.profiles.map((p) => (
+              <ProviderRow key={p.id} profile={p} selected={providers.data.selectedId === p.id}
+                onUse={() => select.mutate(p.id)} onTest={() => test.mutate(p.id)} onRemove={() => remove.mutate(p.id)}
+                testing={test.isPending} testingThis={test.isPending && test.variables === p.id}
+                onKeyStored={() => { setMessage(`Key stored for ${p.name}.`); void refresh(); }} />
+            ))}
+          </ul>
+        ) : null}
+        {providers.isSuccess && providers.data.profiles.length === 0 ? (
+          <div className="empty-state"><p><strong>No provider yet.</strong> AI is off.</p></div>
+        ) : null}
+        {providers.data ? <AddProvider templates={providers.data.templates} onAdded={(text) => { setMessage(text); void refresh(); }} testAfter={(id) => test.mutate(id)} /> : null}
+      </section>
 
       {ws ? <RemindersSettings /> : workspace.isSuccess ? (
-        <section aria-labelledby="reminders-h" id="reminders">
+        <section className="set-group" aria-labelledby="reminders-h" id="reminders">
           <h2 id="reminders-h">Reminders</h2>
-          <p>No workspace is open. Reminder settings belong to a workspace, so open one to change them.</p>
+          <p className="set-intro">No workspace is open. Reminder settings belong to a workspace, so open one to change them.</p>
         </section>
       ) : null}
     </section>
+  );
+}
+
+/** One provider profile: what it is and what it can do on the left, its actions on the right. */
+function ProviderRow({ profile: p, selected, onUse, onTest, onRemove, testing, testingThis, onKeyStored }: {
+  profile: ProviderView; selected: boolean; onUse: () => void; onTest: () => void; onRemove: () => void;
+  testing: boolean; testingThis: boolean; onKeyStored: () => void;
+}) {
+  const [keyOpen, setKeyOpen] = useState(false);
+  return (
+    <li className={selected ? "provider selected" : "provider"} aria-label={`Provider ${p.name}`}>
+      <div className="provider-main">
+        <div className="provider-head">
+          <strong>{p.name}</strong>
+          {selected ? <span className="chip chip-in-use"><Icon name="check" />In use</span> : null}
+          {p.capabilities.fixture ? <span className="chip chip-fixture"><span className="fixture-mark" aria-hidden="true" />Test double (fixture, not AI)</span> : null}
+        </div>
+        <p className="provider-meta">Model <span className="provider-model">{p.model}</span> · sends excerpts to <strong>{p.receivingHost}</strong></p>
+        <p className="provider-meta">Tool calling: <strong>{capLabel(p.capabilities.toolCalling)}</strong> · Structured output: <strong>{capLabel(p.capabilities.structuredOutput)}</strong> · {storageLabel(p)}</p>
+        {p.capabilities.detail ? <p className="provider-meta">{p.capabilities.detail}</p> : null}
+      </div>
+      <div className="provider-actions">
+        {!selected ? <button type="button" className="btn" onClick={onUse}>Use this provider</button> : null}
+        <button type="button" className="btn" onClick={onTest} disabled={testing || !p.hasKey}>{testingThis ? "Testing…" : "Test"}</button>
+        {keyOpen ? null : <button type="button" className="btn" onClick={() => setKeyOpen(true)}>{p.hasKey ? "Replace key" : "Add key"}</button>}
+        <button type="button" className="btn" onClick={onRemove}>Remove</button>
+      </div>
+      {keyOpen ? <KeyForm profile={p} onClose={() => setKeyOpen(false)} onDone={() => { setKeyOpen(false); onKeyStored(); }} /> : null}
+    </li>
   );
 }
 
@@ -127,11 +166,11 @@ function RemindersSettings() {
   const set = (patch: Partial<ReminderSettings>) => setDraft((d) => ({ ...d, ...patch }));
   const native = view.data?.native ?? null;
   return (
-    <section aria-labelledby="reminders-h" id="reminders">
+    <section className="set-group" aria-labelledby="reminders-h" id="reminders">
       <h2 id="reminders-h">Reminders</h2>
-      <p className="muted">Reminders are delivered only while Nexus is running, from accepted dates only. These settings belong to this workspace.</p>
-      <form className="reminder-settings" aria-label="Reminder settings" onSubmit={(e) => { e.preventDefault(); if (draft) save.mutate(draft); }}>
-        <label className="check"><input type="checkbox" checked={value.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Send reminders for due dates and events</label>
+      <p className="set-intro">Reminders are delivered only while Nexus is running, from accepted dates only. These settings belong to this workspace.</p>
+      <form className="set-form reminder-settings" aria-label="Reminder settings" onSubmit={(e) => { e.preventDefault(); if (draft) save.mutate(draft); }}>
+        <label className="check-row"><input type="checkbox" checked={value.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Send reminders for due dates and events</label>
         <label>Time on an all-day due date
           <input type="time" value={value.allDayTime} onChange={(e) => set({ allDayTime: e.target.value })} required />
         </label>
@@ -139,29 +178,28 @@ function RemindersSettings() {
           <input type="number" min={0} max={10080} value={value.timedOffsetMinutes} onChange={(e) => set({ timedOffsetMinutes: Number(e.target.value) })} required />
         </label>
         {native ? (
-          <label className="check"><input type="checkbox" checked={value.nativeNotifications} onChange={(e) => set({ nativeNotifications: e.target.checked })} disabled={!native.available} /> Also show desktop notifications{native.available ? "" : ` (unavailable: ${native.reason ?? "not supported"})`}</label>
+          <label className="check-row"><input type="checkbox" checked={value.nativeNotifications} onChange={(e) => set({ nativeNotifications: e.target.checked })} disabled={!native.available} /> Also show desktop notifications{native.available ? "" : ` (unavailable: ${native.reason ?? "not supported"})`}</label>
         ) : null}
-        <div className="row">
-          <button type="submit" className="primary" disabled={!draft || save.isPending}>Save reminder settings</button>
-          <span className="muted" role="status">{save.isSuccess && !draft ? "Saved." : draft ? "Unsaved changes" : ""}</span>
+        <div className="set-submit">
+          <button type="submit" className="btn btn-primary" disabled={!draft || save.isPending}>Save reminder settings</button>
+          <span className="set-saved" role="status">{save.isSuccess && !draft ? "Saved." : draft ? "Unsaved changes" : ""}</span>
         </div>
         {save.error ? <ErrorNote error={save.error} /> : null}
       </form>
-      <p><Link to="/notifications">Notifications and the test reminder</Link></p>
+      <p className="set-foot"><Link className="link" to="/notifications">Notifications and the test reminder</Link></p>
     </section>
   );
 }
 
-function KeyButton({ profile, onDone }: { profile: ProviderView; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
+/** Store a new key for a profile. It is never kept in the page: see storeKey. */
+function KeyForm({ profile, onClose, onDone }: { profile: ProviderView; onClose: () => void; onDone: () => void }) {
   const [key, setKey] = useState("");
-  const save = useMutation({ mutationFn: () => storeKey(profile.id, key), onSuccess: () => { setKey(""); setOpen(false); onDone(); } });
-  if (!open) return <button type="button" onClick={() => setOpen(true)}>{profile.hasKey ? "Replace key" : "Add key"}</button>;
+  const save = useMutation({ mutationFn: () => storeKey(profile.id, key), onSuccess: () => { setKey(""); onDone(); } });
   return (
-    <form className="inline-form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} aria-label={`Key for ${profile.name}`}>
+    <form className="provider-key" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} aria-label={`Key for ${profile.name}`}>
       <label>API key<input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} required /></label>
-      <button type="submit" disabled={save.isPending}>Save key</button>
-      <button type="button" className="link-button" onClick={() => { setKey(""); setOpen(false); }}>Cancel</button>
+      <button type="submit" className="btn btn-primary" disabled={save.isPending}>Save key</button>
+      <button type="button" className="link-button" onClick={() => { setKey(""); onClose(); }}>Cancel</button>
       {save.error ? <ErrorNote error={save.error} /> : null}
     </form>
   );
@@ -192,7 +230,7 @@ function AddProvider({ templates, onAdded, testAfter }: { templates: ProvidersRe
   };
   const submit = (e: FormEvent) => { e.preventDefault(); add.mutate(); };
   return (
-    <form className="add-provider" onSubmit={submit} aria-label="Add a provider">
+    <form className="set-form add-provider" onSubmit={submit} aria-label="Add a provider">
       <h3>Add an OpenAI-compatible provider</h3>
       <label>Start from
         <select defaultValue="" onChange={(e) => useTemplate(e.target.value)}>
@@ -200,13 +238,13 @@ function AddProvider({ templates, onAdded, testAfter }: { templates: ProvidersRe
           {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
       </label>
-      {templates[0] ? <p className="muted">For the Groq free plan, create a key at <a href={templates[0].signUpUrl} target="_blank" rel="noreferrer noopener">console.groq.com/keys</a>. Nexus has not yet confirmed this route works end to end.</p> : null}
+      {templates[0] ? <p className="set-hint">For the Groq free plan, create a key at <a href={templates[0].signUpUrl} target="_blank" rel="noreferrer noopener">console.groq.com/keys</a>. Nexus has not yet confirmed this route works end to end.</p> : null}
       <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
       <label>Base URL<input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.example.com/v1" required /></label>
       <label>Model<input value={model} onChange={(e) => setModel(e.target.value)} required /></label>
       <label>API key<input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
-      <p className="muted">{window.nexusNative ? "The desktop app encrypts the key with Windows protection, outside your workspace." : "In the browser the key is kept for this session only and is never written to disk."}</p>
-      <button type="submit" className="primary" disabled={add.isPending}>Add provider</button>
+      <p className="set-hint">{window.nexusNative ? "The desktop app encrypts the key with Windows protection, outside your workspace." : "In the browser the key is kept for this session only and is never written to disk."}</p>
+      <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={add.isPending}>Add provider</button></div>
       {add.error ? <ErrorNote error={add.error} /> : null}
     </form>
   );

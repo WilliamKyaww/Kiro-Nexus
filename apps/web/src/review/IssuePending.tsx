@@ -24,18 +24,18 @@ export function IssuePending({ issue }: { issue: IssueView }) {
   const { decide } = useReviewActions();
   if (changes.length === 0) return null;
   return (
-    <div className="pending-list" aria-label="Changes awaiting review on this issue">
+    <div className="pending-list" role="group" aria-label="Changes awaiting review on this issue">
       {changes.map((c) => (
         <div key={c.changeId} className={`pending-change pending-field-note${c.state === "conflicted" ? " conflicted" : ""}`} data-change-id={c.changeId} tabIndex={-1}>
-          <p>
+          <p className="pending-change-text">
             <span className="pending-badge">{c.state === "conflicted" ? "Conflict" : c.state === "prepared" ? "Not written" : "Pending review"}</span>{" "}
             <Description c={c} />
             <span className="muted"> ({c.sourceLabel})</span>
           </p>
-          {c.state === "prepared" ? <p className="muted">This change was never written, so the issue still shows its current value. Use Retry or Discard in the review bar.</p> : null}
-          {c.dependents.length && c.kind === "record.create" ? <p className="muted">Other proposed changes refer to this issue. Rejecting it rejects them too, after you confirm.</p> : null}
+          {c.state === "prepared" ? <p className="muted pending-change-note">This change was never written, so the issue still shows its current value. Use Retry or Discard in the review bar.</p> : null}
+          {c.dependents.length && c.kind === "record.create" ? <p className="muted pending-change-note">Other proposed changes refer to this issue. Rejecting it rejects them too, after you confirm.</p> : null}
           {c.state === "pending" ? (
-            <div className="row">
+            <div className="row pending-change-actions">
               <button type="button" className="primary" disabled={decide.isPending} onClick={() => decide.mutate({ change: c, action: "accept" })}
                 aria-label={`Accept ${subject(c)}`}>Accept</button>
               <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ change: c, action: "reject" })}

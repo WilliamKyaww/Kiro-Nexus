@@ -1,102 +1,239 @@
-/* Board ordering, adding in a column, the assignee and the activity (wireframe features,
-   stream B). Plain and accessible; the final visual design comes with the UI port. Every other
-   colour comes from the theme tokens in styles.css. */
-:root {
-  /* Assignee initials: white letters on these pass 4.5:1 (avatar.test.ts checks each one). */
-  --avatar-1: #3d5a99;
-  --avatar-2: #0f6b66;
-  --avatar-3: #7a3ea8;
-  --avatar-4: #2f6b3a;
-  --avatar-5: #a33467;
-  --avatar-6: #6b4f2e;
-  --avatar-ink: #ffffff;
-}
+/* The board, the backlog and an issue (UI port, phase 2, stream G), taken from the wireframe's
+   board and issue views (wireframe/wireframe.css; DESIGN.md, "Layout" and "Components").
+   Breakpoints follow the wireframe: 900 and 640 px. Every colour is a theme token from
+   styles.css, the six assignee colours included. */
 
-/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
-.issues { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-top: 1rem; font-variant-numeric: tabular-nums; }
-.issues th, .issues td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
+/* ---------- Shared with the calendar (it shows issue keys, proposed dates and the date editor) ---------- */
 .issue-key { color: var(--ink-soft); font-weight: 600; }
-.fields-form { display: grid; gap: 1rem; max-width: 44rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; }
-.field-row { display: flex; gap: 1rem; flex-wrap: wrap; }
-.links .linked li { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
-.due-zone { font-size: 0.82rem; margin: 0.2rem 0; max-width: 22rem; }
-.links .linked li.pending-field { background: var(--pending-bg); outline: 1px solid var(--pending); border-radius: 4px; padding: 0.1rem 0.3rem; }
-/* Board and calendar (B3 first slice). Placeholder styling: Hein owns the final design. */
-.board-page { max-width: 72rem; }
-.board-page .segmented { margin-bottom: 0.25rem; }
-.board-help { font-size: 0.875rem; margin: 0.5rem 0 0; }
-.board-announce { min-height: 1.5em; margin: 0.25rem 0 0.5rem; font-size: 0.9rem; }
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
-.board-column { background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem; min-height: 8rem; }
-.board-column.drop { outline: 3px dashed var(--accent); outline-offset: 2px; }
-.board-column h2 { margin: 0.1rem 0.25rem 0.6rem; font-size: 1rem; display: flex; gap: 0.5rem; align-items: baseline; }
-.board-column .count { font-weight: 400; color: var(--ink-soft); font-size: 0.85rem; }
-.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.7rem; display: grid; gap: 0.35rem; cursor: grab; }
-.card:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.card p { margin: 0; }
-.card-title a { color: var(--ink); text-decoration: none; font-weight: 600; }
-.card-title a:hover { text-decoration: underline; }
-.card-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; color: var(--ink-soft); }
-.card-meta .pending-badge { margin-left: 0; }
-.card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
-label.compact { font-size: 0.8rem; font-weight: 600; }
-label.compact select { padding: 0.2rem 0.35rem; font-size: 0.875rem; }
 .proposed-tag { color: var(--pending); font-weight: 600; }
-.due-editor { display: grid; gap: 0.35rem; padding-top: 0.35rem; border-top: 1px dashed var(--line); }
-.due-editor p { margin: 0; font-size: 0.85rem; }
-.due-field { display: grid; gap: 0.2rem; align-content: start; max-width: 22rem; }
-.field-row:has(> .due-field) { align-items: flex-start; }
-/* the date notes must not stretch the other fields */
-.due-field .notice { margin: 0; font-size: 0.85rem; }
-@media (max-width: 760px) {
-  .board { grid-template-columns: 1fr; }
-}
-.card, .fields-form { border-color: var(--line-strong); }
+.due-zone { max-width: 22rem; margin: 0; color: var(--ink-3); font-size: 12px; line-height: 1.45; }
 
-/* ---------- Ordering within a column ---------- */
-.cards > li { position: relative; }
-.cards > li.drop-before::before, .cards > li.drop-after::after {
-  content: ""; position: absolute; left: 0.25rem; right: 0.25rem; height: 3px; border-radius: 3px; background: var(--accent); pointer-events: none;
-}
-.cards > li.drop-before::before { top: calc(-0.25rem - 2px); }
-.cards > li.drop-after::after { bottom: calc(-0.25rem - 2px); }
-.card.dragging { opacity: 0.45; }
-
-/* ---------- Add an issue in a column ---------- */
-.column-add { margin-top: 0.5rem; }
-.column-add-open { width: 100%; text-align: left; background: transparent; border: 1px dashed var(--line-strong); color: var(--ink-2); }
-.column-add-open:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
-.column-add-form { display: grid; gap: 0.4rem; padding: 0.5rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; }
-.column-add-form input { width: 100%; }
-.column-add-form .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.column-add-form .hint { margin: 0; font-size: 0.8rem; color: var(--ink-3); font-weight: 400; }
+/* The due-date editor on a card and in a calendar day: one compact column of controls. */
+.due-editor { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; text-align: left; cursor: auto; }
+.due-editor > label { color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.due-editor input[type="date"] { width: 100%; }
+.due-editor p { margin: 0; font-size: 12.5px; }
+.due-editor .row { gap: 6px; }
+.due-editor .row button:not(.link-button) { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+.due-editor .link-button { font-size: 12.5px; }
+.due-editor .conflict { margin: 0; padding: 8px 10px; font-size: 12.5px; }
+.due-editor .conflict p { margin: 0 0 6px; }
+.due-editor .error { margin: 0; padding: 6px 10px; }
 
 /* ---------- Assignee ---------- */
-.avatar {
-  display: inline-grid; place-items: center; flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%;
-  font-size: 0.72rem; font-weight: 700; line-height: 1; color: var(--avatar-ink); background: var(--avatar-1);
-}
+.avatar { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--avatar-1); color: var(--avatar-ink); font-size: 10.5px; font-weight: 700; line-height: 1; }
 .avatar-2 { background: var(--avatar-2); }
 .avatar-3 { background: var(--avatar-3); }
 .avatar-4 { background: var(--avatar-4); }
 .avatar-5 { background: var(--avatar-5); }
 .avatar-6 { background: var(--avatar-6); }
-.assignee { display: inline-flex; gap: 0.35rem; align-items: center; min-width: 0; }
+.assignee { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .assignee-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unassigned { color: var(--ink-3); }
-.assignee-field input { min-width: 12rem; }
 
-/* ---------- Activity ---------- */
-.activity { max-width: 44rem; }
-.activity-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.activity-list > li { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; justify-content: space-between; align-items: baseline; padding: 0.55rem 0.9rem; border-top: 1px solid var(--line); }
-.activity-list > li:first-child { border-top: 0; }
-.activity-list p { margin: 0; overflow-wrap: anywhere; }
-.activity-list time { color: var(--ink-3); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.activity-outcome { font-weight: 600; }
+/* ---------- A due date on a card or a backlog row ---------- */
+/* Awaiting review: the accepted date struck through, then the proposed one in the pending marker. */
+.due-pending { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.due-pending .was { white-space: nowrap; }
+
+/* ---------- The board ---------- */
+.board-page { max-width: none; }
+.board-page .crumbs { margin-bottom: 8px; }
+.board-page .view-head { align-items: center; gap: 12px 16px; margin-bottom: 12px; }
+.title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* The key chip comes first in the heading, so its name stays "NEX Nexus hackathon"; it shows after the name. */
+.title-row h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.title-row h1 .key-chip { order: 1; }
+/* New issue: an inline form at the right of the title. */
+.board-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.board-new label { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
+.board-new input { width: 240px; }
+.board-new .error { flex-basis: 100%; margin: 2px 0 0; }
+/* Board and Backlog: the wireframe's tabs, as two pressed-state buttons, with the live region at
+   the right of the row: it says what a move did, or why nothing moved. */
+.board-tabs-row { display: flex; align-items: flex-end; gap: 4px 16px; width: 100%; border-bottom: 1px solid var(--line); }
+.board-tabs { display: flex; flex: none; gap: 2px; }
+.board-tabs button { height: 34px; min-height: 34px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--ink-3); font-size: 13px; font-weight: 550; }
+.board-tabs button:hover:not(:disabled) { background: none; color: var(--ink); }
+.board-tabs button[aria-pressed="true"] { border-bottom-color: var(--ink); color: var(--ink); }
+.board-tabs button:focus-visible { outline-offset: -2px; border-radius: 6px 6px 0 0; }
+.board-empty { margin: 0 0 12px; }
+.board-announce { min-width: 0; margin: 0 0 8px auto; color: var(--ink-2); font-size: 12.5px; font-weight: 550; line-height: 1.4; text-align: right; }
+.board-hint { margin: 0 0 14px; color: var(--ink-3); font-size: 12.5px; }
+/* Three columns on the Well. */
+/* Positioned, so text kept for assistive technology inside scrolls with it instead of widening the page. */
+.columns { position: relative; display: grid; grid-template-columns: repeat(3, minmax(250px, 1fr)); gap: 14px; align-items: stretch; overflow-x: auto; padding-bottom: 6px; }
+.col { display: flex; flex-direction: column; min-width: 0; min-height: 400px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); transition: background-color 0.15s, border-color 0.15s; }
+.col.drop { border-color: var(--accent-line); background: var(--accent-soft); }
+.col-head { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 2px 10px 6px; }
+.col-head h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; }
+.col-count { color: var(--ink-3); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.col-head .icon-btn { width: 26px; height: 26px; margin-left: auto; }
+.col-empty { margin: 4px; padding: 18px; border: 1px dashed var(--line-2); border-radius: 9px; color: var(--ink-3); font-size: 12.5px; text-align: center; }
+.cards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cards > li { position: relative; }
+/* The insertion line between the cards under the pointer. */
+.cards > li.drop-before::before, .cards > li.drop-after::after { content: ""; position: absolute; right: 4px; left: 4px; height: 2px; background: var(--accent); pointer-events: none; }
+.cards > li.drop-before::before { top: -5px; }
+.cards > li.drop-after::after { bottom: -5px; }
+
+/* A card: Rise at rest, Lift under the pointer, 45% while dragged, Amber Paper while a change to it awaits review. */
+.card { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); box-shadow: var(--rise); cursor: grab; transition: border-color 0.12s, box-shadow 0.12s, opacity 0.12s; }
+.card:hover { border-color: var(--line-2); box-shadow: var(--lift); }
+.card:active { cursor: grabbing; }
+.card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card.dragging { opacity: 0.45; }
+.card[data-state="pending"] { border-color: var(--pend-line); background: var(--pend-wash); }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; margin-bottom: 4px; font-size: 12px; }
+.card-title { display: block; margin-bottom: 10px; color: var(--ink); font-weight: 550; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+.card-title:hover { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.card-title:focus-visible { outline-offset: 4px; border-radius: 5px; }
+.card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 20px; }
+.card-prio { display: inline-flex; align-items: center; }
+.card-note { display: inline-flex; margin-left: auto; color: var(--ink-3); }
+.card-note .i { width: 14px; height: 14px; }
+/* The keyboard and touch route: the status control and the date editor's button, kept quiet. */
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.card-status { display: inline-flex; align-items: center; min-width: 0; }
+.card-status select { height: 26px; min-height: 26px; margin-left: -5px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 550; field-sizing: content; }
+.card-status select:hover:not(:disabled) { border-color: var(--control-line); background: var(--raised); color: var(--ink); }
+.card-due { min-height: 26px; padding: 0 7px; border-color: transparent; background: transparent; color: var(--ink-3); font-size: 12px; font-weight: 550; }
+.card-due:hover:not(:disabled), .card-due[aria-expanded="true"] { border-color: var(--line-2); background: var(--raised); color: var(--ink); }
+.card .due-editor { margin-top: 10px; }
+
+/* Adding an issue at the end of a column. */
+.column-add-form { display: grid; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); box-shadow: var(--rise); }
+.column-add-form label { color: var(--ink-2); font-size: 12.5px; }
+.column-add-form input { width: 100%; }
+.column-add-form .hint { margin: 0; color: var(--ink-3); font-size: 12px; font-weight: 400; }
+.column-add-form .row { gap: 6px; }
+.column-add-form .row button { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+.column-add-form .error { margin: 0; padding: 6px 10px; }
+
+/* ---------- The backlog ---------- */
+/* Positioned for the same reason as the columns: the table scrolls here, not the page. */
+.backlog { position: relative; overflow-x: auto; }
+.backlog .table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.backlog th { padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
+.backlog td { padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.backlog td:first-child { min-width: 14rem; white-space: normal; }
+.backlog tbody tr:hover td { background: var(--sunk); }
+.cell-title { color: var(--ink); font-weight: 550; text-decoration: none; }
+.cell-title .key { margin-right: 2px; }
+.cell-title:hover { text-decoration: underline; text-decoration-color: var(--line-2); }
+.cell-st { display: inline-flex; align-items: center; gap: 7px; }
+
+/* ---------- An issue ---------- */
+/* The body beside a 290 px properties column. The form spans both columns as a subgrid, so the
+   properties can stay pinned below the top bar past the linked notes and activity, which sit
+   outside the form (the note link has a form of its own). */
+.issue-page { max-width: 1120px; }
+.issue-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: auto auto; column-gap: 40px; }
+.issue-form { display: grid; grid-column: 1 / -1; grid-row: 1 / -1; grid-template-columns: subgrid; grid-template-rows: subgrid; margin: 0; }
+.issue-head { grid-column: 1; grid-row: 1; min-width: 0; }
+.issue-extra { grid-column: 1; grid-row: 2; min-width: 0; }
+.issue-page h2 { margin: 26px 0 8px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+/* The title with its key; the title is its own field, drawn as the heading's text. */
+.issue-title { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 6px; }
+.issue-title h1 { flex: none; margin: 0; font-size: 26px; }
+.issue-title h1 .issue-key { color: var(--ink-3); font-weight: 500; }
+.issue-title-field { display: block; flex: 1; min-width: 0; }
+.issue-title-field textarea { display: block; width: calc(100% + 5px); min-height: 0; margin: -1px 0 0 -5px; padding: 0 4px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ink); font: 650 26px/1.25 var(--font-display); letter-spacing: -0.015em; overflow: hidden; resize: none; field-sizing: content; }
+.issue-desc { display: block; margin: 20px 0 0; font-weight: 400; }
+.issue-section-label { display: block; margin: 0 0 6px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.issue-desc textarea { display: block; width: calc(100% + 9px); max-width: 68ch; min-height: calc(1.65em * 2 + 16px); margin-left: -9px; padding: 7px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--doc-ink); font: 400 15px/1.65 var(--font); resize: none; field-sizing: content; }
+/* Quiet until used: a hairline on hover, the control edge and the panel fill while editing. */
+.issue-title-field textarea:hover, .issue-desc textarea:hover { border-color: var(--line-2); }
+.issue-title-field textarea:focus, .issue-desc textarea:focus { border-color: var(--control-line); background: var(--raised); }
+.issue-head .conflict, .issue-head .notice { max-width: 68ch; }
+.issue-head .conflict .row { gap: 8px; }
+/* Changes awaiting review on this issue, each with its own Accept and Reject. */
+.issue-page .pending-list { max-width: 68ch; margin: 10px 0 14px; }
+.issue-page .pending-change { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; }
+.issue-page .pending-change p { margin: 0; }
+.issue-page .pending-change .pending-badge { margin: 0 4px 0 0; }
+.pending-change-note { grid-column: 1 / -1; font-size: 12.5px; }
+.pending-change-actions { grid-row: 1; grid-column: 2; flex-wrap: nowrap; gap: 6px; }
+.pending-change-actions button { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+
+/* The properties: borderless controls until hovered, pinned below the top bar. */
+.props { grid-column: 2; grid-row: 1 / -1; align-self: start; position: sticky; top: calc(var(--topbar-h) + 12px); padding-left: 24px; border-left: 1px solid var(--line); }
+.props-list { display: grid; gap: 4px; }
+.prop { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 34px; margin: 0; color: var(--ink); font-size: 13px; font-weight: 400; }
+.prop-name { color: var(--ink-3); }
+.prop-value { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-weight: 550; font-variant-numeric: tabular-nums; }
+.prop-value select, .prop-value input { min-height: 30px; margin-left: -7px; padding: 3px 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font: 550 13px/1.4 var(--font); }
+.prop-value select { field-sizing: content; }
+.prop-value .st + select, .prop-value .prio + select, .prop-value .prio-urgent + select, .prop-value .avatar + input { margin-left: -6px; }
+.prop-value input { flex: 1 1 7rem; min-width: 0; }
+.prop-value input[type="date"] { flex: 0 1 auto; }
+.prop-value select:hover, .prop-value input:hover { border-color: var(--line-2); background: var(--raised); }
+.prop-value select:focus, .prop-value input:focus { border-color: var(--control-line); background: var(--raised); }
+/* A pending due date: the shared marker on the whole field, with the date it replaces. */
+.prop-due .prop { align-items: baseline; }
+.props .prop.pending-field { margin-inline: -6px; }
+.props .prop.pending-field .pending-badge { margin-left: 0; }
+.prop-due .due-zone, .prop-due .notice { margin: 2px 0 6px 94px; }
+.prop-due .notice { padding: 6px 10px; font-size: 12px; }
+.props-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.props-save .save-state { flex-basis: 100%; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.props .error { margin: 10px 0 0; }
+
+/* Linked notes: outlined chips, each with its remove button. */
+.links .linked { display: flex; flex-wrap: wrap; gap: 8px; }
+.links .linked > li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; transition: border-color 0.12s; }
+.links .linked > li:hover { border-color: var(--line-2); }
+.links .linked > li.pending-field { padding: 0 6px 0 0; border-color: transparent; }
+.linked-note, .links .broken-link { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 6px 10px; color: var(--ink-2); font-weight: 550; text-decoration: none; overflow-wrap: anywhere; transition: color 0.12s; }
+.linked-note:hover { color: var(--ink); }
+.linked-note .i, .links .broken-link .i { color: var(--ink-3); }
+.links .broken-link { color: var(--ink-3); font-weight: 400; }
+.linked-hint { padding-right: 8px; font-size: 12px; }
+.linked-remove { width: 26px; height: 26px; margin-right: 3px; }
+.linked-remove .i { width: 14px; height: 14px; }
+.link-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 14px 0 0; }
+.link-form select { min-width: 12rem; max-width: 100%; }
+
+/* Activity: a timeline, newest first, each entry marked with who made it. */
+.activity { max-width: 640px; }
+.activity-list { position: relative; display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: 13px; }
+.activity-list::before { content: ""; position: absolute; top: 10px; bottom: 10px; left: 9.5px; width: 1px; background: var(--line); }
+.activity-list > li { display: flex; align-items: flex-start; gap: 10px; }
+/* The panel-coloured outline cuts the timeline's line around each mark. */
+.act-mark { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border: 1px solid var(--line-2); border-radius: 50%; outline: 3px solid var(--panel); background: var(--sunk); color: var(--ink-3); }
+.act-mark .i { width: 12px; height: 12px; }
+.activity-text { margin: 0; padding-top: 1px; overflow-wrap: anywhere; }
+.activity-text time { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.activity-sep { color: var(--ink-3); }
+.activity-outcome { color: var(--ink); font-weight: 600; }
 .activity-outcome.pending { color: var(--pend); }
 
-@media (max-width: 760px) {
-  .assignee-field input { min-width: 0; width: 100%; }
+/* ---------- Narrower screens ---------- */
+/* At 900 px and below the issue is one column: the title and description, then the properties
+   with Save, then the linked notes and the activity. */
+@media (max-width: 900px) {
+  .issue-layout { grid-template-columns: minmax(0, 1fr); }
+  .issue-form { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .issue-head { grid-row: auto; }
+  .props { grid-column: 1; grid-row: auto; position: static; margin-top: 22px; padding: 16px 0 0; border-top: 1px solid var(--line); border-left: 0; }
+  .issue-extra { grid-row: 2; }
+}
+/* At 640 px and below the columns are 84vw panes that snap, and the backlog drops its Assignee column. */
+@media (max-width: 640px) {
+  .board-page .view-head { align-items: stretch; }
+  .board-new, .board-new label { width: 100%; }
+  .board-new label { flex: 1; min-width: 0; }
+  .board-new input { flex: 1; width: auto; min-width: 0; }
+  .columns { grid-template-columns: repeat(3, 84vw); scroll-snap-type: x mandatory; scroll-padding-inline: 24px; }
+  .col { min-height: 0; scroll-snap-align: start; }
+  .backlog th:nth-child(5), .backlog td:nth-child(5) { display: none; }
+  /* The rest fits 390 px: status and priority show their marks and keep their words for
+     assistive technology, the cells are tighter, and a date awaiting review takes two lines. */
+  .backlog th, .backlog td { padding-inline: 6px; }
+  .backlog td:first-child { min-width: 8.5rem; }
+  .backlog .cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .backlog .due-pending { display: inline-grid; justify-items: start; }
+  .issue-title h1, .issue-title-field textarea { font-size: 24px; }
+  .issue-page .pending-change { grid-template-columns: minmax(0, 1fr); }
+  .pending-change-actions { grid-row: auto; grid-column: 1; }
 }

@@ -180,8 +180,8 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
           <div className="conflict" role="alert">
             <p>Someone else changed this event since you opened it. Theirs: {conflict.title}, {describeWhen(conflict, timeZone)}. Yours is not saved.</p>
             <div className="row">
-              <button type="button" onClick={() => { setForm(formFor(conflict, { date: defaultDate })); setBase(conflict); setConflict(null); }}>Use theirs</button>
-              <button type="button" onClick={() => { setBase(conflict); setConflict(null); submit(conflict); }}>Keep mine</button>
+              <button type="button" className="btn" onClick={() => { setForm(formFor(conflict, { date: defaultDate })); setBase(conflict); setConflict(null); }}>Use theirs</button>
+              <button type="button" className="btn" onClick={() => { setBase(conflict); setConflict(null); submit(conflict); }}>Keep mine</button>
             </div>
           </div>
         ) : null}
@@ -192,15 +192,15 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
           <div className="event-confirm" role="group" aria-labelledby={`${id}-confirm`}>
             <p id={`${id}-confirm`}>Delete “{base.title}”? This cannot be undone.</p>
             <div className="row">
-              <button type="button" className="danger" disabled={busy} onClick={() => remove.mutate(base)}>Yes, delete event</button>
-              <button type="button" ref={confirmNo} onClick={() => setConfirming(false)}>Don&apos;t delete</button>
+              <button type="button" className="btn danger" disabled={busy} onClick={() => remove.mutate(base)}>Yes, delete event</button>
+              <button type="button" className="btn" ref={confirmNo} onClick={() => setConfirming(false)}>Don&apos;t delete</button>
             </div>
           </div>
         ) : null}
         <div className="row event-actions">
-          <button type="submit" className="primary" disabled={busy || gone || conflict !== null}>Save event</button>
-          <button type="button" onClick={() => close()} disabled={busy}>Cancel</button>
-          {editing ? <button type="button" className="danger" disabled={busy || gone || confirming} onClick={() => setConfirming(true)}>Delete event</button> : null}
+          <button type="submit" className="btn btn-primary" disabled={busy || gone || conflict !== null}>Save event</button>
+          <button type="button" className="btn" onClick={() => close()} disabled={busy}>Cancel</button>
+          {editing ? <button type="button" className="btn danger" disabled={busy || gone || confirming} onClick={() => setConfirming(true)}>Delete event</button> : null}
         </div>
       </form>
     </dialog>

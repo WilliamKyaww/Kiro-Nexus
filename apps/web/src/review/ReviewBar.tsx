@@ -63,7 +63,7 @@ export function ReviewBar() {
           <div className="review-text">
             <p className="review-status">
               <strong>Change {index + 1} of {changes.length}</strong>
-              <span className="review-summary"> · {current.summary}</span>
+              <span className="review-summary"><span className="review-sep"> · </span>{current.summary}</span>
               {current.supersedes ? <span className="correction-tag"> · Correction of a change you rejected</span> : null}
               {current.state === "prepared" ? <span className="conflict-tag"> · Not written: {current.fileError ?? "the write did not happen"}</span> : null}
               {current.state === "conflicted" ? <span className="conflict-tag"> · Conflict: {current.conflictReason === "ambiguous" ? "the text appears more than once" : current.file === ".nexus/issues.json" ? "the issue was edited after the change" : "the text was edited after the change"}</span> : null}

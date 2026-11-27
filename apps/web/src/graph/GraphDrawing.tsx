@@ -1,7 +1,8 @@
 // The drawing of the graph: an SVG in which every node is a link (wireframe features,
 // Requirement 12.2 and 12.3). Notes are circles and issues rounded squares, sized by their
 // links; a note with no links is a dashed ring. Hovering or focusing a node selects it and
-// highlights it with its neighbours and links; arrow keys move along a link; Enter opens.
+// highlights it with its neighbours and links, and the rest of the drawing steps back (as in the
+// wireframe); arrow keys move along a link; Enter opens.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import "./graph.css";
 import type { Point } from "./layout";
@@ -9,7 +10,7 @@ import { neighbourTowards, type Direction, type GraphItem } from "./model";
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 /** Screen sizes in CSS pixels; the drawing converts them to its own units. */
-const SIZE = { base: 7, perLink: 2, maxLinks: 10, ring: 4.5, hit: 12, label: 12.5, labelGap: 15 } as const;
+const SIZE = { base: 7, perLink: 2, maxLinks: 10, ring: 4.5, hit: 12, label: 12, labelGap: 15 } as const;
 /** Every label is drawn up to this many nodes in view; beyond it, only those of the highlighted ones. */
 export const ALL_LABELS_UP_TO = 40;
 
@@ -35,14 +36,14 @@ interface NodeProps {
  * A label under its node, moved sideways or above it where it would leave the drawing. Its width
  * is estimated from the number of characters (about 0.6 em each).
  */
-function NodeLabel({ text, at, r, px, bw, bh, strong }: { text: string; at: Point; r: number; px: number; bw: number; bh: number; strong: boolean }) {
+function NodeLabel({ text, at, r, px, bw, bh, strong, dim }: { text: string; at: Point; r: number; px: number; bw: number; bh: number; strong: boolean; dim: boolean }) {
   const size = SIZE.label * px;
   const half = text.length * size * 0.3;
   const margin = 4 * px;
   const x = 2 * (half + margin) >= bw ? bw / 2 : Math.min(Math.max(at.x, half + margin), bw - half - margin);
   const below = at.y + r + SIZE.labelGap * px;
   const y = below + margin <= bh ? below : at.y - r - 6 * px;
-  return <text className={strong ? "graph-label is-strong" : "graph-label"} x={x} y={y} fontSize={size} strokeWidth={4 * px}>{text}</text>;
+  return <text className={strong ? "graph-label is-strong" : dim ? "graph-label is-dim" : "graph-label"} x={x} y={y} fontSize={size} strokeWidth={4 * px}>{text}</text>;
 }
 
 const NodeMark = memo(function NodeMark({ item, at, px, crowd, state, selected, onEnter, onOpen, onKey, onPointer }: NodeProps) {
@@ -147,7 +148,7 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
   return (
     <svg
       ref={svg}
-      className="graph-svg"
+      className={hotItem ? "graph-svg is-focusing" : "graph-svg"}
       viewBox={`0 0 ${width} ${height}`}
       role="group"
       aria-label="Notes and issues, joined by their links"
@@ -190,7 +191,7 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
           const at = positions.get(item.id);
           const strong = item.id === hot || item.id === selected;
           if (!at || !(showAll || strong || near.has(item.id))) return null;
-          return <NodeLabel key={item.id} text={shortLabel(item)} at={at} r={nodeRadius(item) * px * crowd} px={px} bw={width} bh={height} strong={strong} />;
+          return <NodeLabel key={item.id} text={shortLabel(item)} at={at} r={nodeRadius(item) * px * crowd} px={px} bw={width} bh={height} strong={strong} dim={!!hotItem && item.id !== hot && !near.has(item.id)} />;
         })}
       </g>
     </svg>

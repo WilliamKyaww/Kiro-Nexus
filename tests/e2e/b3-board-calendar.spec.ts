@@ -145,7 +145,7 @@ test("calendar: one due date shared with the board, kept after a restart, with p
   expect((await issue("NEX-1")).due).toEqual({ date: "2026-12-03" }); // the tentative value is on disk
 });
 
-test("narrow 390 × 844: the board stacks and the month reads as a list, with nothing cut off", async ({ page }) => {
+test("narrow 390 × 844: the board's columns are snapping panes and the month reads as a list, with nothing cut off", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(await launchUrl(svc!));
   // view=month: at 390 px the calendar now opens in Agenda unless the URL asks for Month (wireframe features, Requirement 5.4).
@@ -158,8 +158,11 @@ test("narrow 390 × 844: the board stacks and the month reads as a list, with no
   await expect(day(page, "2026-12-05").locator(".day-title")).toHaveText("Saturday 5 December");
   await expect(day(page, "2026-12-05").getByRole("button", { name: /NEX-1/ })).toBeVisible();
   await go(page, "/projects/NEX");
-  const boxes = await Promise.all(["todo", "in_progress", "done"].map((s) => column(page, s).boundingBox()));
-  expect(new Set(boxes.map((b) => Math.round(b!.x))).size).toBe(1); // one column above another
+  // Changed on purpose by the UI port: at 640 px and below the wireframe's columns are 84vw panes side by side that snap, not stacked.
+  const boxes = (await Promise.all(["todo", "in_progress", "done"].map((s) => column(page, s).boundingBox()))).map((b) => b!);
+  for (const b of boxes) expect(Math.abs(b.width - 0.84 * 390)).toBeLessThan(1);
+  expect(boxes[0]!.x < boxes[1]!.x && boxes[1]!.x < boxes[2]!.x).toBe(true);
+  expect(await page.locator(".columns").evaluate((el) => getComputedStyle(el).scrollSnapType)).toBe("x mandatory");
   await card(page, "NEX-1").focus();
   await page.keyboard.press("Alt+ArrowRight");
   await expect(column(page, "done")).toContainText("NEX-1");

@@ -1,13 +1,16 @@
 // The calendar (PRD-032, PRD-033): events and dated issues in a month grid or an agenda.
 // Dates are local dates in the workspace time zone; a timed entry shows its time in that zone
 // (DEC-023). Events are kept in .nexus/calendar.json (wireframe features, Requirements 4 to 6).
-// Placeholder styling: the final visual design comes with the UI port.
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+// Laid out as the wireframe's calendar (UI port): the month's navigation and title on the left,
+// the legend, the view switch and New event on the right, then the month grid or the agenda.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { dueLocalDate, localDateOf, localTimeOf, type ChangeView, type EventView, type Issue, type ReminderProblem, type WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon, StatusIcon } from "../components/Icon";
+import { statusLabel } from "../format";
 import { addMonths, dayTitle, monthOf, monthTitle, monthWeeks } from "../calendar/month";
 import { agendaDays, eventDays, lastDay, type IssueEntry } from "../calendar/events";
 import { EventDialog } from "../calendar/EventDialog";
@@ -158,19 +161,44 @@ export function CalendarPage() {
   const issueById = new Map((issues.data?.issues ?? []).map((i) => [i.id, i]));
   const away = issues.data ? [...open].filter(([id, o]) => !shown.has(id) && (o.edit.draft !== null || o.edit.saving)) : [];
   const newDate = view === "month" && month !== monthOf(today) ? `${month}-01` : today;
+  // The legend names amber only while a proposed date is on screen (the Amber Lamp Rule).
+  const anyProposed = shownDays.some((d) => byDate.get(d)?.some((i) => i.kind === "proposed"));
   return (
-    <section className="page calendar-page" aria-labelledby="calendar-h">
-      <h1 id="calendar-h">Calendar</h1>
+    <section className={`page calendar-page is-${view}`} aria-labelledby="calendar-h">
+      {/* The page's name for assistive technology; the month (or Agenda) is the visible title. */}
+      <h1 id="calendar-h" className="sr-only">Calendar</h1>
+      <header className="cal-head">
+        {view === "month" ? (
+          <div className="cal-nav">
+            <button type="button" className="icon-btn icon-btn-line" aria-label="Previous month" onClick={() => go({ month: addMonths(month, -1) })}><Icon name="chevron-left" /></button>
+            <button type="button" className="btn" onClick={() => go({ month: null })} disabled={month === monthOf(today)}>Today</button>
+            <button type="button" className="icon-btn icon-btn-line" aria-label="Next month" onClick={() => go({ month: addMonths(month, 1) })}><Icon name="chevron-right" /></button>
+            <h2 id="month-h" className="cal-title">{monthTitle(month)}</h2>
+          </div>
+        ) : (
+          <div className="cal-nav cal-nav-agenda">
+            <h2 id="agenda-h" className="cal-title">Agenda</h2>
+            <p className="agenda-from">From today, {dueDayLabel(today)}</p>
+          </div>
+        )}
+        <div className="cal-tools">
+          {/* What the colours mean; every entry also says what it is in words. */}
+          <div className="cal-legend" aria-hidden="true">
+            <span className="lg lg-issue">Issue due</span>
+            <span className="lg lg-event">Event</span>
+            {anyProposed ? <span className="lg lg-proposed">Proposed date</span> : null}
+          </div>
+          <div className="segmented" role="group" aria-label="Calendar view">
+            <button type="button" aria-pressed={view === "month"} onClick={() => go({ view: "month" })}>Month</button>
+            <button type="button" aria-pressed={view === "agenda"} onClick={() => go({ view: "agenda" })}>Agenda</button>
+          </div>
+          <button type="button" className="btn btn-primary" ref={newButton} onClick={() => setDialog({ event: null })} disabled={!writable}
+            aria-describedby={events.data && !writable ? "calendar-problems-h" : undefined}><Icon name="plus" />New event</button>
+        </div>
+      </header>
+      <p className="cal-zone">Events and dated issues are shown on their local date in the workspace time zone ({tz}). {view === "month" && datedThisMonth === 0 ? "Nothing is scheduled this month." : ""}</p>
       {issues.error ? <ErrorNote error={issues.error} /> : null}
       {events.error ? <ErrorNote error={events.error} /> : null}
-      <div className="calendar-toolbar">
-        <div className="segmented" role="group" aria-label="Calendar view">
-          <button type="button" aria-pressed={view === "month"} onClick={() => go({ view: "month" })}>Month</button>
-          <button type="button" aria-pressed={view === "agenda"} onClick={() => go({ view: "agenda" })}>Agenda</button>
-        </div>
-        <button type="button" className="primary" ref={newButton} onClick={() => setDialog({ event: null })} disabled={!writable}
-          aria-describedby={events.data && !writable ? "calendar-problems-h" : undefined}>New event</button>
-      </div>
       {missingEvent ? (
         <p className="notice" role="alert">
           This event no longer exists. It may have been deleted since the link was made.{" "}
@@ -178,22 +206,6 @@ export function CalendarPage() {
         </p>
       ) : null}
       {events.data?.problems.length ? <CalendarProblems problems={events.data.problems} writable={writable} /> : null}
-      {view === "month" ? (
-        <div className="calendar-nav">
-          <h2 id="month-h">{monthTitle(month)}</h2>
-          <div className="row">
-            <button type="button" onClick={() => go({ month: addMonths(month, -1) })}>Previous month</button>
-            <button type="button" onClick={() => go({ month: null })} disabled={month === monthOf(today)}>Today</button>
-            <button type="button" onClick={() => go({ month: addMonths(month, 1) })}>Next month</button>
-          </div>
-        </div>
-      ) : (
-        <div className="calendar-nav">
-          <h2 id="agenda-h">Agenda</h2>
-          <p className="muted agenda-from">From today, {dueDayLabel(today)}</p>
-        </div>
-      )}
-      <p className="muted">Events and dated issues are shown on their local date in the workspace time zone ({tz}). {view === "month" && datedThisMonth === 0 ? "Nothing is scheduled this month." : ""}</p>
       {away.length ? (
         <section className="calendar-away" aria-label="Unsaved dates outside this month">
           {away.map(([id, o]) => {
@@ -217,7 +229,8 @@ export function CalendarPage() {
       {view === "month" ? (
         <div className="month" role="group" aria-labelledby="month-h">
           <div className="weekdays" aria-hidden="true">{WEEKDAYS.map((w) => <span key={w}>{w}</span>)}</div>
-          <ol className="days">
+          {/* The rows share the height left in the window (DESIGN.md, the Bar Never Covers Rule). */}
+          <ol className="days" style={{ "--weeks": weeks.length } as CSSProperties}>
             {weeks.flat().map((day, i) => {
               const items = byDate.get(day.date) ?? [];
               const dayEvents = eventsByDate.get(day.date) ?? [];
@@ -242,7 +255,7 @@ export function CalendarPage() {
       ) : (
         <Agenda events={allEvents} byDate={byDate} tz={tz} today={today} changes={changes} editors={editors} controls={controls} />
       )}
-      <p className="muted">Due dates set here and on the board are the same date on the same issue.</p>
+      <p className="cal-foot">Due dates set here and on the board are the same date on the same issue.</p>
       {dialog ? (
         <EventDialog key={dialog.event?.id ?? "new"} event={dialog.event} defaultDate={newDate} timeZone={tz}
           onClose={(result, opener) => {
@@ -257,7 +270,7 @@ export function CalendarPage() {
 /** Rows of calendar.json that Nexus cannot read in full: shown, and no write until they are fixed (Requirement 4.4). */
 function CalendarProblems({ problems, writable }: { problems: ReminderProblem[]; writable: boolean }) {
   return (
-    <section className="notice calendar-problems" aria-labelledby="calendar-problems-h" data-testid="calendar-problems">
+    <section className="problem-panel calendar-problems" aria-labelledby="calendar-problems-h" data-testid="calendar-problems">
       <h2 id="calendar-problems-h">{writable ? "The calendar file has a problem" : "Nexus will not change the calendar until its file is fixed"}</h2>
       <p>Nexus shows the events it can read. Correct <code>.nexus/calendar.json</code> in a text editor, and the calendar updates by itself.</p>
       <ul>
@@ -306,24 +319,36 @@ function EventItem({ event, day, tz, controls }: { event: EventView; day: string
       writable={controls.writable} notes={controls.notes} onToggle={() => controls.toggle(event.id, day)} onEdit={controls.edit} />
   );
 }
+/**
+ * A dated issue: its status ring, then its key and title. A due date is iris; a done issue is
+ * struck through; a proposed date awaiting review is amber with a dashed edge, and while it waits
+ * the accepted date is drawn as the date it would replace. The ring is drawn for the eye and the
+ * status is said in words. Spaces between the parts keep the accessible name readable.
+ */
 function CalendarItem({ item, changes, tz, editors }: { item: Item; changes: ChangeView[]; tz: string; editors: Editors }) {
   const { issue } = item;
   // A timed due date sits on its day in the workspace zone; its time there explains the day (R4-10).
   const due = issue.due && "dateTime" in issue.due ? issue.due : null;
   const time = due ? <span className="cal-time" title={`${localTimeOf(due.dateTime, due.timeZone)} in ${due.timeZone}`}>{localTimeOf(due.dateTime, tz)}</span> : null;
+  const ring = <StatusIcon status={issue.status} decorative />;
+  const done = issue.status === "done" ? " is-done" : "";
   if (item.kind === "proposed") {
     return (
-      <Link className="cal-item proposed" to={`/issues/${encodeURIComponent(issue.key)}${item.changeId ? `?change=${encodeURIComponent(item.changeId)}` : ""}`}
+      <Link className={`cal-item cal-issue proposed${done}`} data-state="pending"
+        to={`/issues/${encodeURIComponent(issue.key)}${item.changeId ? `?change=${encodeURIComponent(item.changeId)}` : ""}`}
         data-testid={`proposed-${issue.key}`}>
-        <span className="issue-key">{issue.key}</span> {issue.title} <span className="proposed-tag">Proposed</span>
+        {ring}{" "}<span className="cal-label"><span className="key">{issue.key}</span> {issue.title}</span>
+        <span className="sr-only">, {statusLabel[issue.status]},</span>{" "}<span className="cal-tag">Proposed</span><span className="sr-only"> date, pending review</span>
       </Link>
     );
   }
   const open = editors.isOpen(issue.id);
+  const replaced = dueView(issue, changes).proposed !== null;
   return (
     <div className="cal-entry" data-testid={`due-${issue.key}`}>
-      <button type="button" className="cal-item" aria-expanded={open} onClick={() => editors.toggle(issue)}>
-        {time} <span className="issue-key">{issue.key}</span> {issue.title}
+      <button type="button" className={`cal-item cal-issue${done}`} data-state={replaced ? "was" : undefined} aria-expanded={open} onClick={() => editors.toggle(issue)}>
+        {ring}{" "}<span className="cal-label">{time}{time ? " " : null}<span className="key">{issue.key}</span> {issue.title}</span>
+        <span className="sr-only">, {statusLabel[issue.status]}{replaced ? ", due here until the proposed date is reviewed" : ""}</span>
       </button>
       {open ? <CalendarEditor issue={issue} changes={changes} editors={editors} className="cal-popover" /> : null}
     </div>
@@ -345,8 +370,9 @@ function CalendarEditor({ issue, changes, editors, className, note }: { issue: I
   }, [issue.id, refocus]);
   return (
     <div className={className} ref={box}>
-      {note ? <p>{note}</p> : null}
-      <Link to={`/issues/${encodeURIComponent(issue.key)}`}>Open {issue.key}</Link>
+      {/* The full title: the entry above it may be cut short, or drawn as a dot on a phone. */}
+      {note ? <p className="cal-popover-note">{note}</p> : <p className="cal-popover-title"><span className="key">{issue.key}</span> {issue.title}</p>}
+      <Link className="link" to={`/issues/${encodeURIComponent(issue.key)}`}>Open {issue.key}</Link>
       <DueDateEditor issue={issue} pendingReview={dueView(issue, changes).proposed !== null}
         edit={editors.state(issue.id)} onDone={() => editors.close(issue.id)} />
     </div>

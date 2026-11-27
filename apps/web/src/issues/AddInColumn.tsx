@@ -1,15 +1,20 @@
-// "Add an issue to <column>" (wireframe features, Requirement 9): an inline title field at the
-// foot of a board column. Enter creates the issue with that status at the end of the column and
-// keeps the field open for the next one; Escape closes it. It opens nothing else.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+// "Add an issue to <column>" (wireframe features, Requirement 9): the plus button in a board
+// column's head opens an inline title field at the foot of the column. Enter creates the issue
+// with that status at the end of the column and keeps the field open for the next one; Escape
+// closes it and focus returns to the button. It opens nothing else. The button and the form are
+// returned separately, so the column can place them where the wireframe has them (UI port).
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { IssueStatus, IssueView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { statusLabel } from "../format";
 import "./issues.css";
 
-export function AddInColumn({ projectId, status, onAdded }: { projectId: string | undefined; status: IssueStatus; onAdded: (issue: IssueView) => void }) {
+export function useAddInColumn({ projectId, status, onAdded }: { projectId: string | undefined; status: IssueStatus; onAdded: (issue: IssueView) => void }): {
+  open: boolean; button: ReactNode; form: ReactNode;
+} {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -38,17 +43,16 @@ export function AddInColumn({ projectId, status, onAdded }: { projectId: string 
     if (e.key === "Escape") { e.preventDefault(); close(); }
   };
 
-  if (!open) {
-    return (
-      <div className="column-add">
-        <button ref={opener} type="button" className="column-add-open" disabled={!projectId} onClick={() => setOpen(true)}>
-          Add an issue<span className="visually-hidden"> to {where}</span>
-        </button>
-      </div>
-    );
-  }
-  return (
-    <form className="column-add column-add-form" aria-label={`Add an issue to ${where}`}
+  const name = `Add an issue to ${where}`;
+  // While the field is open, the button takes focus back to it.
+  const button = (
+    <button ref={opener} type="button" className="icon-btn column-add-open" disabled={!projectId} aria-label={name} title={name}
+      onClick={() => (open ? input.current?.focus() : setOpen(true))}>
+      <Icon name="plus" />
+    </button>
+  );
+  const form = open ? (
+    <form className="column-add-form" aria-label={name}
       onSubmit={(e) => { e.preventDefault(); const t = title.trim(); if (t && !create.isPending) create.mutate(t); }}>
       <label>Issue title
         <input ref={input} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={onKeyDown} maxLength={200} required
@@ -61,5 +65,6 @@ export function AddInColumn({ projectId, status, onAdded }: { projectId: string 
       </div>
       {create.error ? <ErrorNote error={create.error} /> : null}
     </form>
-  );
+  ) : null;
+  return { open, button, form };
 }

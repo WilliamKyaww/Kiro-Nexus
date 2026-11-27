@@ -32,6 +32,8 @@ const PATHS = {
   send: <path d="M12 19V5M6 11l6-6 6 6" />,
   // The app's own mark for a section that needs a workspace first.
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  // A person: who made a change on an issue's activity timeline.
+  person: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

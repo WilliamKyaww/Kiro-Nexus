@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api, notePathParam } from "../api";
+import { Icon } from "./Icon";
 
 interface Result { path: string; headingSlug: string | null; headingText: string | null; headingPath: string[]; snippet: string }
 
@@ -20,11 +21,14 @@ export function NoteSearch() {
   });
   return (
     <search className="note-search">
-      <label>Search notes
-        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Words in a heading or text" />
+      {/* The field's name stays "Search notes"; on screen the drawn magnifier and the placeholder say it. */}
+      <label className="note-search-field">
+        <span className="visually-hidden">Search notes</span>
+        <Icon name="search" />
+        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search notes" title="Words in a heading or text" />
       </label>
       {query ? (
-        <div role="region" aria-label="Search results" aria-live="polite">
+        <div className="note-search-results" role="region" aria-label="Search results" aria-live="polite">
           {results.data?.results.length === 0 ? <p className="muted">No sections match “{query}”.</p> : null}
           <ul className="search-results">
             {(results.data?.results ?? []).map((r) => (

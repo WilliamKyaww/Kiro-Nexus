@@ -1,15 +1,29 @@
 // The issue's activity, newest first (wireframe features, Requirement 11): manual changes and
-// each agent or demo proposal with its review outcome.
+// each agent or demo proposal with its review outcome, drawn as the wireframe's timeline.
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ActivityView } from "@nexus/schema";
+import type { ActivityEntry, ActivityView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { useOpenChanges } from "../review/review";
 import { activityTime, describeActivity, outcomeText } from "./activityText";
 import "./issues.css";
 
 export const activityKey = (issueKey: string) => ["activity", issueKey];
+
+/**
+ * Who made the change, on the timeline: you, an agent or the demo (both propose, from a
+ * conversation or the fixed operations), or a creation from before the log. Decorative: the
+ * sentence beside it names the actor.
+ */
+function ActorMark({ kind }: { kind: ActivityEntry["actor"]["kind"] }) {
+  return (
+    <span className={`act-mark act-${kind}`} aria-hidden="true">
+      {kind === "you" ? <Icon name="person" /> : kind === "unrecorded" ? <Icon name="plus" /> : <Icon name="message" />}
+    </span>
+  );
+}
 
 export function IssueActivity({ issueKey }: { issueKey: string }) {
   const client = useQueryClient();
@@ -36,8 +50,12 @@ export function IssueActivity({ issueKey }: { issueKey: string }) {
             const decided = e.decidedAt ? `Decided ${activityTime(e.decidedAt).long}` : undefined;
             return (
               <li key={e.id} data-testid="activity-entry">
-                <p>{lead}{outcome ? <>, <span className={`activity-outcome ${outcome}`} title={decided}>{outcomeText[outcome]}</span></> : null}.</p>
-                <time dateTime={e.at} title={when.long}>{when.short}</time>
+                <ActorMark kind={e.actor.kind} />
+                <p className="activity-text">
+                  {lead}{outcome ? <>, <span className={`activity-outcome ${outcome}`} title={decided}>{outcomeText[outcome]}</span></> : null}.
+                  <span className="activity-sep" aria-hidden="true"> · </span>
+                  <time dateTime={e.at} title={when.long}>{when.short}</time>
+                </p>
               </li>
             );
           })}

@@ -1,73 +1,253 @@
-/* notes: screen styles for the UI port (.kiro/specs/ui-port/). */
-/* ---------- Moved from styles.css before phase 2 of the UI port (screen rules, unchanged) ---------- */
-/* Notes. */
-.notes-layout { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 15rem; gap: 1.5rem; align-items: start; }
-.section-title { font-size: 1.25rem; }
-.note-list { display: grid; gap: 0.75rem; }
-.new-note { display: grid; gap: 0.5rem; padding: 0.75rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
-.tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.1rem; }
-.tree a { display: block; padding: 0.3rem 0.5rem; border-radius: 6px; text-decoration: none; color: var(--ink); word-break: break-word; }
-.tree a[aria-current="page"] { background: var(--accent-soft); font-weight: 600; }
-.folder { color: var(--ink-soft); font-size: 0.85em; }
-.note-main { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.5rem 1.5rem; }
-.note-empty { color: var(--ink-soft); }
-.note-toolbar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 0.75rem; margin-bottom: 1rem; }
-.note-toolbar .path { margin: 0; margin-right: auto; }
-.editor { font-weight: 400; display: grid; gap: 0.35rem; }
-.editor textarea { width: 100%; min-height: 60vh; font-family: ui-monospace, Consolas, monospace; font-size: 0.95rem; line-height: 1.55; resize: vertical; }
-/* [[ completion: a list at the caret, inside the editor (backlinks-completion 3). */
+/* Notes (UI port, phase 2, stream F): the wireframe's three panes on an edge-to-edge panel.
+   Files at 220 px, the note in the middle under a sticky note bar with the document at a 68ch
+   measure, and the details at 264 px. At 1180 px the details move under the note as tiles; at
+   900 px the panes stack and the file tree becomes a scrolling row of chips. Tokens only
+   (styles.css); every rule is scoped to the notes page, so other screens keep theirs. */
+
+/* ---------- The three panes ---------- */
+/* The panel has no padding here (.view-flush). The grid is as tall as the panel's content box,
+   so the hairlines between the panes reach its bottom edge. */
+.notes { --note-bar-h: 51px; display: grid; grid-template-columns: 220px minmax(0, 1fr) 264px; min-height: calc(100dvh - var(--topbar-h) - 12px); }
+body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(--review-bar-h, 64px) - 22px); }
+
+/* ---------- Files ---------- */
+.notes .files { min-width: 0; padding: 16px 10px 24px; border-right: 1px solid var(--line); }
+.notes .files .pane-title { margin: 0 8px 8px; color: var(--ink-3); font: 600 12px/1.4 var(--font); letter-spacing: 0; }
+.notes .files-empty { margin: 4px 8px 0; font-size: 13px; }
+
+/* Search: a compact field with a drawn magnifier, its results under it. */
+.note-search { display: grid; gap: 6px; margin: 0 0 14px; }
+.note-search-field { position: relative; display: block; }
+.note-search-field > .i { position: absolute; top: 50%; left: 10px; width: 14px; height: 14px; color: var(--ink-3); pointer-events: none; transform: translateY(-50%); }
+.note-search-field > input { width: 100%; padding-left: 30px; font-size: 13px; }
+.note-search-results { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.note-search-results > .muted { margin: 2px 8px 0; font-size: 12.5px; }
+.note-search .search-results { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.note-search .search-results a { display: grid; gap: 1px; padding: 6px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; transition: background-color 0.12s; }
+.note-search .search-results a:hover { background: var(--sunk); }
+.note-search .result-title { font-size: 13px; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.note-search .result-path { color: var(--ink-3); font: 11.5px/1.4 var(--mono); overflow-wrap: anywhere; }
+.note-search .result-snippet { display: -webkit-box; margin: 0 8px 6px; overflow: hidden; color: var(--ink-3); font-size: 12px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* The tree: folder rows, and note links under them; the open note in iris mist. */
+.notes .files .tree, .notes .files .tree ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.notes .files .tree-folder + li, .notes .files .tree > li + .tree-folder { margin-top: 6px; }
+.notes .files .folder { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 8px; color: var(--ink-3); font-size: 13px; font-weight: 550; }
+.notes .files .folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes .files .tree .i { width: 14px; height: 14px; flex: none; color: var(--ink-3); }
+.notes .files .tree a { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 8px; border-radius: 6px; color: var(--ink-2); font-size: 13px; line-height: 1.4; text-decoration: none; transition: background-color 0.12s, color 0.12s; }
+.notes .files .tree ul a { padding-left: 26px; }
+.notes .files .tree a:hover { background: var(--sunk); color: var(--ink); }
+.notes .files .tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 550; }
+.notes .files .tree a[aria-current="page"] .i { color: var(--accent-icon); }
+.notes .files .tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An unsaved draft: a small ink dot. It is not amber, because a draft is not a change awaiting review. */
+.draft-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--ink-2); }
+.notes .files .tree a[aria-current="page"] .draft-dot { background: var(--accent-ink); }
+
+/* A new note, under the tree. */
+.notes .new-note { display: grid; gap: 8px; margin: 16px 0 0; padding: 14px 8px 0; border-top: 1px solid var(--line); }
+.notes .new-note .pane-title { margin: 0; }
+.notes .new-note label { gap: 4px; color: var(--ink-2); font-size: 12.5px; font-weight: 550; }
+.notes .new-note input { width: 100%; font-size: 13px; }
+.notes .new-note .btn { width: 100%; }
+.notes .new-note .btn .i { width: 14px; height: 14px; color: var(--ink-3); }
+.notes .new-note .error { margin: 0; }
+/* The button that reveals the fields on narrow screens while a note is open (below). */
+.notes .new-note .new-note-toggle { display: none; }
+
+/* ---------- The note ---------- */
+.note-main { display: flex; flex-direction: column; min-width: 0; }
+.note-state { padding: 36px 48px; }
+/* The note bar stays under the top bar while the window scrolls. */
+.note-bar { position: sticky; top: var(--topbar-h); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.note-bar .crumbs { flex: 1 1 180px; flex-wrap: nowrap; min-width: 0; margin: 0; }
+.note-bar .crumb { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-bar .crumbs .i { flex: none; }
+.note-bar .crumbs strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.note-bar .saved { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+.note-bar .save-state { color: var(--ink-3); font-size: 12.5px; }
+.note-edited { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.note-edited time { text-decoration: underline dotted var(--line-3); text-underline-offset: 3px; cursor: help; }
+
+/* The document: the wireframe's reading type at a 68ch measure, notices in the same column. */
+.doc-wrap { padding: 36px 48px 64px; }
+.doc-col { max-width: 68ch; margin: 0 auto; font-size: 16px; }
+.doc-col > :not(.note-doc) { font-size: 14px; }
+.doc-col > :first-child { margin-top: 0; }
+.doc-col > .note-doc, .doc-col > .note-source { margin-top: 4px; }
+.doc-col > .notice + .note-doc, .doc-col > .conflict + .note-doc, .doc-col > .notice + .note-source, .doc-col > .conflict + .note-source { margin-top: 24px; }
+.notes .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0 12px; }
+.notes .compare h3 { margin: 0 0 4px; font-size: 13px; }
+.notes .compare pre { max-height: 18rem; margin: 0; overflow: auto; background: var(--panel); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+
+.preview { color: var(--doc-ink); font-size: 16px; line-height: 1.7; overflow-wrap: break-word; }
+.preview > :first-child { margin-top: 0; }
+.preview > :last-child { margin-bottom: 0; }
+.preview :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); scroll-margin-top: calc(var(--note-bar-h) + 12px); }
+.preview h1 { margin: 0 0 14px; font: 650 32px/1.25 var(--font-display); letter-spacing: -0.02em; }
+.preview h2 { margin: 34px 0 8px; font: 650 19px/1.35 var(--font-display); letter-spacing: 0; }
+.preview h3 { margin: 26px 0 6px; font: 650 16px/1.4 var(--font); }
+.preview :is(h4, h5, h6) { margin: 22px 0 6px; font: 600 14px/1.45 var(--font); }
+.preview p { margin: 0 0 12px; }
+.preview :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
+.preview li { margin: 3px 0; }
+.preview li > :is(ul, ol) { margin: 2px 0 0; }
+.preview li > p { margin: 0 0 4px; }
+.preview ul > li::marker { color: var(--faint); }
+.preview ol > li::marker { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.preview a.wikilink { font-weight: 500; }
+.preview blockquote { margin: 0 0 12px; padding: 0 0 0 16px; border-left: 2px solid var(--line-2); color: var(--ink-2); }
+.preview pre { margin: 0 0 14px; }
+.preview hr { margin: 28px 0; border: 0; border-top: 1px solid var(--line); }
+.preview img { max-width: 100%; height: auto; border-radius: 8px; }
+.preview table { display: block; max-width: 100%; margin: 0 0 14px; overflow-x: auto; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.preview :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.preview th { background: var(--sunk); color: var(--ink); font-weight: 600; }
+
+/* Checklists: the wireframe's drawn boxes, iris when checked, amber when the check awaits review. */
+.preview ul.contains-task-list { padding-left: 0; list-style: none; }
+.preview .task-list-item { position: relative; margin: 2px -9px; padding: 5px 8px 5px 37px; border-radius: 8px; }
+.preview .task-list-item > input[type="checkbox"], .preview .task-list-item > p:first-child > input[type="checkbox"] { position: absolute; top: 9.5px; left: 9px; }
+.preview input[type="checkbox"] { display: inline-grid; place-content: center; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--control-line); border-radius: 5px; background: var(--raised); vertical-align: -3px; cursor: default; appearance: none; transition: background-color 0.2s, border-color 0.2s; }
+.preview input[type="checkbox"]::before { content: ""; width: 11px; height: 11px; background: var(--on-accent); clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); opacity: 0; }
+.preview input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+.preview input[type="checkbox"]:checked::before { opacity: 1; }
+.preview .pending-block input[type="checkbox"]:checked { border-color: var(--pend); background: var(--pend); }
+.preview .pending-block input[type="checkbox"]:checked::before { background: var(--on-pend); }
+/* A done item is struck through, unless its tick is the change awaiting review. */
+.preview .task-list-item:is(:has(> input:checked), :has(> p:first-child > input:checked)):not(.pending-block) { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--faint); }
+
+/* Issue mentions: the mention chip with its status ring. */
+.preview .mention { gap: 4px; }
+.preview .mention .st { width: 12px; height: 12px; }
+
+/* In a note, links that do not resolve: a missing note is dashed (the shared .broken-link); an
+   ambiguous name has a wavy underline and says so, because the link needs its folder written. */
+.preview .broken-link { cursor: help; }
+.preview .broken-link.ambiguous-link { color: var(--ink-2); text-decoration: underline wavy var(--bad); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.preview .link-flag { display: inline-block; margin-left: 4px; color: var(--bad); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+
+/* The pending marker: the amber wash and hairline (styles.css), aligned with the text around it,
+   and the "Pending review" tag after the text, wrapping under it when there is no room. */
+.preview p.pending-block, .preview li.pending-block:not(.task-list-item) { margin-inline: -9px; padding: 3px 8px; border-radius: 8px; }
+.preview .pending-block > .pending-badge { margin-left: 10px; }
+.preview .pending-block.conflicted > .pending-badge { border-color: var(--bad-line); background: var(--bad-soft); color: var(--bad); }
+
+/* A heading or passage opened from a link, a citation or a backlink: the same marker in iris. */
+.preview :is(.line-target, .heading-target) { outline: 1px solid var(--accent-line); outline-offset: 0; border-radius: 8px; background: var(--accent-soft); }
+.preview .heading-target, .preview p.line-target, .preview li.line-target:not(.task-list-item) { margin-inline: -9px; padding-inline: 8px; }
+.target-label { display: inline-flex; align-items: center; height: 20px; margin-left: 10px; padding: 0 7px; border: 1px solid var(--accent-line); border-radius: 5px; background: var(--raised); color: var(--accent-ink); font: 650 11.5px/1 var(--font); letter-spacing: 0; white-space: nowrap; vertical-align: middle; }
+
+/* ---------- The Markdown source ---------- */
+.note-source { display: grid; gap: 8px; }
 .wikilink-editor { position: relative; }
-.link-suggest { position: absolute; z-index: 5; width: min(22rem, 100%); max-height: 16rem; overflow: auto; padding: 0.25rem; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--raised); box-shadow: var(--shadow); }
-.link-suggest ul { list-style: none; margin: 0; padding: 0; }
-.link-suggest li { display: flex; gap: 0.5rem; align-items: baseline; justify-content: space-between; padding: 0.35rem 0.5rem; border-radius: 6px; cursor: pointer; }
+.note-source textarea { display: block; width: 100%; min-height: max(440px, 60vh); padding: 18px 20px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--sunk); color: var(--ink); font: 13.5px/1.7 var(--mono); tab-size: 4; resize: vertical; caret-color: var(--focus); }
+.note-source-help { margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.5; }
+/* [[ completion: a list at the caret, inside the editor (backlinks-completion 3). */
+.link-suggest { position: absolute; z-index: 5; width: min(22rem, 100%); max-height: 16rem; overflow: auto; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--ink); box-shadow: var(--pop); font-family: var(--font); }
+.link-suggest ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.link-suggest li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4; cursor: pointer; }
 .link-suggest li[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); }
-.link-suggest-label { font-weight: 600; overflow-wrap: anywhere; }
+.link-suggest-label { font-weight: 550; overflow-wrap: anywhere; }
 /* A folder, or what tells a repeated heading apart: it may shrink and wrap beside the label (R6-14). */
-.link-suggest-detail { flex: 0 1 auto; min-width: 0; text-align: right; overflow-wrap: anywhere; font-size: 0.8rem; color: var(--ink-2); }
+.link-suggest-detail { flex: 0 1 auto; min-width: 0; color: var(--ink-3); font-size: 12px; text-align: right; overflow-wrap: anywhere; }
 .link-suggest li[aria-selected="true"] .link-suggest-detail { color: var(--accent-ink); }
-.link-suggest-status { margin: 0; padding: 0.35rem 0.5rem; font-size: 0.875rem; color: var(--ink-2); }
-.preview { max-width: 72ch; }
-.preview h1 { margin: 0 0 12px; font-size: 32px; letter-spacing: -0.02em; }
-.preview h2 { margin: 30px 0 8px; font: 650 19px/1.35 var(--font-display); }
-.preview h3 { margin: 22px 0 6px; font-size: 16px; }
-.preview h1, .preview h2, .preview h3 { scroll-margin-top: 1rem; }
-.preview ul.contains-task-list { list-style: none; padding-left: 0.5rem; }
-.heading-target { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-.target-label { margin-left: 0.75rem; font-size: 0.75rem; font-weight: 600; color: var(--accent-ink); vertical-align: middle; }
-.broken-link { color: var(--danger); text-decoration: underline dotted; }
-/* Backlinks (B2): the passage a backlink opens, and links that resolve to more than one note. */
-.line-target { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-.ambiguous-link .link-flag { font-size: 0.8em; font-weight: 600; }
-.backlinks { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
-.backlinks li { display: grid; gap: 0.15rem; }
-.backlink-source { font-weight: 600; overflow-wrap: anywhere; }
-.backlink-context, .backlink-flag { margin: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
-.backlink-context { color: var(--ink-2); }
-.backlink-flag { color: var(--danger); }
-.issue-mention { font-weight: 600; }
-.note-side { font-size: 0.92rem; }
-.note-side h2:first-child { margin-top: 0; }
-.outline { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.3rem; }
-@media (max-width: 1100px) {
-  .notes-layout { grid-template-columns: 14rem minmax(0, 1fr); }
-  .note-side { grid-column: 2; }
+.link-suggest-status { margin: 0; padding: 7px 10px; color: var(--ink-2); font-size: 12.5px; }
+
+/* ---------- Details: outline, linked issues, backlinks and the graph ---------- */
+.note-side { display: grid; align-content: start; gap: 22px; min-width: 0; padding: 18px; border-left: 1px solid var(--line); font-size: 13px; }
+.details-group { min-width: 0; margin: 0; }
+.note-side h2 { margin: 0 0 6px; color: var(--ink-3); font: 600 12px/1.4 var(--font); }
+.details-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.details-head h2 { margin: 0; }
+.details-group > .muted { margin: 0; color: var(--ink-3); font-size: 13px; }
+.note-side .outline { margin: 0; padding: 0; border-left: 1px solid var(--line); list-style: none; }
+.note-side .outline a { display: block; margin-left: -1px; padding: 3px 10px; border-left: 1px solid transparent; color: var(--ink-2); font-size: 13px; line-height: 1.45; text-decoration: none; overflow-wrap: anywhere; transition: border-color 0.12s, color 0.12s; }
+.note-side .outline [data-depth="2"] a { padding-left: 20px; }
+.note-side .outline [data-depth="3"] a { padding-left: 30px; }
+.note-side .outline [data-depth="4"] a { padding-left: 40px; }
+.note-side .outline a:hover { border-left-color: var(--ink-3); color: var(--ink); }
+/* Linked issues as small cards with their status ring. */
+.note-side .mini-issues { gap: 6px; }
+.mini-issue { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); font-size: 13px; text-decoration: none; transition: border-color 0.12s; }
+.mini-issue:hover { border-color: var(--line-2); }
+.mini-issue-top { display: flex; align-items: flex-start; gap: 7px; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.mini-issue-top .st { margin-top: 1px; }
+.mini-issue-top .key { margin-right: 2px; color: var(--ink-3); font-weight: 550; }
+.mini-issue-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; padding-left: 22px; color: var(--ink-3); font-size: 12px; }
+.mini-issue-flag { color: var(--bad); }
+/* Backlinks: the note and section, then the passage that links here. */
+.backlinks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.backlinks li { display: grid; gap: 1px; min-width: 0; }
+.backlink-source { align-items: flex-start; }
+.backlink-source .i { margin-top: 2px; }
+.backlink-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.backlink-section { color: var(--ink-3); }
+.note-side .backlink-context, .note-side .backlink-flag { margin: 0; padding-left: 21px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.note-side .backlink-context { color: var(--ink-3); }
+.note-side .backlink-flag { color: var(--bad); }
+.mini-graph { display: inline-flex; align-items: center; gap: 7px; color: var(--accent-ink); font-size: 13px; font-weight: 550; text-decoration: none; }
+.mini-graph:hover { text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
+
+/* ---------- No note chosen ---------- */
+.note-empty { grid-column: 2 / -1; display: grid; align-content: start; justify-items: center; gap: 10px; padding: 18vh 48px 48px; color: var(--ink-3); text-align: center; }
+.note-empty .i { width: 24px; height: 24px; }
+.note-empty p { margin: 0; }
+
+/* ---------- Narrower screens ---------- */
+@media (max-width: 1180px) {
+  .notes { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .notes > .files { grid-row: 1 / span 2; }
+  .notes > .note-side { grid-column: 2; grid-row: 2; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 22px 28px; padding: 22px 48px 40px; border-top: 1px solid var(--line); border-left: 0; }
 }
-@media (max-width: 760px) {
-  .notes-layout.has-note > .note-list { order: 2; }
-  .notes-layout { grid-template-columns: 1fr; }
-  .note-side { grid-column: auto; }
+@media (max-width: 900px) {
+  .notes { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: calc(100dvh - var(--topbar-h) - 1px); }
+  body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(--review-bar-h, 64px) - 21px); }
+  .notes > .files { grid-row: auto; display: grid; gap: 10px; padding: 10px 16px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .notes > .note-side { grid-column: 1; grid-row: auto; padding: 20px 24px 32px; }
+  .note-empty { grid-column: 1; padding: 48px 24px; }
+  /* The pane titles step back; "Notes" stays the page's heading for assistive technology. */
+  .notes .files > .pane-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .notes .new-note .pane-title, .notes .files .folder { display: none; }
+  .note-search { margin: 0; }
+  .note-search-results { padding-bottom: 6px; }
+  /* The tree is a scrolling row of outlined chips, the open note in iris mist. */
+  .notes .files .tree { display: flex; gap: 6px; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: thin; }
+  .notes .files .tree > li, .notes .files .tree ul { display: flex; flex: none; gap: 6px; }
+  .notes .files .tree-folder + li, .notes .files .tree > li + .tree-folder { margin-top: 0; }
+  .notes .files .tree a, .notes .files .tree ul a { max-width: 70vw; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; white-space: nowrap; }
+  .notes .files .tree a[aria-current="page"] { border-color: var(--accent-line); }
+  /* A new note in one row: the two fields, then the button. */
+  .notes .new-note { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0; padding: 10px 0 0; }
+  .notes .new-note label { flex: 1 1 130px; }
+  .notes .new-note .btn { flex: none; width: auto; }
+  .notes .new-note .error { flex-basis: 100%; }
+  /* With a note open, the form waits behind a New note button, so the note starts near the top
+     as in the wireframe (only the chips stand above it). It opens with focus on the title. */
+  .notes.has-note .new-note:not(.is-open) > :not(.new-note-toggle) { display: none; }
+  .notes.has-note .new-note:not(.is-open) .new-note-toggle { display: inline-flex; width: auto; }
+  .notes.has-note .new-note:not(.is-open) { padding-top: 0; }
+  .doc-wrap { padding: 28px 24px 48px; }
 }
-/* ---------- Search (B2) ---------- */
-.note-search { display: grid; gap: 0.5rem; }
-.note-search input { width: 100%; }
-.search-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
-.search-results a { display: grid; text-decoration: none; padding: 0.35rem 0.5rem; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
-.result-title { font-weight: 600; color: var(--ink); }
-.result-path { font-size: 0.8rem; color: var(--ink-soft); }
-.result-snippet { margin: 0.15rem 0.5rem 0; font-size: 0.85rem; color: var(--ink-soft); }
-/* Drafts and compare (Phase 1 repair 2) */
-.draft-dot { color: var(--pending); font-size: 0.8rem; font-weight: 600; }
-.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; margin: 0.5rem 0; }
-.compare h3 { margin: 0 0 0.25rem; font-size: 0.95rem; }
-.compare pre { margin: 0; max-height: 18rem; overflow: auto; white-space: pre-wrap; word-break: break-word; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem; font-size: 0.85rem; }
-.note-main { border-color: var(--line-strong); }
+@media (max-width: 640px) {
+  .notes { --note-bar-h: 92px; }
+  .note-bar { padding: 8px 16px; }
+  .note-bar .crumbs { flex-basis: 100%; }
+  .note-bar-actions { flex: 1 1 100%; gap: 8px; margin-left: 0; }
+  /* The status takes the room the view switch and Save leave, wrapping onto a second line. */
+  .note-bar .saved { flex: 1 1 0; min-width: 0; margin-right: auto; white-space: normal; }
+  .note-bar .save-state { white-space: nowrap; }
+  .doc-wrap { padding: 24px 18px 40px; }
+  .preview h1 { font-size: 26px; }
+  .notes > .note-side { padding: 18px 16px 28px; }
+  .note-source textarea { padding: 14px; }
+  .note-state { padding: 24px 18px; }
+}
+
+/* Reduced motion: transitions are off (styles.css); a linked heading or passage keeps the static
+   2 px iris outline at a 3 px offset that styles.css gives the glow. */
+@media (prefers-reduced-motion: reduce) {
+  .preview .flash:is(.line-target, .heading-target) { outline: 2px solid var(--accent); outline-offset: 3px; }
+}

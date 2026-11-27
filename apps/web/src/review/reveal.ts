@@ -8,10 +8,15 @@ export function reviewBarHeight(): number {
   return bar ? Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) : 0;
 }
 
-/** Where the viewport stops being covered by the sticky top bar. */
+/**
+ * Where the viewport stops being covered by the sticky bars at the top: the top bar and, on a
+ * note, the note's own bar, which sticks under it once the page scrolls to the target.
+ */
 function topBarBottom(): number {
   const top = document.querySelector<HTMLElement>(".topbar");
-  return top ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
+  const bottom = top ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
+  const noteBar = document.querySelector<HTMLElement>(".note-bar");
+  return noteBar ? bottom + noteBar.getBoundingClientRect().height : bottom;
 }
 
 export function revealAboveBar(el: HTMLElement): void {

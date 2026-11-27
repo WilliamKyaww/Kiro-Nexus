@@ -12,6 +12,16 @@ import { completableLinkAt, completion, headingNoteProblem, headingSuggestions, 
 /** Space between the caret's line and the list. */
 const GAP = 4;
 
+/** Where the window stops being covered at the top: the sticky top bar and note bar (UI port). */
+function coveredTop(): number {
+  let bottom = 0;
+  for (const selector of [".topbar", ".note-bar"]) {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (el) bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
+  }
+  return bottom;
+}
+
 /** Where the caret is drawn inside a textarea, measured with a mirror element. */
 function caretPoint(el: HTMLTextAreaElement, pos: number): { top: number; left: number; lineHeight: number } {
   const style = getComputedStyle(el);
@@ -84,7 +94,7 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
     const r = el.getBoundingClientRect();
     const lineTop = Math.max(0, Math.min(p.top, el.clientHeight - p.lineHeight));
     const lineBottom = lineTop + p.lineHeight;
-    const shownTop = Math.max(0, -r.top);
+    const shownTop = Math.max(0, coveredTop() - r.top);
     const shownBottom = Math.min(el.offsetHeight, window.innerHeight - reviewBarHeight() - r.top);
     const below = shownBottom - lineBottom - GAP;
     const above = lineTop - GAP - shownTop;

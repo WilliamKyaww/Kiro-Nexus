@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
-import type { Project } from "@nexus/schema";
+import type { Issue, Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 
-/** The project list. Each project opens its board (BoardPage). */
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The project list as boxed rows, each opening its board (BoardPage), and the form for a new one. */
 export function ProjectsPage() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
+  const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
   const create = useMutation({
@@ -17,23 +21,48 @@ export function ProjectsPage() {
     onSuccess: (p) => { void client.invalidateQueries({ queryKey: ["projects"] }); navigate(`/projects/${p.key}`); },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
+  const list = projects.data?.projects ?? [];
+  const counts = (projectId: string) => {
+    if (!issues.data) return null;
+    const mine = issues.data.issues.filter((i) => i.projectId === projectId);
+    if (!mine.length) return "No issues yet";
+    return `${plural(mine.length, "issue", "issues")}, ${mine.filter((i) => i.status !== "done").length} open`;
+  };
   return (
-    <section className="page" aria-labelledby="projects-h">
-      <h1 id="projects-h">Projects</h1>
+    <section className="page set-view projects-view" aria-labelledby="projects-h">
+      <header className="view-head">
+        <div>
+          <h1 id="projects-h">Projects</h1>
+          {projects.isSuccess && list.length ? <p className="sub">{plural(list.length, "project", "projects")} in this workspace</p> : null}
+        </div>
+      </header>
       {projects.error ? <ErrorNote error={projects.error} /> : null}
-      <ul className="cards-list">
-        {(projects.data?.projects ?? []).map((p) => (
-          <li key={p.id}><Link to={`/projects/${p.key}`}><strong>{p.key}</strong> {p.name}</Link></li>
-        ))}
-      </ul>
-      {projects.isSuccess && projects.data.projects.length === 0 ? <p className="muted">No projects yet.</p> : null}
-      <form className="inline-form" onSubmit={submit} aria-label="Create a project">
-        <h2>New project</h2>
-        <label>Key<input value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nexus hackathon" required /></label>
-        <button type="submit" disabled={create.isPending}>Create project</button>
-        {create.error ? <ErrorNote error={create.error} /> : null}
-      </form>
+      {list.length ? (
+        <ul className="rows-boxed project-rows">
+          {list.map((p) => (
+            <li key={p.id}>
+              <Link className="row" to={`/projects/${p.key}`}>
+                <span className="proj-tile" aria-hidden="true">{p.key.charAt(0)}</span>
+                <span className="row-main">
+                  <strong><span className="key-chip">{p.key}</span> {p.name}</strong>
+                  {counts(p.id) ? <small>{counts(p.id)}</small> : null}
+                </span>
+                <Icon name="chevron-right" className="row-go" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {projects.isSuccess && list.length === 0 ? <div className="empty-state"><p>No projects yet.</p></div> : null}
+      <section className="set-group projects-new" aria-labelledby="projects-new-h">
+        <form className="set-form" onSubmit={submit} aria-label="Create a project">
+          <h2 id="projects-new-h">New project</h2>
+          <label>Key<input value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
+          <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nexus hackathon" required /></label>
+          <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={create.isPending}>Create project</button></div>
+          {create.error ? <ErrorNote error={create.error} /> : null}
+        </form>
+      </section>
     </section>
   );
 }
