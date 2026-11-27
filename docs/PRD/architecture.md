@@ -3,7 +3,8 @@
 - **Status:** Approved by Will at `7b775cd` (2026-11-24); amendments 1-4 applied (DEC-011 to DEC-014)
 - **Last updated:** 2026-11-25 (appearance preference in the profile, DEC-028;
   the correction loop as built, DEC-029; the run-6 review repairs, DEC-031); 2026-11-26
-  (the wireframe features: events, ranks, assignee, activity, search and the graph, DEC-033)
+  (the wireframe features: events, ranks, assignee, activity, search and the graph, DEC-033);
+  2026-11-27 (the R7 review repairs, DEC-036)
 - **Traces to:** `structure.md` (PRD-xxx); intake R-*/D-*; decisions
   DEC-005 to DEC-014.
 
@@ -87,7 +88,7 @@ Each package owns its unit tests beside the source (`*.test.ts`).
 | API keys (desktop) | `%APPDATA%\Nexus\secrets.bin` | Electron main | Encrypted with `safeStorage` (DPAPI) |
 | API keys (browser) | Service memory only | Service | Cleared when the service stops |
 | Recent workspaces | `%APPDATA%\Nexus\recent.json` | Service | Paths only |
-| Appearance | `%APPDATA%\Nexus\appearance.json` (the local profile) | Service | Mode and the light and dark palettes; no workspace data. The service writes it into the app shell's `<html>` so the first paint is themed (PRD-081, DEC-028) |
+| Appearance | `%APPDATA%\Nexus\appearance.json` (the local profile) | Service | Mode and the light and dark palettes; no workspace data. The service writes it into the app shell's `<html>` so the first paint is themed (PRD-081, DEC-028). Every service process on the profile changes it only while holding `appearance.json.lock` (an exclusive create, taken over after 10 s or once its process has exited), re-reading the file under the lock; a save that cannot get the lock within 5 s fails with `LOCKED` and saves nothing (R7-16) |
 
 Everything under `.nexus/` except `lock` and `state/` is meaningful user
 data; documenting it is part of B1 (`docs/data-format.md`).
@@ -145,8 +146,8 @@ The session model below implements amendment 1 (DEC-011).
 | Workspace | `POST /workspace/open`, `GET /workspace`, `POST /workspace/sample` |
 | Notes | `GET /notes` (tree), `GET/PUT/DELETE /notes/{path}`, `POST /notes/move`, `GET /notes/{path}/backlinks`, `GET /notes/recent?limit=5` (1 to 20; `{ notes: [{ path, title, modifiedAt }] }`, newest first) |
 | Search | `GET /search?q=` (note sections, used by the Notes page and Ask's `search_notes`); `GET /search/all?q=&limit=8` (1 to 20; `{ notes, issues }`, each group ranked on its own) |
-| Projects/issues | `GET/POST /projects`, `GET/POST /issues`, `PATCH /issues/{id}` (with `baseRevision`), `POST /issues/{key}/move` (`{ baseRevision, status, above, below }`; writes only `rank` and `status`), `GET /issues/{key}/activity` (`{ entries, problem }`, newest first), `GET /people` (`{ names }`) |
-| Calendar | As built (DEC-033): `GET /calendar/events?from&to` (`{ events, problems, writable }`; not `GET /events`, which is the event stream), `GET/PATCH/DELETE /events/{id}` (`PATCH` takes `{ baseRevision, patch }`, `DELETE` `?baseRevision=`), `POST /events`. Dated issues come from `GET /issues` |
+| Projects/issues | `GET/POST /projects`, `GET/POST /issues`, `PATCH /issues/{id}` (with `baseRevision`), `POST /issues/{key}/move` (`{ baseRevision, status, above, below }`; writes only `rank` and `status`; returns the issue with `landed: { above, below, asked, noRoom? }`, R7-10), `GET /issues/{key}/activity` (`{ entries, problem }`, newest first), `GET /people` (`{ names }`) |
+| Calendar | As built (DEC-033): `GET /calendar/events?from&to` (`{ events, problems, writable }`; not `GET /events`, which is the event stream), `GET/PATCH/DELETE /events/{id}` (`PATCH` takes `{ baseRevision, patch, baseValues? }`: only the changed fields, each with its value when the edit began, and a changed field whose stored value is neither its base nor the new value is refused with 409 even at the same revision, R7-7; `DELETE` `?baseRevision=`), `POST /events`. Dated issues come from `GET /issues` |
 | Reminders | `GET/PUT /reminders/settings`, `POST /reminders/test`, `GET /notifications`, `GET /reminders/upcoming?days=1..31` (the next N days' reminders from accepted values, minus those already delivered; a pending due change is flagged) |
 | Graph | `GET /graph` (`{ nodes, edges }`: every note and issue, with their wikilinks, mentions and note links; read-only) |
 | Agent | `POST /conversations`, `POST /conversations/{id}/messages` (`mode: ask|edit`), `GET /conversations` |
@@ -270,7 +271,12 @@ Hein's fixtures use these exact strings.
   fewest folders; equally close notes make the link ambiguous, and Nexus
   names them instead of choosing. Links in code are ignored, using CommonMark's block rule
   shared with the preview, so indented code is code too; a repeated heading is linked by
-  its own slug (DEC-031). Note backlinks
+  its own slug (DEC-031). `[[Name\|alias]]` is read as an alias too, as a table cell needs
+  it. Since R7-14 one detector finds links and issue-key mentions for the preview, the
+  backlinks and the graph, so the preview links exactly what they count: an alias keeps
+  its formatting, and nothing inside code, Markdown links, autolinks, URLs, email
+  addresses or inline HTML is a link or a mention. Where the preview cannot hold a link
+  (inside a link, code or HTML, or across table cells), it shows the text. Note backlinks
   are computed from the files on request (`GET /notes/backlinks?path=`).
 - **Search** uses two in-memory MiniSearch indexes with the same options: prefix matching,
   fuzzy 0.2, and every word first, falling back to any word when nothing matches all of
@@ -290,10 +296,11 @@ Hein's fixtures use these exact strings.
 - **Graph.** `GET /graph` returns every note and issue as a node (`note:<path>`,
   `issue:<key>`) and three kinds of edge: `wikilink`, note to note by the link rule above
   (an ambiguous or missing target, or a link to itself, adds none); `mention`, an existing
-  issue key written in a note outside code, wikilinks, Markdown links and URLs; and
-  `note-link`, from an issue to each existing note in its `noteLinks`. It is computed from
-  the files through WorkspaceService and cached per workspace by each note's modification
-  time and the issues file's hash. The browser lays it out with a deterministic
+  issue key written in a note where the preview links it, by the shared rule above
+  (R7-14); and `note-link`, from an issue to each existing note in its `noteLinks`. It is
+  computed from the files through WorkspaceService and cached per workspace by each
+  note's revision, which every request reads, and the issues file's hash. A modification
+  time is not trusted, because it can be kept while the text changes (R7-13). The browser lays it out with a deterministic
   force-directed layout (seeded from node ids, a fixed 300 iterations, grid-limited
   repulsion, linear springs), so the same workspace always gives the same drawing.
 
@@ -367,6 +374,10 @@ is saved before any write it governs.
   - `context` stores `{ headingSlug, lineBefore, lineAfter }`. These are the
     nearest non-blank lines on each side of the span at proposal time, used
     to find the span again.
+  - A deletion with blank lines around the place it leaves is journaled with
+    them: `before` is the deleted lines with the blank lines around them, and
+    `after` the blank lines that remain, so a Reject puts every line back
+    where it was. The text written is the same (R7-4).
 - **Record changes:** `before` and `after` hold the field value, and
   `baseRevision` is the record's `revision`.
 - `reversal` is written just before a rejection's file write. It records the
@@ -437,15 +448,26 @@ never built.)
 
 - **Accept** `pending → accepted`. No file write; the content is already
   there. If the change has a `dependsOn` target that is still pending, the UI
-  offers "Accept both" instead of accepting alone.
+  offers "Accept both" instead of accepting alone. Since the R7 repairs, a
+  single Accept checks the content as a group decision does: a note change's
+  new lines, found by the reversal rules, and a field's proposed value. If
+  they are gone, the change becomes `conflicted` and nothing is accepted. A
+  change that needs a new issue or link that was accepted but has since been
+  removed by hand stays pending, and Accept says what is missing. This is
+  checked again when recovery completes an interrupted group decision
+  (R7-3).
 - **Reject** `pending → rejecting → rejected`, with reversal:
   1. **Locate** the change's region in the current file:
      - *Field:* the field's current value on the record.
      - *Note span:* every line-aligned occurrence of the `after` text. Since
        DEC-031, an Edit change is looked for only in the section it was
        proposed in (following heading moves that later rejections recorded),
-       and repeated text there needs both saved neighbours; changes with no
-       recorded section keep the rule below.
+       and repeated text there needs both saved neighbours; a single copy
+       there is the change only if no saved neighbour that it lacks is still
+       elsewhere in the section (R7-2). Changes with no recorded section keep
+       the rule below. An Edit is allowed only where it will be found again
+       at the place it wrote: repeated lines are allowed when their
+       neighbours tell the copies apart (R7).
        1. If there is more than one, keep only those whose nearest
           non-blank neighbours equal `context.lineBefore` and
           `context.lineAfter`.
@@ -455,9 +477,14 @@ never built.)
        4. Two or more means the span is repeated, and the result is
           `conflicted` (`reason: ambiguous`).
      - *Deletion* (`after` is empty): the insertion point is where
-       `lineBefore` and `lineAfter` are adjacent and unique. Otherwise the
-       result is `conflicted` (`reason: ambiguous` or `missing`).
-     - *Created record:* the whole record.
+       `lineBefore` and `lineAfter` are adjacent, with nothing between them,
+       and the only such pair in the change's section (or the note). Blank
+       lines between them, or a second pair, give `conflicted`
+       (`reason: ambiguous`); no pair gives `reason: missing`. A deletion
+       journaled with its blank lines (7.2) is found as an ordinary span
+       (R7-4).
+     - *Created record:* the whole record. An assignment or a reorder by
+       hand counts as newer work, so the Reject is a conflict (R7-1).
   2. **Reverse**, when the region is found and equals `after`:
      1. Compute the new file content by splicing `before` into that region
         only, so unrelated edits elsewhere in the file are kept.
@@ -626,7 +653,7 @@ with a "Proposed" marker. Accepting a date change triggers rescheduling.
 | External edit overlaps a reversal | `conflicted`, newer work kept (7.4) |
 | External edit while the user has unsaved changes | Banner offering Keep mine, Load disk or Compare. Nothing is discarded silently |
 | Notification permission denied | In-app notifications only, with a Settings hint |
-| Clock or time-zone change | Instants recomputed. The dedup key prevents double delivery |
+| Clock or time-zone change | Instants recomputed. The dedup key prevents double delivery. A clock set back is followed: what it passes again is delivered only if the delivery log does not hold it (R7-9) |
 | Unknown `schemaVersion` (newer) | Open read-only with "Created by a newer Nexus" |
 
 ## 11. Security summary

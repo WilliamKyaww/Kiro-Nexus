@@ -79,6 +79,8 @@ anywhere without the mouse.
 6. Opening a note section shall open the note at that heading; opening an issue shall open
    the issue page.
 7. Note search on the Notes page and Ask's note search shall behave as before.
+8. Enter or a click shall open only a result found for the text now in the field (added
+   after R7-12).
 
 ### Requirement 4: Calendar events
 
@@ -98,6 +100,10 @@ anywhere without the mouse.
    zone, as for timed due dates (DEC-023).
 7. Reminders shall keep working for events, including events created or edited in Nexus,
    without a restart.
+8. Editing an event shall change only the fields the user changed; times the user did not
+   change shall keep their exact instants and zones. A save shall be refused with the
+   current event when a field it changes was changed by someone else since the form
+   opened, including outside Nexus without a new revision (added after R7-6 and R7-7).
 
 ### Requirement 5: The agenda view
 
@@ -105,7 +111,9 @@ anywhere without the mouse.
 
 1. The calendar shall offer Month and Agenda views, and remember the choice in the URL.
 2. The agenda shall list, from today, each day that has events or due issues, with its
-   entries in time order (all-day entries first).
+   entries in time order (all-day entries first). An event over several days shall be
+   listed on each day it covers, for up to a year from the first day listed, with the later
+   days marked as continuing ("Continues, day 2 of 3"; clarified after R7-15).
 3. A pending proposed due date shall be marked as pending, as on the month grid.
 4. At 390 px wide the calendar shall open in Agenda unless the URL asks for Month.
 
@@ -125,6 +133,10 @@ them.
 2. An issue with a pending date change shall show that its reminder stays at the accepted
    date until the change is accepted.
 3. The list shall follow changes to issues, events and reminder settings.
+4. The list shall show only reminders the scheduler will deliver. After the clock is set
+   back, a reminder the delivery log does not hold is listed and delivered when the clock
+   reaches it; one Nexus cannot deliver is reported under "Some items have no reminder"
+   instead (added after R7-9).
 
 ### Requirement 8: Ordering within a column
 
@@ -137,7 +149,9 @@ them.
 3. A move shall write only the moved issue's `rank` (and its status when the column
    changes), and shall be refused when that issue changed meanwhile.
 4. Ranks of existing workspaces shall keep their order, and ranks shall never need
-   renumbering.
+   renumbering. A rank Nexus gives shall never be one already in use (added after R7-10).
+5. A drag shall move the card only if it is unchanged since the drag started; otherwise it
+   shall be refused with the stale-move message (added after R7-11).
 
 ### Requirement 9: Add an issue in a column
 
@@ -162,8 +176,10 @@ them.
 **User story:** As a user, I want to see how an issue got to where it is.
 
 1. The issue page shall list its activity, newest first: when it was created, each manual
-   field change (from and to), link added or removed, and each agent proposal with its
-   review outcome (accepted, rejected, superseded, conflicted).
+   field change (from and to; for a description, the lines removed and added, at most 20
+   lines and 1,000 characters each side, marked when more changed; amended after R7-17),
+   link added or removed, and each agent proposal with its review outcome (accepted,
+   rejected, superseded, conflicted).
 2. Manual entries shall be recorded when the change is saved. Agent entries shall come from
    the review journal, so the review engine's behaviour does not change.
 3. The activity log shall be a log, not a source of truth: losing it loses no workspace

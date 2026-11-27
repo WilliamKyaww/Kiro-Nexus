@@ -740,9 +740,10 @@ status control.
 - *Setting the textarea's value directly.* It loses the browser's undo history.
 ## DEC-031: Changes are identified within their section, and corrections stay bound to them (run-6 review repairs)
 - **Status:** Accepted (Kiro, 2026-11-25, under Will's authorisation "Fix all 17
-  please"; awaiting re-review). Amends DEC-027 to DEC-030. Record:
+  please"; re-reviewed in R7: not ready). Amends DEC-027 to DEC-030. Record:
   `docs/reviews/2026-11-25-run6-review.md`, "Resolutions". Commits `3828752` to
-  `26951fc`.
+  `26951fc`. **Amended by DEC-036** (the R7 repairs): repeated lines are allowed where their
+  neighbours tell the copies apart, and a single Accept checks content too.
 **Decision.**
 - **Section identity (R6-1, R6-9).** A note change is found again only in the section it
   was proposed in, following heading moves that later rejections recorded. Repeated text
@@ -810,7 +811,9 @@ status control.
   what's left from what we found, before we update the UI"; awaiting human review). Spec:
   `.kiro/specs/wireframe-features/`. Takes over Hein's tasks 4.1 to 4.3 of
   `.kiro/specs/board-calendar/` and task 6 of `.kiro/specs/reminders/`, because Hein is
-  unavailable. Amends the tech stack's ordering and drag-and-drop rows.
+  unavailable. Amends the tech stack's ordering and drag-and-drop rows. Reviewed in R7: not
+  ready. **Amended by DEC-036** (the R7 repairs to events, ranks, drags, search, the graph
+  and activity).
 **Decision.**
 - **Events** live in `.nexus/calendar.json`, the file reminders already read, with a
   `revision` per event. Nexus refuses to write the file while any row is invalid, so a
@@ -909,3 +912,64 @@ status control.
   evidence depend on it, and the judges need a fictional sample.
 - *Generating the workspace at run time.* A folder that can be read without Nexus is the
   point of the product, so the sample is plain files.
+
+## DEC-036: The R7 repairs keep manual work in every decision, check each field's source, and give one rule per question
+- **Status:** Accepted (Kiro, 2026-11-27, under Will's authorisation "Fix all findings from
+  Astra's review"; awaiting re-review). Amends DEC-031 and DEC-033. Record:
+  `docs/reviews/2026-11-27-r7-review.md`, "Resolutions".
+**Decision.**
+- **Review (R7-1 to R7-4).**
+  - Rejecting a created issue is a conflict after a manual assignment or reorder.
+  - A single copy of a change's text is the change only if no saved neighbour it lacks is
+    still elsewhere in its section.
+  - A single Accept checks content, as group decisions do. A group resumed by recovery
+    checks again that the issues and links it needs still exist; if one is gone, nothing
+    is accepted and the change stays pending, so Reject remains possible.
+  - A deletion is found by its adjacent neighbours, and one with blank lines around it is
+    journaled with them, within the existing journal fields (no schema change).
+  - An Edit must be found again where it was written; repeated lines are allowed where the
+    neighbours tell them apart.
+- **Deadlines (R7-5).** A date stated as a deadline must be the record's due date, in the
+  validator and in the live evaluator alike. A dated note establishes the meeting's date,
+  never the deadline.
+- **Events (R7-6, R7-7, R7-15).**
+  - An edit sends only the fields it changes, with each one's value when the edit began
+    (`baseValues`). A field changed since, even at the same revision, is a conflict.
+  - **Keep mine** saves only this form's changes over theirs, as issue saves merge field by
+    field (DEC-015).
+  - Every row Nexus does not change is written back exactly as it was read.
+  - Month and Agenda show each day an event covers, and instants are compared as numbers.
+- **Reminders (R7-8, R7-9).** `scheduler.json` records the reminders a tick has begun to
+  show, so a lost log after an interrupted tick lists them as missed rather than showing
+  them again. The Scheduled list and delivery share one rule. A clock set back is followed,
+  and what the log's boundary holds back is reported, not dropped in silence.
+- **Ranks, drags and search (R7-10 to R7-12).**
+  - `freeRankBetween` never returns a taken rank, with no try limit, and a move with no
+    room says so.
+  - A rank a new issue gets is free in the whole project, whether a person or an Edit made
+    the issue.
+  - A drag carries the card's starting revision.
+  - Search opens only results found for the text now in the field.
+- **Links and the graph (R7-13, R7-14).** One detector finds links and mentions for the
+  preview, the backlinks and the graph. The graph's cache is keyed by each note's
+  revision, read on every request, not its modification time.
+- **Appearance (R7-16).** Changes are made under `appearance.json.lock`, across processes,
+  re-reading the file under the lock.
+- **Activity (R7-17).** A description change keeps a bounded line diff (20 lines and 1,000
+  characters a side), not the whole text.
+- **The three defects without an ID.** Checklist repeats are allowed where they can be
+  told apart; a 31 February is refused by both tolerant readers; an Edit's new issue takes
+  its rank by the manual rule.
+**Alternatives.**
+- *Refusing every repeated line in a section (R6-1).* It blocked ordinary checklist edits.
+- *Making a resumed group's blocked change `conflicted`.* A conflicted change can only be
+  closed with Keep current; pending keeps Reject available.
+- *Invalidating the graph from the watcher's change events only.* The watcher reports an
+  outside edit only once the write has settled, so a request in between would still get
+  stale edges; a content check on each request needs no event.
+- *Storing the old and new description in full.* Up to 20,000 characters twice per entry,
+  in a log that keeps 5,000 entries.
+- *Not listing a reminder created inside a clock interval already passed.* It would hide a
+  reminder the scheduler can safely deliver, since the log prevents a repeat.
+- *Adding `unified` and `remark-parse` for link detection.* Still not approved; the shared
+  detector now places links in the preview's own syntax tree instead.

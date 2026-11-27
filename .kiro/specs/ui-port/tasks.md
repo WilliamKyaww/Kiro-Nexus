@@ -20,7 +20,7 @@
 - [x] 5. Stream H: Calendar and Notifications
   - Verified in task 6 (`b625478`).
   - _Requirements: 4, 5.4, 6_
-- [ ] 6. Combine and verify (Kiro)
+- [x] 6. Combine and verify (Kiro)
   - The full checks, screenshots of every screen in both themes at 1360 and 390 px,
     `impeccable detect`, a fresh design review and one batch of fixes.
   - `DESIGN.md`, `FEATURES.md`, `STATE.md`, `DECISIONS.md` and the journal.
@@ -42,5 +42,7 @@
       reasons.
     - Records: `DESIGN.md`, `FEATURES.md`, `STATE.md`, DEC-034 and
       `docs/journal/2026-11-27.md`.
-  - **Left:** the fast-forward of `main` and the worktree's removal, after the R7 report.
+  - **Integrated:** `main` was fast-forwarded to `c9c7119` on 27 November, after the R7
+    report. The worktree `.tmp/ui-port` is removed once Will has finished running Nexus
+    from it.
   - _Requirements: 8_

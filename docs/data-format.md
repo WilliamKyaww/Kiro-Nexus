@@ -93,7 +93,12 @@ writing `projects.json` therefore cannot cause a key to be reused.
   never end in `0`, so another always fits and nothing is renumbered.
 - Zero-padded numbers from older workspaces are valid ranks and keep their order. A rank
   with other characters still sorts by code unit, but Nexus does not place cards using it.
-  Agent Edit's new issues still get numbered ranks.
+  A new issue that an Edit proposes gets its rank by the same rule as one made by hand.
+- Every rank Nexus gives is unique in the project: never another issue's rank, nor the start
+  of one, nor all digits up to eight long (R7-10). When the cards a move asks for are side by
+  side but no rank fits between them (only with ranks written outside Nexus, such as `A` and
+  `A0`, or equal ones), the card goes to the nearest place with room, the move's `landed`
+  has `noRoom: true`, and the board says so.
 | `noteLinks` | Links from the issue to notes, described below |
 
 ### Note links (DEC-006)
@@ -125,9 +130,10 @@ When a heading text repeats, the copies get de-duplicated slugs such as
 - Nexus saves the exact text from the editor. One exception: if a file uses
   CRLF line endings and the editor sends LF only, Nexus keeps CRLF, because
   browser text areas normalise line endings.
-- `[[Note]]`, `[[Note#Heading]]` and `[[Note|alias]]` resolve by file name,
-  case-insensitively, preferring the shallowest path. A known issue key such
-  as `NEX-1` in text renders as a link to that issue.
+- `[[Note]]`, `[[Note#Heading]]` and `[[Note|alias]]` (or `[[Note\|alias]]` in a table
+  cell) resolve by file name, case-insensitively, preferring the shallowest path. A known
+  issue key such as `NEX-1` in text renders as a link to that issue. A key inside a link,
+  URL, autolink, email address or code is not a mention (R7-14).
 
 ## Drafts and saving (actual behaviour)
 
@@ -187,13 +193,22 @@ Schemas: `packages/schema/src/reminders.ts`. Spec: `.kiro/specs/reminders/`.
   is an instant after the start. Zones must be IANA zones the runtime recognises (R5-4).
 - An all-day event is shown on each day from its start to its end. A timed event is shown on
   its start day in the workspace zone, with its time there. The form reads and writes times
-  in the event's own zone (DEC-023).
+  in the event's own zone (DEC-023). The agenda lists an event on each day it covers from
+  today, for up to 366 days from the first day it lists it, and marks the later days
+  "Continues, day N of M" (R7-15).
 - `notePath` (optional) links a note by its path. The note must exist when the link is saved.
 - `reminder: false` turns off that event's reminder; when it is absent, the reminder is on.
 - Nexus writes `createdAt`, `updatedAt` and `revision`, with keys in the order shown. A
   hand-written row without `revision` counts as revision 0 and gets 1 on its first change in
   Nexus. An edit or delete sends the revision it started from; a stale one is refused (409
   `REVISION_MISMATCH`, with the current event).
+- Nexus writes only the row it creates or changes, with keys in that order. Every other row
+  is written back exactly as it was read, and a changed row keeps the values of the fields
+  the change does not name, so a hand-written title with spaces around it keeps them (R7-7).
+- An edit sends only the fields it changes, each with its value when the edit began
+  (`baseValues`). A field whose stored value is neither that base nor the new value is
+  refused in the same way, with `conflictingFields`, even when the revision is unchanged,
+  because a text editor can change a row without changing its revision (R7-6, R7-7).
 - Event `id`s are unique in the file (R5-6).
 - **Before any write**, Nexus checks every row: only the fields above, valid values, an end
   that matches and follows the start, and unique IDs. If any row fails, or the file is not
@@ -202,6 +217,8 @@ Schemas: `packages/schema/src/reminders.ts`. Spec: `.kiro/specs/reminders/`.
 - Reminders still read rows one at a time: a row that is not valid, or that repeats an `id`,
   is skipped and listed under "Some items have no reminder" in Notifications, with its file
   and record. Other reminders are not affected. An empty file is reported in the same way.
+  A date must be a real day: a hand-written 31 February is refused by the calendar and by
+  reminders alike, which skip the row and name it.
 - A missing file means there are no events; the first event creates it. Edits made outside
   Nexus are picked up within about a second, without a restart.
 
@@ -214,8 +231,15 @@ Schemas: `packages/schema/src/reminders.ts`. Spec: `.kiro/specs/reminders/`.
 ```
 
 - Manual issue changes are recorded when they are saved: `created`; `changed`, one entry per
-  field that changed, with `from` and `to` (a description change has neither); `linked` and
-  `unlinked`, with the `noteLinks` entry; and `moved`, with the status from and to.
+  field that changed, with `from` and `to`; `linked` and `unlinked`, with the `noteLinks`
+  entry; and `moved`, with the status from and to.
+- A description change has no `from` or `to`. It has `diff`,
+  `{ "removed": [...], "added": [...], "truncated": false }`: the lines the edit removed and
+  added, in order, without the lines both texts share. Each side holds at most 20 lines and
+  1,000 characters; a line cut short ends in "…", and `truncated` is `true` when more
+  changed than is kept. Entries saved before R7-17 have no `diff` and are still read. An
+  agent's description change shows the same `diff` on the issue's Activity, computed from
+  its journal entry.
 - Entries are oldest first, keeping the newest 5,000 across all issues.
 - Agent and demo changes are not stored here. An issue's Activity reads them from `reviews/`,
   with their review outcome. An issue with no recorded creation shows its `createdAt`.
@@ -245,7 +269,12 @@ One record per reminder occurrence, shared by every surface (DEC-009):
   - `delivering` is written before a reminder is shown;
   - `delivered` is written after;
   - `missed` means it came due while Nexus was closed, or a crash left it at
-    `delivering`.
+    `delivering`, or a tick was interrupted while showing it and the log was then lost
+    (R7-8).
+- The Scheduled list (`GET /reminders/upcoming`) uses the delivery rule, so it lists only
+  what a tick will deliver. A reminder still to come on the clock but at or before
+  `prunedUpTo` is neither listed nor delivered, and Notifications names it under "Some
+  items have no reminder" with this file (R7-9).
 - `batch` names the start-up that recorded a missed reminder. "While you were
   away" shows only the current start-up's batch.
 - `seenUpTo` drives the unseen count on the rail.
@@ -273,12 +302,17 @@ One record per reminder occurrence, shared by every surface (DEC-009):
 
 ### `state/scheduler.json` (service state)
 
-`{ "schemaVersion": 1, "lastTickAt": "…", "passedUpTo": "…" }`:
+`{ "schemaVersion": 1, "lastTickAt": "…", "passedUpTo": "…", "delivering": [ … ] }`:
 
 - `lastTickAt` records the end of the last period in which Nexus was
   delivering reminders. Occurrences between it and the next start count as
   missed. It follows the clock back, but never below the delivery log's
-  `prunedUpTo`.
+  `prunedUpTo`. A tick that finds the clock behind it delivers what comes due on the new
+  clock from 30 seconds before now, unless the log holds it (R7-9).
+- `delivering` (since the R7 repairs, usually absent) lists the reminders a tick has begun
+  to show, each written before it is shown. A completed tick removes it. If the tick stopped
+  and `deliveries.json` was then lost too, the next start records them as missed in its
+  batch, never shows them again, and handles the tick's other reminders as usual (R7-8).
 - `passedUpTo` (since the R6 repairs) is the latest time the scheduler has
   reached. It never goes back, so a delivery log lost after the clock was
   set back still keeps its boundary (R6-8). Files from before it have none,

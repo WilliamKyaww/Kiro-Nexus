@@ -1,29 +1,24 @@
 # State
 
-- **Date updated:** 2026-11-27 (Astra 6.2's R7 review is recorded; the UI
-  port and the second sample wait in the worktree `.tmp/ui-port`)
-- **R7 review: both parts not ready for sign-off.** Astra 6.2 reviewed the
-  R6 repairs and the wireframe features through `2905f7a` and found R7-1 to
-  R7-17: seven high, eight medium and two low
-  (`docs/reviews/2026-11-27-r7-review.md`). Six R6 findings are only partly
-  resolved, and nine of the 14 wireframe requirements are only partly met.
-  The reviewer advises fixing R7-1 to R7-7, which change what is in a user's
-  files or what Nexus says they establish, before treating that code as the
-  baseline for the visual port. Kiro has reproduced and repaired none of
-  them yet.
-- **Active phase:** waiting for Will. Two decisions are open:
-  1. **The R7 repairs:** which findings, and when. They are not authorised
-     yet.
-  2. **Integration:** the UI port (`.kiro/specs/ui-port/`, tasks 1 to 6
-     done except the integration) is still off `main`. Kiro's
-     recommendation: fast-forward `main` now and repair on top. The port
-     changes four of the files the findings cite (R7-6, R7-7, R7-11, R7-12,
-     R7-14), so repairing first and porting second would mean redoing those
-     screens.
-  Slice C's live check (task 5) is still waiting for Will's free key.
-- **Also done on 27 November, at Will's request:** a second sample
-  workspace, `samples/making-of-nexus/`, built from the project's own
-  history (DEC-035). It is committed in the worktree, after the UI port.
+- **Date updated:** 2026-11-27 (the R7 repairs are done and committed on
+  `main`; their re-review, with the UI port, waits for Will to send the
+  relay)
+- **R7 review: both parts not ready for sign-off; all findings repaired, not
+  yet re-reviewed.** Astra 6.2 reviewed the R6 repairs and the wireframe
+  features through `2905f7a` and found R7-1 to R7-17
+  (`docs/reviews/2026-11-27-r7-review.md`). At Will's request `main` was
+  fast-forwarded to the UI port, and Kiro then repaired all seventeen, plus
+  three defects the reviewer described without an ID, each with a test that
+  failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
+- **Active phase:** none authorised. Next is the re-review: one relay covers
+  the R7 repairs, the UI port and the second sample
+  (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`); it replaces
+  the unsent UI port relay. Slice C's live check (task 5) is still waiting
+  for Will's free key.
+- **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
+  the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached
+  `main` by fast-forward to `c9c7119`. The worktree `.tmp/ui-port` is still
+  there, because Will may be running Nexus from it.
 - **Hein is unavailable** (Will, 2026-11-25): Will and Kiro continue on their
   own. `PROJECT-HANDOVER.md` was written for Hein and is kept as an overview;
   its "What is left" sections 6.2 and 6.3 are now largely built.
@@ -48,10 +43,30 @@
 
 ## Authorisation
 
-- **UI port (granted by Will on 2026-11-26: "Start the UI port."): built
-  and verified in the worktree. The R7 report is back and recorded;
-  integration waits for Will's decision on its order with the R7 repairs**
-  (the milestone log below). Spec: `.kiro/specs/ui-port/`. Move the working app to the
+- **R7 repairs (granted by Will on 2026-11-27): used up.** All are done and
+  committed (the milestone log below). "Fix all findings from Astra's
+  review", and on integration: "Sure, fast-forwarding main now and repairing
+  on top. However way you deem as most appropriate."
+  - **Done first:** `main` was fast-forwarded to `c9c7119` (the UI port, its
+    records, the second sample and the R7 record). The worktree
+    `.tmp/ui-port` stays until Will has finished running Nexus from it.
+  - **Scope:** R7-1 to R7-17 (`docs/reviews/2026-11-27-r7-review.md`), plus
+    three defects the reviewer described without an ID: checklist edits
+    refused because a ticked item already has the same text, a hand-written
+    31 February accepted by the tolerant readers, and an agent-created
+    issue's numbered rank colliding with a hand-written one.
+  - **Method:** as for R6. Each finding is reproduced with a test that
+    fails first, with the output saved under `.tmp/r7/`. Kiro sub-agents
+    work in parallel streams, each on its own files. Kiro combines, runs the
+    full checks, writes the records and commits each verified group locally
+    (DEC-004). No push.
+  - **Boundaries:** fictional data; no new dependency; the `vitest.config.ts`
+    deletion kept; Will's demos (`.tmp/try`, `.tmp/ask-demo`) and the
+    worktree left alone.
+- **UI port (granted by Will on 2026-11-26: "Start the UI port."): used up.**
+  Built and verified in the worktree, and on `main` since the fast-forward
+  to `c9c7119` on 27 November. Only removing the worktree is left, once Will
+  has finished running Nexus from it (the milestone log below). Spec: `.kiro/specs/ui-port/`. Move the working app to the
   wireframe's design (DEC-026), which Will chose on 25 November to adopt
   without waiting for Hein. Kiro's reading, as for the earlier runs: native
   spec self-review, routine reversible decisions and verified local commits
@@ -366,6 +381,37 @@ R5-4, R5-5, R5-7 and R5-11 to R5-13 are resolved for the reported case, and R5-1
 R5-3, R5-6 and R5-8 to R5-10 are partly resolved. The record is
 `docs/reviews/2026-11-25-run6-review.md`. All seventeen are now repaired (below).
 
+## Milestone log (R7 repairs, DEC-036)
+
+In the main folder, after the fast-forward to `c9c7119`. Six Kiro sub-agents worked in
+parallel streams, each limited to its own files and sharing one lock for builds and browser
+tests. Kiro applied the cross-stream changes, tightened the rank rule, combined, checked and
+committed. Every finding was reproduced with a test that failed first; the saved output is
+in `.tmp/r7/<stream>/before-*.log`. Every check was Kiro's, in Edge and Electron, with
+fictional data.
+
+| Group | Commit | Evidence |
+| --- | --- | --- |
+| A. R7-1 to R7-4, checklist repeats, agent ranks | `3b2871b` | `repairs-r7.test.ts` (28), `spans-r7.test.ts` (8, with a property) |
+| B. R7-5, R7-16, R7-17 | `59e40f8` | `evidence-r7.test.ts` (5), `appearance-r7.test.ts` (5, two processes), `activity-r7.test.ts` (6), `activityText-r7.test.ts` (3), `activity-r7.spec.ts` (1) |
+| C. R7-6, R7-7, R7-15 | `72a2791` | `events-r7.test.ts`, `store-r7.test.ts`, `calendar-r7-http.test.ts`, `r7-calendar.spec.ts` (3) |
+| D. R7-8, R7-9, 31 February | `72aae7b` | `scheduler-r7.test.ts` (12, with a property and a mutation check), `scheduler-r7-http.test.ts`, `reminders-r7.test.ts` (3), `calendar-dates-r7.test.ts` (2) |
+| E. R7-10 to R7-12 | `8a7beb6` | `rank-r7.test.ts` (6, with a property), `board-r7.test.ts`, `palette-r7.test.ts` (3), `r7-board-search.spec.ts` (3) |
+| F. R7-13, R7-14 | `2a2fac8` | `graph-r7.test.ts`, `links-r7.test.ts` (6), `preview-r7.test.ts` (6, generated notes), `r7-links.spec.ts` |
+| Records | records commit | `docs/reviews/2026-11-27-r7-review.md` "Resolutions", DEC-036, the data format, architecture and requirements |
+
+**Final checks (Kiro, at `2a2fac8`):**
+- typecheck clean;
+- 593 of 593 unit and integration tests (89 files);
+- 118 browser and Electron tests passed and 4 screenshot runs skipped (7.4 minutes);
+- after Kiro's last rank change, the board, Edit and shell specs again: 27 passed and 2
+  skipped;
+- secret scan passed (515 files);
+- `mcp:smoke` 6 of 6.
+
+In the first full unit run, `correction-r6-http.test.ts` failed once with `ECONNRESET`. It
+then passed three runs alone and the next full run, so treat it as a possible flake.
+
 ## Milestone log (UI port, DEC-034)
 
 Built in the detached worktree `.tmp/ui-port`, from `e82acd4`. Every build and test run
@@ -388,14 +434,14 @@ graph's 500-note timing test (1,144 ms against 1,000 ms); it passed 10 of 10 alo
 every later full run. Screenshots of every screen in both themes at 1360 and 390 px are in
 `.tmp/ui-port/.tmp/port-final2/`.
 
-**Left:** the R7 report is recorded (`docs/reviews/2026-11-27-r7-review.md`). Once Will
-decides the order with the R7 repairs, fast-forward `main` to the worktree's `HEAD` (the
-port, its records, the second sample and the R7 record), and remove the worktree. Will may
-still be running Nexus from the worktree's build (`.tmp/making-of/`), so ask before removing
-it. The worktree's `node_modules` is a junction to the main folder's: remove the junction
-itself first (`cmd /c rmdir`), never recursively, then run `git worktree remove .tmp/ui-port`.
-Never run the worktree's `Start Nexus.bat`: its install check would run `npm ci` through the
-junction.
+**Integrated:** `main` was fast-forwarded to `c9c7119` on 27 November (the port, its
+records, the second sample and the R7 record), and the R7 repairs were made on top.
+
+**Left:** remove the worktree once Will has finished running Nexus from its build
+(`.tmp/making-of/`). The worktree's `node_modules` is a junction to the main folder's:
+remove the junction itself first (`cmd /c rmdir`), never recursively, then run
+`git worktree remove .tmp/ui-port`. Never run the worktree's `Start Nexus.bat`: its install
+check would run `npm ci` through the junction.
 
 ## Milestone log (wireframe features, DEC-033)
 
@@ -574,21 +620,19 @@ Will ran. Its eleven findings were repaired in run 5
 - **Coverage while records change.** Whether Ask's issue coverage stays
   consistent when records change during a run is not established. The
   reviewer raised this; it is not addressed.
-- **R6 repairs, re-reviewed in R7: not ready.** Six are only partly
-  resolved, and the open defects are R7-1 to R7-17
-  (`docs/reviews/2026-11-27-r7-review.md`). Known limits from Kiro's own
-  repair notes (the run-6 record's "Resolutions"):
-  - a single **Accept** does not check a note change's content; only group
-    decisions do;
+- **R6 and R7 repairs, not re-reviewed since R7.** The R7 findings are
+  repaired by Kiro's tests only; the limits that remain are in
+  `docs/reviews/2026-11-27-r7-review.md`, "Limits that remain". From the
+  run-6 notes, still true:
   - heading moves are followed only when a later rejection recorded them;
-  - two processes on one profile are not locked against each other for
-    `appearance.json`, and the UI does not fetch the preference again after
-    an event-stream reconnect;
-  - link detection does not handle HTML blocks, `|` in a table cell's link,
-    link reference definitions, `[[…]]` inside a Markdown link or autolink,
-    or entities. No parser dependency was added (Kiro's policy blocked
-    `npm install`); the rule agrees with remark-parse on all but 4 of
-    20,026 generated notes;
+  - the UI does not fetch the appearance preference again after an
+    event-stream reconnect, and another process's sessions see a change
+    only when they next fetch it;
+  - link detection does not handle HTML blocks, an unescaped `|` in a table
+    cell's link, link reference definitions and the links that use them, or
+    a backslash escape inside an email address or URL. R7-14 fixed the
+    formatted alias, `\|`, links inside Markdown links, URLs and autolinks,
+    and entities. No parser dependency was added;
   - screen readers were not tried, and the R6-13 to R6-15 changes ran in
     Edge only.
 - **Wireframe features, not yet reviewed.** Kiro's own tests only, in Edge.
@@ -636,17 +680,15 @@ Will ran. Its eleven findings were repaired in run 5
    - `npm test` runs only 13 tests;
    - `npm run test:review` and the review hooks find no tests;
    - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
-8. **Will: decide the R7 repairs and the integration order.** The R7 report
-   came back on 27 November and is recorded
-   (`docs/reviews/2026-11-27-r7-review.md`): both parts not ready, R7-1 to
-   R7-17. Decide which findings Kiro repairs (Astra advises R7-1 to R7-7
-   first), and whether `main` takes the UI port before the repairs (Kiro's
-   recommendation) or after. Send the UI port's relay
-   (`docs/reviews/relays/2026-11-27-ui-port.md`) once `main` has the port;
-   Kiro suggests after the high R7 repairs, so the R8 review starts from a
-   sounder baseline. Also decide:
-   - whether to add `unified` and `remark-parse` for link detection (R6-16);
-   - whether a single **Accept** should check a note change's content, as
+8. **Will: send the combined relay to Astra 6.2**
+   (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`), and paste
+   the report back. It covers the R7 repairs, the UI port and the second
+   sample, and replaces the unsent UI port relay. Also decide:
+   - whether to add `unified` and `remark-parse` for link detection (R6-16;
+     the shared detector now places links in the preview's own syntax
+     tree, so the need is smaller);
+   - (settled by R7-3: a single **Accept** now checks content) whether a
+     single **Accept** should check a note change's content, as
      group decisions now do;
    - whether Kiro should investigate the Electron close with an unsaved
      draft.
@@ -706,16 +748,10 @@ Will ran. Its eleven findings were repaired in run 5
 
 - **Blocker:** none for the existing work.
 - **Blocked:** the live check (slice C, task 5) needs Will's free key.
-- **Blocked:** the R7 repairs need Will's go-ahead (human action 8).
-- **Risk (data loss):** until R7-1 to R7-7 are repaired, ordinary actions
-  can lose or misstate a user's work:
-  - rejecting a proposed issue loses a hand-set assignee (R7-1);
-  - Reject can rewrite another task in the section (R7-2);
-  - Accept can record content that is gone (R7-3);
-  - a line deletion cannot be rejected (R7-4);
-  - Ask can certify a false due date (R7-5);
-  - renaming an event can shorten it, and a stale event form can undo an
-    outside edit (R7-6, R7-7).
+- **Risk:** the R7 repairs (`3b2871b` to `2a2fac8`) and the UI port are
+  verified by Kiro's tests only. The R7 review showed that Kiro's tests can
+  pass while the cases next to them fail, so the re-review matters before
+  the feature freeze on 2 December.
 - **Risk:** the free model route is unverified (Q1). A real model may call
   the tools, fill tracking entries, cite sources or propose edits less
   reliably than the test double does.
@@ -731,16 +767,17 @@ Will ran. Its eleven findings were repaired in run 5
 
 ## Next action
 
-- **Kiro:** the R7 report is recorded. Wait for Will's decision (human
-  action 8). When repairs are authorised: reproduce each finding with a test
-  that fails first, repair it, and add the "Resolutions" table to the
-  record. Make repairs to the four files the UI port changed on the ported
-  versions.
+- **Kiro:** nothing authorised. When Will pastes the re-review report,
+  record it under DEC-021 and reproduce each finding before repairing it.
+  Remove the worktree `.tmp/ui-port` when Will says he has finished with it
+  (the UI port milestone log says how, safely).
 - **Will:**
-  - Decide the R7 repairs and whether `main` takes the UI port first (human
+  - Send the combined relay to Astra 6.2
+    (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`; human
     action 8).
-  - Then try the ported app, and send the UI port's relay
-    (`docs/reviews/relays/2026-11-27-ui-port.md`).
+  - Try the ported app from the main folder: `Start Nexus.bat` now
+    rebuilds it with the new design. The making-of sample is in README, "A
+    second sample".
   - Push the new commits when you want them public (nothing since `4506eec`
     is pushed).
   - Try the run-6 walkthrough: the Dark mode switch and Settings →
@@ -759,9 +796,9 @@ Will ran. Its eleven findings were repaired in run 5
 ### Continuation instruction for a fresh Kiro session
 
 > Read `AGENTS.md`, this file, `BACKLOG.md` and `FEATURES.md`. Run 6's
-> authorisation, the R6 repairs and the wireframe features run are spent. The UI port's
-> authorisation covers only its last step (the milestone log above), so do not start a
-> new slice until Will names one. To check that everything still works, run:
+> authorisation, the R6 repairs, the wireframe features run, the UI port and the R7
+> repairs are spent, so do not start a new slice until Will names one. To check that
+> everything still works, run:
 >
 > - `npm run typecheck`;
 > - the unit suite: `npm test` if `vitest.config.ts` has been restored,
@@ -769,9 +806,8 @@ Will ran. Its eleven findings were repaired in run 5
 > - `npm run test:e2e`;
 > - `npm run scan:secrets`.
 >
-> The expected totals are 476 unit and integration tests (70 files) and
-> 109 browser tests passing, with 4 screenshot runs skipped (99 before the
-> UI port reaches `main`).
+> The expected totals are 593 unit and integration tests (89 files) and
+> 118 browser tests passing, with 4 screenshot runs skipped.
 >
 > If Will supplies a live-check result, record it in slice C task 5 and
 > in `docs/judge-ai-route.md`. Close Q1 only on exit 0 from a real free

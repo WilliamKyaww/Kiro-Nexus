@@ -165,7 +165,8 @@ All routes are under `/api/v1` and need the session, as every other route does.
   `linksIn` resolved with `resolveNoteTarget`, issue keys mentioned outside code (the
   preview's pattern, limited to keys that exist), and each issue's `noteLinks`. Duplicate
   edges are merged. An ambiguous wikilink adds no edge. The result is cached by the notes'
-  modification times and the issues file's hash.
+  revisions, read on every request, and the issues file's hash (R7-13). Mentions use the
+  shared rule (`mentionsIn`, R7-14).
 - **Layout.** In the browser, a deterministic force-directed layout: positions seeded from a
   hash of each node id, a fixed number of iterations, and a grid for repulsion so that 500
   nodes stay fast. No dependency.
