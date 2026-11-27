@@ -640,6 +640,55 @@ Edge, with fictional data. Electron ran only in the existing desktop specs.
 - **Not verified:** screen readers; touch screens (native drag and drop does not work there;
   the status control does); Electron for the new pages; a real model with any of these.
 
+### UI port: the app in the wireframe's design (verified by Kiro, 2026-11-27; no human review yet)
+
+Every screen now follows the wireframe (`wireframe/`) and `DESIGN.md`, with the app's real
+content and controls (`.kiro/specs/ui-port/`, DEC-034). Behaviour, accessible names,
+landmarks and test ids are unchanged, with two exceptions. On a phone, the button
+"Recent notes and projects" gave way to the navigation drawer. The composer shows a
+disabled **Send** while AI is off. Built in the worktree `.tmp/ui-port` (commits
+`1d0432f`, `d9de83a`, `b625478`); `main` takes them after the R7 review.
+
+- **The shell.** A 52 px top bar (brand, search with Ctrl K, the Dark mode switch, New), a
+  236 px side bar (workspace switcher, sections with drawn icons and the Notifications badge,
+  Projects and Recent notes, Settings at the bottom) and the work panel as a sheet. At 900 px
+  and below the side bar is a drawer; at 640 px search and New are icon buttons that keep
+  their names. An issue raises Projects and a conversation raises Home.
+- **The review bar** floats over the panel with a Pending pill and "N awaiting review",
+  Reject before Accept, and never covers its target or the end of the page. A change's
+  target glows amber once, or has a static outline with reduced motion.
+- **Screens.**
+  - **Home:** the date line with open and due counts, the composer with its tool row, Recent
+    conversations and Due soon (real issues; a date awaiting review is marked), and the
+    review demo.
+  - **Notes:** three panes, the sticky note bar, the outline, linked issues and backlinks.
+    On a phone the tree is a row of chips, and the new-note fields wait behind a button
+    while a note is open.
+  - **Graph:** the canvas with the side panel and key.
+  - **Board and backlog:** columns with an add button, cards with priority bars, due dates
+    and assignee initials. On a phone the columns are snapping panes, and the backlog fits
+    390 px.
+  - **Issue:** the properties column, linked notes and the activity timeline.
+  - **Calendar:** month and agenda, with the event form.
+  - **Also:** Notifications, Settings, Workspace, Projects, the launch screen and Not found,
+    which now leads back to Home.
+- **Colours.** The six palettes are unchanged. Notices are neutral, and the test double's
+  mark is a hollow Zinc square; both are recorded in `DESIGN.md`.
+- **Evidence (Kiro, at `b625478`, in the worktree):**
+  - Typecheck clean; 476 of 476 unit tests; 109 browser and Electron tests passed and 4
+    screenshot runs skipped; secret scan (447 files); `mcp:smoke` 6 of 6.
+  - The new tests are `ui-shell.spec.ts` (6) and `ui-port-review.spec.ts` (4). The latter's
+    backlog and heading tests fail when their fix or margin is removed.
+  - Screenshots of every screen in light and dark at 1360 and 390 px, looked at.
+  - The contrast probe on Home, conversations, Settings, Workspace and Projects found no
+    text under 4.5:1. The appearance tests check every palette's token pairs.
+  - `impeccable detect` raised only advisories, which are sizes and radii taken from the
+    wireframe.
+  - A fresh design review (`docs/reviews/2026-11-27-ui-port-design-review.md`).
+- **Not verified:** screen readers; touch screens; Electron beyond the existing desktop
+  specs; Firefox and Safari (the tests use Edge). Phone month dots are below WCAG 2.2's 24 px
+  target where two sit together; on a phone the calendar opens in Agenda.
+
 ## Engineering foundations
 
 - **Workflow documents and steering** (Kiro, 2026-11-24). `AGENTS.md`,

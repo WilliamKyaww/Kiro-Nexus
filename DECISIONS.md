@@ -839,3 +839,46 @@ status control.
 - *A separate events file per slice.* Two writers for one kind of record would disagree.
 - *A server-side graph layout.* The layout is presentation, and doing it in the browser keeps
   the endpoint small and cacheable.
+
+## DEC-034: The app takes the wireframe's design, built code-first on the existing app
+- **Status:** Accepted (Kiro, 2026-11-27, under Will's authorisation of 26 November: "Start
+  the UI port."; awaiting human review). Spec: `.kiro/specs/ui-port/`. Follows DEC-026 (the
+  wireframe) and DEC-028 (appearance). Hein is unavailable, so Will chose to adopt the
+  wireframe without his review.
+**Decision.**
+- **Code-led, with no comps.** The wireframe is the approved composition and `DESIGN.md`
+  records it, so each screen was rebuilt from them directly, with the app's real content and
+  controls. Nothing the app lacks is faked; Home's date line and Due soon list are built from
+  real issues and pending changes.
+- **The window scrolls, not the panel**, unlike the wireframe. Reveals, the review bar's
+  measured height and the scroll tests depend on it. The note bar sticks under the top bar,
+  and reveals and heading links allow for both.
+- **The app's token names stay**, with the wireframe's as aliases (`--shell`, `--line-2`).
+  Every colour, the six assignee colours included, is defined in the token section of
+  `styles.css`.
+- **One drawn icon set** in `apps/web/src/components/Icon.tsx`, with status rings and
+  priority bars.
+- **Stylesheets:** tokens, base styles and shared components in `styles.css`; each area's
+  own rules in its own stylesheet, imported in order from `main.tsx`. A shared class takes a
+  name no screen already uses.
+- **Behaviour, names and copy are kept.** Where a screen shows less text than before (a
+  card's "Pending", icon-only status and priority in the phone backlog), the full words stay
+  for assistive technology. Tests changed on purpose say why in a comment. There are two
+  exceptions. On a phone, the button "Recent notes and projects" gave way to the
+  wireframe's navigation drawer, which holds the same lists. The composer shows a disabled
+  **Send** while AI is off.
+- **Two departures from the wireframe's colours**, from the fresh design review: information
+  notices are neutral (the Well and a Strong Hairline), because the One Iris Rule keeps iris
+  for what acts, where the user is and what opens elsewhere; and the test double's mark is a
+  hollow Zinc square, not a Brick one, so it is not read as an answer's Discrepancies marker.
+- **Isolation.** The port was built in a detached worktree, `.tmp/ui-port`, while Astra 6.2
+  reviewed `67aeca0..2905f7a` on its own copy. Every build and test run waited until the
+  reviewer's processes had stopped. `main` is fast-forwarded once that review is back.
+**Alternatives.**
+- *Comps first.* The wireframe already is the agreed composition; comps would only redraw it.
+- *Panel scrolling, as in the wireframe.* It would break the reveal logic, the review-bar
+  measurement and the tests built on window scrolling, for no visible gain.
+- *Renaming the tokens to the wireframe's.* Churn across six palettes and the contrast tests
+  with no visual change.
+- *Truncating a long model chip* so Send stays on the composer's first row. It would hide the
+  receiving host or "(test double)", which the user needs to see, so the row wraps instead.

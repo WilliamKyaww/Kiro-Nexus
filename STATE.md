@@ -1,13 +1,14 @@
 # State
 
-- **Date updated:** 2026-11-26 (the wireframe features run is done and
-  recorded; its relay is written)
-- **Active phase:** none authorised. The wireframe features run is done (its
-  milestone log below). Next in Will's plan is the UI port to the
-  wireframe's design, which needs its own go-ahead. One combined relay waits
-  for Astra 6.2: `docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`
-  (it replaces the two separate relays, which were not sent). Slice C's live
-  check (task 5) is still waiting for Will's free key.
+- **Date updated:** 2026-11-27 (the UI port is built, verified and committed
+  in the worktree `.tmp/ui-port`; `main` takes it after the R7 review)
+- **Active phase:** the UI port (`.kiro/specs/ui-port/`), tasks 1 to 5 done
+  and task 6 done except its last step: when Will pastes Astra 6.2's R7
+  report, record it, then fast-forward `main` to the worktree's commits and
+  remove the worktree. Will sent the combined relay
+  (`docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`)
+  on 26 November. Slice C's live check (task 5) is still waiting for Will's
+  free key.
 - **Hein is unavailable** (Will, 2026-11-25): Will and Kiro continue on their
   own. `PROJECT-HANDOVER.md` was written for Hein and is kept as an overview;
   its "What is left" sections 6.2 and 6.3 are now largely built.
@@ -32,8 +33,9 @@
 
 ## Authorisation
 
-- **UI port (granted by Will on 2026-11-26: "Start the UI port."): in
-  progress.** Spec: `.kiro/specs/ui-port/`. Move the working app to the
+- **UI port (granted by Will on 2026-11-26: "Start the UI port."): built
+  and verified in the worktree; integration waits for the R7 report** (the
+  milestone log below). Spec: `.kiro/specs/ui-port/`. Move the working app to the
   wireframe's design (DEC-026), which Will chose on 25 November to adopt
   without waiting for Hein. Kiro's reading, as for the earlier runs: native
   spec self-review, routine reversible decisions and verified local commits
@@ -348,6 +350,33 @@ R5-4, R5-5, R5-7 and R5-11 to R5-13 are resolved for the reported case, and R5-1
 R5-3, R5-6 and R5-8 to R5-10 are partly resolved. The record is
 `docs/reviews/2026-11-25-run6-review.md`. All seventeen are now repaired (below).
 
+## Milestone log (UI port, DEC-034)
+
+Built in the detached worktree `.tmp/ui-port`, from `e82acd4`. Every build and test run
+waited until Astra 6.2's processes in `.tmp/review-r7/` had stopped. Kiro sub-agents built
+phase 1 and the four screen streams; Kiro combined, reviewed and committed them. Every check
+was Kiro's, in Edge and Electron, with fictional data.
+
+| Task | Commit | Evidence |
+| --- | --- | --- |
+| Spec and this run's authorisation, self-reviewed | `c1595c7` | n/a |
+| 1. Phase 1: tokens, icons, shared components, the shell, the review bar | `1d0432f` | `ui-shell.spec.ts` (6); 105 browser tests passed, 4 skipped |
+| Stylesheet split by area | `d9de83a` | Screenshots identical apart from times |
+| 2 to 5. Streams E, F, G and H, combined, with the design review's fixes | `b625478` | `ui-port-review.spec.ts` (4); `docs/reviews/2026-11-27-ui-port-design-review.md` |
+| 6. Records | records commit | DEC-034, `DESIGN.md`, `docs/journal/2026-11-27.md` |
+
+**Final checks (Kiro, at `b625478`, in the worktree):** typecheck clean; 476 of 476 unit and
+integration tests (70 files); 109 browser and Electron tests passed and 4 screenshot runs
+skipped; secret scan (447 files); `mcp:smoke` 6 of 6. One earlier full unit run failed the
+graph's 500-note timing test (1,144 ms against 1,000 ms); it passed 10 of 10 alone and in
+every later full run. Screenshots of every screen in both themes at 1360 and 390 px are in
+`.tmp/ui-port/.tmp/port-final2/`.
+
+**Left:** record the R7 report, then fast-forward `main` to `b625478` and the records
+commit, and remove the worktree. The worktree's `node_modules` is a junction to the main
+folder's: remove the junction itself first (`cmd /c rmdir`), never recursively, then run
+`git worktree remove .tmp/ui-port`.
+
 ## Milestone log (wireframe features, DEC-033)
 
 Kiro wrote and self-reviewed the spec and made the shared seams. Four Kiro sub-agents then
@@ -573,11 +602,12 @@ Will ran. Its eleven findings were repaired in run 5
    - `npm test` runs only 13 tests;
    - `npm run test:review` and the review hooks find no tests;
    - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
-8. **Will: send the combined relay to Astra 6.2**
-   (`docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`),
-   and paste the report back. Kiro suggested starting the UI port in
-   parallel, because the port does not touch the service code under
-   review. Also decide:
+8. **Will: paste Astra 6.2's R7 report** when it arrives. The combined
+   relay (`docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`)
+   was sent on 26 November. Kiro then records it, and fast-forwards `main`
+   to the UI port. Afterwards, send the UI port's relay
+   (`docs/reviews/relays/2026-11-27-ui-port.md`) for its own review. Also
+   decide:
    - whether to add `unified` and `remark-parse` for link detection (R6-16);
    - whether a single **Accept** should check a note change's content, as
      group decisions now do;
@@ -586,9 +616,10 @@ Will ran. Its eleven findings were repaired in run 5
 9. **Will: look at a real desktop reminder.** Run `npm run desktop`, open
    Notifications and select **Send test reminder**. Check that a Windows
    notification appears, and that clicking it opens NEX-1.
-10. **Will, then Hein: review the wireframe proposal.** Open
-    `wireframe/index.html` in a browser. If you adopt it, applying it to
-    `apps/` needs its own authorisation (DEC-026).
+10. **Will: try the ported app** once `main` has it: `Start Nexus.bat` or
+    `npm run try`, in light and dark and in a narrow window. Will adopted
+    the wireframe on 25 November and authorised the port on 26 November
+    (DEC-034).
 11. **Done in run 6:** `.kiro/steering/source-boundaries.md` now names both
     spellings of the internal-tools folder, and the visual-reference
     convention. Will: check the wording.
@@ -603,7 +634,7 @@ Will ran. Its eleven findings were repaired in run 5
 | 1 | A single root package with path aliases replaces npm workspaces (techstack section 1) | Will |
 | 2 | B1 and B2 use a `<textarea>` editor, with CodeMirror still in the B2 backlog | Will, Hein |
 | 3 | The web UI takes a typed folder path, because browsers have no native picker. Electron has **Browse…** | Hein |
-| 4 | The palette and layout of the wireframe and app are placeholders. Hein owns the final identity | Hein |
+| 4 | The app follows the wireframe's design (DEC-034), adopted by Will without Hein's review. Hein may still revise the identity | Hein |
 | 5 | Impeccable telemetry is left on globally and disabled per call. Decide whether to run `npx impeccable telemetry off` | Will |
 | 6 | The E2E tests use the system Microsoft Edge (`channel: msedge`), with no Playwright browser download | Hein |
 | 7 | TypeScript 7.0.2 is used only for type checking. esbuild and Vite transpile | Will |
@@ -630,7 +661,9 @@ Will ran. Its eleven findings were repaired in run 5
 | 28 | A timed due date is edited as a day in its own zone. The calendar shows it on its day in the workspace zone, and a time in a clock gap moves forward with a notice (DEC-023) | Will, Hein |
 | 29 | The six palette names and values, the review bar as a raised strip in dark, and the switch in the side bar (app) or top bar (wireframe) are Kiro's choices within Will's brief (DEC-028) | Will, Hein |
 | 30 | Four approved light values moved slightly so every text pair passes 4.5:1, hover included: Zinc #62626d, Review Amber #8a4f00, Brick #b8301e and the Well #f6f6f8 | Will, Hein |
-| 31 | Above 760 px the app's side bar is sticky, so the switch stays in view on long pages; the workspace name truncates with its full name on hover | Hein |
+| 31 | Since the UI port the Dark mode switch is in the top bar, as in the wireframe. Above 900 px the side bar is sticky; below, it is a drawer. The workspace name truncates with its full name on hover | Hein |
+| 32 | Information notices are neutral and the test double's mark is a hollow Zinc square, where the wireframe used iris and Brick (the fresh design review, DEC-034) | Will, Hein |
+| 33 | Home shows a date line and Due soon built from real issues, where the old Home had neither; its heading stays "What do you need?" rather than the wireframe's greeting | Will |
 
 ## Blockers and risks
 
@@ -642,16 +675,24 @@ Will ran. Its eleven findings were repaired in run 5
 - **Risk:** the missing `vitest.config.ts` hides most unit tests from
   `npm test` and the review hooks until Will decides (human action 7).
 - **Risk:** the team evaluation route is still open (Q5, PRD-091).
+- **Risk (accessibility):** on a phone, month-view dots are 8 px with a
+  16 px tap area, under WCAG 2.2's 24 px target where two sit together.
+  The calendar opens in Agenda on a phone, which has full-size entries.
 - **Dates:** Kiro credit requests close on 1 December at 20:00 GMT. The
   feature freeze is on 2 December. Submission closes on 4 December at
   22:00 GMT.
 
 ## Next action
 
+- **Kiro:** when Will pastes the R7 report, record it in
+  `docs/reviews/2026-11-26-r7-review.md`, reproduce each finding before
+  repairing it, and ask Will before repairs whose scope is unclear. Then
+  fast-forward `main` to the UI port (the milestone log above) and remove
+  the worktree.
 - **Will:**
-  - Authorise the UI port to the wireframe's design, the next step of the
-    plan. Kiro suggests the shell first, then one screen at a time.
-  - Send the combined relay to Astra 6.2 (human action 8).
+  - Paste Astra 6.2's R7 report when it arrives (human action 8).
+  - Then try the ported app, and send the UI port's relay
+    (`docs/reviews/relays/2026-11-27-ui-port.md`).
   - Push the new commits when you want them public (nothing since `4506eec`
     is pushed).
   - Try the run-6 walkthrough: the Dark mode switch and Settings →
@@ -670,8 +711,9 @@ Will ran. Its eleven findings were repaired in run 5
 ### Continuation instruction for a fresh Kiro session
 
 > Read `AGENTS.md`, this file, `BACKLOG.md` and `FEATURES.md`. Run 6's
-> authorisation, the R6 repairs and the wireframe features run are spent, so do not
-> start a new slice until Will names one. To check that everything still works, run:
+> authorisation, the R6 repairs and the wireframe features run are spent. The UI port's
+> authorisation covers only its last step (the milestone log above), so do not start a
+> new slice until Will names one. To check that everything still works, run:
 >
 > - `npm run typecheck`;
 > - the unit suite: `npm test` if `vitest.config.ts` has been restored,
@@ -680,7 +722,8 @@ Will ran. Its eleven findings were repaired in run 5
 > - `npm run scan:secrets`.
 >
 > The expected totals are 476 unit and integration tests (70 files) and
-> 99 browser tests passing, with 4 screenshot runs skipped.
+> 109 browser tests passing, with 4 screenshot runs skipped (99 before the
+> UI port reaches `main`).
 >
 > If Will supplies a live-check result, record it in slice C task 5 and
 > in `docs/judge-ai-route.md`. Close Q1 only on exit 0 from a real free
