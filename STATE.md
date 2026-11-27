@@ -1,14 +1,26 @@
 # State
 
-- **Date updated:** 2026-11-27 (the UI port is built, verified and committed
-  in the worktree `.tmp/ui-port`; `main` takes it after the R7 review)
-- **Active phase:** the UI port (`.kiro/specs/ui-port/`), tasks 1 to 5 done
-  and task 6 done except its last step: when Will pastes Astra 6.2's R7
-  report, record it, then fast-forward `main` to the worktree's commits and
-  remove the worktree. Will sent the combined relay
-  (`docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`)
-  on 26 November. Slice C's live check (task 5) is still waiting for Will's
-  free key.
+- **Date updated:** 2026-11-27 (Astra 6.2's R7 review is recorded; the UI
+  port and the second sample wait in the worktree `.tmp/ui-port`)
+- **R7 review: both parts not ready for sign-off.** Astra 6.2 reviewed the
+  R6 repairs and the wireframe features through `2905f7a` and found R7-1 to
+  R7-17: seven high, eight medium and two low
+  (`docs/reviews/2026-11-27-r7-review.md`). Six R6 findings are only partly
+  resolved, and nine of the 14 wireframe requirements are only partly met.
+  The reviewer advises fixing R7-1 to R7-7, which change what is in a user's
+  files or what Nexus says they establish, before treating that code as the
+  baseline for the visual port. Kiro has reproduced and repaired none of
+  them yet.
+- **Active phase:** waiting for Will. Two decisions are open:
+  1. **The R7 repairs:** which findings, and when. They are not authorised
+     yet.
+  2. **Integration:** the UI port (`.kiro/specs/ui-port/`, tasks 1 to 6
+     done except the integration) is still off `main`. Kiro's
+     recommendation: fast-forward `main` now and repair on top. The port
+     changes four of the files the findings cite (R7-6, R7-7, R7-11, R7-12,
+     R7-14), so repairing first and porting second would mean redoing those
+     screens.
+  Slice C's live check (task 5) is still waiting for Will's free key.
 - **Also done on 27 November, at Will's request:** a second sample
   workspace, `samples/making-of-nexus/`, built from the project's own
   history (DEC-035). It is committed in the worktree, after the UI port.
@@ -37,8 +49,9 @@
 ## Authorisation
 
 - **UI port (granted by Will on 2026-11-26: "Start the UI port."): built
-  and verified in the worktree; integration waits for the R7 report** (the
-  milestone log below). Spec: `.kiro/specs/ui-port/`. Move the working app to the
+  and verified in the worktree. The R7 report is back and recorded;
+  integration waits for Will's decision on its order with the R7 repairs**
+  (the milestone log below). Spec: `.kiro/specs/ui-port/`. Move the working app to the
   wireframe's design (DEC-026), which Will chose on 25 November to adopt
   without waiting for Hein. Kiro's reading, as for the earlier runs: native
   spec self-review, routine reversible decisions and verified local commits
@@ -375,10 +388,14 @@ graph's 500-note timing test (1,144 ms against 1,000 ms); it passed 10 of 10 alo
 every later full run. Screenshots of every screen in both themes at 1360 and 390 px are in
 `.tmp/ui-port/.tmp/port-final2/`.
 
-**Left:** record the R7 report, then fast-forward `main` to the worktree's `HEAD` (the
-port, its records and the second sample), and remove the worktree. The worktree's `node_modules` is a junction to the main
-folder's: remove the junction itself first (`cmd /c rmdir`), never recursively, then run
-`git worktree remove .tmp/ui-port`.
+**Left:** the R7 report is recorded (`docs/reviews/2026-11-27-r7-review.md`). Once Will
+decides the order with the R7 repairs, fast-forward `main` to the worktree's `HEAD` (the
+port, its records, the second sample and the R7 record), and remove the worktree. Will may
+still be running Nexus from the worktree's build (`.tmp/making-of/`), so ask before removing
+it. The worktree's `node_modules` is a junction to the main folder's: remove the junction
+itself first (`cmd /c rmdir`), never recursively, then run `git worktree remove .tmp/ui-port`.
+Never run the worktree's `Start Nexus.bat`: its install check would run `npm ci` through the
+junction.
 
 ## Milestone log (wireframe features, DEC-033)
 
@@ -407,6 +424,11 @@ they found one defect, an event's time wrapping on the month grid, fixed in `3ed
 at 390 px, where the calendar now opens in Agenda; `b1-electron.spec.ts` looks for its note
 in the Notes list, because Recent notes links to it too.
 
+**Independent review (R7, Astra 6.2, Codex, run by Will, 27 November):** not ready for
+sign-off. Requirements 1, 2, 6, 9 and 13 are met within stated limits; the other nine are
+partly met. Part 2 findings: R7-1, R7-6, R7-7 (high), R7-9 to R7-13, R7-15 (medium), R7-17
+(low), and R7-14 shared with part 1. The record is `docs/reviews/2026-11-27-r7-review.md`.
+
 ## Milestone log (R6 repairs, DEC-031)
 
 Each finding was reproduced with a failing test first. Streams A to E were Kiro
@@ -431,6 +453,13 @@ tests (50 files); 70 browser and Electron tests passed with 2 screenshot runs sk
 a single failure in `notes.test.ts` ("section search…"): the search ran before the new
 note was indexed, because the index updates asynchronously after a change event. It
 passed 5 of 5 alone and in the next full run. Treat it as a test race, not yet fixed.
+
+**Independent review (R7, Astra 6.2, Codex, run by Will, 27 November):** not ready for
+sign-off. Seven R6 findings are resolved, four resolved for the reported case, and six
+partly resolved: R6-1, R6-2, R6-6, R6-8, R6-12 and R6-16, which continue as R7-2, R7-3,
+R7-5, R7-8, R7-16 and R7-14. R7-4, a line deletion that cannot be rejected, is older than
+the repairs. The reviewer did not see the section-search flake in six runs. The record is
+`docs/reviews/2026-11-27-r7-review.md`.
 
 ## Wireframe overhaul (Will's request, 2026-11-25)
 
@@ -545,8 +574,10 @@ Will ran. Its eleven findings were repaired in run 5
 - **Coverage while records change.** Whether Ask's issue coverage stays
   consistent when records change during a run is not established. The
   reviewer raised this; it is not addressed.
-- **R6 repairs, not yet re-reviewed.** Kiro's own tests only. Known limits
-  (the review record's "Resolutions"):
+- **R6 repairs, re-reviewed in R7: not ready.** Six are only partly
+  resolved, and the open defects are R7-1 to R7-17
+  (`docs/reviews/2026-11-27-r7-review.md`). Known limits from Kiro's own
+  repair notes (the run-6 record's "Resolutions"):
   - a single **Accept** does not check a note change's content; only group
     decisions do;
   - heading moves are followed only when a later rejection recorded them;
@@ -605,12 +636,15 @@ Will ran. Its eleven findings were repaired in run 5
    - `npm test` runs only 13 tests;
    - `npm run test:review` and the review hooks find no tests;
    - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
-8. **Will: paste Astra 6.2's R7 report** when it arrives. The combined
-   relay (`docs/reviews/relays/2026-11-26-r6-repairs-and-wireframe-features.md`)
-   was sent on 26 November. Kiro then records it, and fast-forwards `main`
-   to the UI port. Afterwards, send the UI port's relay
-   (`docs/reviews/relays/2026-11-27-ui-port.md`) for its own review. Also
-   decide:
+8. **Will: decide the R7 repairs and the integration order.** The R7 report
+   came back on 27 November and is recorded
+   (`docs/reviews/2026-11-27-r7-review.md`): both parts not ready, R7-1 to
+   R7-17. Decide which findings Kiro repairs (Astra advises R7-1 to R7-7
+   first), and whether `main` takes the UI port before the repairs (Kiro's
+   recommendation) or after. Send the UI port's relay
+   (`docs/reviews/relays/2026-11-27-ui-port.md`) once `main` has the port;
+   Kiro suggests after the high R7 repairs, so the R8 review starts from a
+   sounder baseline. Also decide:
    - whether to add `unified` and `remark-parse` for link detection (R6-16);
    - whether a single **Accept** should check a note change's content, as
      group decisions now do;
@@ -672,6 +706,16 @@ Will ran. Its eleven findings were repaired in run 5
 
 - **Blocker:** none for the existing work.
 - **Blocked:** the live check (slice C, task 5) needs Will's free key.
+- **Blocked:** the R7 repairs need Will's go-ahead (human action 8).
+- **Risk (data loss):** until R7-1 to R7-7 are repaired, ordinary actions
+  can lose or misstate a user's work:
+  - rejecting a proposed issue loses a hand-set assignee (R7-1);
+  - Reject can rewrite another task in the section (R7-2);
+  - Accept can record content that is gone (R7-3);
+  - a line deletion cannot be rejected (R7-4);
+  - Ask can certify a false due date (R7-5);
+  - renaming an event can shorten it, and a stale event form can undo an
+    outside edit (R7-6, R7-7).
 - **Risk:** the free model route is unverified (Q1). A real model may call
   the tools, fill tracking entries, cite sources or propose edits less
   reliably than the test double does.
@@ -687,13 +731,14 @@ Will ran. Its eleven findings were repaired in run 5
 
 ## Next action
 
-- **Kiro:** when Will pastes the R7 report, record it in
-  `docs/reviews/2026-11-26-r7-review.md`, reproduce each finding before
-  repairing it, and ask Will before repairs whose scope is unclear. Then
-  fast-forward `main` to the UI port (the milestone log above) and remove
-  the worktree.
+- **Kiro:** the R7 report is recorded. Wait for Will's decision (human
+  action 8). When repairs are authorised: reproduce each finding with a test
+  that fails first, repair it, and add the "Resolutions" table to the
+  record. Make repairs to the four files the UI port changed on the ported
+  versions.
 - **Will:**
-  - Paste Astra 6.2's R7 report when it arrives (human action 8).
+  - Decide the R7 repairs and whether `main` takes the UI port first (human
+    action 8).
   - Then try the ported app, and send the UI port's relay
     (`docs/reviews/relays/2026-11-27-ui-port.md`).
   - Push the new commits when you want them public (nothing since `4506eec`

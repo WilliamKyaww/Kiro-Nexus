@@ -1,6 +1,8 @@
 # Reviewer relay: the R6 repairs and the wireframe features (26 November 2026)
 
-- **Status:** written by Kiro for Will to send. No review of either part has happened yet.
+- **Status:** sent by Will on 26 November. Astra 6.2's report came back on 27 November:
+  both parts not ready for sign-off, with findings R7-1 to R7-17. The record is
+  `docs/reviews/2026-11-27-r7-review.md`.
 - **Reviewer:** Astra 6.2 in the Codex extension, run by Will (DEC-021).
 - **Scope:** `67aeca0..2905f7a`, in two parts:
   - **Part 1, the R6 repairs:** `3828752..fac0151`, which repair R6-1 to R6-17.

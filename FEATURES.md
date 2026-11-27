@@ -503,13 +503,25 @@ open).
       the journal);
     - screenshots at 1360 × 900 and 390 × 844.
 
-### Run 6: run-5 repairs, light and dark appearance, the J7 correction loop, and backlinks (verified by Kiro, 2026-11-25; independently reviewed: not ready; R6 findings repaired, not yet re-reviewed)
+### Run 6: run-5 repairs, light and dark appearance, the J7 correction loop, and backlinks (verified by Kiro, 2026-11-25; independently reviewed: not ready; R6 repairs re-reviewed in R7: not ready)
 
 Astra 6.2 reviewed run 6 and found R6-1 to R6-17
 (`docs/reviews/2026-11-25-run6-review.md`). Kiro repaired all seventeen in `3828752` to
-`26951fc` (DEC-031), each with a test that failed first. The reviewer confirmed the main
-paths before the repairs; nobody has re-reviewed the repairs yet. What now holds, on the
-paths Kiro tested:
+`26951fc` (DEC-031), each with a test that failed first. What now holds, on the paths
+Kiro tested, is listed below.
+
+**Re-review (R7, 27 November; `docs/reviews/2026-11-27-r7-review.md`):** not ready for
+sign-off. Eleven repairs are resolved, or resolved for the reported case, and six are
+partly resolved. The review contradicts these claims below:
+- **Reject can still rewrite another task in the same section** after a hand edit (R7-2).
+- **A plain line deletion cannot be rejected** (R7-4).
+- **A single Accept can record content that is gone, and a resumed group can accept a
+  reference to an issue that no longer exists** (R7-3).
+- **A note's date can certify a false due date** (R7-5).
+- **A reminder can repeat** when a delivery is interrupted before the checkpoint and the
+  log is then lost (R7-8).
+- **Two processes on one profile can lose an appearance choice** (R7-16).
+- **A formatted link alias gives a backlink without a preview link** (R7-14).
 
 - **Edit and review:** Reject finds a note change only in its own section, so a shared
   neighbouring line elsewhere cannot make it rewrite another section. A change that cannot
@@ -602,12 +614,26 @@ paths Kiro tested:
   - Evidence: `links.test.ts` (5 tests), `backlinks.test.ts` (3), `wikilinks.test.ts` (7)
     and `b2-backlinks.spec.ts` (3, in two fictional workspaces).
 
-### Wireframe features: events, agenda, card order, assignee, activity, search and the graph (verified by Kiro, 2026-11-26; no human review yet)
+### Wireframe features: events, agenda, card order, assignee, activity, search and the graph (verified by Kiro, 2026-11-26; independently reviewed in R7: not ready)
 
 The features the wireframe showed with nothing behind them, built with AI off before the UI
-port (`.kiro/specs/wireframe-features/`, DEC-033). They have a plain, accessible UI in the
-current app; the wireframe's look comes in the next slice. Every check below was Kiro's, in
-Edge, with fictional data. Electron ran only in the existing desktop specs.
+port (`.kiro/specs/wireframe-features/`, DEC-033). Every check below was Kiro's, in Edge,
+with fictional data. Electron ran only in the existing desktop specs.
+
+**Independent review (R7, 27 November; `docs/reviews/2026-11-27-r7-review.md`):** not
+ready for sign-off. Requirements 1, 2, 6, 9 and 13 are met within the limits the reviewer
+states; the other nine are partly met. These claims below are contradicted:
+- **Rejecting a proposed issue that was assigned by hand loses the assignee** (R7-1).
+- **Editing only an event's title can shorten it, and a stale event form can undo an
+  outside edit without a conflict** (R7-6, R7-7).
+- **Scheduled can list a reminder that never fires** after a clock rollback (R7-9).
+- **The rank allocator can return a rank in use, and a drag can save over another
+  client's edit** (R7-10, R7-11).
+- **Enter in search can open a result for the previous text** (R7-12).
+- **The graph can keep stale edges, and add edges for text the preview does not show as a
+  link** (R7-13, R7-14).
+- **Agenda and Month can miss days of a long event or misorder instants** (R7-15).
+- **Description changes have no old or new value in activity** (R7-17).
 
 - **No workspace open.** The sections that need a workspace say "Open a workspace first" and
   lead to the Workspace page; Settings still works; "Try the sample" starts with a free
