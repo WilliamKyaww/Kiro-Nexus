@@ -27,6 +27,38 @@ const KEEP_DAYS = 60;
 const LOG_FILE = ".nexus/state/deliveries.json";
 /** The later of two instants, ignoring a missing one. */
 const latest = (a: Date | null, b: Date | null): Date | null => (a && b ? (a.getTime() >= b.getTime() ? a : b) : a ?? b);
+/** The log's boundary: nothing at or before it is delivered or listed (R5-5, R5-6, R6-8). */
+const boundaryOf = (log: Pick<DeliveryLogT, "prunedUpTo">): number => (log.prunedUpTo ? Date.parse(log.prunedUpTo) : Number.NEGATIVE_INFINITY);
+
+/**
+ * After which instant a tick at `now` delivers (R7-9). The Scheduled list uses the same rule, so
+ * it lists only what a tick will deliver.
+ *
+ * Normally this is the last tick. When the clock has gone back behind it, the scheduler follows
+ * the clock and delivers what comes due on the new clock as the clock reaches it, from one tick
+ * interval before now: the timer ticks that often, so nothing that comes due on the new clock is
+ * skipped. An occurrence the delivery log holds is never delivered again (DEC-009), and nothing
+ * at or before the log's boundary is delivered.
+ */
+export function deliveryFloor(lastTickAt: Date | null, now: Date, log: Pick<DeliveryLogT, "prunedUpTo">): number {
+  const t = now.getTime();
+  const last = lastTickAt ? lastTickAt.getTime() : t;
+  return Math.max(last <= t ? last : t - TICK_MS, boundaryOf(log));
+}
+
+/** The occurrences after `floor` that the delivery log does not hold: those a tick may still deliver. */
+export function undelivered<T extends { key: string; at: Date }>(list: T[], floor: number, log: Pick<DeliveryLogT, "deliveries">): T[] {
+  const known = new Set(log.deliveries.map((d) => d.key));
+  return list.filter((o) => o.at.getTime() > floor && !known.has(o.key));
+}
+
+/** What the scheduler has on disk about the time it has reached. */
+interface Checkpoint {
+  lastTickAt: Date | null;
+  passedUpTo: Date | null;
+  /** Reminders an unfinished tick began to show (R7-8). */
+  delivering: Delivery[];
+}
 
 /**
  * The delivery log exists but cannot be read or is not valid (R5-5). It is never taken for a new
@@ -146,22 +178,29 @@ export class Scheduler {
    * never goes back). A file from before the R6 repairs has no `passedUpTo`; its last tick is the
    * best known instead.
    */
-  private async checkpoint(): Promise<{ lastTickAt: Date | null; passedUpTo: Date | null }> {
+  private async checkpoint(): Promise<Checkpoint> {
     const raw = await this.service.readStateFile("scheduler.json");
-    if (raw === null) return { lastTickAt: null, passedUpTo: null };
+    if (raw === null) return { lastTickAt: null, passedUpTo: null, delivering: [] };
     try {
       const s = SchedulerState.parse(JSON.parse(raw));
       const last = s.lastTickAt ? new Date(s.lastTickAt) : null;
       const passed = s.passedUpTo ? new Date(s.passedUpTo) : null;
-      return { lastTickAt: last, passedUpTo: latest(passed, last) };
+      return { lastTickAt: last, passedUpTo: latest(passed, last), delivering: s.delivering ?? [] };
     } catch {
       this.warnOnce("scheduler-state", "reminders: .nexus/state/scheduler.json is not valid; reminders that came due while Nexus was closed cannot be listed");
-      return { lastTickAt: null, passedUpTo: null };
+      return { lastTickAt: null, passedUpTo: null, delivering: [] };
     }
   }
 
   private async lastTickAt(): Promise<Date | null> {
     return (await this.checkpoint()).lastTickAt;
+  }
+
+  private async writeCheckpoint(lastTickAt: Date | null, passedUpTo: Date | null, delivering: Delivery[]): Promise<void> {
+    await this.service.writeStateFile("scheduler.json", serialise(SchedulerState, {
+      schemaVersion: 1, lastTickAt: lastTickAt?.toISOString() ?? null,
+      ...(passedUpTo ? { passedUpTo: passedUpTo.toISOString() } : {}), ...(delivering.length ? { delivering } : {}),
+    }));
   }
 
   /**
@@ -170,12 +209,26 @@ export class Scheduler {
    * again. Nothing at or before the boundary is delivered or listed anyway, so holding the
    * checkpoint there loses no reminder. `passedUpTo` keeps the latest time ever reached, so a
    * clock set back while the log still exists cannot lower the boundary of a log lost later.
+   *
+   * Only a completed tick or start-up writes this, so it also clears the reminders recorded as
+   * being shown (R7-8): the log and `passedUpTo` now account for them.
    */
   private async setLastTickAt(at: Date, log: DeliveryLogT): Promise<void> {
     const floor = log.prunedUpTo ? new Date(log.prunedUpTo) : null;
     const value = latest(floor, at)!;
     const passed = latest((await this.checkpoint()).passedUpTo, value)!;
-    await this.service.writeStateFile("scheduler.json", serialise(SchedulerState, { schemaVersion: 1, lastTickAt: value.toISOString(), passedUpTo: passed.toISOString() }));
+    await this.writeCheckpoint(value, passed, []);
+  }
+
+  /**
+   * Records in the checkpoint, before a reminder is shown, that it is being shown (R7-8). The
+   * delivery log records it too, but if the tick is interrupted and the log is then lost, this is
+   * the only evidence that it may have been shown. The last tick and `passedUpTo` are unchanged:
+   * the tick has not completed. Entries left by an earlier unfinished tick stay until one completes.
+   */
+  private async markDelivering(d: Delivery): Promise<void> {
+    const c = await this.checkpoint();
+    await this.writeCheckpoint(c.lastTickAt, c.passedUpTo, [...c.delivering.filter((x) => x.key !== d.key), { ...d }]);
   }
 
   private warnOnce(key: string, line: string): void {
@@ -204,19 +257,52 @@ export class Scheduler {
     return { list, problems };
   }
 
-  /** The records that have no reminder because they could not be scheduled (Notifications shows them). */
+  /**
+   * The records that have no reminder (Notifications shows them): those that could not be
+   * scheduled, and those held back by the log's boundary (R7-9).
+   */
   async problems(): Promise<ReminderProblem[]> {
-    return (await this.compute(await this.settings())).problems;
+    const settings = await this.settings();
+    const { list, problems } = await this.compute(settings);
+    return settings.enabled ? [...problems, ...(await this.heldBack(list))] : problems;
   }
 
-  /** Accepted occurrences in (from, to], after the log's boundary, that have no delivery record yet. */
-  private async dueBetween(from: Date, to: Date, log: DeliveryLogT): Promise<{ due: Occurrence[]; settings: ReminderSettings }> {
+  /**
+   * Occurrences still to come on the clock that fall at or before the log's boundary (R7-9). This
+   * happens only when the delivery log was lost or replaced and the clock is now behind the time
+   * Nexus had reached. Nexus cannot tell whether such a reminder was shown, so it never delivers
+   * it, and the Scheduled list leaves it out; this says so, instead of dropping it in silence.
+   */
+  private async heldBack(list: Occurrence[]): Promise<ReminderProblem[]> {
+    let log: DeliveryLogT;
+    try { log = await this.readLog(); } catch { return []; } // a damaged log is reported on its own (R5-5)
+    const now = this.clock.now().getTime();
+    const boundary = boundaryOf(log);
+    if (!(boundary >= now)) return [];
+    const known = new Set(log.deliveries.map((d) => d.key));
+    return list.filter((o) => o.at.getTime() >= now && o.at.getTime() <= boundary && !known.has(o.key)).map((o) => ({
+      file: LOG_FILE, record: o.kind === "issue" ? o.targetKey : o.targetId,
+      message: "Its reminder falls before the latest time Nexus had reached when its delivery log was lost or replaced, and the clock is now behind that time. Nexus cannot tell whether this reminder was already shown, so it will not deliver it.",
+    }));
+  }
+
+  /**
+   * For the Scheduled list (R7-9): the scheduler's clock, its delivery log, and the instant after
+   * which a tick at this moment delivers. With `deliveryFloor` and `undelivered`, it is the rule
+   * delivery uses, so the list shows only what will be delivered.
+   */
+  async deliveryWindow(): Promise<{ now: Date; floor: number; log: DeliveryLogT }> {
+    const now = this.clock.now();
+    const log = await this.readLog();
+    return { now, floor: deliveryFloor(await this.lastTickAt(), now, log), log };
+  }
+
+  /** Accepted occurrences after `floor` and at or before `to` that have no delivery record yet. */
+  private async dueBetween(floor: number, to: Date, log: DeliveryLogT): Promise<{ due: Occurrence[]; settings: ReminderSettings }> {
     const settings = await this.settings();
     if (!settings.enabled) return { due: [], settings };
     const { list } = await this.compute(settings);
-    const known = new Set(log.deliveries.map((d) => d.key));
-    const floor = Math.max(from.getTime(), log.prunedUpTo ? new Date(log.prunedUpTo).getTime() : Number.NEGATIVE_INFINITY);
-    return { due: list.filter((o) => o.at.getTime() > floor && o.at.getTime() <= to.getTime() && !known.has(o.key)), settings };
+    return { due: undelivered(list, floor, log).filter((o) => o.at.getTime() <= to.getTime()), settings };
   }
 
   private entry(o: Occurrence, status: Delivery["status"]): Delivery {
@@ -249,13 +335,26 @@ export class Scheduler {
     if (this.ready) return 0;
     const now = this.clock.now();
     const { log, missing } = await this.loadLog();
+    const checkpoint = await this.checkpoint();
     let count = 0;
     for (const d of log.deliveries) {
       if (d.status === "delivering") { d.status = "missed"; d.batch = this.batch; count++; }
     }
-    const last = await this.lastTickAt();
+    // A tick was interrupted while showing reminders, and the log that recorded them is gone: they
+    // may have been shown, so they are listed once as missed and never shown again (R7-8). With
+    // the log still there, it is the record: what it lacks was never shown.
+    if (missing) {
+      const known = new Set(log.deliveries.map((d) => d.key));
+      for (const d of checkpoint.delivering) {
+        if (known.has(d.key)) continue;
+        known.add(d.key);
+        log.deliveries.push({ ...d, status: "missed", deliveredAt: null, batch: this.batch });
+        count++;
+      }
+    }
+    const last = checkpoint.lastTickAt;
     if (last && last.getTime() < now.getTime()) {
-      for (const o of (await this.dueBetween(last, now, log)).due) { log.deliveries.push(this.entry(o, "missed")); count++; }
+      for (const o of (await this.dueBetween(deliveryFloor(last, now, log), now, log)).due) { log.deliveries.push(this.entry(o, "missed")); count++; }
     }
     if (this.stopped) return 0;
     // A lost log's boundary comes from the checkpoint: it is written down before the checkpoint
@@ -281,7 +380,10 @@ export class Scheduler {
     return this.chain.then(() => undefined);
   }
 
-  /** Deliver every accepted occurrence that came due since the last tick, once each. */
+  /**
+   * Deliver every accepted occurrence that came due since the last tick, once each. When the clock
+   * has gone back, from one tick interval before now on the new clock (`deliveryFloor`, R7-9).
+   */
   tick(): Promise<Delivery[]> {
     return this.serial(async () => {
       if (this.stopped) return [];
@@ -290,17 +392,23 @@ export class Scheduler {
       if (this.stopped) return [];
       const now = this.clock.now();
       const last = (await this.lastTickAt()) ?? now;
-      if (now.getTime() <= last.getTime()) return []; // the clock has not moved on (or went back)
+      if (now.getTime() === last.getTime()) return []; // the clock has not moved on
+      // A clock behind the last tick has gone back: the scheduler follows it (R7-9).
       const log = await this.readLog();
-      const { due, settings } = await this.dueBetween(last, now, log);
+      const { due, settings } = await this.dueBetween(deliveryFloor(last, now, log), now, log);
       const delivered: Delivery[] = [];
       for (const o of due) {
         // Stopped while reading: nothing more is recorded or shown, and the boundary stays, so
         // the next start lists these as missed (R5-13).
         if (this.stopped) return delivered;
         const d = this.entry(o, "delivering");
+        // The intent is durable before anything is shown (DEC-009), twice: in the checkpoint, in
+        // case the tick is interrupted and the log is lost too (R7-8), and in the log.
+        await this.markDelivering(d);
+        // Stopped during that write: not shown, and not in the log, which the next start goes by.
+        if (this.stopped) return delivered;
         log.deliveries.push(d);
-        await this.writeLog(log); // the intent is durable before anything is shown (DEC-009)
+        await this.writeLog(log);
         faultPoint("scheduler:after-delivering");
         // Stopped during that write: the entry stays "delivering", which the next start records as missed.
         if (this.stopped) return delivered;

@@ -4,7 +4,22 @@ import { z } from "zod";
 
 const SCHEMA_VERSION = 1 as const; // local copy: index.ts re-exports this module
 const IsoInstant = z.iso.datetime({ offset: false });
-const LocalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * Whether YYYY-MM-DD names a day that exists (no 31 February). The same rule as `isRealDate` in
+ * calendar.ts, which imports this module, so importing it here would make the two modules load
+ * each other.
+ */
+function dayExists(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+// A day that does not exist is refused here too, so the calendar and the scheduler skip and
+// report the same rows as the strict writer refuses (R7 review, "Events").
+const LocalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(dayExists, "Not a real date");
 
 const zoneChecks = new Map<string, boolean>();
 /** Whether this runtime knows the IANA time zone (R5-4). A zone it does not know cannot be scheduled. */
@@ -106,6 +121,14 @@ export const SchedulerState = z.strictObject({
    * (R6-8). Added in the R6 repairs; older files have none.
    */
   passedUpTo: IsoInstant.optional(),
+  /**
+   * The reminders a tick has begun to show since this checkpoint, each written here before it is
+   * shown, and removed when the tick completes. If the tick is interrupted and the delivery log is
+   * then lost too, these may have been shown: they are recorded as missed, never shown again, and
+   * the tick's other reminders are handled as usual (R7-8). Added in the R7 repairs; older files
+   * have none.
+   */
+  delivering: z.array(Delivery).optional(),
 });
 export type SchedulerState = z.infer<typeof SchedulerState>;
 

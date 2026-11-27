@@ -43,7 +43,7 @@ function Problems({ problems }: { problems: ReminderProblem[] }) {
   return (
     <section className="problem-panel" aria-labelledby="problems-h" data-testid="reminder-problems">
       <h2 id="problems-h">Some items have no reminder</h2>
-      <p>Nexus skipped these records. Other reminders are not affected. Correct the record, and Nexus picks it up at its next check.</p>
+      <p>Nexus skipped these records. Other reminders are not affected. Correct a record, and Nexus picks it up at its next check. A reminder held back after a lost delivery log needs no correction.</p>
       <ul>
         {problems.map((p) => <li key={`${p.file}:${p.record ?? ""}`}><code>{p.file}</code>{p.record ? <>, <code>{p.record}</code></> : null}: {p.message}</li>)}
       </ul>
