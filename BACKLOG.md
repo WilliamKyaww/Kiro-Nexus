@@ -75,7 +75,9 @@ pass on `e61a3d4` and run 4:
   live Edit check), and personalised reminders. Not authorised yet.
 - [ ] **E Package, rehearse and submit** (PRD-073, PRD-090 to PRD-092, R-V1
   to R-V6). Owners: Will and Hein. Gate: `docs/submission-checklist.md`.
-  The licence is chosen: MIT (DEC-032).
+  The licence is chosen: MIT (DEC-032). The Windows zip is built and
+  smoke-checked (`npm run package:win`, DEC-037); its clean-machine run is
+  still open.
 
 ## P1: if time allows before 2 December
 

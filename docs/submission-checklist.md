@@ -31,6 +31,13 @@ Markers: `[ ]` not done, `[~]` partly done (say what remains), `[x]` done.
 
 - [ ] Free working route for judges (test build and/or URL), no paid
   account, no bundled private key; synthetic sample workspace included.
+- [~] Windows test build. `npm run package:win` makes
+  `out/Nexus-0.1.0-win32-x64.zip`, a portable zip with the fictional sample
+  and no key (DEC-037). On 27 November Kiro unzipped it outside the
+  repository and `npm run package:smoke` passed 9 of 9 (`FEATURES.md`,
+  "Windows package"). Remaining: rebuild it from the final commit, run it
+  on a clean machine (PRD-073, R-V6), and attach it to a GitHub release
+  (Will).
 - [ ] Any fixture or replay clearly labelled.
 - [ ] Release checks R-V2 to R-V6 passed and recorded.
 - [ ] Demonstration journey R-V1 rehearsed end to end.

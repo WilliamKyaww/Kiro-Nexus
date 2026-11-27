@@ -64,6 +64,23 @@ were:
 The two MPL-2.0 packages are `lightningcss` and its Windows binary. Vite
 uses them at build time, and neither is shipped in the built output.
 
+## Redistributed in the Windows package
+
+`npm run package:win` (DEC-037) makes `out/Nexus-<version>-win32-x64.zip`,
+which is not committed. It redistributes:
+
+| Item | Licence | Notice in the package |
+| --- | --- | --- |
+| Electron 45.4.1 runtime, renamed `Nexus.exe` | MIT | `LICENSE.electron.txt` |
+| Chromium and the other components inside Electron | Their own licences, as Electron ships them | `LICENSES.chromium.html` |
+| Production packages bundled into Nexus's JavaScript (186 on 27 November 2026) | MIT 169, ISC 7, BlueOak-1.0.0 6, BSD-3-Clause 4 | `THIRD-PARTY-NOTICES.txt`, with each package's licence text |
+| Nexus | MIT | `LICENSE.txt` |
+
+The script writes `THIRD-PARTY-NOTICES.txt` from `npm ls --omit=dev` on
+each run, so the list follows the lockfile. One package, `abstract-logging`
+2.0.1, ships no licence file; its `package.json` gives MIT, and the notice
+says so.
+
 ## Pre-existing work
 
 None. The repository history before 24 November 2026 holds only a one-line

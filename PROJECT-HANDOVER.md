@@ -237,7 +237,7 @@ Sizes are Kiro's rough guesses for the work with Kiro doing the coding:
 | --- | --- | --- |
 | Live AI check (Q1) | Run `npm run live:check` with a free Groq key. Q1 closes only on exit 0 | `docs/judge-ai-route.md` |
 | How judges get AI (Q5) | Decide between a team relay (A), the judge's own free key (B) or a local model (C). The PRD's deadline is 1 December | `docs/judge-ai-route.md`, PRD-091 |
-| Windows zip of the desktop app | Not built (slice E). Electron Forge is the chosen tool | `docs/PRD/techstack.md` |
+| Windows zip of the desktop app | Built on 27 November with `npm run package:win`, Nexus's own script rather than Forge (DEC-037). Still to do: a clean-machine run and a release upload | `FEATURES.md`, "Windows package" |
 | Demo video | Public, under three minutes | `docs/submission-checklist.md` |
 | Text description and Kiro write-up | The journal (`docs/journal/`) records how specs, steering, hooks, skills and MCP were used | `docs/submission-checklist.md` |
 | Setup checked on a clean machine | Your first clone counts (section 2.4) | `docs/submission-checklist.md` |

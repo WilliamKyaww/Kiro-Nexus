@@ -973,3 +973,33 @@ status control.
   reminder the scheduler can safely deliver, since the log prevents a repeat.
 - *Adding `unified` and `remark-parse` for link detection.* Still not approved; the shared
   detector now places links in the preview's own syntax tree instead.
+
+## DEC-037: The Windows package is a portable zip made by Nexus's own script, not Electron Forge
+- **Status:** Accepted (Kiro, 2026-11-27, under Will's request "build the installer").
+  Amends the Packaging row of `docs/PRD/techstack.md`.
+**Decision.**
+- `npm run package:win` (`scripts/package-win.mjs`) builds Nexus, copies the installed
+  Electron 45.4.1 runtime, renames `electron.exe` to `Nexus.exe`, removes Electron's
+  default app and puts Nexus in `resources/app` in the repository's own layout: the three
+  `dist` folders without source maps, the fictional kickoff sample and a minimal
+  `package.json`. The desktop app and the service already find everything relative to
+  their own files, so no app code changed.
+- The folder `out/Nexus-win32-x64/` is zipped to `out/Nexus-<version>-win32-x64.zip` with
+  Windows's own `tar.exe`. Nothing is installed: the user unzips it and runs `Nexus.exe`.
+- The package carries `LICENSE.txt` (Nexus, MIT), Electron's licence, Chromium's notices and
+  `THIRD-PARTY-NOTICES.txt` with the licence text of every production package bundled into
+  Nexus's JavaScript (186 on 27 November), and a `README.txt` with the SmartScreen step.
+- It is unsigned, as the techstack already planned, and has Electron's icon.
+- `npm run package:smoke` unzips the package into a temporary folder outside the
+  repository and follows a first run with a fresh profile. The secret scan covers the
+  packaged app folder.
+- The making-of sample (DEC-035) is not in the package: it is real project history, and the
+  package's sample is the fictional kickoff.
+**Alternatives.**
+- *Electron Forge with its zip maker (the techstack's choice).* It is not installed, and
+  this session cannot add dependencies. For a zip it would do the same copy and rename.
+- *A classic installer (Squirrel through Forge, or NSIS through electron-builder).* It needs
+  a new dependency and Will's approval, and the techstack judged an installer unnecessary
+  for judges.
+- *An `app.asar` archive.* It needs `@electron/asar`, and hides nothing worth hiding in an
+  open-source app.

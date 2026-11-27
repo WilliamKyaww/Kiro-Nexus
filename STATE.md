@@ -2,7 +2,13 @@
 
 - **Date updated:** 2026-11-27 (the R7 repairs are done and committed on
   `main`; their re-review, with the UI port, waits for Will to send the
-  relay)
+  relay. At Will's request Kiro then built the Windows zip, DEC-037)
+- **Windows package (Will, 2026-11-27: "build the installer"): built and
+  smoke-checked; not yet run on a clean machine.** `npm run package:win`
+  makes `out/Nexus-0.1.0-win32-x64.zip`, a portable zip with no installer,
+  from Nexus's own script rather than Electron Forge, which is not installed
+  (DEC-037; the milestone log below). A classic installer would need a new
+  dependency and Will's approval.
 - **R7 review: both parts not ready for sign-off; all findings repaired, not
   yet re-reviewed.** Astra 6.2 reviewed the R6 repairs and the wireframe
   features through `2905f7a` and found R7-1 to R7-17
@@ -17,8 +23,15 @@
   for Will's free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached
-  `main` by fast-forward to `c9c7119`. The worktree `.tmp/ui-port` is still
-  there, because Will may be running Nexus from it.
+  `main` by fast-forward to `c9c7119`.
+- **The worktree `.tmp/ui-port` is kept** (Will, 2026-11-27: "we can keep it
+  instead of removing, as we might need a temporary folder again"). It is a
+  detached Git worktree, ignored by Git through `.tmp/` in `.gitignore`, and
+  still at `c9c7119`. Its `node_modules` is a junction to the main folder's,
+  so never run its `Start Nexus.bat` or `npm install`/`npm ci` there: the
+  install check would empty the main folder's `node_modules`. To reuse it,
+  first move it to the current `main` with
+  `git -C .tmp/ui-port checkout --detach main`.
 - **Hein is unavailable** (Will, 2026-11-25): Will and Kiro continue on their
   own. `PROJECT-HANDOVER.md` was written for Hein and is kept as an overview;
   its "What is left" sections 6.2 and 6.3 are now largely built.
@@ -43,13 +56,16 @@
 
 ## Authorisation
 
+- **Windows package (requested by Will on 2026-11-27): used up.** "For now
+  can you please build the installer." Built as a portable zip with no new
+  dependency, and committed locally; not pushed or published.
 - **R7 repairs (granted by Will on 2026-11-27): used up.** All are done and
   committed (the milestone log below). "Fix all findings from Astra's
   review", and on integration: "Sure, fast-forwarding main now and repairing
   on top. However way you deem as most appropriate."
   - **Done first:** `main` was fast-forwarded to `c9c7119` (the UI port, its
     records, the second sample and the R7 record). The worktree
-    `.tmp/ui-port` stays until Will has finished running Nexus from it.
+    `.tmp/ui-port` is kept for later use (see the top of this file).
   - **Scope:** R7-1 to R7-17 (`docs/reviews/2026-11-27-r7-review.md`), plus
     three defects the reviewer described without an ID: checklist edits
     refused because a ticked item already has the same text, a hand-written
@@ -65,8 +81,8 @@
     worktree left alone.
 - **UI port (granted by Will on 2026-11-26: "Start the UI port."): used up.**
   Built and verified in the worktree, and on `main` since the fast-forward
-  to `c9c7119` on 27 November. Only removing the worktree is left, once Will
-  has finished running Nexus from it (the milestone log below). Spec: `.kiro/specs/ui-port/`. Move the working app to the
+  to `c9c7119` on 27 November. The worktree is kept at Will's request (the
+  milestone log below). Spec: `.kiro/specs/ui-port/`. Move the working app to the
   wireframe's design (DEC-026), which Will chose on 25 November to adopt
   without waiting for Hein. Kiro's reading, as for the earlier runs: native
   spec self-review, routine reversible decisions and verified local commits
@@ -381,6 +397,20 @@ R5-4, R5-5, R5-7 and R5-11 to R5-13 are resolved for the reported case, and R5-1
 R5-3, R5-6 and R5-8 to R5-10 are partly resolved. The record is
 `docs/reviews/2026-11-25-run6-review.md`. All seventeen are now repaired (below).
 
+## Milestone log (Windows package, DEC-037)
+
+At Will's request ("build the installer"), in the main folder, after `b4dc180`. No app
+code changed and no dependency was added.
+
+| Increment | Commit | Evidence |
+| --- | --- | --- |
+| `npm run package:win` and `npm run package:smoke`; the secret scan covers the packaged app | `e67694d` | `package:smoke` 9 of 9 from a copy unzipped under `%TEMP%`, with a fresh profile: the Workspace page, **Copy and open**, the kickoff note, the board, the lock released on quit. The board screenshot (`.tmp/package-smoke/board.png`) looked at. Secret scan passed (530 files) |
+| Records | records commit | DEC-037, the techstack, `docs/licences.md`, the README, `FEATURES.md`, the submission checklist and the journal |
+
+Zip 151.8 MB, folder 361.8 MB, Electron 45.4.1, 186 bundled packages' licences in
+`THIRD-PARTY-NOTICES.txt`. The unit and browser suites were not rerun, as no code they
+cover changed.
+
 ## Milestone log (R7 repairs, DEC-036)
 
 In the main folder, after the fast-forward to `c9c7119`. Six Kiro sub-agents worked in
@@ -437,11 +467,10 @@ every later full run. Screenshots of every screen in both themes at 1360 and 390
 **Integrated:** `main` was fast-forwarded to `c9c7119` on 27 November (the port, its
 records, the second sample and the R7 record), and the R7 repairs were made on top.
 
-**Left:** remove the worktree once Will has finished running Nexus from its build
-(`.tmp/making-of/`). The worktree's `node_modules` is a junction to the main folder's:
-remove the junction itself first (`cmd /c rmdir`), never recursively, then run
-`git worktree remove .tmp/ui-port`. Never run the worktree's `Start Nexus.bat`: its install
-check would run `npm ci` through the junction.
+**Kept:** the worktree stays for later isolated work, at Will's request. Never run its
+`Start Nexus.bat`: its install check would run `npm ci` through the `node_modules`
+junction. If it is ever removed, remove the junction itself first (`cmd /c rmdir`), never
+recursively, then run `git worktree remove .tmp/ui-port`.
 
 ## Milestone log (wireframe features, DEC-033)
 
@@ -598,8 +627,13 @@ Will ran. Its eleven findings were repaired in run 5
   correction prompt or stayed within its target.
 - **Team route (Q5, PRD-091).** Proposed in `docs/judge-ai-route.md`, but
   neither decided nor built.
-- **Packaged build.** There is no Windows zip yet (slice E). The Electron
-  tests run against the local build.
+- **Packaged build on a clean machine.** The Windows zip (DEC-037) has run
+  only on the development machine, unzipped under `%TEMP%`. Not checked: a
+  machine without Node.js or the repository (PRD-073, R-V6), SmartScreen's
+  prompt on a downloaded copy, a Windows notification from the package
+  (Windows may want a Start menu shortcut for it; in-app reminders do not),
+  and Ask or Edit from the package. The Electron tests still run against
+  the local build.
 - **Playwright MCP inside Kiro.** It has been tested over stdio only; a
   human still has to register it.
 - **Review hooks for one Phase 2 edit.** The hooks did not run for the
@@ -705,6 +739,14 @@ Will ran. Its eleven findings were repaired in run 5
 12. **Hein: look at run 6's appearance and the wireframe's dark theme.** He
     keeps the final identity, the calendar and agenda, and card ordering
     (DEC-028).
+13. **Will: try the Windows zip** (`out/Nexus-0.1.0-win32-x64.zip`, DEC-037).
+    Unzip it outside the repository and double-click `Nexus.exe`. Before
+    submission, rebuild it from the final commit (`npm run package:win`,
+    then `npm run package:smoke`), run it once on a clean machine or
+    account without Node.js (PRD-073, R-V6), and attach it to a GitHub
+    release if that is the judges' route. Decide whether a classic
+    installer is wanted: it needs Electron Forge with Squirrel, or
+    electron-builder, as a new dependency.
 
 ## Assumptions to check
 
@@ -769,8 +811,7 @@ Will ran. Its eleven findings were repaired in run 5
 
 - **Kiro:** nothing authorised. When Will pastes the re-review report,
   record it under DEC-021 and reproduce each finding before repairing it.
-  Remove the worktree `.tmp/ui-port` when Will says he has finished with it
-  (the UI port milestone log says how, safely).
+  Keep the worktree `.tmp/ui-port`; do not remove it unless Will asks.
 - **Will:**
   - Send the combined relay to Astra 6.2
     (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`; human
@@ -778,6 +819,7 @@ Will ran. Its eleven findings were repaired in run 5
   - Try the ported app from the main folder: `Start Nexus.bat` now
     rebuilds it with the new design. The making-of sample is in README, "A
     second sample".
+  - Try the Windows zip and plan its clean-machine run (human action 13).
   - Push the new commits when you want them public (nothing since `4506eec`
     is pushed).
   - Try the run-6 walkthrough: the Dark mode switch and Settings →
@@ -804,7 +846,9 @@ Will ran. Its eleven findings were repaired in run 5
 > - the unit suite: `npm test` if `vitest.config.ts` has been restored,
 >   otherwise `npx vitest run --config .tmp/vitest.config.ts`;
 > - `npm run test:e2e`;
-> - `npm run scan:secrets`.
+> - `npm run scan:secrets`;
+> - for the Windows zip, `npm run package:win` then `npm run package:smoke`
+>   (9 checks).
 >
 > The expected totals are 593 unit and integration tests (89 files) and
 > 118 browser tests passing, with 4 screenshot runs skipped.

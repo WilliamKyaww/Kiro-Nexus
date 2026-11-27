@@ -24,8 +24,8 @@
   - The full checks, screenshots of every screen in both themes at 1360 and 390 px,
     `impeccable detect`, a fresh design review and one batch of fixes.
   - `DESIGN.md`, `FEATURES.md`, `STATE.md`, `DECISIONS.md` and the journal.
-  - After the R7 review report: fast-forward `main` to the worktree's commits and remove the
-    worktree.
+  - After the R7 review report: fast-forward `main` to the worktree's commits. (The plan
+    was to remove the worktree too; Will chose to keep it.)
   - **Done so far (Kiro, 27 November, in the worktree):**
     - Combined the streams and moved their shared pieces into `styles.css` (commit
       `b625478`).
@@ -43,6 +43,5 @@
     - Records: `DESIGN.md`, `FEATURES.md`, `STATE.md`, DEC-034 and
       `docs/journal/2026-11-27.md`.
   - **Integrated:** `main` was fast-forwarded to `c9c7119` on 27 November, after the R7
-    report. The worktree `.tmp/ui-port` is removed once Will has finished running Nexus
-    from it.
+    report. The worktree `.tmp/ui-port` is kept for later use, at Will's request.
   - _Requirements: 8_

@@ -747,6 +747,27 @@ assignees, due dates, note links and activity. Its 12 events run up to the submi
     looked at.
 - **Not verified:** Ask and Edit in this workspace, with the test double or a real model.
 
+### Windows package (checked by Kiro, 2026-11-27, on the development machine; no human review yet)
+
+`npm run package:win` writes `out/Nexus-win32-x64/` (361.8 MB) and
+`out/Nexus-0.1.0-win32-x64.zip` (151.8 MB): a portable copy of the desktop app with Electron
+45.4.1, run by double-clicking `Nexus.exe`, with nothing installed (DEC-037).
+
+- **Evidence (Kiro, from the scripts committed in `e67694d`):**
+  - `npm run package:smoke` passed 9 of 9. It unzipped the package into a new folder under
+    `%TEMP%`, outside the repository, and started `Nexus.exe` with a temporary profile and
+    no workspace. The app ran from that copy (its `resources/app`), named Nexus 0.1.0; the
+    service started and the Workspace page loaded; **Copy and open** copied the fictional
+    sample; the kickoff note opened; the board showed NEX-1; the workspace lock was held
+    while it ran and released on quit; the service log went to the temporary profile.
+  - The board screenshot from the packaged app, looked at, shows the UI port's design.
+  - The secret scan passed over 530 files, the packaged app folder included.
+  - `THIRD-PARTY-NOTICES.txt` lists 186 bundled packages with their licence text.
+- **Not verified:** a clean machine, or one without Node.js (PRD-073, R-V6); SmartScreen's
+  prompt, because a locally made zip carries no download mark; a Windows notification
+  from the package, which may need a Start menu shortcut (in-app reminders do not); Ask
+  and Edit from the package.
+
 ## Engineering foundations
 
 - **Workflow documents and steering** (Kiro, 2026-11-24). `AGENTS.md`,
