@@ -1,12 +1,13 @@
 // The event form (wireframe features, Requirement 4): a modal dialog named "New event" or
-// "Edit event". Saving sends the revision the edit started from; a stale save is refused by the
-// service and the dialog offers both versions. Deleting asks first.
+// "Edit event". Saving an edit sends only the fields the user changed, with the revision the
+// edit started from and each changed field's value when the form opened (R7-6, R7-7). A stale
+// save is refused by the service and the dialog offers both versions. Deleting asks first.
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { EventView } from "@nexus/schema";
 import { ApiError, api, notePathParam } from "../api";
-import { describeWhen, formFor, formZone, noteName, requestFromForm, type EventForm, type FormField } from "./events";
+import { baseValuesFor, describeWhen, editFromForm, endNote, formFor, formZone, noteName, requestFromForm, type EventForm, type FormField } from "./events";
 import { eventsKey } from "./useEvents";
 import "./calendar.css";
 
@@ -35,14 +36,16 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
   const titleInput = useRef<HTMLInputElement>(null);
   const confirmNo = useRef<HTMLButtonElement>(null);
   const [form, setForm] = useState<EventForm>(() => formFor(event, { date: defaultDate }));
-  /** The stored event this edit is based on; its revision goes with the save. */
+  /** The stored event the form was filled from: what the user changed is measured against it. */
+  const [opened, setOpened] = useState<EventView | null>(event);
+  /** The stored event this edit is based on; its revision and the changed fields' values go with the save. */
   const [base, setBase] = useState<EventView | null>(event);
   const [fieldError, setFieldError] = useState<{ field: FormField; error: string } | null>(null);
   const [conflict, setConflict] = useState<EventView | null>(null);
   const [gone, setGone] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[] }>("/notes") });
-  const zone = formZone(base, timeZone);
+  const zone = formZone(opened, timeZone);
   const editing = event !== null;
   const heading = editing ? "Edit event" : "New event";
 
@@ -74,7 +77,7 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
   // The dialog closes once the calendar shows the result, so focus can go to where the event now is.
   const save = useMutation({
     mutationFn: ({ body, from }: { body: object; from: EventView | null }) => (from
-      ? api.patch<EventView>(`/events/${encodeURIComponent(from.id)}`, { baseRevision: from.revision, patch: body })
+      ? api.patch<EventView>(`/events/${encodeURIComponent(from.id)}`, { baseRevision: from.revision, ...body })
       : api.post<EventView>("/events", body)),
     onSuccess: async (saved) => { await refresh(); close({ saved }); },
     onError: failed,
@@ -84,7 +87,11 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
     onSuccess: async () => { await refresh(); close({ deleted: true }); },
     onError: failed,
   });
-  const result = requestFromForm(form, zone);
+  const created = opened ? null : requestFromForm(form, zone);
+  const edited = opened ? editFromForm(opened, form, zone) : null;
+  const result = edited ?? created!;
+  // When a timed event ends on a later day, the form says so: its End shows a time only.
+  const endsLater = edited?.ok ? endNote(edited.start, edited.end, zone) : created?.ok ? endNote(created.body.start, created.body.end, zone) : "";
   const busy = save.isPending || remove.isPending;
 
   const submit = (from: EventView | null) => {
@@ -94,7 +101,10 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
       document.getElementById(`${id}-${result.field}`)?.focus();
       return;
     }
-    save.mutate({ body: result.body, from });
+    if (edited?.ok && from) {
+      if (Object.keys(edited.patch).length === 0) { close(); return; } // nothing changed, so nothing to save
+      save.mutate({ from, body: { patch: edited.patch, baseValues: baseValuesFor(from, edited.patch) } });
+    } else if (created?.ok) save.mutate({ from: null, body: created.body });
   };
   const onSubmit = (e: FormEvent) => { e.preventDefault(); if (!busy && !gone && !conflict) submit(base); };
   const set = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
@@ -115,7 +125,7 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
       onCancel={(e) => { e.preventDefault(); if (!busy) close(); }}>
       <form className="event-form" onSubmit={onSubmit} noValidate aria-labelledby={`${id}-h`}>
         <h2 id={`${id}-h`}>{heading}</h2>
-        {editing && base ? <p className="muted event-was">{describeWhen(base, timeZone)}</p> : null}
+        {editing && opened ? <p className="muted event-was">{describeWhen(opened, timeZone)}</p> : null}
         <div className="event-field">
           <label htmlFor={`${id}-title`}>Title</label>
           <input id={`${id}-title`} ref={titleInput} value={form.title} maxLength={200} required autoComplete="off"
@@ -155,7 +165,7 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
         {!form.allDay ? (
           <p className="muted event-hint" id={`${id}-zone`}>
             Times are in {zone}{zone !== timeZone ? `, this event's own zone. The calendar shows it in ${timeZone}` : ""}.
-            {result.ok && result.endsNextDay ? " It ends the next day." : ""}
+            {endsLater}
           </p>
         ) : null}
         {result.ok ? result.notices.map((n) => <p key={n} className="notice event-hint" role="status">{n}</p>) : null}
@@ -178,9 +188,12 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
         {gone ? <p className="error" role="alert">This event no longer exists. Nothing was saved.</p> : null}
         {conflict ? (
           <div className="conflict" role="alert">
-            <p>Someone else changed this event since you opened it. Theirs: {conflict.title}, {describeWhen(conflict, timeZone)}. Yours is not saved.</p>
+            <p>
+              Someone else changed this event since you opened it. Theirs: {conflict.title}, {describeWhen(conflict, timeZone)}{conflict.reminder === false ? ", with no reminder" : ""}.
+              {" "}Yours is not saved. Keep mine saves the changes you made here over theirs.
+            </p>
             <div className="row">
-              <button type="button" className="btn" onClick={() => { setForm(formFor(conflict, { date: defaultDate })); setBase(conflict); setConflict(null); }}>Use theirs</button>
+              <button type="button" className="btn" onClick={() => { setForm(formFor(conflict, { date: defaultDate })); setOpened(conflict); setBase(conflict); setConflict(null); }}>Use theirs</button>
               <button type="button" className="btn" onClick={() => { setBase(conflict); setConflict(null); submit(conflict); }}>Keep mine</button>
             </div>
           </div>

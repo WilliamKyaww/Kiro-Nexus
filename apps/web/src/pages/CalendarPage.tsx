@@ -12,7 +12,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon, StatusIcon } from "../components/Icon";
 import { statusLabel } from "../format";
 import { addMonths, dayTitle, monthOf, monthTitle, monthWeeks } from "../calendar/month";
-import { agendaDays, eventDays, lastDay, type IssueEntry } from "../calendar/events";
+import { agendaDays, eventDays, firstDay, lastDay, type IssueEntry } from "../calendar/events";
 import { EventDialog } from "../calendar/EventDialog";
 import { EventEntry } from "../calendar/EventEntry";
 import { useEvents } from "../calendar/useEvents";
@@ -114,7 +114,7 @@ export function CalendarPage() {
   useEffect(() => {
     if (!eventParam || !ready || handledEvent.current === eventParam) return;
     if (!linked) { handledEvent.current = eventParam; return; }
-    const on = monthOf(eventDays(linked, tz)[0]!);
+    const on = monthOf(firstDay(linked, tz));
     if (on !== month) { // the event has moved since the reminder: follow it
       const next = new URLSearchParams(params);
       next.set("month", on);
@@ -122,7 +122,7 @@ export function CalendarPage() {
       return;
     }
     handledEvent.current = eventParam;
-    setOpenEvent(entryKey(linked.id, eventDays(linked, tz)[0]!));
+    setOpenEvent(entryKey(linked.id, firstDay(linked, tz)));
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-event-id="${linked.id}"]`)?.focus());
   }, [eventParam, ready, linked, month, tz, params, setParams]);
   // `?new=event` (the shell's New menu): the new-event form, with focus in its first field (Requirement 13.1).
@@ -141,8 +141,12 @@ export function CalendarPage() {
     toggle: (id, day) => setOpenEvent((o) => (o === entryKey(id, day) ? null : entryKey(id, day))),
     edit: (event) => setDialog({ event }),
   };
+  // Each event on the days of this month's grid that it covers, however long it is (R7-15).
+  const weeks = monthWeeks(month);
+  const gridFrom = weeks[0]![0]!.date;
+  const gridTo = weeks.at(-1)!.at(-1)!.date;
   const eventsByDate = new Map<string, EventView[]>();
-  for (const e of allEvents) for (const d of eventDays(e, tz)) eventsByDate.set(d, [...(eventsByDate.get(d) ?? []), e]);
+  for (const e of allEvents) for (const d of eventDays(e, tz, gridFrom, gridTo)) eventsByDate.set(d, [...(eventsByDate.get(d) ?? []), e]);
 
   // ---------- Dated issues ----------
   const byDate = new Map<string, Item[]>();
@@ -152,7 +156,6 @@ export function CalendarPage() {
     put(dueLocalDate(d.accepted, tz), { issue, kind: "due", changeId: null, due: d.accepted });
     if (d.proposed !== null) put(dueLocalDate(d.proposed, tz), { issue, kind: "proposed", changeId: d.changeId, due: d.proposed });
   }
-  const weeks = monthWeeks(month);
   const datedThisMonth = weeks.flat().filter((d) => d.inMonth).reduce((n, d) => n + (byDate.get(d.date)?.length ?? 0) + (eventsByDate.get(d.date)?.length ?? 0), 0);
   // An unsaved date whose issue is no longer on a day shown here (another tab moved it to
   // another month or removed its date, or the user changed month) is kept above the grid.
@@ -279,7 +282,7 @@ function CalendarProblems({ problems, writable }: { problems: ReminderProblem[];
     </section>
   );
 }
-/** The agenda (Requirement 5): from today, each day with events or dated issues, in time order. */
+/** The agenda (Requirement 5): from today, each day with events or dated issues, in time order; an event on each day it covers. */
 function Agenda({ events, byDate, tz, today, changes, editors, controls }: {
   events: EventView[]; byDate: ReadonlyMap<string, Item[]>; tz: string; today: string; changes: ChangeView[]; editors: Editors; controls: EventControls;
 }) {
@@ -301,7 +304,10 @@ function Agenda({ events, byDate, tz, today, changes, editors, controls }: {
                   {entry.kind === "event" ? (
                     <div className="agenda-event">
                       <EventItem event={entry.event} day={day.date} tz={tz} controls={controls} />
-                      {lastDay(entry.event, tz) > day.date ? <span className="agenda-until">Until {dueDayLabel(lastDay(entry.event, tz))}</span> : null}
+                      {/* An event over several days is listed on each of them; the later ones say so (R7-15). */}
+                      {entry.day > 1
+                        ? <span className="agenda-until">Continues, day {entry.day} of {entry.days}</span>
+                        : entry.days > 1 ? <span className="agenda-until">Until {dueDayLabel(lastDay(entry.event, tz))}</span> : null}
                     </div>
                   ) : <CalendarItem item={entry} changes={changes} tz={tz} editors={editors} />}
                 </li>

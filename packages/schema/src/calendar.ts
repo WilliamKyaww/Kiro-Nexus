@@ -46,7 +46,10 @@ function checkSpan(e: { start?: EventTime; end?: EventTime | null }, ctx: z.Refi
   if ("dateTime" in start && "dateTime" in end && Date.parse(end.dateTime) <= Date.parse(start.dateTime)) ctx.addIssue({ code: "custom", path: ["end"], message: "The end must be after the start" });
 }
 
-/** One row of `.nexus/calendar.json`, as Nexus writes it. Keys are in this order on disk. */
+/**
+ * One row of `.nexus/calendar.json`, as Nexus writes it. Keys are in this order on disk for the
+ * rows Nexus creates or changes; every other row is written back exactly as it was read (R7-7).
+ */
 export const StoredEvent = z.strictObject({
   id: EventId,
   title: Title,
@@ -63,7 +66,7 @@ export const StoredEvent = z.strictObject({
 }).superRefine(checkSpan);
 export type StoredEvent = z.infer<typeof StoredEvent>;
 
-/** The whole file as Nexus writes it. Rows are checked one by one before this is used. */
+/** The whole file's shape. The store checks rows one by one and writes them as `StoredEvent` says. */
 export const StoredCalendarFile = z.strictObject({ schemaVersion: z.literal(SCHEMA_VERSION), events: z.array(StoredEvent) });
 export type StoredCalendarFile = z.infer<typeof StoredCalendarFile>;
 
@@ -90,8 +93,14 @@ export const EventPatch = z.strictObject({
 });
 export type EventPatch = z.infer<typeof EventPatch>;
 
-/** `PATCH /api/v1/events/:id`: the revision the edit started from, and the changes. */
-export const UpdateEventRequest = z.strictObject({ baseRevision: z.number().int().min(0), patch: EventPatch });
+/**
+ * `PATCH /api/v1/events/:id`: the revision the edit started from, the changes, and each changed
+ * field's value when the form opened (`baseValues`, in the same shape as the patch). A text
+ * editor can change a row and leave its revision as it was, so a changed field whose stored
+ * value is no longer its base is refused even at the same revision (R7-7). A field without a
+ * base is checked by the revision only.
+ */
+export const UpdateEventRequest = z.strictObject({ baseRevision: z.number().int().min(0), patch: EventPatch, baseValues: EventPatch.optional() });
 
 /** A stored event as the routes return it: `revision` is 0 for a row Nexus has not written yet. */
 export type EventView = Omit<StoredEvent, "revision"> & { revision: number };

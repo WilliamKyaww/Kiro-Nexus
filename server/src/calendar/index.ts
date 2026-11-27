@@ -37,7 +37,7 @@ export function calendarRoutes(state: AppState) {
     app.patch("/api/v1/events/:id", async (request): Promise<EventView> => {
       const id = eventId(request.params);
       const body = parse(UpdateEventRequest, request.body);
-      return updateEvent(state.requireService(), id, body.baseRevision, body.patch);
+      return updateEvent(state.requireService(), id, body.baseRevision, body.patch, body.baseValues);
     });
     app.delete("/api/v1/events/:id", async (request) => {
       const id = eventId(request.params);

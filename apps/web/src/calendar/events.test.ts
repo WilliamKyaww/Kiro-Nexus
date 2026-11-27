@@ -5,17 +5,20 @@ import { agendaDays, describeWhen, eventDays, formFor, lastDay, requestFromForm,
 const ev = (over: Partial<EventView>): EventView => ({ id: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E1", title: "Demo rehearsal", start: { date: "2026-12-02" }, revision: 1, ...over } as EventView);
 const form = (over: Partial<EventForm>): EventForm => ({ title: "Demo rehearsal", allDay: true, date: "2026-12-02", start: "09:00", end: "", notePath: "", reminder: true, ...over });
 
+// `eventDays` takes the window shown since R7-15, so these calls name one (December's grid and January).
+const WINDOW = ["2026-11-30", "2027-01-31"] as const;
+
 describe("where events are shown", () => {
   it("puts an all-day event on every day to its last day, inclusive", () => {
-    expect(eventDays(ev({ start: { date: "2026-12-30" }, end: { date: "2027-01-02" } }), "Europe/London")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
-    expect(eventDays(ev({ start: { date: "2026-12-02" }, end: null }), "Europe/London")).toEqual(["2026-12-02"]);
+    expect(eventDays(ev({ start: { date: "2026-12-30" }, end: { date: "2027-01-02" } }), "Europe/London", ...WINDOW)).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(eventDays(ev({ start: { date: "2026-12-02" }, end: null }), "Europe/London", ...WINDOW)).toEqual(["2026-12-02"]);
   });
 
   it("puts a timed event on its start day in the workspace zone, and reads its time in its own zone", () => {
     // 23:30 in London on 2 December is 08:30 on 3 December in Tokyo.
     const late = ev({ start: { dateTime: "2026-12-02T23:30:00.000Z", timeZone: "Europe/London" }, end: { dateTime: "2026-12-03T00:30:00.000Z", timeZone: "Europe/London" } });
-    expect(eventDays(late, "Europe/London")).toEqual(["2026-12-02"]);
-    expect(eventDays(late, "Asia/Tokyo")).toEqual(["2026-12-03"]);
+    expect(eventDays(late, "Europe/London", ...WINDOW)).toEqual(["2026-12-02"]);
+    expect(eventDays(late, "Asia/Tokyo", ...WINDOW)).toEqual(["2026-12-03"]);
     expect(lastDay(late, "Asia/Tokyo")).toBe("2026-12-03");
     expect(describeWhen(late, "Europe/London")).toBe("Wed 2 Dec 2026, 23:30 to Thu 3 Dec 2026, 00:30 (Europe/London)");
     expect(describeWhen(late, "Asia/Tokyo")).toBe("Wed 2 Dec 2026, 23:30 to Thu 3 Dec 2026, 00:30 (Europe/London); Thu 3 Dec 2026, 08:30 here");
@@ -72,9 +75,11 @@ describe("the agenda", () => {
       ["2026-12-05", [issue("NEX-1", { date: "2026-12-05" })]],
     ]);
     const days = agendaDays(events, issues, "Europe/London", "2026-12-01");
-    expect(days.map((d) => d.date)).toEqual(["2026-12-01", "2026-12-02", "2026-12-05"]);
-    // The conference began before today and is still running: listed once, on today.
-    expect(days[0]!.entries.map((e) => (e.kind === "event" ? e.event.title : e.issue.key))).toEqual(["Conference"]);
-    expect(days[1]!.entries.map((e) => (e.kind === "event" ? e.event.title : `${e.issue.key} ${e.kind}`))).toEqual(["Hack day", "NEX-1 proposed", "NEX-2 due", "Stand-up"]);
+    // Changed on purpose (R7-15): the conference, which began before today, is listed on each
+    // day it still covers (1 to 3 December), as on the month grid, not once on today.
+    expect(days.map((d) => d.date)).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05"]);
+    expect(days[0]!.entries.map((e) => (e.kind === "event" ? `${e.event.title} ${e.day}/${e.days}` : e.issue.key))).toEqual(["Conference 2/4"]);
+    expect(days[1]!.entries.map((e) => (e.kind === "event" ? e.event.title : `${e.issue.key} ${e.kind}`))).toEqual(["Conference", "Hack day", "NEX-1 proposed", "NEX-2 due", "Stand-up"]);
+    expect(days[2]!.entries.map((e) => (e.kind === "event" ? `${e.event.title} ${e.day}/${e.days}` : e.issue.key))).toEqual(["Conference 4/4"]);
   });
 });

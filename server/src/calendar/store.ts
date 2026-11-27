@@ -5,14 +5,23 @@
 // Before any write, every row is checked strictly (StoredEvent). If one row fails, or repeats an
 // ID, nothing is written and the problems are reported (Requirement 4.4): Nexus never rewrites
 // a row it cannot read in full. The calendar still shows what it can read, as reminders do.
+//
+// A write changes only the row it is about. Every other row goes back exactly as it was read,
+// and an edited row keeps the values of the fields the edit did not name: the strict check
+// trims a title, and a hand-written "  Venue access  " must not change because another event
+// was saved (R7-7).
 import {
-  CalendarEvent, StoredCalendarFile, StoredEvent, isTimeZone, localDateOf, serialise,
+  CalendarEvent, StoredEvent, isTimeZone, localDateOf,
   type CreateEventRequest, type EventPatch, type EventView, type EventsView, type ReminderProblem,
 } from "@nexus/schema";
 import { NexusError } from "../errors";
+import { sameValue } from "../util/json";
 import { newId, type WorkspaceService } from "../workspace/service";
 
 const FILE = ".nexus/calendar.json";
+
+/** One strictly checked row: its parsed value, and the JSON value it was read from (or will be written as). */
+export interface StoredRow { value: StoredEvent; raw: Record<string, unknown> }
 
 /** What the calendar file holds, read for showing and for writing. */
 export interface CalendarRead {
@@ -20,7 +29,7 @@ export interface CalendarRead {
   events: EventView[];
   problems: ReminderProblem[];
   /** Every row, strictly checked, or null when any row (or the file) fails: then nothing may be written. */
-  rows: StoredEvent[] | null;
+  rows: StoredRow[] | null;
 }
 
 interface ZodIssueLike { code: string; path: PropertyKey[]; message: string; keys?: string[]; errors?: ZodIssueLike[][] }
@@ -75,7 +84,7 @@ export function readStore(raw: string | null): CalendarRead {
     problems.push({ file: FILE, record: null, message: `The calendar file has a field Nexus does not know (${extra.slice(0, 3).map((k) => `"${k.slice(0, 40)}"`).join(", ")}).` });
   }
   const events: EventView[] = [];
-  const rows: StoredEvent[] = [];
+  const rows: StoredRow[] = [];
   const seen = new Set<string>();
   shape.events.forEach((row: unknown, i) => {
     const id = typeof (row as { id?: unknown } | null)?.id === "string" ? String((row as { id: string }).id).slice(0, 40) : null;
@@ -88,7 +97,8 @@ export function readStore(raw: string | null): CalendarRead {
         return;
       }
       seen.add(strict.data.id);
-      rows.push(strict.data);
+      // A row that passed the strict check is a plain object (StoredEvent is a strict object).
+      rows.push({ value: strict.data, raw: row as Record<string, unknown> });
       events.push(toView(strict.data));
       return;
     }
@@ -128,18 +138,31 @@ export function eventDays(e: Pick<EventView, "start" | "end">, timeZone: string)
   return { first: day, last: day };
 }
 
-/** All-day first, then by start; ties by title and ID, so the order is stable. */
+/**
+ * When an event starts, in milliseconds: an all-day event at UTC midnight of its date, as
+ * before. Compared as numbers, so that 15:00:00Z comes before 15:00:00.500Z (R7-15).
+ */
+function startsAt(e: EventView): number {
+  if ("dateTime" in e.start) return Date.parse(e.start.dateTime);
+  const [y, m, d] = e.start.date.split("-").map(Number);
+  return Date.UTC(y!, m! - 1, d!);
+}
+
+/** By start; all-day before timed at the same instant; ties by title and ID, so the order is stable. */
 function compareEvents(a: EventView, b: EventView): number {
-  const key = (e: EventView) => ("date" in e.start ? `${e.start.date}T00:00:00.000Z~0` : `${e.start.dateTime}~1`);
-  return key(a).localeCompare(key(b)) || a.title.localeCompare(b.title, "en-GB") || a.id.localeCompare(b.id);
+  return startsAt(a) - startsAt(b) || Number("dateTime" in a.start) - Number("dateTime" in b.start)
+    || a.title.localeCompare(b.title, "en-GB") || a.id.localeCompare(b.id);
 }
 
 function refuseInvalid(read: CalendarRead): NexusError {
   return new NexusError("INVALID_DATA", "Nexus will not change .nexus/calendar.json until the problems in it are fixed. Nexus has not changed the file.", { file: FILE, problems: read.problems });
 }
 
-/** The next text of the file: rows in their stored order, in the schema's key order. */
-const write = (rows: StoredEvent[]) => serialise(StoredCalendarFile, { schemaVersion: 1, events: rows });
+/** The next text of the file: rows in their stored order, each as its JSON value. */
+const write = (rows: StoredRow[]) => `${JSON.stringify({ schemaVersion: 1, events: rows.map((r) => r.raw) }, null, 2)}\n`;
+
+/** The schema's key order, for the rows Nexus creates or changes. */
+const KEYS = ["id", "title", "start", "end", "reminder", "notePath", "createdAt", "updatedAt", "revision"] as const;
 
 /** Checks a linked note's path and that the note exists; returns its normalised form. */
 async function checkNote(service: WorkspaceService, notePath: string | null | undefined): Promise<string | null | undefined> {
@@ -149,24 +172,64 @@ async function checkNote(service: WorkspaceService, notePath: string | null | un
   return rel;
 }
 
-/** A row with its optional fields set or removed, so no `undefined` reaches the serialiser. */
-function row(base: StoredEvent, changes: { title?: string; start?: StoredEvent["start"]; end?: StoredEvent["end"]; reminder?: boolean; notePath?: string | null }): StoredEvent {
-  const next: Record<string, unknown> = { ...base };
+/**
+ * A row with the named fields set (`notePath: null` removes the link), checked as a whole: a new
+ * start may come after the stored end. The named fields are written as checked; every field the
+ * change does not name keeps the JSON value it was read with. Keys follow the schema's order,
+ * and no `undefined` reaches the file.
+ */
+function row(from: Record<string, unknown>, changes: Partial<Record<(typeof KEYS)[number], unknown>>): StoredRow {
+  const next: Record<string, unknown> = { ...from };
+  const named = new Set<string>();
   for (const [k, v] of Object.entries(changes)) {
     if (v === undefined) continue;
+    named.add(k);
     if (k === "notePath" && v === null) delete next.notePath;
     else next[k] = v;
   }
-  // The merged row is checked as a whole: a new start may come after the stored end.
   const parsed = StoredEvent.safeParse(next);
   if (!parsed.success) {
     throw new NexusError("VALIDATION", "The event was not valid.", parsed.error.issues.slice(0, 5).map((i) => ({ path: i.path.join("."), message: i.message })));
   }
-  return parsed.data;
+  const checked = parsed.data as Record<string, unknown>;
+  const raw: Record<string, unknown> = {};
+  for (const k of KEYS) if (next[k] !== undefined) raw[k] = named.has(k) ? checked[k] : next[k];
+  return { value: parsed.data, raw };
+}
+
+const FIELDS = ["title", "start", "end", "reminder", "notePath"] as const;
+type Field = (typeof FIELDS)[number];
+
+/** An event time with its instant in one spelling, so that "…43Z" equals "…43.000Z". */
+const sameTime = (t: unknown): unknown => (t && typeof t === "object" && "dateTime" in t && typeof t.dateTime === "string" && !Number.isNaN(Date.parse(t.dateTime))
+  ? { ...t, dateTime: new Date(Date.parse(t.dateTime)).toISOString() } : t);
+
+/** What a field means, so that an absent value equals its default: no end, the reminder on, no note. */
+function meaning(f: Field, value: unknown): unknown {
+  if (f === "end") return sameTime(value ?? null);
+  if (f === "start") return sameTime(value);
+  if (f === "reminder") return value !== false;
+  if (f === "notePath") return value ?? null;
+  return value;
+}
+
+/**
+ * The changed fields whose stored value is neither the value the form opened with nor already
+ * the new value (as for issues, DEC-015). Checked at the same revision too, because a text
+ * editor can change a row and leave its revision as it was (R7-7). A field without a base is
+ * left to the revision check.
+ */
+function conflictingFields(existing: StoredEvent, patch: EventPatch, baseValues: EventPatch | undefined): Field[] {
+  if (!baseValues) return [];
+  return FIELDS.filter((f) => {
+    if (patch[f] === undefined || baseValues[f] === undefined) return false;
+    const now = meaning(f, existing[f]);
+    return !sameValue(now, meaning(f, baseValues[f])) && !sameValue(now, meaning(f, patch[f]));
+  });
 }
 
 /** The current events file, for a write. Refuses when any row fails the strict check. */
-function rowsFor(current: string | null): StoredEvent[] {
+function rowsFor(current: string | null): StoredRow[] {
   const read = readStore(current);
   if (!read.rows) throw refuseInvalid(read);
   return read.rows;
@@ -183,49 +246,56 @@ export async function getEvent(service: WorkspaceService, id: string): Promise<E
 }
 
 /** Runs one write and returns the row it produced (the transform runs once, under the write lock). */
-async function writeOne(service: WorkspaceService, make: (rows: StoredEvent[]) => { rows: StoredEvent[]; result: StoredEvent | null }): Promise<StoredEvent | null> {
-  const out: { result: StoredEvent | null } = { result: null };
+async function writeOne(service: WorkspaceService, make: (rows: StoredRow[]) => { rows: StoredRow[]; result: StoredRow | null }): Promise<StoredEvent | null> {
+  const out: { result: StoredRow | null } = { result: null };
   await service.updateDataFile("calendar.json", (current) => {
     const next = make(rowsFor(current));
     out.result = next.result;
     return write(next.rows);
   });
-  return out.result;
+  return out.result?.value ?? null;
 }
 
 export async function createEvent(service: WorkspaceService, input: CreateEventRequest): Promise<EventView> {
   const notePath = await checkNote(service, input.notePath);
   const created = await writeOne(service, (rows) => {
     const at = new Date().toISOString();
-    const result = row({ id: newId("evt"), title: input.title, start: input.start, createdAt: at, updatedAt: at, revision: 1 },
-      { end: input.end ?? null, reminder: input.reminder ?? true, notePath: notePath ?? null });
+    const result = row({}, { id: newId("evt"), title: input.title, start: input.start, end: input.end ?? null, reminder: input.reminder ?? true,
+      notePath: notePath ?? null, createdAt: at, updatedAt: at, revision: 1 });
     return { rows: [...rows, result], result };
   });
   return toView(created!);
 }
 
-function staleError(current: StoredEvent): NexusError {
-  return new NexusError("REVISION_MISMATCH", "This event changed since you opened it.", { current: toView(current) });
+function staleError(current: StoredEvent, fields?: Field[]): NexusError {
+  return new NexusError("REVISION_MISMATCH", "This event changed since you opened it.", { current: toView(current), ...(fields ? { conflictingFields: fields } : {}) });
 }
 
 /** The row to change: refused when it has gone, or when it changed since `baseRevision` (409 with the current row). */
-function target(rows: StoredEvent[], id: string, baseRevision: number): number {
-  const i = rows.findIndex((r) => r.id === id);
+function target(rows: StoredRow[], id: string, baseRevision: number): number {
+  const i = rows.findIndex((r) => r.value.id === id);
   const existing = rows[i];
   if (!existing) throw new NexusError("NOT_FOUND", "This event no longer exists.");
-  if ((existing.revision ?? 0) !== baseRevision) throw staleError(existing);
+  if ((existing.value.revision ?? 0) !== baseRevision) throw staleError(existing.value);
   return i;
 }
 
-export async function updateEvent(service: WorkspaceService, id: string, baseRevision: number, patch: EventPatch): Promise<EventView> {
+/**
+ * Changes the fields `patch` names, and no other. With `baseValues` (each changed field's value
+ * when the form opened), a field whose stored value has moved on is refused with the current
+ * event, even at the same revision (R7-7).
+ */
+export async function updateEvent(service: WorkspaceService, id: string, baseRevision: number, patch: EventPatch, baseValues?: EventPatch): Promise<EventView> {
   const notePath = await checkNote(service, patch.notePath);
+  const changes: EventPatch = { ...patch, ...(notePath !== undefined ? { notePath } : {}) };
   const updated = await writeOne(service, (rows) => {
     const i = target(rows, id, baseRevision);
     const existing = rows[i]!;
+    const fields = conflictingFields(existing.value, changes, baseValues);
+    if (fields.length) throw staleError(existing.value, fields);
     const at = new Date().toISOString();
     // A hand-written row (revision 0) gets revision 1 and its times on its first write by Nexus.
-    const result = row({ ...existing, createdAt: existing.createdAt ?? at, updatedAt: at, revision: (existing.revision ?? 0) + 1 },
-      { title: patch.title, start: patch.start, end: patch.end, reminder: patch.reminder, notePath });
+    const result = row(existing.raw, { ...changes, createdAt: existing.value.createdAt ?? at, updatedAt: at, revision: (existing.value.revision ?? 0) + 1 });
     return { rows: rows.map((r, n) => (n === i ? result : r)), result };
   });
   return toView(updated!);

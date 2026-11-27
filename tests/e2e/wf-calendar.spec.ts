@@ -183,9 +183,11 @@ test("events: the New menu's link opens the form focused, a stale edit offers bo
   expect((await calendarOnDisk(ws)).events[0]).toMatchObject({ title: "Judging call", revision: 1 });
   await edit.getByRole("button", { name: "Keep mine" }).click();
   await expect(edit).toHaveCount(0);
-  // Mine is saved over theirs, knowingly: my title and my date (4 December).
-  expect((await calendarOnDisk(ws)).events[0]).toMatchObject({ title: "Judging call with Hein", start: { date: "2026-12-04" }, revision: 2 });
-  await expect(day(other, "2026-12-04").getByRole("button", { name: /Judging call with Hein/ })).toBeVisible(); // the other tab follows
+  // Mine is saved over theirs, knowingly. Changed on purpose (R7-6, R7-7): a save sends only
+  // the fields this form changed, so my title goes over theirs and their date (5 December),
+  // which I did not touch, stays.
+  expect((await calendarOnDisk(ws)).events[0]).toMatchObject({ title: "Judging call with Hein", start: { date: "2026-12-05" }, revision: 2 });
+  await expect(day(other, "2026-12-05").getByRole("button", { name: /Judging call with Hein/ })).toBeVisible(); // the other tab follows
 
   // An invalid row written outside Nexus: shown, and nothing can be written until it is fixed.
   await go(page, "/calendar?month=2026-12");
@@ -195,8 +197,8 @@ test("events: the New menu's link opens the form focused, a stale edit offers bo
   const problems = page.getByRole("region", { name: "Nexus will not change the calendar until its file is fixed" });
   await expect(problems).toContainText('evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E2: Nexus does not recognise the time zone "Mars/Olympus" in its start.');
   await expect(page.getByRole("button", { name: "New event" })).toBeDisabled();
-  await expect(day(page, "2026-12-04").getByRole("button", { name: /Judging call with Hein/ })).toBeVisible();
-  await day(page, "2026-12-04").getByRole("button", { name: /Judging call with Hein/ }).click();
+  await expect(day(page, "2026-12-05").getByRole("button", { name: /Judging call with Hein/ })).toBeVisible();
+  await day(page, "2026-12-05").getByRole("button", { name: /Judging call with Hein/ }).click();
   await expect(page.getByRole("button", { name: "Edit event" })).toBeDisabled();
   // Fixed outside Nexus: writes are offered again.
   await writeFile(join(ws, ".nexus", "calendar.json"), JSON.stringify({ schemaVersion: 1, events: [good] }, null, 2) + "\n");
