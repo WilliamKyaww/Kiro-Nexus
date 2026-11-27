@@ -575,7 +575,8 @@ export class WorkspaceService {
     const inProject = this.issues.issues.filter((i) => i.projectId === projectId);
     const ranks = inProject.map((i) => i.rank);
     const last = inProject.filter((i) => i.status === status).map((i) => i.rank).sort(compareRanks).at(-1);
-    if (last === undefined || (compareRanks(numbered, last) > 0 && !ranks.includes(numbered))) return numbered;
+    // Free in the whole project, also when the column is empty (R7-10).
+    if (!ranks.includes(numbered) && (last === undefined || compareRanks(numbered, last) > 0)) return numbered;
     const lastValid = inProject.filter((i) => i.status === status && isRank(i.rank)).map((i) => i.rank).sort(compareRanks).at(-1);
     return freeRankBetween(lastValid, undefined, ranks);
   }

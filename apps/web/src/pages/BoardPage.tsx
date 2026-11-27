@@ -15,7 +15,7 @@ import { priorityLabel, statusLabel } from "../format";
 import { useAddInColumn } from "../issues/AddInColumn";
 import { AssigneeBadge } from "../issues/Assignee";
 import { initialOf } from "../issues/avatar";
-import { STATUSES, boardOrder, columnOf, dropMove, isCurrentPlace, keyboardMove, moveSentence, slotAt, type MoveTarget } from "../issues/board";
+import { STATUSES, boardOrder, columnOf, dragPayload, dropMove, heldIssue, isCurrentPlace, keyboardMove, moveSentence, slotAt, type MoveTarget } from "../issues/board";
 import { DueDateEditor } from "../issues/DueDateEditor";
 import { DueTag, isOverdue, useWorkspaceDay } from "../issues/DueTag";
 import { dueView, hasPendingChange } from "../issues/proposed";
@@ -124,7 +124,7 @@ function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; c
     move.mutate({ issue, target }, {
       onSuccess: (moved) => {
         if (by === "keyboard") setFocusTarget({ key: moved.key, status: moved.status, rank: moved.rank });
-        setAnnounce(moveSentence(issue.key, issue.status, moved.status, moved.landed));
+        setAnnounce(moveSentence(issue.key, issue.status, moved.status, moved.landed, target));
       },
       onError: (e) => setAnnounce(moveErrorMessage(e, issue.key)),
     });
@@ -153,7 +153,10 @@ function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; c
   };
   const onDrop = (status: IssueStatus) => (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
-    const issue = issues.find((i) => i.key === e.dataTransfer.getData(DRAG_TYPE));
+    // The card as it was when the drag started: the move sends that revision, so an edit made
+    // elsewhere while it was held is refused, not moved over (R7-11). The landing place still
+    // follows the other cards as they are now.
+    const issue = heldIssue(issues, e.dataTransfer.getData(DRAG_TYPE));
     setDrop(null);
     setDragging(null);
     if (issue) moveTo(issue, dropMove(issues, issue, status, slotFor(status, issue.key, e.clientY)), "drag");
@@ -230,7 +233,7 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
       data-state={pending ? "pending" : undefined}
       aria-label={`${issue.key} ${issue.title}, ${statusLabel[issue.status]}${issue.assignee ? `, assigned to ${issue.assignee}` : ""}`}
       onKeyDown={onKeyDown}
-      onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, issue.key); e.dataTransfer.effectAllowed = "move"; onDragStart(); }}
+      onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, dragPayload(issue)); e.dataTransfer.effectAllowed = "move"; onDragStart(); }}
       onDragEnd={onDragEnd}>
       <div className="card-top">
         {/* The key is read with the title, in the link. */}

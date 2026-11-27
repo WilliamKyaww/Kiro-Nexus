@@ -87,17 +87,39 @@ export function rankBetween(a?: string, b?: string): string {
   return a.slice(0, n + 1) + above(a.slice(n + 1));
 }
 
+const NUMBERED = /^\d{1,8}$/;
+
 /**
  * A rank between `a` and `b` that no other card is given and that cannot get in the way of the
  * older numbered ranks: it is not one of `taken`, not the start of one, and not all digits up to
- * eight long (the shape of a numbered rank, which new issues proposed by an edit still get).
+ * eight long (the shape of a numbered rank, which a new issue keeps when it is free and sorts
+ * last in its column, whether it is made by hand or proposed by an edit).
+ * That holds for any `taken`, strings that are not ranks included (R7-10). Throws a RangeError
+ * only when `rankBetween(a, b)` does: bounds out of order, not ranks, or with no room.
+ *
+ * Why it always ends: `rankBetween` never returns the start of `b`, so every string that starts
+ * with a candidate also sorts before `b`. A candidate that starts a taken rank is passed by
+ * moving the lower bound up to the last taken rank that starts with it, which can happen at most
+ * once per taken rank. When that rank is not a rank (a hand edit) or the candidate only has the
+ * numbered shape, the candidate is lengthened instead, which stays between the bounds and stops
+ * once it is longer than every taken rank.
  */
 export function freeRankBetween(a: string | undefined, b: string | undefined, taken: Iterable<string>): string {
-  const ranks = [...taken];
-  const clashes = (r: string) => /^\d{1,8}$/.test(r) || ranks.some((t) => t.startsWith(r));
-  let rank = rankBetween(a, b);
-  for (let i = 0; i < 64 && clashes(rank); i++) rank = rankBetween(rank, b);
-  return rank;
+  const ranks = [...new Set(taken)];
+  let lo = a;
+  let rank = rankBetween(lo, b);
+  for (;;) {
+    const r = rank;
+    let last: string | undefined;
+    for (const t of ranks) if (t.startsWith(r) && (last === undefined || compareRanks(t, last) > 0)) last = t;
+    if (last === undefined && !NUMBERED.test(rank)) return rank;
+    if (last !== undefined && isRank(last)) {
+      lo = last;
+      rank = rankBetween(lo, b);
+    } else {
+      rank += MID;
+    }
+  }
 }
 
 /** `POST /issues/:key/move`: the cards the issue lands between in the target column. */
@@ -111,6 +133,10 @@ export type MoveIssueRequest = z.infer<typeof MoveIssueRequest>;
 
 /**
  * Where a move actually put the card: its neighbours in the column afterwards. They differ from
- * the request when the column changed meanwhile (a neighbour moved away or was deleted).
+ * the request when the column changed meanwhile (a neighbour moved away or was deleted), or when
+ * no rank fits where it was asked to go. `noRoom` is set (only) in the second case: the cards
+ * asked for are still side by side, but their hand-written ranks leave no room between them
+ * ("A" and "A0", equal ranks, or one that is not a rank), so the card went to the nearest place
+ * that has room (R7-10).
  */
-export interface MoveLanding { above: string | null; below: string | null; asked: boolean }
+export interface MoveLanding { above: string | null; below: string | null; asked: boolean; noRoom?: true }

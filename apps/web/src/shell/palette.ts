@@ -53,6 +53,15 @@ export function paletteGroups(query: string, results: SearchAllView | undefined,
   return groups.filter((g) => g.options.length > 0);
 }
 
+/**
+ * Whether an option belongs to the text now in the field, so Enter or a click may open it
+ * (R7-12). Pages follow the text as it is typed. An issue or a note belongs only when the results
+ * it came from were fetched for that same text: `resultsFor` is the query the results on screen
+ * answer, or null while they are an earlier query's, kept on screen as the new search runs.
+ */
+export const belongsToText = (option: PaletteOption, text: string, resultsFor: string | null): boolean =>
+  option.kind === "page" || (resultsFor !== null && resultsFor === text.trim());
+
 /** The next active index for the arrow keys, wrapping at both ends; -1 when there is nothing. */
 export function moveActive(current: number, count: number, step: 1 | -1): number {
   if (count <= 0) return -1;

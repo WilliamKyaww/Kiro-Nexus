@@ -59,11 +59,52 @@ export function isCurrentPlace(issues: Issue[], issue: Issue, target: MoveTarget
   return (column[i - 1]?.key ?? null) === target.above && (column[i + 1]?.key ?? null) === target.below;
 }
 
-/** What the live region says after a move. A move to another column keeps the B3 wording. */
-export function moveSentence(key: string, from: IssueStatus, to: IssueStatus, landed: MoveLanding): string {
+/** Where a move asked to put the card, in the words of the live region. */
+function askedPlace(target: MoveTarget): string {
+  if (target.above && target.below) return `between ${target.above} and ${target.below}`;
+  if (target.below) return `above ${target.below}`;
+  if (target.above) return `below ${target.above}`;
+  return "where it was asked to go";
+}
+
+/**
+ * What the live region says after a move. A move to another column keeps the B3 wording. When
+ * the card is not where it was asked to go, it says why: the column had changed meanwhile, or
+ * (`landed.noRoom`) no rank fits between the cards asked for, whose ranks were written outside
+ * Nexus (R7-10); `asked` is the target the board sent, for naming those cards.
+ */
+export function moveSentence(key: string, from: IssueStatus, to: IssueStatus, landed: MoveLanding, asked?: MoveTarget): string {
   const where = statusLabel[to];
   const position = landed.below ? `above ${landed.below} in ${where}`
     : landed.above ? `below ${landed.above}, at the end of ${where}` : `the only card in ${where}`;
   const base = from !== to ? `${key} moved to ${where}.` : landed.above || landed.below ? `${key} moved ${position}.` : `${key} moved in ${where}.`;
-  return landed.asked ? base : `${base} The cards there had changed, so it is now ${position}.`;
+  if (landed.asked) return base;
+  if (landed.noRoom) {
+    const place = asked ? askedPlace(asked) : "where it was asked to go";
+    return `${base} Nexus could not place it ${place}, because the order there was set outside Nexus and leaves no room, so it is now ${position}.`;
+  }
+  return `${base} The cards there had changed, so it is now ${position}.`;
+}
+
+/**
+ * What a drag carries: the card's ID, key and revision when the drag started. The drop sends
+ * that revision, so an edit made elsewhere while the card is held makes the service refuse the
+ * move, rather than the drop moving the newer version (R7-11).
+ */
+export const dragPayload = (issue: Pick<Issue, "id" | "key" | "revision">): string =>
+  JSON.stringify({ id: issue.id, key: issue.key, revision: issue.revision });
+
+/**
+ * The card a drop moves, as it was when its drag started: the board's current copy of that issue
+ * with the starting revision. Null when the card is no longer on the board, or the data is not
+ * a card's.
+ */
+export function heldIssue(issues: Issue[], payload: string): Issue | null {
+  let held: unknown;
+  try { held = JSON.parse(payload); } catch { return null; }
+  if (!held || typeof held !== "object") return null;
+  const { id, revision } = held as { id?: unknown; revision?: unknown };
+  if (typeof id !== "string" || typeof revision !== "number" || !Number.isInteger(revision)) return null;
+  const issue = issues.find((i) => i.id === id);
+  return issue ? { ...issue, revision } : null;
 }

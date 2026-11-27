@@ -107,7 +107,8 @@ describe("freeRankBetween", () => {
       const r = freeRankBetween(a, b, taken);
       expect(compareRanks(a, r)).toBe(-1);
       expect(compareRanks(r, b)).toBe(-1);
-      // It may only fail the checks after 64 tries, which these short ranks never need.
+      // A postcondition for any taken set, with no try limit (R7-10; rank-r7.test.ts builds
+      // taken sets that defeated the old 64-try search).
       expect(taken.some((t) => t.startsWith(r))).toBe(false);
       expect(/^\d{1,8}$/.test(r)).toBe(false);
     }), { numRuns: 1000 });

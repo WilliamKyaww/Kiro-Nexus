@@ -7,7 +7,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import type { SearchAllView } from "@nexus/schema";
 import { api } from "../api";
-import { moveActive, paletteGroups, type PaletteOption } from "./palette";
+import { belongsToText, moveActive, paletteGroups, type PaletteOption } from "./palette";
 import { pages } from "./pages";
 import { Icon, type IconName } from "../components/Icon";
 
@@ -106,19 +106,27 @@ function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: 
 
   const typed = text.trim();
   const searching = hasWorkspace && typed.length > 0 && (typed !== query || results.isFetching);
+  // The query the issue and note results on screen answer; null while they are an earlier
+  // query's, kept on screen until the new ones arrive. Only results for the text in the field
+  // can be opened, so a quick Enter never opens what the previous text found (R7-12).
+  const resultsFor = hasWorkspace && query && results.data && !results.isPlaceholderData ? query : null;
+  const opens = (o: PaletteOption) => belongsToText(o, text, resultsFor);
+  // The text for which Enter was pressed too early, so the status can say why nothing opened.
+  const [early, setEarly] = useState<string | null>(null);
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => moveActive(Math.min(i, options.length - 1), options.length, e.key === "ArrowDown" ? 1 : -1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (current) onOpen(current.to);
+      if (current && opens(current)) onOpen(current.to);
+      else if (current) setEarly(typed);
     }
   };
 
   let status: string;
   if (!typed) status = hasWorkspace ? `${options.length} pages. Type to search notes and issues.` : `${options.length} pages.`;
-  else if (searching) status = "Searching…";
+  else if (searching) status = early === typed ? `Still searching for “${typed}”. Press Enter again when the results show.` : "Searching…";
   else if (!options.length) status = `Nothing matches “${typed}”.`;
   else status = `${options.length} ${options.length === 1 ? "result" : "results"}.`;
 
@@ -132,7 +140,7 @@ function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: 
           aria-expanded={options.length > 0} aria-controls="palette-list" aria-autocomplete="list"
           aria-activedescendant={current?.id} aria-describedby="palette-help"
           placeholder={hasWorkspace ? "Search notes, issues and pages" : "Go to a page"}
-          value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey}
+          value={text} onChange={(e) => { setText(e.target.value); setEarly(null); }} onKeyDown={onKey}
         />
         <kbd aria-hidden="true">Esc</kbd>
       </div>
@@ -143,9 +151,12 @@ function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: 
             {g.options.map((o) => (
               <div
                 role="option" key={o.id} id={o.id} aria-selected={o.id === current?.id} className="command-option" data-kind={o.kind}
+                // An earlier query's result, shown until the new ones arrive: it cannot be opened,
+                // because the element may change to another result under the pointer (R7-12).
+                aria-disabled={opens(o) ? undefined : true}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseMove={() => { const i = options.indexOf(o); if (i !== active) setActive(i); }}
-                onClick={() => onOpen(o.to)}
+                onClick={() => { if (opens(o)) onOpen(o.to); }}
               >
                 <Icon name={optionIcon(o)} />
                 <span className="command-option-label">{o.label}</span>
