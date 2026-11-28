@@ -3,10 +3,10 @@
 - **Date updated:** 2026-11-28. The Manuscript research and development-hook
   audit is complete (DEC-038). See `docs/journal/2026-11-28.md` for the
   starting evidence and checks, and `.kiro/specs/manuscript-inspired/` for
-  the inventory, design and sole implementation checklist. The proposed
-  first increment is task 1, the nested note tree. Will chooses when to start it.
-- **Review requested:** `docs/reviews/relays/2026-11-28-manuscript-study.md`
-  covers this milestone. The separate R7 and UI re-review remains pending.
+  the inventory, design and sole implementation checklist.
+- **Implementation owner:** Codex. Will retired the Astra-in-Codex review
+  workflow on 28 November (DEC-039). The existing Manuscript and R7 relays
+  are historical. The R7 repairs have no independent re-review on record.
 - **Windows package (Will, 2026-11-27: "build the installer"): built and
   smoke-checked; not yet run on a clean machine.** `npm run package:win`
   makes `out/Nexus-0.1.0-win32-x64.zip`, a portable zip with no installer,
@@ -20,11 +20,9 @@
   fast-forwarded to the UI port, and Kiro then repaired all seventeen, plus
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
-- **Active phase:** none authorised. Next is the re-review: one relay covers
-  the R7 repairs, the UI port and the second sample
-  (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`); it replaces
-  the unsent UI port relay. Slice C's live check (task 5) is still waiting
-  for Will's free key.
+- **Active phase:** Codex is implementing the Manuscript-inspired spec one
+  verified task at a time, starting with the nested note tree. Slice C's
+  live check (task 5) still needs Will's free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached
   `main` by fast-forward to `c9c7119`.
@@ -59,6 +57,10 @@
   to DEC-014).
 
 ## Authorisation
+
+- **28 November, feature implementation.** Will authorised Codex to begin the
+  Manuscript-inspired work one feature at a time. Select a bounded task from
+  `.kiro/specs/manuscript-inspired/tasks.md`, verify it and commit locally.
 
 - **28 November, Manuscript study.** Will authorised the audit, research,
   blueprint and justified custom development hooks. This planning run is
@@ -153,9 +155,7 @@
   - Local milestone commits under DEC-004. Stage only the relevant files
     by name, review the staged diff, add no AI trailers, report the short
     hash, and never push.
-  - After every major implementation or update, write a reviewer relay
-    for Will to send to Astra 6.2 in the Codex extension (DEC-021,
-    `AGENTS.md` "Reviews"). Minor changes and tweaks need none.
+  - DEC-039 retires the Astra relay. Record Codex’s implementation checks in the handoff.
 - **Overnight run 6 (granted by Will on 2026-11-25, by sending
   `.tmp/2026-11-25-kiro-overnight.md`): used up.** All four stages are
   delivered and committed (the run-6 milestone log below), and the relay is
@@ -723,10 +723,7 @@ Will ran. Its eleven findings were repaired in run 5
    - `npm run test:review` needs an explicit config. The review hooks now
      select the temporary config automatically and log SKIP if both are absent.
    - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
-8. **Will: send the combined relay to Astra 6.2**
-   (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`), and paste
-   the report back. It covers the R7 repairs, the UI port and the second
-   sample, and replaces the unsent UI port relay. Also decide:
+8. **Will: open decisions from R7.** The Astra relay was retired under DEC-039. Decide:
    - whether to add `unified` and `remark-parse` for link detection (R6-16;
      the shared detector now places links in the preview's own syntax
      tree, so the need is smaller);
@@ -801,8 +798,7 @@ Will ran. Its eleven findings were repaired in run 5
 - **Blocked:** the live check (slice C, task 5) needs Will's free key.
 - **Risk:** the R7 repairs (`3b2871b` to `2a2fac8`) and the UI port are
   verified by Kiro's tests only. The R7 review showed that Kiro's tests can
-  pass while the cases next to them fail, so the re-review matters before
-  the feature freeze on 2 December.
+  pass while adjacent cases fail. Independent re-verification is outstanding.
 - **Risk:** the free model route is unverified (Q1). A real model may call
   the tools, fill tracking entries, cite sources or propose edits less
   reliably than the test double does.
@@ -819,13 +815,8 @@ Will ran. Its eleven findings were repaired in run 5
 
 ## Next action
 
-- **Kiro:** nothing authorised. When Will pastes the re-review report,
-  record it under DEC-021 and reproduce each finding before repairing it.
-  Keep the worktree `.tmp/ui-port`; do not remove it unless Will asks.
+- **Codex:** implement one verified task per increment using the active spec.
 - **Will:**
-  - Send the combined relay to Astra 6.2
-    (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`; human
-    action 8).
   - Try the ported app from the main folder: `Start Nexus.bat` now
     rebuilds it with the new design. The making-of sample is in README, "A
     second sample".
@@ -845,12 +836,10 @@ Will ran. Its eleven findings were repaired in run 5
 - **Hein:** unavailable. His board and calendar tasks 4.1 to 4.3 are built;
   4.4, the final design, is the UI port.
 
-### Continuation instruction for a fresh Kiro session
+### Continuation instruction for a fresh implementation session
 
-> Read `AGENTS.md`, this file, `BACKLOG.md` and `FEATURES.md`. Run 6's
-> authorisation, the R6 repairs, the wireframe features run, the UI port and the R7
-> repairs are spent, so do not start a new slice until Will names one. To check that
-> everything still works, run:
+> Read `AGENTS.md`, this file and the active spec. Continue in order from its
+> task checklist. The previous Kiro runs are historical. To check the project, run:
 >
 > - `npm run typecheck`;
 > - the unit suite: `npm test` if `vitest.config.ts` has been restored,

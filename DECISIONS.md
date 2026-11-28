@@ -1021,3 +1021,17 @@ development hooks. Codex recorded the following choices within that scope.
   Visual-reference permission covers the installed UI with scratch data.
   The guards grant no authority. The existing review hooks can use the
   temporary Vitest config. The root config deletion remains Will’s decision.
+
+## DEC-039: Codex takes over implementation
+
+**28 November 2026, Will.** Codex implements the Manuscript-inspired work one
+feature at a time while Kiro credits are unavailable. Will reported using
+about 8,000 Kiro credits and considers his Kiro use sufficient for this project.
+This is his assessment. The submission checklist continues to track evidence
+of Kiro's actual contributions.
+
+The standing Astra-in-Codex reviewer and automatic relay requirement in
+DEC-021 are retired. The existing reports and unsent relays remain historical
+records. Codex records its own implementation checks as such. Will or Hein can
+request a separate review in future. Local milestone commits continue under
+DEC-004.
