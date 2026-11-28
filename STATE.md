@@ -1,8 +1,12 @@
 # State
 
-- **Date updated:** 2026-11-27 (the R7 repairs are done and committed on
-  `main`; their re-review, with the UI port, waits for Will to send the
-  relay. At Will's request Kiro then built the Windows zip, DEC-037)
+- **Date updated:** 2026-11-28. The Manuscript research and development-hook
+  audit is complete (DEC-038). See `docs/journal/2026-11-28.md` for the
+  starting evidence and checks, and `.kiro/specs/manuscript-inspired/` for
+  the inventory, design and sole implementation checklist. The proposed
+  first increment is task 1, the nested note tree. Will chooses when to start it.
+- **Review requested:** `docs/reviews/relays/2026-11-28-manuscript-study.md`
+  covers this milestone. The separate R7 and UI re-review remains pending.
 - **Windows package (Will, 2026-11-27: "build the installer"): built and
   smoke-checked; not yet run on a clean machine.** `npm run package:win`
   makes `out/Nexus-0.1.0-win32-x64.zip`, a portable zip with no installer,
@@ -55,6 +59,10 @@
   to DEC-014).
 
 ## Authorisation
+
+- **28 November, Manuscript study.** Will authorised the audit, research,
+  blueprint and justified custom development hooks. This planning run is
+  complete. Product implementation awaits a named increment.
 
 - **Windows package (requested by Will on 2026-11-27): used up.** "For now
   can you please build the installer." Built as a portable zip with no new
@@ -712,7 +720,8 @@ Will ran. Its eleven findings were repaired in run 5
    tree and was never committed as deleted. To restore it, run
    `git restore vitest.config.ts`. Until it is restored or replaced:
    - `npm test` runs only 13 tests;
-   - `npm run test:review` and the review hooks find no tests;
+   - `npm run test:review` needs an explicit config. The review hooks now
+     select the temporary config automatically and log SKIP if both are absent.
    - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
 8. **Will: send the combined relay to Astra 6.2**
    (`docs/reviews/relays/2026-11-27-r7-repairs-and-ui-port.md`), and paste
@@ -798,7 +807,8 @@ Will ran. Its eleven findings were repaired in run 5
   the tools, fill tracking entries, cite sources or propose edits less
   reliably than the test double does.
 - **Risk:** the missing `vitest.config.ts` hides most unit tests from
-  `npm test` and the review hooks until Will decides (human action 7).
+  `npm test` until Will decides (human action 7). The review hooks now
+  select the temporary config when available.
 - **Risk:** the team evaluation route is still open (Q5, PRD-091).
 - **Risk (accessibility):** on a phone, month-view dots are 8 px with a
   16 px tap area, under WCAG 2.2's 24 px target where two sit together.

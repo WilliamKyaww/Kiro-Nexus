@@ -21,6 +21,7 @@
     "package:smoke": "node scripts/package-smoke.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "test:hooks": "node --test scripts/hook-guards.test.mjs",
     "test:review": "vitest run server/src/review",
     "test:e2e": "node scripts/build.mjs && playwright test",
     "mcp:smoke": "node scripts/mcp-smoke.mjs",

@@ -1003,3 +1003,21 @@ status control.
   for judges.
 - *An `app.asar` archive.* It needs `@electron/asar`, and hides nothing worth hiding in an
   open-source app.
+
+## DEC-038: Use the visual study as an incremental blueprint and keep hook authority local
+
+28 November 2026. Will requested research, comparison, planning and justified
+development hooks. Codex recorded the following choices within that scope.
+
+- The inventory in `.kiro/specs/manuscript-inspired/requirements.md` is the
+  shared reference. It cites local footage by timestamp and distinguishes an
+  observed outcome from a menu entry or proposed Nexus design. Private frames,
+  transcripts and viewer captures stay outside Git.
+- Extend the existing Notes, graph and conversation entry points. Read-only
+  attachments and an isolated Electron web pane have separate contracts.
+  Each product increment awaits selection by Will. Their priorities apply
+  within the blueprint and leave the submission priorities with the PRD.
+- Finish the two Kiro guard drafts under the existing source boundaries.
+  Visual-reference permission covers the installed UI with scratch data.
+  The guards grant no authority. The existing review hooks can use the
+  temporary Vitest config. The root config deletion remains Will’s decision.

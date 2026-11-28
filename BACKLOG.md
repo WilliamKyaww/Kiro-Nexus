@@ -42,7 +42,9 @@ pass on `e61a3d4` and run 4:
   protection (`.kiro/specs/notes-search-watch/`), and in run 6 the
   backlinks panel and `[[` completion (`.kiro/specs/backlinks-completion/`,
   DEC-030). Remaining: rename, move and delete in the UI, and the CodeMirror
-  editor (PRD-020, PRD-021). Owner: Will.
+  editor (PRD-020, PRD-021). See the [Manuscript-inspired implementation
+  checklist](.kiro/specs/manuscript-inspired/tasks.md) for the proposed
+  note increments and their order. Owner: Will.
 - [~] **B3 Board and calendar** (PRD-030 to PRD-033). Owner: Hein. Spec:
   `.kiro/specs/board-calendar/`. Done (by Kiro in run 4): tasks 1 to 3,
   the board, the backlog view, status moves and the month view of dated

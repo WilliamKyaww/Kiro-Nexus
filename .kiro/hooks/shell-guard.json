@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Git and workspace shell guard",
+      "trigger": "PreToolUse",
+      "description": "Catch bulk staging, history rewrites, force pushes, protected workspace deletion and installs in .tmp/ui-port. Scan before local commits. Explicit session authorisation governs remote changes. See docs/tooling.md.",
+      "matcher": "^(execute_pwsh|execute_bash|control_pwsh_process)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hook-shell-guard.mjs",
+        "timeout": 60
+      }
+    }
+  ]
+}

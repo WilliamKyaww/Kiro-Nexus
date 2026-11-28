@@ -105,7 +105,7 @@ Port 47101 is the wireframe (`node scripts/serve-static.mjs wireframe
 47101`), and 47100 is the fixed port `npm run try` uses for the app. The
 configuration holds no credentials.
 
-### Kiro hooks: review and reversal tests (configured and verified)
+### Review and reversal hooks, as first verified on 24 November
 
 - **Files:**
   - `.kiro/hooks/review-tests-on-agent-edit.json` uses the `PostToolUse`
@@ -145,3 +145,22 @@ configuration holds no credentials.
   the file, so the tests run twice (about 3 s each). Both are kept: the save
   hook covers human edits, and the tool hook covers agent edits in contexts
   without an IDE save.
+
+### Current custom hooks, 28 November 2026
+
+| Registration in `.kiro/hooks/` | Trigger | Action and scope |
+| --- | --- | --- |
+| `source-boundary-guard.json` | PreToolUse on the named file, search, shell and delegated-context tools | `scripts/hook-source-guard.mjs` checks explicit paths, working directories and literal shell text for both internal-tools folder spellings. It permits Nexus documentation to discuss the boundary. It never opens the target to classify it. |
+| `shell-guard.json` | PreToolUse on `execute_pwsh`, `execute_bash` and `control_pwsh_process` when a command is present | `scripts/hook-shell-guard.mjs` checks common bulk-staging and history-rewriting commands, inline AI attribution, force pushes, protected demo/worktree deletions and installs through the shared worktree. A detected commit runs the existing secret scan. |
+| `review-tests-on-agent-edit.json` | PostToolUse on the matched editing tools | `scripts/hook-review-tests.mjs` runs the workspace and review tests when a watched path is present. |
+| `review-tests-on-save.json` | PostFileSave on the registered paths | Same action for IDE saves. An agent edit may fire both registrations. |
+
+The two pre-tool hooks share `scripts/hook-lib.mjs`. A matched refusal returns 2 with the reason on stderr. Ordinary allowed events return 0. Treat these as reminders for recognisable mistakes. Unknown or malformed events fail open. Shell aliases, computed paths, filesystem indirection, other tools and work outside Kiro remain subject to the project instructions. Approval for branches, publishing or pushes comes from Will’s request. A passing hook has no bearing on that authority. Review commit messages from files and inspect the staged diff manually. [Kiro hook actions](https://kiro.dev/docs/hooks/actions/)
+
+**Run the checks from the Nexus root**
+
+1. `npm run test:hooks` (or `node --test scripts/hook-guards.test.mjs`). The 32 tests exercise synthetic allow/refuse cases, script exit codes and the four registrations. The suite passes command strings as event data.
+2. `node scripts/hook-review-tests.mjs --force` runs the focused tests and prints the outcome. It prefers `vitest.config.ts`, then the existing `.tmp/vitest.config.ts`. Manual mode exits 0 for PASS, 1 for FAIL and 2 for SKIP when both configs are absent. In post-tool/save mode results are advisory and recorded in `.tmp/hooks/review-tests.log`.
+3. For an IDE smoke check in a fresh Kiro session, use an ordinary allowed read of `STATE.md` and a harmless refused command such as `git add -A --dry-run`. Check that the refusal is displayed and that the index is untouched. Use a synthetic stdin event to exercise protected path handling. The audit ran the action commands directly. A fresh Kiro dispatch of the two final guard registrations is still unverified.
+
+The interrupted run left an earlier focused-hook log entry with 156 passing tests on 27 November. During this audit a sandboxed run failed in the test build on directory access. The same suite passed against the temporary config outside that restriction. See the [audit record](journal/2026-11-28.md).

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Source boundary guard",
+      "trigger": "PreToolUse",
+      "description": "Check explicit paths in file, search, shell and delegated context operations against both internal tools roots. See docs/tooling.md.",
+      "matcher": "^(read_file|read_code|grep_search|file_search|list_directory|fs_write|fs_append|str_replace|delete_file|smart_relocate|semantic_rename|execute_pwsh|execute_bash|control_pwsh_process|invoke_sub_agent)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hook-source-guard.mjs",
+        "timeout": 15
+      }
+    }
+  ]
+}

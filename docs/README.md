@@ -25,3 +25,7 @@
 | What does the proposed visual system look like? | `DESIGN.md` and `.impeccable/design.json` (a proposal from the wireframe, DEC-026) |
 | What is the wireframe's design brief? | `.impeccable/surfaces/wireframe-index-html.md` |
 | Which UI references were used? | `docs/design/references/README.md` (local only, ignored by Git) |
+| Which Manuscript behaviours were observed and which does Nexus already have? | [Reference inventory](../.kiro/specs/manuscript-inspired/requirements.md) |
+| Which reference features can we implement next? | [Design](../.kiro/specs/manuscript-inspired/design.md) and [implementation checklist](../.kiro/specs/manuscript-inspired/tasks.md) |
+| Where did Kiro stop, and what did the subsequent audit verify? | [28 November audit](journal/2026-11-28.md) |
+| Which development hooks run and how can I check them? | [Development tooling](tooling.md) |

@@ -2,7 +2,7 @@
 // review/reversal tests and append one result line to .tmp/hooks/review-tests.log.
 // Reads the hook's JSON event on stdin; ignores edits outside the watched paths.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,22 +48,33 @@ try {
 }
 if (!file) process.exit(0);
 
+const logDir = join(root, ".tmp", "hooks");
+mkdirSync(logDir, { recursive: true });
+const log = (line) => appendFileSync(join(logDir, "review-tests.log"), line + "\n");
+
+// While vitest.config.ts is deleted in the working tree (STATE.md, human action 7), Vitest finds
+// no tests and every run looked like a failure. Use the temporary copy the full suite uses, and
+// say plainly when neither exists rather than reporting a false FAIL.
+const config = ["vitest.config.ts", ".tmp/vitest.config.ts"].find(path => existsSync(join(root, path)));
+if (!config) {
+  log(`${new Date().toISOString()} SKIP trigger=${trigger} file=${file} tests="no vitest.config.ts or .tmp/vitest.config.ts (STATE.md human action 7)"`);
+  console.log("Review/reversal tests: SKIP (no Vitest configuration; see STATE.md human action 7)");
+  process.exit(forced ? 2 : 0);
+}
+
 const started = Date.now();
 const vitest = join(root, "node_modules", "vitest", "vitest.mjs");
-const run = spawnSync(process.execPath, [vitest, "run", "server/src/review", "server/src/workspace", "--reporter=dot"], {
+const args = [vitest, "run", "server/src/review", "server/src/workspace", "--reporter=dot", "--config", config];
+const run = spawnSync(process.execPath, args, {
   cwd: root, encoding: "utf8", timeout: 180_000, env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
 });
 const out = `${run.stdout ?? ""}\n${run.stderr ?? ""}`;
 const tests = out.match(/Tests\s+([^\n]+)/)?.[1]?.trim() ?? "no summary";
 const status = run.status === 0 ? "PASS" : "FAIL";
-const line = `${new Date().toISOString()} ${status} trigger=${trigger} file=${file} tests="${tests}" duration=${((Date.now() - started) / 1000).toFixed(1)}s`;
-
-const logDir = join(root, ".tmp", "hooks");
-mkdirSync(logDir, { recursive: true });
-appendFileSync(join(logDir, "review-tests.log"), line + "\n");
+log(`${new Date().toISOString()} ${status} trigger=${trigger} file=${file} tests="${tests}" config=${config} duration=${((Date.now() - started) / 1000).toFixed(1)}s`);
 console.log(`Review/reversal tests: ${status} (${tests})`);
 if (status === "FAIL") {
   const failures = out.split("\n").filter((l) => /FAIL|AssertionError|Error:/.test(l)).slice(0, 8).join("\n");
   console.log(failures);
 }
-process.exit(0);
+process.exit(forced && status === "FAIL" ? 1 : 0);
