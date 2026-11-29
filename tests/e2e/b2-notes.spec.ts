@@ -10,6 +10,30 @@ const NOTE = "meetings/2026-11-24 kickoff.md";
 test.beforeEach(async () => { base = await tempDir("nexus-b2-"); });
 test.afterEach(async () => { await svc?.stop(); svc = null; await rm(base, { recursive: true, force: true }); });
 
+test("outline distinguishes repeated headings and outgoing links expose ambiguous paths", async ({ page }) => {
+  const ws = join(base, "ws");
+  svc = await startService(join(base, "profile"), ws, ["--init-sample"]);
+  const api = await apiSession(svc);
+  for (const [path, content] of [["Hill/Map.md", "# Hill"], ["Bay/Map.md", "# Bay\n\n## Site\n\nHarbour"],
+    ["Index.md", "# Index\n\n## Walk\n\nFirst\n\n## Walk\n\nSecond\n\n[[Map#Site]] and [[Absent]]"]]) {
+    expect((await api("POST", "/notes", { path, content })).status).toBe(201);
+  }
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Index.md`);
+  const outline = page.getByRole("region", { name: "Note outline" });
+  await outline.getByRole("link", { name: "Walk" }).nth(1).press("Enter");
+  await expect(page.locator("#h-walk-1")).toBeFocused();
+  const outgoing = page.getByRole("region", { name: "Outgoing links" });
+  await expect(outgoing).toContainText("Unresolved");
+  await outgoing.getByRole("link", { name: "Bay/Map.md" }).press("Enter");
+  await expect(page.locator("#h-site")).toBeFocused();
+  await expect(page.getByText("No outgoing note links.")).toBeVisible();
+  await page.goBack();
+  await writeFile(join(ws, "Index.md"), "# Replacement\n\n[[Bay/Map#Site]]");
+  await expect(outline.getByRole("link", { name: "Replacement" })).toBeVisible();
+  await expect(outgoing.getByRole("link", { name: "Bay/Map#Site" })).toBeVisible();
+});
+
 for (const width of [1360, 390]) {
   test(`split preview renders the unsaved draft and handles outside edits at ${width}px`, async ({ page }, info) => {
     const ws = join(base, "ws");

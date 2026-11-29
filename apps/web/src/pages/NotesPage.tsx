@@ -4,7 +4,7 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, useSync
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { BacklinkView, Issue, IssueStatus, NoteView, WorkspaceView } from "@nexus/schema";
-import { lineInDraft } from "@nexus/markdown";
+import { lineInDraft, parseHeadings } from "@nexus/markdown";
 import { ApiError, api, notePathParam } from "../api";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 import { ErrorNote } from "../components/ErrorNote";
@@ -16,6 +16,7 @@ import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
 import { NewFolder } from "../notes/NewFolder";
+import { OutgoingLinks } from "../notes/OutgoingLinks";
 import { RenameNote } from "../notes/RenameNote";
 import { MoveNote } from "../notes/MoveNote";
 import { TrashList, TrashNote } from "../notes/Trash";
@@ -178,6 +179,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
 
   const text = draft ?? note.data?.content ?? "";
   const dirty = draft !== null && draft !== note.data?.content;
+  const outline = useMemo(() => dirty && !showSaved ? parseHeadings(text) : note.data?.headings ?? [], [dirty, showSaved, text, note.data]);
   const setText = (value: string) => {
     if (!note.data) return;
     drafts.set(wsId, path, value, stored?.base ?? note.data.revision);
@@ -207,7 +209,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
     const checked = checkCitedSection(note.data.content, note.data.headings, r.slug, excerpt);
     return { ...r, slug: checked.slug, moved: checked.moved, uncertain: checked.uncertain || r.via?.reason === "uncertain" };
   }, [heading, note.data, aliases.data, aliasesReady, ref.ref, ref.at, excerpt]);
-  const targetSlug = resolved?.slug ?? null;
+  const targetSlug = params.get("outline") === "1" ? outline.find(h => h.slug === heading)?.slug ?? null : resolved?.slug ?? null;
   useEffect(() => {
     if (mode === "edit" || !targetSlug) return;
     const el = previewRef.current?.querySelector<HTMLElement>(`#h-${CSS.escape(targetSlug)}`);
@@ -399,13 +401,13 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
           <MoveNote workspaceId={wsId} path={path} revision={n.revision} folders={folders} dirty={dirty || save.isPending} />
           <TrashNote workspaceId={wsId} path={path} revision={n.revision} disabled={dirty || save.isPending || openChanges.length > 0} />
         </section>
-        <section className="details-group">
+        <section className="details-group" aria-label="Note outline">
           <h2>Outline</h2>
-          {n.headings.length === 0 ? <p className="muted">No headings.</p> : (
+          {outline.length === 0 ? <p className="muted">No headings.</p> : (
             <ol className="outline">
-              {n.headings.map((h) => (
+              {outline.map((h) => (
                 <li key={h.slug} data-depth={Math.min(h.depth, 4)}>
-                  <Link to={notePathParam(n.path, h.slug)}>{h.text || "(untitled)"}</Link>
+                  <Link to={notePathParam(n.path, h.slug) + (dirty && !showSaved ? "&outline=1" : "")} onClick={() => setMode("preview")}>{h.text || "(untitled)"}</Link>
                 </li>
               ))}
             </ol>
@@ -431,6 +433,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
             </ul>
           )}
         </section>
+        <OutgoingLinks text={showSaved ? n.content : text} from={n.path} notes={allNotes} />
         <Backlinks path={n.path} />
         <p className="details-group note-graph">
           <Link className="mini-graph" to={`/graph?focus=${encodeURIComponent(`note:${n.path}`)}`}><Icon name="graph" />Show in graph</Link>

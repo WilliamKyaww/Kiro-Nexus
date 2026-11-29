@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Outline and outgoing links (verified by Codex, 29 November 2026)
+
+The existing outline follows the displayed draft and opens the chosen heading in Preview. Outgoing links beside backlinks use the shared wikilink rules, list ambiguous paths individually and mark unresolved targets.
+
+The Edge notes and backlink suites passed 15 journeys with one optional capture skipped. Keyboard navigation reached the second repeated heading and the selected candidate’s section, and an outside edit refreshed both lists.
+
 ### Format selected Markdown (verified by Codex, 29 November 2026)
 
 Both source and live editors apply inline or block formatting to the selected text. The controls cover bold, italic, inline code, links, six heading levels, paragraphs, bullet, numbered and task lists, quotes and fenced code. Ctrl+B and Ctrl+I also work. Focusing an external preview link shows its destination.
