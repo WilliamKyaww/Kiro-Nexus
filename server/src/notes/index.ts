@@ -4,6 +4,9 @@ import type { FastifyInstance } from "fastify";
 import type { FSWatcher } from "chokidar";
 import { SEARCH_LIMIT_MAX, type RecentNotesView, type SearchAllView } from "@nexus/schema";
 import { NexusError } from "../errors";
+import { z } from "zod";
+import { requireEngine } from "../review";
+import { relocateNote } from "../workspace/relocate";
 import type { AppState } from "../state";
 import { backlinksTo } from "./backlinks";
 import { IssueIndex } from "./issue-index";
@@ -47,6 +50,15 @@ export function parseLimit(raw: unknown, fallback: number): number {
 
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
+    app.post("/api/v1/notes/rename", async request => {
+      const body = z.strictObject({ workspaceId: z.string(), path: z.string(), name: z.string().min(1).max(255).regex(/^[^/\\]+$/), revision: z.string() }).safeParse(request.body);
+      if (!body.success) throw new NexusError("VALIDATION", "Enter a filename without folder separators.");
+      const { workspaceId, path, name, revision } = body.data;
+      const service = state.requireService();
+      const parts = service.notePath(path).rel.split("/");
+      parts[parts.length - 1] = /\.md$/i.test(name) ? name : name + ".md";
+      return relocateNote(service, requireEngine(state), workspaceId, path, parts.join("/"), revision);
+    });
     // GET /notes/{path}/backlinks in architecture 4.1, in the query form the notes API uses.
     app.get("/api/v1/notes/backlinks", async (request) => {
       const path = String((request.query as { path?: string }).path ?? "");

@@ -16,6 +16,7 @@ import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
 import { NewFolder } from "../notes/NewFolder";
+import { RenameNote } from "../notes/RenameNote";
 import { drafts } from "../notes/drafts";
 import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
@@ -282,6 +283,7 @@ function NoteEditor({ wsId, path, heading, allNotes }: { wsId: string; path: str
       <section className="note-main" aria-labelledby="note-title">
         <div className="note-bar">
           <p className="crumbs note-path" id="note-title"><PathCrumbs path={n.path} /></p>
+          <RenameNote workspaceId={wsId} path={path} revision={n.revision} dirty={dirty || save.isPending} />
           <div className="note-bar-actions">
             <span className="saved"><span className="save-state" role="status">{status}</span><NoteEdited modifiedAt={n.modifiedAt} /></span>
             <div className="seg" role="group" aria-label="View">

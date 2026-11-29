@@ -18,6 +18,7 @@ import { sameValue } from "../util/json";
 import { atomicWrite, createExclusive, sha256 } from "./atomic";
 import { acquireLock, releaseLock, type LockInfo } from "./lock";
 import { assertInsideRealRoot, resolveNotePath, resolveWorkspacePath } from "./paths";
+import { recoverRelocation } from "./relocate";
 
 const ulid = monotonicFactory();
 export const newId = (prefix: string) => `${prefix}_${ulid()}`;
@@ -97,6 +98,7 @@ export class WorkspaceService {
       const projects = await load("projects", ProjectsFile, () => ({ schemaVersion: SCHEMA_VERSION, projects: [] }));
       const issues = await load("issues", IssuesFile, () => ({ schemaVersion: SCHEMA_VERSION, issues: [] }));
       const service = new WorkspaceService(root, options.lock, manifest, projects, issues);
+      await recoverRelocation(root);
       service.diskHash = hashes;
       return service;
     } catch (e) {
@@ -130,15 +132,19 @@ export class WorkspaceService {
     return resolveNotePath(this.root, rel);
   }
 
-  async listNoteTree() {
+  async listNoteTree(requireComplete = false) {
     const out: string[] = [];
     const folders: string[] = [];
     const walk = async (dir: string, depth: number) => {
-      if (depth > 12 || out.length > 10_000) return;
-      const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+      if (out.length > 10_000) {
+        if (requireComplete) throw new NexusError("CONFLICT", "The workspace exceeds the note listing limit.");
+        return;
+      }
+      const entries = await readdir(dir, { withFileTypes: true }).catch(error => { if (requireComplete) throw error; return []; });
       for (const entry of entries) {
         if (entry.name.startsWith(".") || entry.name.toLowerCase() === "node_modules") continue;
         const abs = join(dir, entry.name);
+        if (requireComplete && entry.isDirectory() && depth >= 12) throw new NexusError("CONFLICT", "The workspace exceeds the note folder depth limit.");
         if (entry.isDirectory() && depth < 12) {
           folders.push(relative(this.root, abs).split(sep).join("/"));
           await walk(abs, depth + 1);
@@ -385,8 +391,11 @@ export class WorkspaceService {
     return readFile(join(this.conversationsDir(), `${id}.json`), "utf8").catch(() => null);
   }
 
-  async listConversationIds(): Promise<string[]> {
-    const names = await readdir(this.conversationsDir()).catch(() => [] as string[]);
+  async listConversationIds(requireReadable = false): Promise<string[]> {
+    const names = await readdir(this.conversationsDir()).catch(error => {
+      if (requireReadable && !(isNodeError(error) && error.code === "ENOENT")) throw error;
+      return [] as string[];
+    });
     return names.filter((n) => /^cnv_[0-9A-HJKMNP-TV-Z]{26}\.json$/.test(n)).map((n) => n.slice(0, -5));
   }
 
@@ -396,8 +405,11 @@ export class WorkspaceService {
    * `.nexus/reminders.json` (settings, user data), `.nexus/calendar.json` (events) or
    * `.nexus/activity.json` (the issue activity log, which is not a source of truth).
    */
-  async readDataFile(name: "reminders.json" | DataFileName): Promise<string | null> {
-    return readFile(join(this.root, ".nexus", name), "utf8").catch(() => null);
+  async readDataFile(name: "reminders.json" | DataFileName, requireReadable = false): Promise<string | null> {
+    return readFile(join(this.root, ".nexus", name), "utf8").catch(error => {
+      if (requireReadable && !(isNodeError(error) && error.code === "ENOENT")) throw error;
+      return null;
+    });
   }
 
   /**

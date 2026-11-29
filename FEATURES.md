@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Rename a note (verified by Codex, 29 November 2026)
+
+Rename beside the breadcrumb edits the filename in place. Enter confirms and Escape cancels. Nexus checks the revision and destination, and refuses changes that affect stored issue or calendar links, conversation citations, review history or wikilink resolution. An unsaved draft in the current tab disables Rename.
+
+Verified with 40 workspace tests and two Edge journeys, including Windows case-only renaming, stale saves, collisions, linked and ambiguous notes, a pending review, historical citations and restart recovery.
+
 ### Create empty note folders (verified by Codex, 29 November 2026)
 
 Use New folder beside note search to create a directory at the root or inside an existing folder. With a note open, its parent is preselected. The tree and the new-note folder suggestions include empty directories.

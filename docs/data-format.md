@@ -16,12 +16,20 @@ without Nexus. The authoritative schemas are the Zod definitions in
     activity.json         manual issue changes (a log, not a source of truth)
     conversations/        Ask and Edit conversations
     *.json.bak            previous good copy, written before each change
-    state/                the reminder delivery log and scheduler state (service state)
+    state/                reminder state and any in-flight manual note relocation
     reviews/<runId>.json  change-review journal (B5)
     lock                  single-writer lock while Nexus has the workspace open
 ```
 
 ## General rules
+
+Renaming a note checks the submitted revision and the recorded references to
+both names. On a filesystem supporting hard links, Nexus exclusively creates
+the new name before removing the old one. While a move is in flight,
+`.nexus/state/relocating-note.json` records the two paths and base revision.
+On restart, if both names still refer to the same ordinary file, Nexus keeps
+the original name. Independently changed files are preserved. A case-only
+rename of the same Windows directory entry uses the native rename operation.
 
 - **IDs** are a type prefix plus a ULID, for example
   `iss_01KAR5Y3S2M8Q4K7Y2C9X5V6B3`. An ID is never reused. Issue keys such
