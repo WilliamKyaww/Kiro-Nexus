@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Split preview (verified by Codex, 29 November 2026)
+
+Choose Split to edit and preview the same draft. The panes sit side by side on desktop and stack on narrow screens. Saving remains explicit, and linked headings are revealed below the measured sticky bars.
+
+Fourteen Edge tests passed, including live GFM tables and checklists at 1360 px and 390 px, switching modes before save, comparing an outside edit, review navigation and heading positioning. Both split-view screenshots were inspected.
+
 ### Trash and restore notes (verified by Codex, 29 November 2026)
 
 Move to trash asks for confirmation and keeps the note’s bytes and original path in private workspace storage. Trash lists items across restarts and restores to an unoccupied original location. Drafts in the initiating tab and pending note reviews are protected.

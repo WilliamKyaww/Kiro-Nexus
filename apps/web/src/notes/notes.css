@@ -89,11 +89,20 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 
 /* The document: the wireframe's reading type at a 68ch measure, notices in the same column. */
 .doc-wrap { padding: 36px 48px 64px; }
+.split-view { padding-inline: 20px; }
+.split-view .doc-col { max-width: none; width: 100%; }
+.split-view .note-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.split-view .note-doc { min-width: 0; overflow-wrap: anywhere; }
+.split-view .note-source { min-width: 0; align-content: start; }
+@media (max-width: 720px) {
+  .split-view .note-panes { grid-template-columns: minmax(0, 1fr); }
+  .split-view .note-source textarea { min-height: 12rem; }
+}
 .doc-col { max-width: 68ch; margin: 0 auto; font-size: 16px; }
 .doc-col > :not(.note-doc) { font-size: 14px; }
 .doc-col > :first-child { margin-top: 0; }
-.doc-col > .note-doc, .doc-col > .note-source { margin-top: 4px; }
-.doc-col > .notice + .note-doc, .doc-col > .conflict + .note-doc, .doc-col > .notice + .note-source, .doc-col > .conflict + .note-source { margin-top: 24px; }
+.doc-col > .note-panes { margin-top: 4px; }
+.doc-col > .notice + .note-panes, .doc-col > .conflict + .note-panes { margin-top: 24px; }
 .notes .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0 12px; }
 .notes .compare h3 { margin: 0 0 4px; font-size: 13px; }
 .notes .compare pre { max-height: 18rem; margin: 0; overflow: auto; background: var(--panel); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }

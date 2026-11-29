@@ -10,6 +10,40 @@ const NOTE = "meetings/2026-11-24 kickoff.md";
 test.beforeEach(async () => { base = await tempDir("nexus-b2-"); });
 test.afterEach(async () => { await svc?.stop(); svc = null; await rm(base, { recursive: true, force: true }); });
 
+for (const width of [1360, 390]) {
+  test(`split preview renders the unsaved draft and handles outside edits at ${width}px`, async ({ page }, info) => {
+    const ws = join(base, "ws");
+    svc = await startService(join(base, "profile"), ws, ["--init-sample"]);
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(await launchUrl(svc));
+    await page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(NOTE)}&heading=actions`);
+    const split = page.getByRole("button", { name: "Split", exact: true });
+    await split.click();
+    await expect(page.locator(".heading-target")).toContainText("Actions");
+    const editor = page.getByRole("textbox", { name: /Markdown for/ });
+    const file = join(ws, NOTE);
+    const original = await readFile(file, "utf8");
+    const draft = "# Split sample\n\n| Site | Count |\n| --- | --- |\n| Cove | 3 |\n\n- [x] Survey";
+    await editor.fill(draft);
+    await expect(page.getByRole("cell", { name: "Cove" })).toBeVisible();
+    await expect(page.locator(".preview input[type=checkbox]")).toBeChecked();
+    expect(await readFile(file, "utf8")).toBe(original);
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(editor).toHaveValue(draft);
+    await split.click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("split.png") });
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(async () => (await readFile(file, "utf8")).replace(/\r\n/g, "\n")).toBe(draft);
+    await editor.fill(draft + "\nA local change.");
+    await writeFile(file, "# Changed outside\n");
+    await page.getByRole("button", { name: "Compare and choose" }).click();
+    await expect(page.getByTestId("compare-draft")).toContainText("A local change.");
+    await expect(page.getByTestId("compare-disk")).toContainText("Changed outside");
+  });
+}
+
 test("create empty folders at root and nested destinations, then reuse one after restart", async ({ page }) => {
   const ws = join(base, "ws");
   const profile = join(base, "profile");

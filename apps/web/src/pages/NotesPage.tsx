@@ -146,7 +146,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
   const lineParam = /^\d{1,6}$/.test(params.get("line") ?? "") ? Number(params.get("line")) : null;
   const linkParam = params.get("link");
   const [showSaved, setShowSaved] = useState(false);
-  const [mode, setMode] = useState<"preview" | "edit">(
+  const [mode, setMode] = useState<"preview" | "edit" | "split">(
     (params.get("edit") === "1" || stored !== null) && !heading && !changeParam && lineParam === null ? "edit" : "preview",
   );
   const [restored] = useState(stored !== null);
@@ -207,14 +207,10 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
   }, [heading, note.data, aliases.data, aliasesReady, ref.ref, ref.at, excerpt]);
   const targetSlug = resolved?.slug ?? null;
   useEffect(() => {
-    if (mode !== "preview" || !targetSlug) return;
+    if (mode === "edit" || !targetSlug) return;
     const el = previewRef.current?.querySelector<HTMLElement>(`#h-${CSS.escape(targetSlug)}`);
     if (!el) return;
-    el.scrollIntoView({ block: "start" });
-    el.focus({ preventScroll: true });
-    el.classList.remove("flash");
-    void el.offsetWidth;
-    el.classList.add("flash");
+    revealAboveBar(el);
   }, [targetSlug, mode, note.dataUpdatedAt]);
 
   // Reaching a linked passage: the same, once per line asked for. The line is of the saved file;
@@ -235,7 +231,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
   const revealedLine = useRef<string | null>(null);
   useEffect(() => {
     const key = passageLine === null ? null : `${path}:${lineParam}:${showSaved ? "saved" : passageLine}`;
-    if (mode !== "preview" || key === null || revealedLine.current === key) return;
+    if (mode === "edit" || key === null || revealedLine.current === key) return;
     const el = previewRef.current?.querySelector<HTMLElement>(".line-target");
     if (!el) return;
     revealedLine.current = key;
@@ -246,7 +242,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
   useEffect(() => { if (changeParam) setMode("preview"); }, [changeParam]);
   const revealedChange = useRef<string | null>(null);
   useEffect(() => {
-    if (mode !== "preview" || !changeParam || revealedChange.current === changeParam) return;
+    if (mode === "edit" || !changeParam || revealedChange.current === changeParam) return;
     const el = previewRef.current?.querySelector<HTMLElement>(`[data-change-id="${CSS.escape(changeParam)}"]`);
     if (!el) return;
     revealedChange.current = changeParam;
@@ -292,12 +288,13 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
             <div className="seg" role="group" aria-label="View">
               <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>Preview</button>
               <button type="button" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}>Edit</button>
+              <button type="button" aria-pressed={mode === "split"} onClick={() => { setMode("split"); setShowSaved(false); }}>Split</button>
             </div>
             {/* Primary only while there is something to save; otherwise a quiet, disabled button. */}
             <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
           </div>
         </div>
-        <div className="doc-wrap">
+        <div className={mode === "split" ? "doc-wrap split-view" : "doc-wrap"}>
           <div className="doc-col">
             <BackToConversation />
             {restored && draft !== null && !conflict && !diskChanged ? (
@@ -361,30 +358,33 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
                 {mode === "edit" ? ". Switch to Preview to see where." : ". Use the review bar to accept or reject."}
               </p>
             ) : null}
-            {mode === "preview" && passageUncertain ? (
+            {mode !== "edit" && passageUncertain ? (
               <div className="notice" role="status" data-testid="passage-uncertain">
                 <p>Your unsaved draft of this note differs from the saved version, and Nexus cannot tell where the link is in the draft, so nothing is marked.</p>
                 <button type="button" className="link-button" ref={showSavedButton} onClick={() => setShowSaved(true)}>Show the saved version</button>
               </div>
             ) : null}
-            {mode === "preview" && showSaved && lineParam !== null ? (
+            {mode !== "edit" && showSaved && lineParam !== null ? (
               <div className="notice" role="status" data-testid="passage-saved">
                 <p>This is the saved version, with the linked passage marked. Your unsaved draft is kept.</p>
                 <button type="button" className="link-button" onClick={() => { backToDraft.current = true; setShowSaved(false); }}>Back to my draft</button>
               </div>
             ) : null}
             {extraNotes.aboveContent.map((Slot, i) => <Slot key={i} path={n.path} />)}
-            {mode === "edit" ? (
-              <div className="note-source">
-                <label htmlFor="note-editor" className="visually-hidden">Markdown for {n.path}</label>
-                <WikilinkEditor id="note-editor" value={text} onChange={setText} notes={allNotes} path={n.path} describedBy="save-help" />
-                <p id="save-help" className="note-source-help">Ctrl+S saves. Type [[ to link a note, then # for one of its headings. Nexus writes exactly this text to the .md file. Unsaved drafts stay in this tab when you switch pages.</p>
-              </div>
-            ) : (
-              <div ref={previewRef} className="note-doc">
-                <MarkdownPreview content={showSaved ? n.content : text} notes={allNotes} issueKeys={issueKeys} issueStatus={issueStatus} targetSlug={targetSlug} pending={draft === null || showSaved ? pendingBlocks : []} path={n.path} targetLine={passageLine} />
-              </div>
-            )}
+            <div className="note-panes">
+              {mode !== "preview" && (
+                <div className="note-source">
+                  <label htmlFor="note-editor" className="visually-hidden">Markdown for {n.path}</label>
+                  <WikilinkEditor id="note-editor" value={text} onChange={setText} notes={allNotes} path={n.path} describedBy="save-help" />
+                  <p id="save-help" className="note-source-help">Ctrl+S saves. Type [[ to link a note, then # for one of its headings. Nexus writes exactly this text to the .md file. Unsaved drafts stay in this tab when you switch pages.</p>
+                </div>
+              )}
+              {mode !== "edit" && (
+                <div ref={previewRef} className="note-doc">
+                  <MarkdownPreview content={showSaved ? n.content : text} notes={allNotes} issueKeys={issueKeys} issueStatus={issueStatus} targetSlug={targetSlug} pending={draft === null || showSaved ? pendingBlocks : []} path={n.path} targetLine={passageLine} />
+                </div>
+              )}
+            </div>
             {save.error && !(save.error instanceof ApiError && save.error.code === "REVISION_MISMATCH") ? <ErrorNote error={save.error} /> : null}
           </div>
         </div>
