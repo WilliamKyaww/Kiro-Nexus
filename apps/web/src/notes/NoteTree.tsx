@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router";
 import { notePathParam } from "../api";
 import { Icon } from "../components/Icon";
+import { attachmentUrl } from "./attachments";
 
 interface Folder {
   path: string;
@@ -34,17 +35,18 @@ function initiallyOpen(folder: HTMLDetailsElement | null) {
   if (folder) folder.open = true;
 }
 
-export function NoteTree({ paths, folders, current, withDrafts }: {
+export function NoteTree({ paths, folders, current, withDrafts, files }: {
   paths: readonly string[];
   folders: readonly string[];
+  files: readonly string[];
   current: string | null;
   withDrafts: ReadonlySet<string>;
 }) {
-  const root = useMemo(() => buildTree(paths, folders), [paths, folders]);
+  const root = useMemo(() => buildTree([...paths, ...files], folders), [paths, files, folders]);
   const tree = useRef<HTMLUListElement>(null);
   const currentLink = useRef<HTMLAnchorElement>(null);
   const location = useLocation();
-  const listed = current !== null && paths.includes(current);
+  const listed = current !== null && (paths.includes(current) || files.includes(current));
 
   useLayoutEffect(() => {
     const list = tree.current;
@@ -76,7 +78,7 @@ export function NoteTree({ paths, folders, current, withDrafts }: {
       ))}
       {parent.notes.map(path => (
         <li key={path}>
-          <Link ref={current === path ? currentLink : undefined} to={notePathParam(path)}
+          <Link ref={current === path ? currentLink : undefined} to={/\.md$/i.test(path) ? notePathParam(path) : attachmentUrl(path)}
             aria-current={current === path ? "page" : undefined} title={path}>
             <Icon name="note" /><span className="tree-name">{path.split("/").pop()!.replace(/\.md$/i, "")}</span>
             {withDrafts.has(path) && <span className="draft-dot" title="Unsaved draft"><span className="visually-hidden"> · unsaved draft</span></span>}
@@ -86,5 +88,5 @@ export function NoteTree({ paths, folders, current, withDrafts }: {
     </>;
   }
 
-  return paths.length || folders.length ? <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul> : null;
+  return paths.length || files.length || folders.length ? <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul> : null;
 }

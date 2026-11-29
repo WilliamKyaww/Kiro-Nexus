@@ -15,6 +15,7 @@ import { extraNotes } from "../noteSlots";
 import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
+import { FileViewer } from "../notes/FileViewer";
 import { NewFolder } from "../notes/NewFolder";
 import { OutgoingLinks } from "../notes/OutgoingLinks";
 import { RenameNote } from "../notes/RenameNote";
@@ -40,13 +41,19 @@ export function NotesPage() {
   const heading = params.get("heading");
   const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[]; folders: string[] }>("/notes") });
   const wsId = useWorkspaceId();
+  const file = params.get("file");
+  const [showFiles, setShowFiles] = useState(!!file);
+  const attachments = useQuery({ queryKey: ["attachments", wsId], enabled: wsId !== "none" && showFiles,
+    queryFn: () => api.get<{ files: string[]; truncated: boolean }>("/files") });
+  useEffect(() => { if (file) setShowFiles(true); }, [file]);
   useSyncExternalStore(drafts.subscribe, drafts.version);
   const withDrafts = new Set(drafts.paths(wsId));
 
   return (
-    <div className={path ? "notes view-flush has-note" : "notes view-flush"}>
+    <div className={path || file ? "notes view-flush has-note" : "notes view-flush"}>
       <aside className="files" aria-label="Notes">
-        <h1 className="pane-title">Notes</h1>
+        <div className="file-visibility"><h1 className="pane-title">Notes</h1>
+          <label><input type="checkbox" checked={showFiles} onChange={e => setShowFiles(e.target.checked)} />Attachments</label></div>
         <div className="files-toolbar">
           <NoteSearch />
           <NewFolder key={wsId} workspaceId={wsId} current={path} folders={notes.data?.folders ?? []} />
@@ -54,11 +61,13 @@ export function NotesPage() {
         </div>
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
-        <NoteTree key={wsId} paths={notes.data?.notes ?? []} folders={notes.data?.folders ?? []} current={path} withDrafts={withDrafts} />
+        {showFiles && attachments.error && <ErrorNote error={attachments.error} />}
+        {showFiles && attachments.data?.truncated && <p>Showing the first 10,000 attachments.</p>}
+        <NoteTree key={wsId} paths={notes.data?.notes ?? []} files={showFiles ? attachments.data?.files ?? [] : []} folders={notes.data?.folders ?? []} current={file || path} withDrafts={withDrafts} />
         {notes.isSuccess && notes.data.notes.length === 0 ? <p className="muted files-empty">No notes yet. Create one below.</p> : null}
         <NewNoteForm folders={notes.data?.folders ?? []} />
       </aside>
-      {path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} folders={notes.data?.folders ?? []} /> : (
+      {file ? <FileViewer key={`${wsId}:${file}`} path={file} workspaceId={wsId} /> : path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} folders={notes.data?.folders ?? []} /> : (
         <section className="note-empty"><Icon name="note" /><p>Choose a note, or create one.</p></section>
       )}
     </div>

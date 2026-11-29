@@ -1,0 +1,69 @@
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
+
+let base: string, ws: string, svc: Service, api: Awaited<ReturnType<typeof apiSession>>, workspaceId: string;
+test.beforeEach(async ({ page }) => {
+  base = await tempDir("nexus-attachments-"); ws = join(base, "ws");
+  await mkdir(join(ws, "Files"), { recursive: true });
+  await writeFile(join(ws, "Files", "Field.txt"), "First fictional line.\r\n");
+  await writeFile(join(ws, "Index.md"), "# Index\n\n[Field log](Files/Field.txt)");
+  svc = await startService(join(base, "profile"), ws);
+  api = await apiSession(svc);
+  workspaceId = (await api("GET", "/workspace")).body.workspace.workspaceId;
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Index.md`);
+});
+test.afterEach(async () => { await svc?.stop(); await rm(base, { recursive: true, force: true }); });
+
+test("open from tree and note, refresh and download the exact read-only file", async ({ page }) => {
+  const file = "Files/Field.txt";
+  const tree = page.getByRole("list", { name: "Note files", exact: true });
+  await expect(tree.getByTitle(file)).toHaveCount(0);
+  await page.getByLabel("Attachments", { exact: true }).check();
+  await tree.getByTitle(file).click();
+  const preview = page.getByRole("region", { name: "File preview: " + file });
+  await expect(preview).toContainText("First fictional line.");
+  const original = Buffer.from("Updated fictional line.\r\n", "utf8");
+  await writeFile(join(ws, file), original);
+  await preview.getByRole("button", { name: "Refresh" }).click();
+  await expect(preview).toContainText("Updated fictional line.");
+  const pending = page.waitForEvent("download");
+  await preview.getByRole("button", { name: "Download" }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("Field.txt");
+  expect(await readFile((await download.path())!)).toEqual(original);
+  await tree.getByTitle("Index.md").click();
+  await page.getByRole("link", { name: "Field log" }).click();
+  await expect(preview).toContainText("Updated fictional line.");
+  expect(await readFile(join(ws, file))).toEqual(original);
+});
+
+test("bounded previews distinguish oversized, unsupported, invalid and empty files", async ({ page }) => {
+  for (const [name, data, message] of [
+    ["large.txt", Buffer.alloc(1024 * 1024 + 1), "too large to preview"], ["empty.txt", Buffer.alloc(0), "file is empty"],
+    ["invalid.txt", Buffer.from([255, 255]), "not valid UTF-8"], ["unknown.bin", Buffer.from([0, 1]), "Preview unavailable"],
+  ] as const) {
+    await writeFile(join(ws, name), data);
+    await page.goto(`http://127.0.0.1:${svc.port}/notes?file=${name}`);
+    await expect(page.getByRole("region", { name: "File preview: " + name })).toContainText(message);
+  }
+});
+
+test("file routes require a session and refuse hidden, external and note-write targets", async () => {
+  const outside = join(base, "outside");
+  await mkdir(outside); await writeFile(join(outside, "fictional.txt"), "Outside");
+  await writeFile(join(outside, "fictional.md"), "# Outside");
+  await symlink(outside, join(ws, "Linked"), "junction");
+  const url = (path: string) => "/files/content?" + new URLSearchParams({ path, workspaceId, mode: "info" });
+  expect((await fetch(`http://127.0.0.1:${svc.port}/api/v1` + url("Files/Field.txt"))).status).toBe(401);
+  for (const path of [".nexus/workspace.json", "../outside/fictional.txt", "Linked/fictional.txt", "Index.md"]) {
+    expect((await api("GET", url(path))).status).toBe(400);
+  }
+  expect((await api("GET", "/files")).body.files).toEqual(["Files/Field.txt"]);
+  expect((await api("PUT", "/notes/content", { path: "Files/Field.txt", content: "Modified", baseRevision: "fake" })).status).toBe(400);
+  expect((await api("GET", "/notes/content?path=Files%2FField.txt")).status).toBe(400);
+  expect((await api("GET", "/notes/content?path=Linked%2Ffictional.md")).status).toBe(400);
+  expect((await api("GET", "/search?q=fictional")).body.results).toEqual([]);
+});

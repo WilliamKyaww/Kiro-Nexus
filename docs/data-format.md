@@ -23,6 +23,14 @@ without Nexus. The authoritative schemas are the Zod definitions in
 
 ## General rules
 
+Attachments remain ordinary non-Markdown files in the workspace. The Files
+API lists visible entries on request and reads a regular file through an
+authenticated handle bound to the current workspace. The viewer rejects
+hidden paths, dependencies, linked targets and non-regular files. Text
+previews are capped at 1 MiB before decoding as UTF-8. A separate explicit
+download returns the original bytes. The note-writing, search and Ask paths
+continue to operate on Markdown notes.
+
 Renaming a note checks the submitted revision and the recorded references to
 both names. On a filesystem supporting hard links, Nexus exclusively creates
 the new name before removing the old one. While a move is in flight,

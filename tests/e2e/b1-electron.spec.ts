@@ -1,5 +1,5 @@
 // B1 Electron smoke: secure window, same UI, note persists across quit and relaunch, lock released.
-import { mkdir, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
@@ -12,6 +12,21 @@ const mainEntry = resolve("apps/desktop/dist/main.cjs");
 let base: string;
 test.beforeEach(async () => { base = await tempDir("nexus-electron-"); });
 test.afterEach(async () => { await rm(base, { recursive: true, force: true }); });
+
+test("Electron opens a read-only text attachment beside the workspace tree", async () => {
+  const ws = join(base, "ws");
+  await mkdir(ws);
+  await writeFile(join(ws, "Field.txt"), "Fictional field notes.");
+  const app = await launch(join(base, "profile"), ws);
+  try {
+    const win = await app.firstWindow();
+    await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
+    await win.getByLabel("Attachments", { exact: true }).check();
+    await win.getByRole("link", { name: "Field.txt" }).click();
+    await expect(win.getByRole("region", { name: "File preview: Field.txt" })).toContainText("Fictional field notes.");
+    expect(await readFile(join(ws, "Field.txt"), "utf8")).toBe("Fictional field notes.");
+  } finally { await app.close(); }
+});
 
 async function launch(profile: string, workspace: string): Promise<ElectronApplication> {
   const env = { ...process.env, NEXUS_PROFILE_DIR: profile, NEXUS_WORKSPACE: workspace } as Record<string, string>;

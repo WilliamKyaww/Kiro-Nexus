@@ -18,6 +18,18 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 /* Search: a compact field with a drawn magnifier, its results under it. */
 .files-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: start; }
 .trash-entry { display: grid; gap: 6px; margin: 12px 0; overflow-wrap: anywhere; }
+.file-visibility, .file-visibility label, .file-header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.file-visibility { justify-content: space-between; padding-bottom: 6px; }
+.file-visibility label { font-size: 12px; }
+.notes .file-visibility .pane-title { margin-bottom: 0; }
+.file-viewer { grid-column: 2 / -1; min-width: 0; padding: 20px; }
+.file-header { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.file-header h2 { margin: 0 auto 0 0; font-size: 16px; overflow-wrap: anywhere; }
+.file-source { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--mono); }
+@media (max-width: 900px) {
+  .file-viewer { grid-column: 1; }
+  .file-visibility { padding: 0; }
+}
 .folder-dialog { width: min(360px, 92vw); padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
 .folder-dialog::backdrop { background: var(--scrim); }
 .folder-dialog form { display: grid; gap: 12px; }
@@ -251,7 +263,7 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
   .note-search { margin: 0; }
   .note-search-results { padding-bottom: 6px; }
   .notes .files .tree { max-height: 32dvh; }
-  .notes.has-note .files .tree { max-height: 96px; }
+  .notes.has-note .files .tree { max-height: 64px; }
   .notes .files .tree a, .notes .files .folder { min-height: 32px; }
   /* A new note in one row: the two fields, then the button. */
   .notes .new-note { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0; padding: 10px 0 0; }

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { parseHeadings, placePreviewLinks, resolveNoteTarget, slugOf } from "@nexus/markdown";
 import type { IssueStatus } from "@nexus/schema";
 import { notePathParam } from "../api";
+import { attachmentUrl, relativeAttachment } from "../notes/attachments";
 import { statusLabel } from "../format";
 import { StatusIcon } from "./Icon";
 
@@ -102,6 +103,8 @@ function LinkRenderer({ href, children }: { href?: string; children?: ReactNode 
       </Link>
     );
   }
+  const attachment = from && href ? relativeAttachment(href, from) : null;
+  if (attachment) return <Link to={attachmentUrl(attachment)}>{children}</Link>;
   return <span className="link-inspection"><a href={href} title={href} target="_blank" rel="noreferrer noopener">{children}</a>
     <span className="link-destination">{href}</span></span>;
 }

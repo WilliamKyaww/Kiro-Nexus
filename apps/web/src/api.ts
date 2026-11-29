@@ -68,6 +68,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
+  async file(path: string): Promise<Blob> {
+    if (!token) throw new ApiError(401, "UNAUTHENTICATED", "No session.");
+    const res = await fetch("/api/v1" + path, { headers: { authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      if (res.status === 401) endSession("ended");
+      const data = await res.json();
+      throw new ApiError(res.status, data.error?.code, data.error?.message ?? "Could not open the file.");
+    }
+    return res.blob();
+  },
   get: <T>(path: string) => call<T>("GET", path),
   post: <T>(path: string, body: unknown = {}) => call<T>("POST", path, body),
   put: <T>(path: string, body: unknown) => call<T>("PUT", path, body),

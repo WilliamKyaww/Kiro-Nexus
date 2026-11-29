@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireEngine } from "../review";
 import { relocateNote } from "../workspace/relocate";
 import { readTrashUnlocked, restoreNote, trashNote } from "../workspace/trash";
+import { listAttachments, openAttachment, previewLimit } from "../workspace/attachments";
 import type { AppState } from "../state";
 import { backlinksTo } from "./backlinks";
 import { IssueIndex } from "./issue-index";
@@ -51,6 +52,20 @@ export function parseLimit(raw: unknown, fallback: number): number {
 
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
+    app.get("/api/v1/files", async () => listAttachments(state.requireService()));
+    app.get("/api/v1/files/content", async (request, reply) => {
+      const query = z.strictObject({ path: z.string(), workspaceId: z.string(), mode: z.enum(["info", "preview", "download"]) }).safeParse(request.query);
+      if (!query.success) throw new NexusError("VALIDATION", "Choose a workspace file.");
+      const { path, workspaceId, mode } = query.data;
+      const { handle, meta } = await openAttachment(state.requireService(), path, workspaceId);
+      if (mode === "info") { await handle.close(); return meta; }
+      if (mode === "preview" && meta.bytes > previewLimit(meta.extension)) {
+        await handle.close(); throw new NexusError("VALIDATION", "This file is too large to preview.");
+      }
+      reply.header("content-disposition", "attachment").type("application/octet-stream");
+      if (!meta.bytes) { await handle.close(); return reply.send(Buffer.alloc(0)); }
+      return reply.send(handle.createReadStream({ start: 0, end: meta.bytes - 1, autoClose: true }));
+    });
     app.get("/api/v1/trash", async () => {
       const service = state.requireService();
       return { entries: await service.exclusive(() => readTrashUnlocked(service.root)) };

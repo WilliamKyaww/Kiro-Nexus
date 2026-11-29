@@ -193,3 +193,4 @@ export * from "./board";
 export * from "./activity";
 export * from "./search";
 export * from "./graph";
+export * from "./files";

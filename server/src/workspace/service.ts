@@ -188,6 +188,9 @@ export class WorkspaceService {
   async readNoteRaw(rel: string): Promise<{ rel: string; content: string; revision: string } | null> {
     const { rel: norm, abs } = this.notePath(rel);
     try {
+      if (relative(join(await realpath(this.root), norm), await realpath(abs)) !== "") {
+        throw new NexusError("BAD_PATH", "Only notes inside the workspace can be read.");
+      }
       const bytes = await readFile(abs);
       return { rel: norm, content: bytes.toString("utf8"), revision: sha256(bytes) };
     } catch (e) {

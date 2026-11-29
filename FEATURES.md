@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Read-only attachments (verified by Codex, 29 November 2026)
+
+Enable Attachments in Notes to show files in the folder tree. A relative attachment link opens the same read-only viewer. UTF-8 text supports refresh and original-byte download. Empty, invalid, oversized and unsupported files have distinct states.
+
+Eighteen Edge and Electron journeys passed. After tightening direct note reads, all 41 workspace tests and the three attachment cases passed again, including authentication, a filesystem junction, a hidden path and exact download bytes.
+
 ### Outline and outgoing links (verified by Codex, 29 November 2026)
 
 The existing outline follows the displayed draft and opens the chosen heading in Preview. Outgoing links beside backlinks use the shared wikilink rules, list ambiguous paths individually and mark unresolved targets.
