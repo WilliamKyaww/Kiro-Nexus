@@ -1,6 +1,6 @@
 // The Notes page in the wireframe's three panes (UI port, phase 2): the files, the note under a
 // sticky note bar, and the note's details. Its behaviour is unchanged; notes/notes.css lays it out.
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { BacklinkView, Issue, IssueStatus, NoteView, WorkspaceView } from "@nexus/schema";
@@ -25,6 +25,7 @@ import { revealAboveBar } from "../review/reveal";
 import { BackToConversation } from "../ask/BackToConversation";
 import { checkCitedSection, resolveHeadingParam, type HeadingAlias, type HeadingRef } from "../notes/headings";
 import { NoteEdited } from "../shell/NoteEdited";
+const LiveMarkdownEditor = lazy(() => import("../notes/LiveMarkdownEditor"));
 
 /** Workspace identity that scopes drafts; "none" before a workspace is known. */
 function useWorkspaceId(): string {
@@ -150,6 +151,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
     (params.get("edit") === "1" || stored !== null) && !heading && !changeParam && lineParam === null ? "edit" : "preview",
   );
   const [restored] = useState(stored !== null);
+  const [live, setLive] = useState(false);
   const openChanges = useOpenChanges().filter((c) => c.kind === "note.replaceSpan" && c.file === path);
   const pendingBlocks = openChanges.flatMap((c) => (c.lines ? [{ start: c.lines.start, end: c.lines.end, changeId: c.changeId, state: c.state }] : []));
   const [conflict, setConflict] = useState<{ content: string; revision: string } | null>(null);
@@ -375,7 +377,9 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
               {mode !== "preview" && (
                 <div className="note-source">
                   <label htmlFor="note-editor" className="visually-hidden">Markdown for {n.path}</label>
-                  <WikilinkEditor id="note-editor" value={text} onChange={setText} notes={allNotes} path={n.path} describedBy="save-help" />
+                  <label className="live-toggle"><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />Live Markdown</label>
+                  {live ? <Suspense fallback={<p role="status">Opening editor…</p>}><LiveMarkdownEditor value={text} onChange={setText} notes={allNotes} path={n.path} /></Suspense>
+                    : <WikilinkEditor id="note-editor" value={text} onChange={setText} notes={allNotes} path={n.path} describedBy="save-help" />}
                   <p id="save-help" className="note-source-help">Ctrl+S saves. Type [[ to link a note, then # for one of its headings. Nexus writes exactly this text to the .md file. Unsaved drafts stay in this tab when you switch pages.</p>
                 </div>
               )}

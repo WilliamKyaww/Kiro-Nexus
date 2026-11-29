@@ -167,6 +167,13 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 
 /* ---------- The Markdown source ---------- */
 .note-source { display: grid; gap: 8px; }
+.note-source .live-toggle { display: flex; align-items: center; gap: 6px; width: fit-content; color: var(--ink-2); }
+.live-markdown { min-width: 0; border: 1px solid var(--control-line); border-radius: 8px; background: var(--sunk); }
+.live-markdown .cm-editor { min-height: 12rem; color: var(--ink); }
+.live-markdown .cm-content { min-width: 0; padding: 12px; font: 14px/1.7 var(--mono); caret-color: var(--focus); }
+.live-markdown .live-heading, .live-markdown .live-strong { font-weight: 700; }
+.live-markdown .live-em { font-style: italic; }
+.live-markdown .cm-tooltip { color: var(--ink); background: var(--panel); border-color: var(--line); }
 .wikilink-editor { position: relative; }
 .note-source textarea { display: block; width: 100%; min-height: max(440px, 60vh); padding: 18px 20px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--sunk); color: var(--ink); font: 13.5px/1.7 var(--mono); tab-size: 4; resize: vertical; caret-color: var(--focus); }
 .note-source-help { margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.5; }

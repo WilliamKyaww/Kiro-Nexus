@@ -1035,3 +1035,13 @@ DEC-021 are retired. The existing reports and unsent relays remain historical
 records. Codex records its own implementation checks as such. Will or Hein can
 request a separate review in future. Local milestone commits continue under
 DEC-004.
+
+## DEC-040: Live Markdown shares the existing draft and save path
+
+29 November 2026. The PRD specifies CodeMirror 6. The six pinned MIT packages
+in `docs/licences.md` provide the optional Live Markdown editor. The existing
+textarea remains the initial source mode. Both surfaces use the same
+workspace-scoped draft, revision check, explicit Save and wikilink rules.
+Opening the live editor loads the editor bundle on demand. Nexus supplies
+a fresh per-document style nonce so CodeMirror can install its styles while
+the script policy remains restricted to same-origin scripts.

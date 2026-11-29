@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Live Markdown editing (verified by Codex, 29 November 2026)
+
+Enable Live Markdown in Edit or Split to use the CodeMirror editor. Headings and emphasis show their syntax at the caret and render away from it. Switch back to source to inspect the complete draft. Both editors use the same explicit save and conflict path.
+
+Edge verified source toggling, blank-line typing, keyboard wikilink completion, undo, composition input, Ctrl+S and exact original bytes before edits. Existing draft and backlink journeys also passed (11 checks, one optional capture skipped). DEC-040 records the dependency and stylesheet nonce.
+
 ### Split preview (verified by Codex, 29 November 2026)
 
 Choose Split to edit and preview the same draft. The panes sit side by side on desktop and stack on narrow screens. Saving remains explicit, and linked headings are revealed below the measured sticky bars.

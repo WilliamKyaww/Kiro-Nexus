@@ -1,5 +1,6 @@
 // HTTP surface (architecture 4.1, DEC-011).
 import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -86,7 +87,7 @@ export function createApp(options: AppOptions): FastifyInstance {
   });
 
   app.addHook("onSend", async (request, reply, payload) => {
-    reply.header("content-security-policy", CSP);
+    if (!reply.hasHeader("content-security-policy")) reply.header("content-security-policy", CSP);
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "no-referrer");
     reply.header("x-frame-options", "DENY");
@@ -216,7 +217,7 @@ export function createApp(options: AppOptions): FastifyInstance {
   // ---------- Static app shell (no workspace data, no auth) ----------
   const indexFile = options.webDist ? join(options.webDist, "index.html") : null;
   if (options.webDist && indexFile && existsSync(indexFile)) {
-    app.register(fastifyStatic, { root: options.webDist, prefix: "/", index: false, wildcard: false, decorateReply: true });
+    app.register(fastifyStatic, { root: options.webDist, prefix: "/", index: false, globIgnore: ["index.html"], wildcard: false, decorateReply: true });
   }
   app.setNotFoundHandler(async (request, reply: FastifyReply) => {
     if (request.method !== "GET" || request.url.startsWith("/api/")) {
@@ -225,7 +226,10 @@ export function createApp(options: AppOptions): FastifyInstance {
     if (!indexFile || !existsSync(indexFile)) return reply.code(503).type("text/plain").send("The Nexus UI has not been built. Run: npm run build");
     // The stored appearance rides on <html>, so the first paint already has the right theme (run 6).
     const html = injectAppearance(await readFile(indexFile, "utf8"), await readAppearance(options.state.profileDir));
-    return reply.type("text/html; charset=utf-8").header("cache-control", "no-store").send(html);
+    const nonce = randomBytes(20).toString("base64");
+    reply.header("content-security-policy", CSP.replace("style-src 'self'", `style-src 'self' 'nonce-${nonce}'`));
+    return reply.type("text/html; charset=utf-8").header("cache-control", "no-store")
+      .send(html.replace("<head>", `<head><meta name="nexus-style" nonce="${nonce}">`));
   });
 
   return app;

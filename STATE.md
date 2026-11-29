@@ -21,7 +21,7 @@
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
 - **Active phase:** Codex is implementing the Manuscript-inspired checklist in sequence.
-  Task 6, split preview, is verified. Task 7, live Markdown editing, is next.
+  Task 7, live markdown editing, is verified. Task 8, selection formatting, is next.
   Slice C’s separate live check still needs Will’s free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached

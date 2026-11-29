@@ -21,11 +21,17 @@ Nexus's own code and documents are released under the MIT licence
 
 ## npm dependencies (exact pins in `package.json` and `package-lock.json`)
 
-All of these were installed from the public npm registry on 24 November
-2026.
+The initial packages came from the public npm registry on 24 November
+2026. The live Markdown editor packages were added on 29 November (DEC-040).
 
 | Package | Version | Licence | Use |
 | --- | --- | --- | --- |
+| `@codemirror/state` | 6.7.6 | MIT | Editor state and transactions |
+| `@codemirror/view` | 6.44.2 | MIT | Live Markdown editing surface |
+| `@codemirror/lang-markdown` | 6.5.3 | MIT | Markdown grammar |
+| `@codemirror/language` | 6.13.1 | MIT | Syntax tree for formatting marks |
+| `@codemirror/commands` | 6.11.2 | MIT | Keyboard editing and undo |
+| `@codemirror/autocomplete` | 6.20.4 | MIT | Keyboard completion of workspace links |
 | `@fastify/static` | 10.1.12 | MIT | Serves the built UI |
 | `@tanstack/react-query` | 5.108.4 | MIT | UI server state |
 | `chokidar` | 6.0.0 | MIT | File watching (B2) |
