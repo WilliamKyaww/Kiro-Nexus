@@ -26,6 +26,9 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 .file-header { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .file-header h2 { margin: 0 auto 0 0; font-size: 16px; overflow-wrap: anywhere; }
 .file-source { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--mono); }
+.csv-scroll { max-height: 65vh; overflow: auto; margin-top: 12px; }
+.csv-scroll table { border-collapse: collapse; }
+.csv-scroll :is(th, td) { border: 1px solid var(--line); padding: 4px 8px; white-space: pre-wrap; text-align: start; }
 @media (max-width: 900px) {
   .file-viewer { grid-column: 1; }
   .file-visibility { padding: 0; }

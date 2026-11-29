@@ -9,7 +9,7 @@ export function FileViewer({ path, workspaceId }: { path: string; workspaceId: s
   const [refresh, setRefresh] = useState(0);
   const endpoint = "/files/content?" + new URLSearchParams({ path, workspaceId }) + "&mode=";
   const info = useQuery({ queryKey: ["attachment", workspaceId, path, refresh], enabled: workspaceId !== "none", queryFn: () => api.get<AttachmentInfo>(endpoint + "info") });
-  const textFile = !!info.data && ["txt", "py", "ts", "css", "json"].includes(info.data.extension);
+  const textFile = !!info.data && ["txt", "py", "ts", "css", "json", "csv"].includes(info.data.extension);
   const tooLarge = !!info.data && info.data.bytes > TEXT_PREVIEW_BYTES;
   const content = useQuery({ queryKey: ["attachment-text", workspaceId, path, refresh], enabled: textFile && !tooLarge,
     queryFn: async () => {

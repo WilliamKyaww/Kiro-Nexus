@@ -87,3 +87,18 @@ test("file routes require a session and refuse hidden, external and note-write t
   expect((await api("GET", "/notes/content?path=Linked%2Ffictional.md")).status).toBe(400);
   expect((await api("GET", "/search?q=fictional")).body.results).toEqual([]);
 });
+
+test("CSV reading handles quoted records, bounded rows and literal formulas", async ({ page }) => {
+  const source = 'Name,Comment,Value,\r\nCove,"Comma, ""quote""\nand line",=3+2,\r\n' + "X,Y,1,\n".repeat(1000);
+  await writeFile(join(ws, "table.csv"), source);
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?file=table.csv`);
+  const region = page.getByRole("region", { name: "CSV table" });
+  await expect(region.getByRole("row")).toHaveCount(1000);
+  const cells = region.getByRole("row").nth(1).getByRole("cell");
+  expect(await cells.allTextContents()).toEqual(["Cove", 'Comma, "quote"\nand line', "=3+2", ""]);
+  await expect(page.getByRole("status").filter({ hasText: "1,000 rows" })).toBeVisible();
+  await region.focus(); await region.press("PageDown"); await expect(region).toBeFocused();
+  await page.getByRole("button", { name: "Source", exact: true }).click();
+  expect(await page.locator(".file-source").textContent()).toBe(source);
+  expect(await readFile(join(ws, "table.csv"), "utf8")).toBe(source);
+});

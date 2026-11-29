@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { CsvPreview } from "./CsvPreview";
 
 // Validate the syntax, then format the original tokens. Serialising parsed
 // JavaScript values would drop duplicate keys and alter numeric literals.
@@ -30,11 +31,11 @@ export function TextFilePreview({ extension, source }: { extension: string; sour
   const [raw, setRaw] = useState(false);
   const formatted = useMemo(() => extension === "json" && !raw ? formattedJson(source) : null, [extension, raw, source]);
   return <>
-    {extension === "json" && <div className="seg" role="group" aria-label="Preview mode">
+    {["json", "csv"].includes(extension) && <div className="seg" role="group" aria-label="Preview mode">
       <button aria-pressed={!raw} onClick={() => setRaw(false)}>Reading</button>
       <button aria-pressed={raw} onClick={() => setRaw(true)}>Source</button>
     </div>}
     {formatted?.notice && <p role="status">{formatted.notice}</p>}
-    <pre className="file-source">{formatted?.text ?? source}</pre>
+    {extension === "csv" && !raw ? <CsvPreview source={source} /> : <pre className="file-source">{formatted?.text ?? source}</pre>}
   </>;
 }

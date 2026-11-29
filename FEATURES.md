@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### CSV table preview (verified by Codex, 29 November 2026)
+
+CSV attachments open as a keyboard-scrollable table with up to 1,000 rows and 100 columns. Quoted fields retain embedded commas, quotes and newlines. Source and download preserve the complete input.
+
+The Edge CSV journey verified quoted multiline cells, empty trailing cells, formula-looking text, truncation, keyboard focus, exact source and disk bytes.
+
 ### Code and JSON previews (verified by Codex, 29 November 2026)
 
 Python, TypeScript and CSS attachments display their source as inert, selectable text. JSON Reading indents the original tokens, retaining property order, duplicate keys and numeric spellings. Source restores the original text and invalid JSON remains readable.
