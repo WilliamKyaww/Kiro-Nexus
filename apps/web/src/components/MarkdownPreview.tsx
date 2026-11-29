@@ -102,7 +102,8 @@ function LinkRenderer({ href, children }: { href?: string; children?: ReactNode 
       </Link>
     );
   }
-  return <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
+  return <span className="link-inspection"><a href={href} title={href} target="_blank" rel="noreferrer noopener">{children}</a>
+    <span className="link-destination">{href}</span></span>;
 }
 
 const components: Components = {

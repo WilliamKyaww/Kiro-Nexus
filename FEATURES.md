@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Format selected Markdown (verified by Codex, 29 November 2026)
+
+Both source and live editors apply inline or block formatting to the selected text. The controls cover bold, italic, inline code, links, six heading levels, paragraphs, bullet, numbered and task lists, quotes and fenced code. Ctrl+B and Ctrl+I also work. Focusing an external preview link shows its destination.
+
+The transformation unit test checks exact Markdown and untouched neighbours. Two Edge journeys verified keyboard and toolbar edits, a single undo, preview link inspection, live completion and explicit saving.
+
 ### Live Markdown editing (verified by Codex, 29 November 2026)
 
 Enable Live Markdown in Edit or Split to use the CodeMirror editor. Headings and emphasis show their syntax at the caret and render away from it. Switch back to source to inspect the complete draft. Both editors use the same explicit save and conflict path.

@@ -3,7 +3,9 @@ import { EditorState, Prec, Transaction, type Range } from "@codemirror/state";
 import { EditorView, ViewPlugin, Decoration, keymap, type ViewUpdate, type DecorationSet } from "@codemirror/view";
 import { markdown } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
+import { formatSelection, type Format } from "./formatting";
+import { FormatSelection } from "./FormatSelection";
 import { acceptCompletion, autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { completableLinkAt, completion, headingNoteProblem, headingSuggestions, noteSuggestions } from "./wikilinks";
 import { api } from "../api";
@@ -42,6 +44,15 @@ export default function LiveMarkdownEditor(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   const editor = useRef<EditorView | null>(null);
+  function format(kind: Format, url?: string) {
+    const view = editor.current;
+    if (!view) return false;
+    const { from, to } = view.state.selection.main;
+    const edit = formatSelection(view.state.doc.toString(), from, to, kind, url);
+    view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, selection: { anchor: edit.start, head: edit.end },
+      annotations: isolateHistory.of("full"), userEvent: "input.format" });
+    view.focus(); return true;
+  }
   useLayoutEffect(() => { latest.current = props; });
   useLayoutEffect(() => {
     if (!host.current) return;
@@ -74,7 +85,7 @@ export default function LiveMarkdownEditor(props: Props) {
       EditorView.contentAttributes.of({ id: "note-editor", "aria-label": "Markdown for " + path, "aria-describedby": "save-help", spellcheck: "true" }),
       autocompletion({ override: [complete], activateOnTypingDelay: 80, interactionDelay: 0 }),
       Prec.highest(keymap.of([{ key: "Tab", run: acceptCompletion }, { key: "Enter", run: acceptCompletion }])),
-      keymap.of([...historyKeymap, ...defaultKeymap]),
+      keymap.of([{ key: "Mod-b", run: () => format("Bold") }, { key: "Mod-i", run: () => format("Italic") }, ...historyKeymap, ...defaultKeymap]),
       EditorView.updateListener.of(update => {
         if (update.docChanged && update.state.doc.toString() !== latest.current.value.replace(/\r\n/g, "\n")) latest.current.onChange(update.state.doc.toString());
       }),
@@ -89,5 +100,5 @@ export default function LiveMarkdownEditor(props: Props) {
       changes: { from: 0, to: view.state.doc.length, insert: text }, annotations: Transaction.addToHistory.of(false),
     });
   }, [props.value]);
-  return <div className="live-markdown" ref={host} />;
+  return <><FormatSelection apply={format} /><div className="live-markdown" ref={host} /></>;
 }

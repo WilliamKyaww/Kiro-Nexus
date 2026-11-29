@@ -3,6 +3,39 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { apiSession, launchUrl, startService, tempDir } from "./support";
 
+test("format a selection, undo once and inspect a link using the keyboard", async ({ page }) => {
+  const dir = await tempDir("nexus-format-");
+  const ws = join(dir, "ws");
+  const service = await startService(join(dir, "profile"), ws, ["--init-sample"]);
+  try {
+    const api = await apiSession(service);
+    const original = "One\nTwo";
+    await api("POST", "/notes", { path: "Format.md", content: original });
+    await page.goto(await launchUrl(service));
+    await page.goto(`http://127.0.0.1:${service.port}/notes?path=Format.md&edit=1`);
+    const source = page.getByRole("textbox", { name: "Markdown for Format.md" });
+    await source.press("Control+a");
+    await page.getByLabel("Formatting command").selectOption("Task list");
+    await page.getByRole("button", { name: "Apply format" }).click();
+    await expect(source).toHaveValue("- [ ] One\n- [ ] Two");
+    await source.press("Control+z");
+    await expect(source).toHaveValue(original);
+    await page.getByLabel("Live Markdown").check();
+    await page.locator(".cm-content").press("Control+a");
+    await page.locator(".cm-content").press("Control+b");
+    await page.getByLabel("Live Markdown").uncheck();
+    await expect(source).toHaveValue("**One\nTwo**");
+    await source.fill("[Map](https://example.org/map)");
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    const url = page.url();
+    await page.locator(".preview").getByRole("link", { name: "Map" }).focus();
+    await expect(page.locator(".link-destination")).toHaveText("https://example.org/map");
+    await expect(page.locator(".link-destination")).toBeVisible();
+    expect(page.url()).toBe(url);
+    expect(await readFile(join(ws, "Format.md"), "utf8")).toBe(original);
+  } finally { await service.stop(); await rm(dir, { recursive: true, force: true }); }
+});
+
 test("live syntax follows the selection and composition, completion, undo and saving share one draft", async ({ page }) => {
   const dir = await tempDir("nexus-live-editor-");
   const ws = join(dir, "ws");
@@ -25,7 +58,7 @@ test("live syntax follows the selection and composition, completion, undo and sa
     await expect(editor.locator(".cm-line").first()).not.toContainText("#");
     await editor.press("Enter");
     await page.keyboard.type("[[2026");
-    await expect(page.getByRole("option").first()).toBeVisible();
+    await expect(page.getByRole("listbox").getByRole("option", { name: /kickoff/ }).first()).toBeVisible();
     await editor.press("Enter");
     await expect(editor).toContainText("kickoff]]");
     await editor.press("Control+z");

@@ -1,3 +1,5 @@
+import { formatSelection, type Format } from "./formatting";
+import { FormatSelection } from "./FormatSelection";
 // The note editor's textarea with [[ completion (backlinks-completion, requirement 3).
 // Typing [[ lists notes, # after a name lists that note's headings, | starts a free alias.
 // Arrow keys move, Enter or Tab inserts, Escape dismisses. Insertion goes through the
@@ -148,7 +150,20 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
     setActive(0);
   };
 
+  const format = (kind: Format, url?: string) => {
+    const el = ref.current;
+    if (!el) return;
+    const edit = formatSelection(el.value, el.selectionStart, el.selectionEnd, kind, url);
+    el.focus(); el.setSelectionRange(edit.from, edit.to);
+    if (!document.execCommand("insertText", false, edit.insert)) {
+      el.setRangeText(edit.insert, edit.from, edit.to); onChange(el.value);
+    }
+    el.setSelectionRange(edit.start, edit.end);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && /^[bi]$/i.test(e.key)) {
+      e.preventDefault(); format(e.key.toLowerCase() === "b" ? "Bold" : "Italic"); return;
+    }
     if (!open || !wanted) return;
     if (e.key === "Escape") { e.preventDefault(); setDismissed(wanted.start); return; }
     if (!options.length) return;
@@ -158,6 +173,8 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
   };
 
   return (
+    <>
+    <FormatSelection apply={format} />
     <div className="wikilink-editor">
       <textarea
         id={id}
@@ -200,6 +217,6 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
       <span className="visually-hidden" role="status" aria-live="polite">
         {open ? (options.length ? `${options.length} ${wanted!.part === "heading" ? "heading" : "note"}${options.length === 1 ? "" : "s"}. Up and down to choose, Enter to insert, Escape to close.` : status) : ""}
       </span>
-    </div>
+    </div></>
   );
 }
