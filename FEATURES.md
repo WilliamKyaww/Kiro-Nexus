@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### PDF attachment reader (verified by Codex, 29 November 2026)
+
+PDF attachments up to 16 MiB open in a local PDF.js worker shared by Edge and Electron. The reader provides page navigation, zoom from 50% to 200%, a canvas and expandable page text. Password-protected or unreadable documents offer the original download. The lazy viewer and local worker add approximately 0.45 MB and 1.27 MB uncompressed respectively.
+
+Edge rendered visible pixels and both pages of a synthetic PDF, zoomed to 125%, downloaded byte-identical content and showed the corrupt-file fallback. Electron displayed page two and its expected text. The Apache-2.0 dependency is listed in the licence record.
+
 ### PNG and static SVG previews (verified by Codex, 29 November 2026)
 
 PNG files and simple SVG shapes render as labelled images. The service bounds the bytes read. The PNG viewer checks dimensions and the SVG reader falls back to escaped source for elements or resource references outside its static subset.

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { tempDir } from "./support";
+import { fictionalPdf } from "./pdf-fixture";
 
 const require = createRequire(import.meta.url);
 const electronPath = require("electron") as string;
@@ -17,6 +18,7 @@ test("Electron opens a read-only text attachment beside the workspace tree", asy
   const ws = join(base, "ws");
   await mkdir(ws);
   await writeFile(join(ws, "Field.txt"), "Fictional field notes.");
+  await writeFile(join(ws, "Survey.pdf"), fictionalPdf());
   const app = await launch(join(base, "profile"), ws);
   try {
     const win = await app.firstWindow();
@@ -25,6 +27,10 @@ test("Electron opens a read-only text attachment beside the workspace tree", asy
     await win.getByRole("link", { name: "Field.txt" }).click();
     await expect(win.getByRole("region", { name: "File preview: Field.txt" })).toContainText("Fictional field notes.");
     expect(await readFile(join(ws, "Field.txt"), "utf8")).toBe("Fictional field notes.");
+    await win.getByRole("link", { name: "Survey.pdf" }).click();
+    await win.getByRole("button", { name: "Next page" }).click();
+    await win.getByText("Page text", { exact: true }).click();
+    await expect(win.getByText("Harbour findings", { exact: true })).toBeVisible();
   } finally { await app.close(); }
 });
 

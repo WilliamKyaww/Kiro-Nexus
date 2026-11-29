@@ -2,8 +2,34 @@ import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
+import { fictionalPdf } from "./pdf-fixture";
 
 let base: string, ws: string, svc: Service, api: Awaited<ReturnType<typeof apiSession>>, workspaceId: string;
+test("PDF pages have readable content, keyboard navigation, zoom and a corrupt-file fallback", async ({ page }) => {
+  const data = fictionalPdf();
+  await writeFile(join(ws, "brief.pdf"), data);
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?file=brief.pdf`);
+  await page.getByText("Page text", { exact: true }).click();
+  await expect(page.getByText("Cove survey", { exact: true })).toBeVisible();
+  expect(await page.locator(".pdf-surface canvas").evaluate(element => {
+    const canvas = element as HTMLCanvasElement;
+    const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    return pixels.some((colour, index) => index % 4 === 0 && colour < 100 && pixels[index + 3] === 255);
+  })).toBe(true);
+  await page.getByRole("button", { name: "Next page" }).press("Enter");
+  await expect(page.getByText("Harbour findings", { exact: true })).toBeAttached();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(page.getByText("125%")).toBeVisible();
+  await expect(page.getByRole("img", { name: "PDF page 2" })).toHaveAttribute("width", "375");
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(page.getByText("Cove survey", { exact: true })).toBeAttached();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download" }).click();
+  expect(await readFile((await (await pending).path())!)).toEqual(data);
+  await writeFile(join(ws, "brief.pdf"), "corrupt");
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByRole("alert")).toContainText("could not be opened");
+});
 test.beforeEach(async ({ page }) => {
   base = await tempDir("nexus-attachments-"); ws = join(base, "ws");
   await mkdir(join(ws, "Files"), { recursive: true });
