@@ -3,12 +3,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { TEXT_PREVIEW_BYTES, type AttachmentInfo } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { TextFilePreview } from "./TextFilePreview";
 
 export function FileViewer({ path, workspaceId }: { path: string; workspaceId: string }) {
   const [refresh, setRefresh] = useState(0);
   const endpoint = "/files/content?" + new URLSearchParams({ path, workspaceId }) + "&mode=";
   const info = useQuery({ queryKey: ["attachment", workspaceId, path, refresh], enabled: workspaceId !== "none", queryFn: () => api.get<AttachmentInfo>(endpoint + "info") });
-  const textFile = info.data?.extension === "txt";
+  const textFile = !!info.data && ["txt", "py", "ts", "css", "json"].includes(info.data.extension);
   const tooLarge = !!info.data && info.data.bytes > TEXT_PREVIEW_BYTES;
   const content = useQuery({ queryKey: ["attachment-text", workspaceId, path, refresh], enabled: textFile && !tooLarge,
     queryFn: async () => {
@@ -31,6 +32,6 @@ export function FileViewer({ path, workspaceId }: { path: string; workspaceId: s
     {info.error && <ErrorNote error={info.error} />}{download.error && <ErrorNote error={download.error} />}
     {info.data && (tooLarge ? <p>This file is too large to preview.</p> : !textFile ? <p>Preview unavailable for this file type.</p> :
       content.error ? <ErrorNote error={content.error} /> : content.data === undefined ? <p role="status">Loading file…</p> :
-      content.data === "" ? <p>The file is empty.</p> : <pre className="file-source">{content.data}</pre>)}
+      content.data === "" ? <p>The file is empty.</p> : <TextFilePreview extension={info.data.extension} source={content.data} />)}
   </section>;
 }

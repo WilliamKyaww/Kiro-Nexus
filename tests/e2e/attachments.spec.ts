@@ -51,6 +51,26 @@ test("bounded previews distinguish oversized, unsupported, invalid and empty fil
   }
 });
 
+test("code is inert and JSON reading keeps the original keys and numeric tokens", async ({ page }) => {
+  const visit = (path: string) => page.goto(`http://127.0.0.1:${svc.port}/notes?file=${path}`);
+  for (const ext of ["ts", "py", "css"]) {
+    const code = "  console.log('fictional fixture')\n";
+    await writeFile(join(ws, "sample." + ext), code);
+    await visit("sample." + ext);
+    expect(await page.locator(".file-source").textContent()).toBe(code);
+  }
+  const json = '{"z":12345678901234567890,"a":1.50,"z":false}';
+  await writeFile(join(ws, "values.json"), json);
+  await visit("values.json");
+  await expect(page.locator(".file-source")).toHaveText('{\n  "z": 12345678901234567890,\n  "a": 1.50,\n  "z": false\n}');
+  await page.getByRole("button", { name: "Source", exact: true }).click();
+  expect(await page.locator(".file-source").textContent()).toBe(json);
+  expect(await readFile(join(ws, "values.json"), "utf8")).toBe(json);
+  await writeFile(join(ws, "values.json"), "{invalid");
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByText("Invalid JSON. Showing the original text.")).toBeVisible();
+});
+
 test("file routes require a session and refuse hidden, external and note-write targets", async () => {
   const outside = join(base, "outside");
   await mkdir(outside); await writeFile(join(outside, "fictional.txt"), "Outside");

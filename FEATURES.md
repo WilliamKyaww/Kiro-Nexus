@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Code and JSON previews (verified by Codex, 29 November 2026)
+
+Python, TypeScript and CSS attachments display their source as inert, selectable text. JSON Reading indents the original tokens, retaining property order, duplicate keys and numeric spellings. Source restores the original text and invalid JSON remains readable.
+
+The Edge JSON journey opened all four types, checked the formatted and source views, preserved a 20-digit integer and 1.50, and verified the original file on disk.
+
 ### Read-only attachments (verified by Codex, 29 November 2026)
 
 Enable Attachments in Notes to show files in the folder tree. A relative attachment link opens the same read-only viewer. UTF-8 text supports refresh and original-byte download. Empty, invalid, oversized and unsupported files have distinct states.
