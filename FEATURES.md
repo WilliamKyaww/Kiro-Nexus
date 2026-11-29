@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Create empty note folders (verified by Codex, 29 November 2026)
+
+Use New folder beside note search to create a directory at the root or inside an existing folder. With a note open, its parent is preselected. The tree and the new-note folder suggestions include empty directories.
+
+The Edge folder journey created two directories, cancelled an invalid attempt, restarted the service and saved a Markdown file in the empty child. The service test simulates a read-only filesystem. The workspace tests passed (39), as did the notes and UI regression journeys (9).
+
 ### Nested note folders (verified by Codex, 29 November 2026)
 
 In Notes, folders start expanded. Click a folder or focus it and press Enter

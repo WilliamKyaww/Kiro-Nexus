@@ -53,6 +53,8 @@ export async function startWatcher(service: WorkspaceService, log: (l: string) =
       .catch((e: Error) => log(`watcher: ${e.message.slice(0, 120)}`));
   };
   watcher.on("add", handle).on("change", handle).on("unlink", handle);
+  watcher.on("addDir", () => service.events.emit("folders.changed"));
+  watcher.on("unlinkDir", () => service.events.emit("folders.changed"));
   watcher.on("error", (e) => log(`watcher: error ${(e as Error).message?.slice(0, 120) ?? e}`));
   await new Promise<void>((resolve) => watcher.once("ready", () => resolve()));
   service.events.on("warning", (msg: string) => log(`workspace: ${msg}`));

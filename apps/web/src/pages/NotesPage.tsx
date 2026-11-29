@@ -15,6 +15,7 @@ import { extraNotes } from "../noteSlots";
 import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
+import { NewFolder } from "../notes/NewFolder";
 import { drafts } from "../notes/drafts";
 import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
@@ -32,7 +33,7 @@ export function NotesPage() {
   const [params] = useSearchParams();
   const path = params.get("path");
   const heading = params.get("heading");
-  const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[] }>("/notes") });
+  const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[]; folders: string[] }>("/notes") });
   const wsId = useWorkspaceId();
   useSyncExternalStore(drafts.subscribe, drafts.version);
   const withDrafts = new Set(drafts.paths(wsId));
@@ -41,12 +42,15 @@ export function NotesPage() {
     <div className={path ? "notes view-flush has-note" : "notes view-flush"}>
       <aside className="files" aria-label="Notes">
         <h1 className="pane-title">Notes</h1>
-        <NoteSearch />
+        <div className="files-toolbar">
+          <NoteSearch />
+          <NewFolder key={wsId} workspaceId={wsId} current={path} folders={notes.data?.folders ?? []} />
+        </div>
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
-        <NoteTree key={wsId} paths={notes.data?.notes ?? []} current={path} withDrafts={withDrafts} />
+        <NoteTree key={wsId} paths={notes.data?.notes ?? []} folders={notes.data?.folders ?? []} current={path} withDrafts={withDrafts} />
         {notes.isSuccess && notes.data.notes.length === 0 ? <p className="muted files-empty">No notes yet. Create one below.</p> : null}
-        <NewNoteForm existing={notes.data?.notes ?? []} />
+        <NewNoteForm folders={notes.data?.folders ?? []} />
       </aside>
       {path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} /> : (
         <section className="note-empty"><Icon name="note" /><p>Choose a note, or create one.</p></section>
@@ -55,7 +59,7 @@ export function NotesPage() {
   );
 }
 
-function NewNoteForm({ existing }: { existing: string[] }) {
+function NewNoteForm({ folders }: { folders: string[] }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [title, setTitle] = useState("");
@@ -106,7 +110,7 @@ function NewNoteForm({ existing }: { existing: string[] }) {
       <label>Title<input ref={titleField} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meeting notes" required /></label>
       <label>Folder (optional)<input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="meetings" list="known-folders" /></label>
       <datalist id="known-folders">
-        {[...new Set(existing.map((p) => p.split("/").slice(0, -1).join("/")).filter(Boolean))].map((f) => <option key={f} value={f} />)}
+        {folders.map((f) => <option key={f} value={f} />)}
       </datalist>
       <button type="submit" className="btn" disabled={create.isPending}><Icon name="plus" />Create note</button>
       {create.error ? <ErrorNote error={create.error} /> : null}

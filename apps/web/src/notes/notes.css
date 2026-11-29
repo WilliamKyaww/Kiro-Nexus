@@ -16,6 +16,12 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 .notes .files-empty { margin: 4px 8px 0; font-size: 13px; }
 
 /* Search: a compact field with a drawn magnifier, its results under it. */
+.files-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
+.folder-dialog { width: min(360px, 92vw); padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
+.folder-dialog::backdrop { background: var(--scrim); }
+.folder-dialog form { display: grid; gap: 12px; }
+.folder-dialog h2 { margin: 0; font-size: 18px; }
+.folder-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .note-search { display: grid; gap: 6px; margin: 0 0 14px; }
 .note-search-field { position: relative; display: block; }
 .note-search-field > .i { position: absolute; top: 50%; left: 10px; width: 14px; height: 14px; color: var(--ink-3); pointer-events: none; transform: translateY(-50%); }

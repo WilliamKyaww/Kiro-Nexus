@@ -1,7 +1,7 @@
 // WorkspaceService: the only reader and writer of workspace files (DEC-005, R-C6).
 import { EventEmitter } from "node:events";
-import { cp, mkdir, readdir, readFile, stat } from "node:fs/promises";
-import { basename, join, relative, resolve, sep } from "node:path";
+import { cp, mkdir, readdir, readFile, realpath, stat } from "node:fs/promises";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { monotonicFactory } from "ulid";
 import type { z } from "zod";
 import {
@@ -17,7 +17,7 @@ import { placeInColumn, type MoveIssueInput } from "../issues/placement";
 import { sameValue } from "../util/json";
 import { atomicWrite, createExclusive, sha256 } from "./atomic";
 import { acquireLock, releaseLock, type LockInfo } from "./lock";
-import { assertInsideRealRoot, resolveNotePath } from "./paths";
+import { assertInsideRealRoot, resolveNotePath, resolveWorkspacePath } from "./paths";
 
 const ulid = monotonicFactory();
 export const newId = (prefix: string) => `${prefix}_${ulid()}`;
@@ -130,20 +130,52 @@ export class WorkspaceService {
     return resolveNotePath(this.root, rel);
   }
 
-  async listNotes(): Promise<string[]> {
+  async listNoteTree() {
     const out: string[] = [];
+    const folders: string[] = [];
     const walk = async (dir: string, depth: number) => {
       if (depth > 12 || out.length > 10_000) return;
       const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
       for (const entry of entries) {
-        if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+        if (entry.name.startsWith(".") || entry.name.toLowerCase() === "node_modules") continue;
         const abs = join(dir, entry.name);
-        if (entry.isDirectory()) await walk(abs, depth + 1);
+        if (entry.isDirectory() && depth < 12) {
+          folders.push(relative(this.root, abs).split(sep).join("/"));
+          await walk(abs, depth + 1);
+        }
         else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) out.push(relative(this.root, abs).split(sep).join("/"));
       }
     };
     await walk(this.root, 0);
-    return out.sort((a, b) => a.localeCompare(b, "en-GB"));
+    const byName = (a: string, b: string) => a.localeCompare(b, "en-GB");
+    return { notes: out.sort(byName), folders: folders.sort(byName) };
+  }
+
+  async listNotes(): Promise<string[]> {
+    return (await this.listNoteTree()).notes;
+  }
+
+  async createFolder(workspaceId: string, parent: string, name: string) {
+    return this.exclusive(async () => {
+      if (this.manifest.workspaceId !== workspaceId) throw new NexusError("CONFLICT", "The workspace changed. Open the folder form again.");
+      if (/[/\\]/.test(name)) throw new NexusError("BAD_PATH", "Enter one folder name.");
+      const { abs, rel } = resolveWorkspacePath(this.root, parent ? parent + "/" + name : name);
+      const parts = rel.split("/");
+      if (parts.length > 12 || parts.some(p => p.toLowerCase() === "node_modules")) throw new NexusError("BAD_PATH", "Choose a folder inside the visible note tree.");
+      try {
+        const realRoot = await realpath(this.root);
+        const actual = await realpath(dirname(abs));
+        if (relative(join(realRoot, ...parts.slice(0, -1)), actual) !== "") throw new NexusError("BAD_PATH", "Choose a folder inside the workspace without a filesystem link.");
+        await mkdir(abs);
+      } catch (error) {
+        if (error instanceof NexusError) throw error;
+        if (isNodeError(error) && error.code === "EEXIST") throw new NexusError("EXISTS", "An item already has that name in this folder.");
+        if (isNodeError(error) && ["ENOENT", "ENOTDIR"].includes(error.code ?? "")) throw new NexusError("NOT_FOUND", "The parent folder no longer exists.");
+        throw new NexusError("WRITE_FAILED", "Could not create the folder. Check that the workspace is writable.");
+      }
+      this.events.emit("folders.changed");
+      return { path: rel };
+    });
   }
 
   /** Raw bytes as text plus revision, or null if the note does not exist. */

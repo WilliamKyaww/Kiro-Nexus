@@ -54,6 +54,7 @@ export class AppState {
         onLockTakeover: (prev) => this.log(`lock: took over stale lock from pid ${prev.pid}`),
       });
       service.events.on("change", (e: ChangeEvent) => this.publish({ ...e }));
+      service.events.on("folders.changed", () => this.publish({ type: "folders.changed" }));
       try {
         for (const hook of this.onOpen) await hook(service);
       } catch (e) {

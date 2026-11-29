@@ -69,6 +69,7 @@ function useLiveUpdates(): boolean {
   const [connected, setConnected] = useState(false);
   useEffect(() => subscribeEvents((event) => {
     if (event.type === "workspace.changed") { void client.invalidateQueries(); return; }
+    if (event.type === "folders.changed") { void client.invalidateQueries({ queryKey: ["notes"] }); return; }
     if (event.type === "appearance.changed") { receiveAppearance(event.appearance); return; }
     if (event.type === "file.changed" && typeof event.path === "string") {
       if (event.path.startsWith(".nexus/")) {

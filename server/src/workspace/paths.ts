@@ -11,8 +11,8 @@ const reservedNames = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
  * dot-segments (which hides `.nexus` and temp files), non-.md files and
  * Windows-invalid names.
  */
-export function resolveNotePath(root: string, relPath: string): { rel: string; abs: string } {
-  const bad = (why: string) => new NexusError("BAD_PATH", `Invalid note path: ${why}`);
+export function resolveWorkspacePath(root: string, relPath: string): { rel: string; abs: string } {
+  const bad = (why: string) => new NexusError("BAD_PATH", `Invalid workspace path: ${why}`);
   if (typeof relPath !== "string" || relPath.length === 0 || relPath.length > 512) throw bad("empty or too long");
   const norm = relPath.replace(/\\/g, "/");
   if (norm.startsWith("/") || /^[a-zA-Z]:/.test(norm)) throw bad("must be relative to the workspace");
@@ -22,11 +22,16 @@ export function resolveNotePath(root: string, relPath: string): { rel: string; a
     if (s.startsWith(".")) throw bad("hidden folders and files are not notes");
     if (windowsForbidden.test(s) || reservedNames.test(s) || /[ .]$/.test(s)) throw bad(`'${s}' is not a valid file name`);
   }
-  if (!norm.toLowerCase().endsWith(".md")) throw bad("notes must end in .md");
   const rootAbs = resolve(root);
   const abs = resolve(rootAbs, ...segments);
   if (!abs.startsWith(rootAbs + sep)) throw bad("outside the workspace");
   return { rel: segments.join("/"), abs };
+}
+
+export function resolveNotePath(root: string, relPath: string) {
+  const path = resolveWorkspacePath(root, relPath);
+  if (!path.rel.toLowerCase().endsWith(".md")) throw new NexusError("BAD_PATH", "Notes must end in .md.");
+  return path;
 }
 
 /** Guard against a symlinked folder that escapes the workspace. */

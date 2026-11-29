@@ -100,6 +100,10 @@ export const SessionRequest = z.strictObject({ launchCode: z.string().min(16).ma
 export const OpenWorkspaceRequest = z.strictObject({ path: z.string().min(1).max(1024) });
 export const SampleWorkspaceRequest = z.strictObject({ targetPath: z.string().min(1).max(1024) });
 export const CreateNoteRequest = z.strictObject({ path: z.string().min(1).max(512), content: z.string().max(2_000_000) });
+export const CreateFolderRequest = z.strictObject({
+  workspaceId: z.string().min(1), parent: z.string().max(512),
+  name: z.string().min(1).max(255).regex(/^[^/\\]+$/),
+});
 export const SaveNoteRequest = z.strictObject({
   path: z.string().min(1).max(512),
   content: z.string().max(2_000_000),

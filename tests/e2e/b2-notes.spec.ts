@@ -1,5 +1,5 @@
 // B2 slice: section search and edits made in another editor while Nexus is open.
-import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
@@ -9,6 +9,50 @@ let svc: Service | null = null;
 const NOTE = "meetings/2026-11-24 kickoff.md";
 test.beforeEach(async () => { base = await tempDir("nexus-b2-"); });
 test.afterEach(async () => { await svc?.stop(); svc = null; await rm(base, { recursive: true, force: true }); });
+
+test("create empty folders at root and nested destinations, then reuse one after restart", async ({ page }) => {
+  const ws = join(base, "ws");
+  const profile = join(base, "profile");
+  await mkdir(ws);
+  svc = await startService(profile, ws);
+  const visit = async () => {
+    await page.goto(await launchUrl(svc!));
+    await page.goto(`http://127.0.0.1:${svc!.port}/notes`);
+  };
+  await visit();
+  const open = page.getByRole("button", { name: "New folder", exact: true });
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  const name = dialog.getByLabel("Folder name");
+  const create = dialog.getByRole("button", { name: "Create folder" });
+  await open.click();
+  await name.fill("Survey");
+  await create.click();
+  await expect(page.getByTitle("Survey", { exact: true })).toBeVisible();
+  await open.click();
+  await name.fill("Survey");
+  await create.click();
+  await expect(dialog.getByText(/already has that name/)).toBeVisible();
+  await name.fill(".private");
+  await create.click();
+  await expect(dialog.getByText(/Invalid workspace path/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await open.click();
+  await dialog.getByLabel("Inside").selectOption("Survey");
+  await name.fill("North");
+  await create.click();
+  await expect(page.getByTitle("Survey/North", { exact: true })).toBeVisible();
+  expect(await readdir(join(ws, "Survey", "North"))).toEqual([]);
+  await svc.stop();
+  svc = await startService(profile, ws);
+  await visit();
+  await expect(page.getByTitle("Survey/North", { exact: true })).toBeVisible();
+  const form = page.getByRole("form", { name: "Create a note" });
+  await form.getByLabel("Title").fill("Brief");
+  await form.getByLabel("Folder (optional)").fill("Survey/North");
+  await form.getByRole("button", { name: "Create note" }).click();
+  await expect(page.getByTitle("Survey/North/Brief.md", { exact: true })).toHaveAttribute("aria-current", "page");
+  expect(await readFile(join(ws, "Survey", "North", "Brief.md"), "utf8")).toBe("# Brief\n\n");
+});
 
 test("search lands on the matching heading", async ({ page }) => {
   svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);

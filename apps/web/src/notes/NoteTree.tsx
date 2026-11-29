@@ -9,11 +9,11 @@ interface Folder {
   notes: string[];
 }
 
-function buildTree(paths: readonly string[]): Folder {
+function buildTree(paths: readonly string[], folders: readonly string[]): Folder {
   const root: Folder = { path: "", folders: new Map(), notes: [] };
-  for (const path of paths) {
+  function ensureFolder(parts: string[]) {
     let parent = root;
-    for (const name of path.split("/").slice(0, -1)) {
+    for (const name of parts) {
       let folder = parent.folders.get(name);
       if (!folder) {
         folder = { path: parent.path ? parent.path + "/" + name : name, folders: new Map(), notes: [] };
@@ -21,8 +21,10 @@ function buildTree(paths: readonly string[]): Folder {
       }
       parent = folder;
     }
-    parent.notes.push(path);
+    return parent;
   }
+  for (const folder of folders) ensureFolder(folder.split("/"));
+  for (const path of paths) ensureFolder(path.split("/").slice(0, -1)).notes.push(path);
   return root;
 }
 
@@ -32,12 +34,13 @@ function initiallyOpen(folder: HTMLDetailsElement | null) {
   if (folder) folder.open = true;
 }
 
-export function NoteTree({ paths, current, withDrafts }: {
+export function NoteTree({ paths, folders, current, withDrafts }: {
   paths: readonly string[];
+  folders: readonly string[];
   current: string | null;
   withDrafts: ReadonlySet<string>;
 }) {
-  const root = useMemo(() => buildTree(paths), [paths]);
+  const root = useMemo(() => buildTree(paths, folders), [paths, folders]);
   const tree = useRef<HTMLUListElement>(null);
   const currentLink = useRef<HTMLAnchorElement>(null);
   const location = useLocation();
@@ -83,5 +86,5 @@ export function NoteTree({ paths, current, withDrafts }: {
     </>;
   }
 
-  return paths.length ? <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul> : null;
+  return paths.length || folders.length ? <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul> : null;
 }

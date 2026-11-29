@@ -8,7 +8,7 @@ import fastifyStatic from "@fastify/static";
 import type { ServerResponse } from "node:http";
 import type { z } from "zod";
 import {
-  CreateIssueRequest, CreateNoteRequest, CreateProjectRequest, OpenWorkspaceRequest, SampleWorkspaceRequest,
+  CreateFolderRequest, CreateIssueRequest, CreateNoteRequest, CreateProjectRequest, OpenWorkspaceRequest, SampleWorkspaceRequest,
   SaveNoteRequest, SessionRequest, UpdateIssueRequest, type WorkspaceView,
 } from "@nexus/schema";
 import { injectAppearance, readAppearance } from "./appearance";
@@ -149,7 +149,11 @@ export function createApp(options: AppOptions): FastifyInstance {
   });
 
   // ---------- Notes ----------
-  app.get("/api/v1/notes", async () => ({ notes: await state.requireService().listNotes() }));
+  app.get("/api/v1/notes", async () => state.requireService().listNoteTree());
+  app.post("/api/v1/folders", async (request, reply) => {
+    const { workspaceId, parent, name } = parseBody(CreateFolderRequest, request.body);
+    return reply.code(201).send(await state.requireService().createFolder(workspaceId, parent, name));
+  });
   app.get("/api/v1/notes/content", async (request) => {
     const path = (request.query as { path?: string }).path;
     if (!path) throw new NexusError("VALIDATION", "path is required");

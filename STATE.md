@@ -21,8 +21,9 @@
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
 - **Active phase:** Codex is implementing the Manuscript-inspired spec one
-  verified task at a time. Task 1, the nested note tree, passed the narrow
-  and desktop Edge journeys. Task 2, creating an empty folder, is next. Slice C's
+  verified task at a time. Tasks 1 and 2 are complete. The service and Edge
+  checks cover creating empty folders and using them after restart. Task 3,
+  renaming a note, is next. Will authorised the remaining increments in sequence. Slice C's
   live check (task 5) still needs Will's free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached
