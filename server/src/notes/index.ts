@@ -59,6 +59,14 @@ export function notesRoutes(state: AppState) {
       parts[parts.length - 1] = /\.md$/i.test(name) ? name : name + ".md";
       return relocateNote(service, requireEngine(state), workspaceId, path, parts.join("/"), revision);
     });
+    app.post("/api/v1/notes/move", async request => {
+      const body = z.strictObject({ workspaceId: z.string(), path: z.string(), folder: z.string().max(512), revision: z.string() }).safeParse(request.body);
+      if (!body.success) throw new NexusError("VALIDATION", "Choose a destination folder.");
+      const { workspaceId, path, folder, revision } = body.data;
+      const service = state.requireService();
+      const filename = service.notePath(path).rel.split("/").pop()!;
+      return relocateNote(service, requireEngine(state), workspaceId, path, folder ? folder + "/" + filename : filename, revision);
+    });
     // GET /notes/{path}/backlinks in architecture 4.1, in the query form the notes API uses.
     app.get("/api/v1/notes/backlinks", async (request) => {
       const path = String((request.query as { path?: string }).path ?? "");

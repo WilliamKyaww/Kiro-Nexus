@@ -59,3 +59,35 @@ test("rename preserves resolved and ambiguous references and refuses a note unde
   expect(blocked.status).toBe(409);
   expect(blocked.body.error.message).toContain("review history");
 });
+
+test("move a note through the folder picker, then race two destinations", async ({ page }) => {
+  const source = "Field/North/Plan.md";
+  const content = "# North\n\nCairn";
+  const revision = (await api("POST", "/notes", { path: source, content })).body.revision;
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(source)}`);
+  const trigger = page.getByRole("button", { name: "Move note" });
+  const dialog = page.getByRole("dialog", { name: "Move Plan.md" });
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(await readFile(join(ws, source), "utf8")).toBe(content);
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Workspace root" }).click();
+  await expect(page.getByTitle("Plan.md", { exact: true })).toHaveAttribute("aria-current", "page");
+  await trigger.click();
+  await dialog.getByRole("searchbox").fill("Field/North");
+  await dialog.getByRole("searchbox").press("Enter");
+  await expect(page.getByTitle(source, { exact: true })).toHaveAttribute("aria-current", "page");
+  const move = (folder: string) => api("POST", "/notes/move", { path: source, workspaceId, folder, revision });
+  expect((await move("Missing")).status).toBe(404);
+  await api("POST", "/notes", { path: "Field/Plan.md", content: "Occupied" });
+  expect((await move("Field")).status).toBe(409);
+  const outcomes = await Promise.all([move(""), move("meetings")]);
+  expect(outcomes.map(o => o.status).sort()).toEqual([200, 404]);
+  const target = outcomes.find(o => o.status === 200)!.body.path;
+  await svc.stop();
+  svc = await startService(join(base, "profile"), ws);
+  api = await apiSession(svc);
+  expect((await api("GET", "/notes")).body.notes).toContain(target);
+  expect(await readFile(join(ws, target), "utf8")).toBe(content);
+  expect((await api("GET", "/search?q=Cairn")).body.results[0].path).toBe(target);
+});

@@ -17,6 +17,7 @@ import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
 import { NewFolder } from "../notes/NewFolder";
 import { RenameNote } from "../notes/RenameNote";
+import { MoveNote } from "../notes/MoveNote";
 import { drafts } from "../notes/drafts";
 import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
@@ -53,7 +54,7 @@ export function NotesPage() {
         {notes.isSuccess && notes.data.notes.length === 0 ? <p className="muted files-empty">No notes yet. Create one below.</p> : null}
         <NewNoteForm folders={notes.data?.folders ?? []} />
       </aside>
-      {path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} /> : (
+      {path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} folders={notes.data?.folders ?? []} /> : (
         <section className="note-empty"><Icon name="note" /><p>Choose a note, or create one.</p></section>
       )}
     </div>
@@ -128,7 +129,7 @@ function NewNoteForm({ folders }: { folders: string[] }) {
  * - A stale base (the file changed) never overwrites: both texts are shown and the
  *   user chooses.
  */
-function NoteEditor({ wsId, path, heading, allNotes }: { wsId: string; path: string; heading: string | null; allNotes: string[] }) {
+function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; path: string; heading: string | null; allNotes: string[]; folders: string[] }) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const note = useQuery({ queryKey: ["note", path], queryFn: () => api.get<NoteView>(`/notes/content?path=${encodeURIComponent(path)}`) });
@@ -387,6 +388,10 @@ function NoteEditor({ wsId, path, heading, allNotes }: { wsId: string; path: str
         </div>
       </section>
       <aside className="details note-side" aria-label="About this note">
+        <section className="details-group">
+          <h2>File</h2>
+          <MoveNote workspaceId={wsId} path={path} revision={n.revision} folders={folders} dirty={dirty || save.isPending} />
+        </section>
         <section className="details-group">
           <h2>Outline</h2>
           {n.headings.length === 0 ? <p className="muted">No headings.</p> : (

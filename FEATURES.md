@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Move a note (verified by Codex, 29 November 2026)
+
+Move note in the details pane opens a searchable destination picker. Choose a folder or Workspace root. The service reuses the rename checks and the same recoverable move, and the editor follows the resulting path.
+
+Three Edge file-operation tests passed. The move test covered cancellation, root and nested moves, a missing folder, a collision, concurrent requests, a service restart, search and unchanged note bytes.
+
 ### Rename a note (verified by Codex, 29 November 2026)
 
 Rename beside the breadcrumb edits the filename in place. Enter confirms and Escape cancels. Nexus checks the revision and destination, and refuses changes that affect stored issue or calendar links, conversation citations, review history or wikilink resolution. An unsaved draft in the current tab disables Rename.

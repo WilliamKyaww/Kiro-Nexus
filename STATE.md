@@ -21,7 +21,7 @@
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
 - **Active phase:** Codex is implementing the Manuscript-inspired checklist in sequence.
-  Task 3, rename a note, is verified. Task 4, moving a note, is next.
+  Task 4, move a note, is verified. Task 5, trash and restore, is next.
   Slice C’s separate live check still needs Will’s free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached

@@ -22,6 +22,8 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 .folder-dialog form { display: grid; gap: 12px; }
 .folder-dialog h2 { margin: 0; font-size: 18px; }
 .folder-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.folder-picker { display: grid; gap: 4px; max-height: 40vh; overflow: auto; padding: 4px; }
+.folder-picker .btn { justify-content: flex-start; overflow-wrap: anywhere; }
 .note-rename { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .note-rename input { flex: 1 1 9rem; min-width: 0; }
 .note-search { display: grid; gap: 6px; margin: 0 0 14px; }
