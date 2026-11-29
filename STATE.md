@@ -1,6 +1,6 @@
 # State
 
-- **Date updated:** 2026-11-28. The Manuscript research and development-hook
+- **Date updated:** 2026-11-29. The Manuscript research and development-hook
   audit is complete (DEC-038). See `docs/journal/2026-11-28.md` for the
   starting evidence and checks, and `.kiro/specs/manuscript-inspired/` for
   the inventory, design and sole implementation checklist.
@@ -21,7 +21,8 @@
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
 - **Active phase:** Codex is implementing the Manuscript-inspired spec one
-  verified task at a time, starting with the nested note tree. Slice C's
+  verified task at a time. Task 1, the nested note tree, passed the narrow
+  and desktop Edge journeys. Task 2, creating an empty folder, is next. Slice C's
   live check (task 5) still needs Will's free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached
@@ -849,12 +850,13 @@ Will ran. Its eleven findings were repaired in run 5
 > - for the Windows zip, `npm run package:win` then `npm run package:smoke`
 >   (9 checks).
 >
-> The expected totals are 593 unit and integration tests (89 files) and
-> 118 browser tests passing, with 4 screenshot runs skipped.
+> For the nested note tree, Codex verified 593 unit and integration tests
+> (89 files) and 120 browser and Electron tests passing, with 4 optional
+> screenshot runs skipped. The build, typecheck and secret scan also passed.
 >
 > If Will supplies a live-check result, record it in slice C task 5 and
 > in `docs/judge-ai-route.md`. Close Q1 only on exit 0 from a real free
-> provider. If Will pastes a reviewer's report, follow "Reviews" in
+> provider. If Will supplies an independent report, follow "Implementation and reviews" in
 > `AGENTS.md`. When a slice is authorised:
 >
 > 1. Write its native spec under `.kiro/specs/<slice>/`.

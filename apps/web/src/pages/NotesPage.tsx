@@ -14,6 +14,7 @@ import "../notes/notes.css";
 import { extraNotes } from "../noteSlots";
 import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
+import { NoteTree } from "../notes/NoteTree";
 import { drafts } from "../notes/drafts";
 import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
@@ -43,7 +44,7 @@ export function NotesPage() {
         <NoteSearch />
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
-        <FileTree paths={notes.data?.notes ?? []} current={path} withDrafts={withDrafts} />
+        <NoteTree key={wsId} paths={notes.data?.notes ?? []} current={path} withDrafts={withDrafts} />
         {notes.isSuccess && notes.data.notes.length === 0 ? <p className="muted files-empty">No notes yet. Create one below.</p> : null}
         <NewNoteForm existing={notes.data?.notes ?? []} />
       </aside>
@@ -51,55 +52,6 @@ export function NotesPage() {
         <section className="note-empty"><Icon name="note" /><p>Choose a note, or create one.</p></section>
       )}
     </div>
-  );
-}
-
-/**
- * The file tree: notes at the top of the workspace first, then one group per folder, in the
- * order the service lists them. An unsaved draft is a dot after the name, and its words for
- * assistive technology (" · unsaved draft") are part of the link's name.
- */
-function FileTree({ paths, current, withDrafts }: { paths: readonly string[]; current: string | null; withDrafts: ReadonlySet<string> }) {
-  const groups = new Map<string, string[]>();
-  for (const p of paths) {
-    const folder = p.split("/").slice(0, -1).join(" / ");
-    groups.set(folder, [...(groups.get(folder) ?? []), p]);
-  }
-  const top = groups.get("") ?? [];
-  const folders = [...groups].filter(([folder]) => folder !== "");
-  const noteLink = (p: string) => {
-    const name = (p.split("/").pop() ?? p).replace(/\.md$/i, "");
-    return (
-      <li key={p}>
-        <Link to={notePathParam(p)} aria-current={p === current ? "page" : undefined} title={p}>
-          <Icon name="note" /><span className="tree-name">{name}</span>
-          {withDrafts.has(p) ? <span className="draft-dot" title="Unsaved draft"><span className="visually-hidden"> · unsaved draft</span></span> : null}
-        </Link>
-      </li>
-    );
-  };
-  // On narrow screens the tree is a row of chips that scrolls sideways: bring the open note's chip
-  // into the row's view. Only the row scrolls, never the page.
-  const tree = useRef<HTMLUListElement>(null);
-  useEffect(() => {
-    const row = tree.current;
-    const chip = row?.querySelector<HTMLElement>('a[aria-current="page"]');
-    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
-    const box = row.getBoundingClientRect();
-    const at = chip.getBoundingClientRect();
-    if (at.left < box.left || at.right > box.right) row.scrollLeft += at.left - box.left - 16;
-  }, [current, paths.length]);
-  if (paths.length === 0) return null;
-  return (
-    <ul className="tree" ref={tree}>
-      {top.map(noteLink)}
-      {folders.map(([folder, inside]) => (
-        <li key={`folder:${folder}`} className="tree-folder">
-          <span className="folder"><Icon name="folder" /><span className="folder-name">{folder}</span></span>
-          <ul>{inside.map(noteLink)}</ul>
-        </li>
-      ))}
-    </ul>
   );
 }
 

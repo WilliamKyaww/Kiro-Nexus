@@ -1,8 +1,8 @@
 // B2 slice: section search and edits made in another editor while Nexus is open.
-import { readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { launchUrl, startService, tempDir, type Service } from "./support";
+import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
 
 let base: string;
 let svc: Service | null = null;
@@ -58,3 +58,64 @@ test("an outside edit reloads a clean view, never discards a draft, and a delete
   await page.getByRole("button", { name: "Recreate with my text" }).click();
   await expect.poll(async () => readFile(file, "utf8").catch(() => null), { timeout: 4000 }).toBe(draft2);
 });
+
+for (const width of [1360, 390]) {
+  test(`the note tree reveals nested search targets and keeps duplicate names and drafts distinct at ${width}px`, async ({ page }, info) => {
+    const ws = join(base, "ws");
+    await mkdir(ws);
+    svc = await startService(join(base, "profile"), ws);
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(await launchUrl(svc));
+    await page.goto(`http://127.0.0.1:${svc.port}/notes`);
+    await expect(page.getByText("No notes yet. Create one below.")).toBeVisible();
+
+    const api = await apiSession(svc);
+    const deep = "Atlas/Survey/North/Brief.md";
+    const other = "Harbour/Brief.md";
+    for (const [path, content] of [[deep, "# Ridge survey\n\n## Lantern\n\nMeet at the beacon."], [other, "# Harbour survey\n\nCheck the quay."]]) {
+      expect((await api("POST", "/notes", { path, content })).status).toBe(201);
+    }
+    const tree = page.getByRole("list", { name: "Note files", exact: true });
+    const disclosure = tree.getByTitle("Atlas", { exact: true });
+    const north = tree.getByTitle("Atlas/Survey/North", { exact: true });
+    const deepLink = tree.getByTitle(deep, { exact: true });
+    const otherLink = tree.getByTitle(other, { exact: true });
+    await expect(tree.getByRole("list", { name: "Atlas/Survey/North", exact: true }).getByRole("link", { name: "Brief" })).toBeVisible();
+    await otherLink.click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: /Markdown for/ });
+    await editor.fill("# Harbour draft");
+    await expect(otherLink).toHaveAccessibleName(/unsaved draft/);
+
+    await disclosure.focus();
+    await page.keyboard.press("Enter");
+    await expect(deepLink).toBeHidden();
+    await expect(disclosure).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(deepLink).toBeVisible();
+    await north.click();
+    await disclosure.click();
+
+    const search = page.getByRole("searchbox", { name: "Search notes" });
+    await search.fill("Lantern");
+    const result = page.getByRole("region", { name: "Search results" }).getByRole("link", { name: /Lantern/ });
+    await result.click();
+    await expect(page.locator(".heading-target")).toContainText("Lantern");
+    await expect(deepLink).toHaveAttribute("aria-current", "page");
+    await expect(deepLink).toBeInViewport({ ratio: 0.95 });
+    await expect(otherLink).toHaveAccessibleName(/unsaved draft/);
+    await expect(deepLink).toHaveAccessibleName("Brief");
+    await search.fill("");
+    await expect(result).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("note-tree.png") });
+
+    await north.click();
+    await search.fill("Lantern");
+    await result.click();
+    await expect(deepLink).toBeVisible();
+    await otherLink.click();
+    await expect(editor).toHaveValue("# Harbour draft");
+    expect(await readFile(join(ws, other), "utf8")).toContain("# Harbour survey");
+  });
+}

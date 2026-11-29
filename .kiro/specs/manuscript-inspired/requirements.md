@@ -1,6 +1,6 @@
 # Manuscript study and Nexus feature inventory
 
-28 November 2026. This is the reference inventory for the proposed Nexus increments. The comparison is against Nexus `65007a5`. Each feature below has a disposition. [Design](design.md) sets out the Nexus contracts, and [tasks](tasks.md) gives the implementation order and acceptance checks. Will authorised research, planning and development hooks. Each product increment needs a separate instruction.
+28 November 2026. This is the reference inventory for the proposed Nexus increments. The comparison is against Nexus `65007a5`. Each feature below has a disposition. [Design](design.md) sets out the Nexus contracts. The [implementation checklist](tasks.md) records current progress under Will’s instruction to proceed one feature at a time (DEC-039).
 
 ## Evidence and coverage
 

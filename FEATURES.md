@@ -6,6 +6,17 @@ not features.
 
 ## Product behaviour
 
+### Nested note folders (verified by Codex, 29 November 2026)
+
+In Notes, folders start expanded. Click a folder or focus it and press Enter
+or Space to toggle it. Opening a note from search expands its ancestors and
+reveals its row. The selected note and unsaved-draft dot follow the full
+workspace-relative path, including when two folders contain the same filename.
+At phone widths the hierarchy scrolls vertically within the file pane.
+
+Evidence: the two nested-folder journeys in `tests/e2e/b2-notes.spec.ts`
+passed in Edge at 1360 px and 390 px. Both screenshots were inspected.
+
 ### B1 workspace core (verified by Kiro, 2026-11-24; no human review yet)
 
 - **Notes are plain Markdown.**
