@@ -19,7 +19,7 @@ const info = (path: string) => lstat(path, { bigint: true }).catch(error => {
   throw error;
 });
 
-async function checkedPath(root: string, path: string) {
+export async function checkedNotePath(root: string, path: string) {
   const resolved = resolveNotePath(root, path);
   if (resolved.rel.split("/").some(part => part.toLowerCase() === "node_modules")) throw new NexusError("BAD_PATH", "Choose a visible note folder.");
   const parent = await realpath(dirname(resolved.abs)).catch(() => { throw new NexusError("NOT_FOUND", "The parent folder is missing."); });
@@ -37,8 +37,8 @@ export async function recoverRelocation(root: string): Promise<void> {
   });
   if (raw === null) return;
   const intent = intentSchema.parse(JSON.parse(raw));
-  const from = await checkedPath(root, intent.from);
-  const to = await checkedPath(root, intent.to);
+  const from = await checkedNotePath(root, intent.from);
+  const to = await checkedNotePath(root, intent.to);
   if (from.rel === to.rel) throw conflict("The relocation record contains overlapping paths.");
   const [a, b] = await Promise.all([info(from.abs), info(to.abs)]);
   if (a?.isFile() && b?.isFile() && a.ino !== 0n && a.ino === b.ino && a.dev === b.dev) {
@@ -86,8 +86,8 @@ export async function relocateNote(service: WorkspaceService, engine: ReviewEngi
   return service.exclusive(async () => {
     if (service.manifest.workspaceId !== workspaceId) throw conflict("The workspace changed. Reopen the note.");
     await recoverRelocation(service.root);
-    const from = await checkedPath(service.root, source);
-    const to = await checkedPath(service.root, destination);
+    const from = await checkedNotePath(service.root, source);
+    const to = await checkedNotePath(service.root, destination);
     const original = await info(from.abs);
     if (!original?.isFile()) throw new NexusError("NOT_FOUND", "Choose an existing ordinary note.");
     const checkRevision = async () => {

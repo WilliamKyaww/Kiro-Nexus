@@ -7,6 +7,7 @@ import { NexusError } from "../errors";
 import { z } from "zod";
 import { requireEngine } from "../review";
 import { relocateNote } from "../workspace/relocate";
+import { readTrashUnlocked, restoreNote, trashNote } from "../workspace/trash";
 import type { AppState } from "../state";
 import { backlinksTo } from "./backlinks";
 import { IssueIndex } from "./issue-index";
@@ -50,6 +51,20 @@ export function parseLimit(raw: unknown, fallback: number): number {
 
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
+    app.get("/api/v1/trash", async () => {
+      const service = state.requireService();
+      return { entries: await service.exclusive(() => readTrashUnlocked(service.root)) };
+    });
+    app.post("/api/v1/trash", async request => {
+      const b = z.strictObject({ workspaceId: z.string(), path: z.string(), revision: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose a saved note.");
+      return trashNote(state.requireService(), requireEngine(state), b.data.workspaceId, b.data.path, b.data.revision);
+    });
+    app.post("/api/v1/trash/restore", async request => {
+      const b = z.strictObject({ workspaceId: z.string(), id: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose an entry from the trash.");
+      return restoreNote(state.requireService(), b.data.workspaceId, b.data.id);
+    });
     app.post("/api/v1/notes/rename", async request => {
       const body = z.strictObject({ workspaceId: z.string(), path: z.string(), name: z.string().min(1).max(255).regex(/^[^/\\]+$/), revision: z.string() }).safeParse(request.body);
       if (!body.success) throw new NexusError("VALIDATION", "Enter a filename without folder separators.");

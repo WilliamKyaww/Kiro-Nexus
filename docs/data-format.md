@@ -31,6 +31,13 @@ On restart, if both names still refer to the same ordinary file, Nexus keeps
 the original name. Independently changed files are preserved. A case-only
 rename of the same Windows directory entry uses the native rename operation.
 
+Moving a note to trash writes `.nexus/trash/<id>.json` with its original
+relative path, deletion time and byte revision, then moves the Markdown file
+to `<id>.md` in the same private directory. The ordinary note index, graph and
+Ask exclude this directory. Restore checks the payload revision, recreates
+the original filename exclusively and reconciles interrupted restores when
+the trash is next read. Entries have no automatic expiry.
+
 - **IDs** are a type prefix plus a ULID, for example
   `iss_01KAR5Y3S2M8Q4K7Y2C9X5V6B3`. An ID is never reused. Issue keys such
   as `NEX-1` are stable and readable by people.

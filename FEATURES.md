@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Trash and restore notes (verified by Codex, 29 November 2026)
+
+Move to trash asks for confirmation and keeps the note’s bytes and original path in private workspace storage. Trash lists items across restarts and restores to an unoccupied original location. Drafts in the initiating tab and pending note reviews are protected.
+
+Verified with 41 workspace tests and four Edge file-operation journeys. The checks covered a link becoming unresolved and recovering, exact CRLF bytes, an occupied path, pending review, search exclusion and interrupted restoration.
+
 ### Move a note (verified by Codex, 29 November 2026)
 
 Move note in the details pane opens a searchable destination picker. Choose a folder or Workspace root. The service reuses the rename checks and the same recoverable move, and the editor follows the resulting path.

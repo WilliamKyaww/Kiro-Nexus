@@ -18,6 +18,7 @@ import { NoteTree } from "../notes/NoteTree";
 import { NewFolder } from "../notes/NewFolder";
 import { RenameNote } from "../notes/RenameNote";
 import { MoveNote } from "../notes/MoveNote";
+import { TrashList, TrashNote } from "../notes/Trash";
 import { drafts } from "../notes/drafts";
 import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
@@ -47,6 +48,7 @@ export function NotesPage() {
         <div className="files-toolbar">
           <NoteSearch />
           <NewFolder key={wsId} workspaceId={wsId} current={path} folders={notes.data?.folders ?? []} />
+          <TrashList key={`trash:${wsId}`} workspaceId={wsId} />
         </div>
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
@@ -391,6 +393,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
         <section className="details-group">
           <h2>File</h2>
           <MoveNote workspaceId={wsId} path={path} revision={n.revision} folders={folders} dirty={dirty || save.isPending} />
+          <TrashNote workspaceId={wsId} path={path} revision={n.revision} disabled={dirty || save.isPending || openChanges.length > 0} />
         </section>
         <section className="details-group">
           <h2>Outline</h2>

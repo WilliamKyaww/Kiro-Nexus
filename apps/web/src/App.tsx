@@ -81,6 +81,7 @@ function useLiveUpdates(): boolean {
         for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all"]) void client.invalidateQueries({ queryKey: [key] });
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
+        void client.invalidateQueries({ queryKey: ["trash"] });
         void client.invalidateQueries({ queryKey: ["note", event.path] });
         void client.invalidateQueries({ queryKey: ["search"] });
         void client.invalidateQueries({ queryKey: ["backlinks"] }); // any note's links may point at the open one
