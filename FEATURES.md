@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### PNG and static SVG previews (verified by Codex, 29 November 2026)
+
+PNG files and simple SVG shapes render as labelled images. The service bounds the bytes read. The PNG viewer checks dimensions and the SVG reader falls back to escaped source for elements or resource references outside its static subset.
+
+Edge decoded a PNG and a synthetic SVG, counted zero external requests for an SVG with a remote image, and recovered the originating unsaved draft with Back.
+
 ### CSV table preview (verified by Codex, 29 November 2026)
 
 CSV attachments open as a keyboard-scrollable table with up to 1,000 rows and 100 columns. Quoted fields retain embedded commas, quotes and newlines. Source and download preserve the complete input.

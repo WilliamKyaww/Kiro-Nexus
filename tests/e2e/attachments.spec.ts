@@ -102,3 +102,26 @@ test("CSV reading handles quoted records, bounded rows and literal formulas", as
   expect(await page.locator(".file-source").textContent()).toBe(source);
   expect(await readFile(join(ws, "table.csv"), "utf8")).toBe(source);
 });
+
+test("PNG and simple SVG render, external SVG references stay inert, and Back restores the note draft", async ({ page }) => {
+  await writeFile(join(ws, "dot.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9U0AAAAASUVORK5CYII=", "base64"));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><circle cx="15" cy="15" r="10"/></svg>';
+  await writeFile(join(ws, "shape.svg"), svg);
+  await writeFile(join(ws, "external.svg"), svg.replace("<circle", '<image href="https://fictional.invalid/image.png"/><circle'));
+  let requests = 0;
+  await page.route("https://fictional.invalid/**", route => { requests++; return route.abort(); });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.getByRole("textbox", { name: "Markdown for Index.md" });
+  await editor.fill("# My draft");
+  await page.getByLabel("Attachments", { exact: true }).check();
+  for (const name of ["dot.png", "shape.svg"]) {
+    await page.getByRole("link", { name, exact: true }).click();
+    const img = page.getByRole("img", { name, exact: true });
+    await expect.poll(() => img.evaluate(e => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.getByRole("link", { name: "external.svg", exact: true }).click();
+  await expect(page.locator(".file-source")).toContainText("fictional.invalid");
+  expect(requests).toBe(0);
+  await page.goBack(); await page.goBack(); await page.goBack();
+  await expect(editor).toHaveValue("# My draft");
+});
