@@ -35,7 +35,8 @@ body:has(.review-bar) .graph-page { min-height: calc(100dvh - var(--topbar-h) - 
 .graph-body { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 280px; min-height: 540px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
 .graph-canvas { display: grid; align-items: center; min-width: 0; background: radial-gradient(circle at 1px 1px, var(--graph-dot) 1px, transparent 0) 0 0 / 22px 22px, var(--graph-bg); }
 .graph-none { margin: 0; padding: 32px 24px; text-align: center; }
-.graph-svg { display: block; width: 100%; height: auto; }
+.graph-svg { display: block; width: 100%; height: auto; touch-action: none; }
+.graph-viewport-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; background: var(--panel); }
 
 .graph-edge { stroke: var(--graph-edge); stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
 .graph-edge.is-hot { stroke: var(--accent); stroke-width: 2px; }

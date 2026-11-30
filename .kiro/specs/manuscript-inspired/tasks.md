@@ -30,7 +30,7 @@ The [inventory](requirements.md) identifies reference behaviours by ID. The [des
 
 ## Graph and conversations
 
-- [ ] **16 · P1 · Graph viewport (G2, G3).** Add pan, pointer-centred zoom, fit and centre to the current drawing. Verify that zooming does not change graph data, filters or selection. Supply keyboard controls, retain list-view parity and retest the existing 500-node and narrow fixtures.
+- [x] **16 · P1 · Graph viewport (G2, G3).** Add pan, pointer-centred zoom, fit and centre to the current drawing. Verify that zooming does not change graph data, filters or selection. Supply keyboard controls, retain list-view parity and retest the existing 500-node and narrow fixtures.
 - [ ] **17 · P1 · Find in graph (G2).** After 16, search node labels and distinguish duplicates by type/path. Choosing a result selects and centres it. Test no match, a filtered result, duplicate names and Back from the selected note or issue.
 - [ ] **18 · P2 · Local graph (G1).** After 9, show one/two-hop neighbourhoods for a note with incoming, outgoing and cyclic links. Verify exact membership, readable directions, no duplicates, and opening the existing full graph focused on the same ID.
 - [ ] **19 · P2 · Explain a connection (G3).** Use two selected nodes and existing explicit edges to produce a bounded shortest path with directional labels and highlight. Test one hop, reverse traversal, equal-length alternatives with deterministic choice, disconnected endpoints and changed filters. The text result must stand alone.

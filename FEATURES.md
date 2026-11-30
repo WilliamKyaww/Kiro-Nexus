@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Graph viewport controls (verified by Codex, 30 November 2026)
+
+Zoom around the pointer, drag the background to pan, or use the keyboard on the canvas. Fit restores the complete drawing and Centre selected moves the viewport to the selected item. The graph data and layout stay independent of the viewport.
+
+Ten graph model and layout checks and six Edge journeys passed, including pointer anchoring, drag and keyboard pan, fit, filters, list parity, 390 px and the 500-note fixture.
+
 ### Static HTML reading (verified by Codex, 29 November 2026)
 
 HTML attachments start in escaped Source. Reading reconstructs text and known document formatting from an inert template, discarding source attributes, forms, scripts, embeds and remote resources.

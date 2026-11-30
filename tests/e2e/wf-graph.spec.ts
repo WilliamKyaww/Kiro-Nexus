@@ -19,6 +19,39 @@ const side = (page: Page) => page.getByRole("complementary", { name: "Selected i
 const summary = (page: Page) => page.locator(".graph-summary");
 const graphUrl = (query = "") => `http://127.0.0.1:${svc!.port}/graph${query}`;
 
+test("zoom keeps the point under the pointer, pan and centre retain the graph, and Fit restores it", async ({ page }) => {
+  await start(page);
+  await page.goto(graphUrl("?focus=" + encodeURIComponent(KICKOFF_ID)));
+  const svg = page.locator(".graph-svg");
+  const nodes = svg.locator(".graph-node");
+  await expect(svg.locator(".is-selected")).toHaveAttribute("data-id", KICKOFF_ID);
+  const count = await nodes.count();
+  const initial = await svg.getAttribute("viewBox");
+  const corner = await svg.boundingBox();
+  const x = Math.round(corner!.x + corner!.width * 0.2), y = Math.round(corner!.y + corner!.height * 0.2);
+  const point = () => svg.evaluate((e, p) => {
+    const screen = (e as unknown as SVGSVGElement).getScreenCTM()!;
+    const at = new DOMPoint(p.x, p.y).matrixTransform(screen.inverse());
+    return [at.x, at.y];
+  }, { x, y });
+  const before = await point();
+  await page.mouse.move(x, y); await page.mouse.wheel(0, -100);
+  await expect(page.getByLabel("Graph zoom")).toHaveText("120%");
+  const after = await point();
+  expect(after[0]).toBeCloseTo(before[0]!, 2); expect(after[1]).toBeCloseTo(before[1]!, 2);
+  const zoomed = await svg.getAttribute("viewBox");
+  await page.mouse.move(corner!.x + 3, corner!.y + 3); await page.mouse.down();
+  await page.mouse.move(corner!.x + 26, corner!.y + 17); await page.mouse.up();
+  await expect(svg).not.toHaveAttribute("viewBox", zoomed!);
+  const dragged = await svg.getAttribute("viewBox");
+  await svg.focus(); await svg.press("ArrowRight"); await expect(svg).not.toHaveAttribute("viewBox", dragged!);
+  await page.getByRole("button", { name: "Centre selected" }).click();
+  await page.getByRole("button", { name: "Fit graph" }).click();
+  await expect(svg).toHaveAttribute("viewBox", initial!);
+  expect(await nodes.count()).toBe(count);
+  await expect(page.getByLabel("Issues", { exact: true })).toBeChecked();
+});
+
 /** The sample, plus a note linking to the kickoff note and an unlinked note whose only link is in code. */
 async function start(page: Page, extra = true) {
   svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
@@ -95,6 +128,9 @@ test("filters hide issues and unlinked notes; hover and focus show the side pane
   // Tab reaches the nodes, in note then issue order, and the side panel follows.
   await expect(side(page)).toHaveAttribute("aria-live", "polite");
   await page.getByRole("button", { name: "Show as list" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeFocused();
+  await page.locator(".graph-svg").focus();
   await page.keyboard.press("Tab");
   await expect(idea).toBeFocused();
   await expect(side(page).getByRole("heading", { name: "Graph idea" })).toBeVisible();

@@ -140,7 +140,7 @@ export function GraphPage() {
                 <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-note" cx="8" cy="8" r="5.5" /></svg>Note</li>
                 <li><svg aria-hidden="true" viewBox="0 0 16 16"><rect className="graph-legend-issue" x="2.5" y="2.5" width="11" height="11" rx="2.5" /></svg>Issue</li>
                 <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-unlinked" cx="8" cy="8" r="5" strokeDasharray="2.6 2" /></svg>Note with no links</li>
-                <li className="graph-keys-hint" id="graph-keys">Arrow keys move along a link; Enter opens.</li>
+                <li className="graph-keys-hint" id="graph-keys">On the canvas, arrow keys pan. On a node, arrow keys follow links and Enter opens.</li>
               </ul>
             </>
           )}

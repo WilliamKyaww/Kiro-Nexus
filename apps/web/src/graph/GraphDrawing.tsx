@@ -7,6 +7,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import "./graph.css";
 import type { Point } from "./layout";
 import { neighbourTowards, type Direction, type GraphItem } from "./model";
+import { fit, pan, zoomAt } from "./viewport";
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 /** Screen sizes in CSS pixels; the drawing converts them to its own units. */
@@ -98,9 +99,29 @@ export interface GraphDrawingProps {
 
 export function GraphDrawing({ items, pairs, positions, width, height, selected, hot, onSelect, onHot, onOpen }: GraphDrawingProps) {
   const svg = useRef<SVGSVGElement>(null);
+  const [camera, setCamera] = useState(fit);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const centre = (id: string | null) => {
+    const at = id && positions.get(id);
+    if (at) setCamera(c => ({ ...c, x: at.x / width, y: at.y / height }));
+  };
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const wheel = (event: WheelEvent) => {
+      const matrix = el.getScreenCTM();
+      if (!matrix || !event.deltaY) return;
+      event.preventDefault();
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+      setCamera(c => zoomAt(c, event.deltaY < 0 ? 1.2 : 1 / 1.2, point.x / width, point.y / height));
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [width, height]);
   const pointer = useRef<string | null>(null);
   // How many drawing units one CSS pixel is, so shapes, strokes and labels keep their screen size.
-  const [px, setPx] = useState(1);
+  const [basePx, setPx] = useState(1);
+  const px = basePx / camera.zoom;
   const [area, setArea] = useState(0);
   useEffect(() => {
     const el = svg.current;
@@ -146,10 +167,40 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
   }, []);
 
   return (
-    <svg
+    <><div className="graph-viewport-tools" role="group" aria-label="Graph viewport">
+      <button className="btn" onClick={() => setCamera(c => zoomAt(c, 1.25))} disabled={camera.zoom >= 8}>Zoom in</button>
+      <button className="btn" onClick={() => setCamera(c => zoomAt(c, 0.8))} disabled={camera.zoom <= 0.5}>Zoom out</button>
+      <button className="btn" onClick={() => setCamera(fit)}>Fit graph</button>
+      <button className="btn" disabled={!selected || !visible.has(selected)} onClick={() => centre(selected)}>Centre selected</button>
+      <output aria-label="Graph zoom">{Math.round(camera.zoom * 100)}%</output>
+    </div><svg
       ref={svg}
       className={hotItem ? "graph-svg is-focusing" : "graph-svg"}
-      viewBox={`0 0 ${width} ${height}`}
+      tabIndex={0}
+      viewBox={`${width * (camera.x - 0.5 / camera.zoom)} ${height * (camera.y - 0.5 / camera.zoom)} ${width / camera.zoom} ${height / camera.zoom}`}
+      onKeyDown={e => {
+        if (e.target !== e.currentTarget) return;
+        const step = 0.1 / camera.zoom;
+        if (e.key === "Home") setCamera(fit);
+        else if (e.key === "+" || e.key === "=") setCamera(c => zoomAt(c, 1.25));
+        else if (e.key === "-") setCamera(c => zoomAt(c, 0.8));
+        else if (ARROWS[e.key]) setCamera(c => pan(c, e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0, e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0));
+        else return;
+        e.preventDefault();
+      }}
+      onPointerDown={e => {
+        if (e.button !== 0 || !e.isPrimary || (e.target as Element).closest("a")) return;
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={e => {
+        const start = drag.current;
+        if (!start || start.id !== e.pointerId) return;
+        const dx = (start.x - e.clientX) * px / width, dy = (start.y - e.clientY) * px / height;
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        setCamera(c => pan(c, dx, dy));
+      }}
+      onLostPointerCapture={() => { drag.current = null; }}
       role="group"
       aria-label="Notes and issues, joined by their links"
       aria-describedby="graph-keys"
@@ -194,6 +245,6 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
           return <NodeLabel key={item.id} text={shortLabel(item)} at={at} r={nodeRadius(item) * px * crowd} px={px} bw={width} bh={height} strong={strong} dim={!!hotItem && item.id !== hot && !near.has(item.id)} />;
         })}
       </g>
-    </svg>
+    </svg></>
   );
 }
