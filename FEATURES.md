@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Explain a connection (verified by Codex, 30 November 2026)
+
+Choose two nodes to trace a shortest path through visible, explicit links. The ordered text lists the direction of each hop, the drawing highlights its edges, and the result updates with the filters. Equal-length routes have a deterministic choice.
+
+Ten graph unit tests and nine Edge graph journeys passed. The connection fixture distinguished a direct path, reverse traversal, equal-length alternatives, disconnected endpoints and a hidden endpoint.
+
 ### Local graph in Notes (verified by Codex, 30 November 2026)
 
 Expand Local graph beside a note to see direct neighbours or include second-degree neighbours. The drawing and labelled text list share the same explicit edges, and Show in graph opens the full view focused on the note.

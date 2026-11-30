@@ -85,6 +85,7 @@ const EdgeLine = memo(function EdgeLine({ a, b, hot }: { a: Point; b: Point; hot
 });
 
 export interface GraphDrawingProps {
+  path?: string[];
   centreOn?: { id: string };
   items: GraphItem[];
   pairs: Array<readonly [string, string]>;
@@ -98,7 +99,7 @@ export interface GraphDrawingProps {
   onOpen: (item: GraphItem) => void;
 }
 
-export function GraphDrawing({ items, pairs, positions, width, height, selected, hot, onSelect, onHot, onOpen, centreOn }: GraphDrawingProps) {
+export function GraphDrawing({ items, pairs, positions, width, height, selected, hot, onSelect, onHot, onOpen, centreOn, path }: GraphDrawingProps) {
   const svg = useRef<SVGSVGElement>(null);
   const [camera, setCamera] = useState(fit);
   useEffect(() => {
@@ -139,6 +140,7 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
   }, [width]);
 
   const visible = useMemo(() => new Set(items.map((i) => i.id)), [items]);
+  const route = useMemo(() => new Map(path?.map((id, i) => [id, i])), [path]);
   const hotItem = hot ? items.find((i) => i.id === hot) ?? null : null;
   const near = new Set(hotItem?.neighbours ?? []);
   const showAll = items.length <= ALL_LABELS_UP_TO;
@@ -216,14 +218,15 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
         {pairs.map(([a, b]) => {
           const pa = positions.get(a), pb = positions.get(b);
           if (!pa || !pb || !visible.has(a) || !visible.has(b)) return null;
-          return <EdgeLine key={`${a}\u0000${b}`} a={pa} b={pb} hot={hot === a || hot === b} />;
+          const onRoute = route.has(a) && route.has(b) && Math.abs(route.get(a)! - route.get(b)!) === 1;
+          return <EdgeLine key={`${a}\u0000${b}`} a={pa} b={pb} hot={route.size ? onRoute : hot === a || hot === b} />;
         })}
       </g>
       <g className="graph-nodes">
         {items.map((item) => {
           const at = positions.get(item.id);
           if (!at) return null;
-          const state = item.id === hot ? "hot" : near.has(item.id) ? "near" : null;
+          const state = route.has(item.id) || item.id === hot ? "hot" : near.has(item.id) ? "near" : null;
           return (
             <NodeMark
               key={item.id}
@@ -245,7 +248,7 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
       <g className="graph-labels" aria-hidden="true">
         {items.map((item) => {
           const at = positions.get(item.id);
-          const strong = item.id === hot || item.id === selected;
+          const strong = route.has(item.id) || item.id === hot || item.id === selected;
           if (!at || !(showAll || strong || near.has(item.id))) return null;
           return <NodeLabel key={item.id} text={shortLabel(item)} at={at} r={nodeRadius(item) * px * crowd} px={px} bw={width} bh={height} strong={strong} dim={!!hotItem && item.id !== hot && !near.has(item.id)} />;
         })}

@@ -19,6 +19,29 @@ const side = (page: Page) => page.getByRole("complementary", { name: "Selected i
 const summary = (page: Page) => page.locator(".graph-summary");
 const graphUrl = (query = "") => `http://127.0.0.1:${svc!.port}/graph${query}`;
 
+test("explain a connection with directional hops, deterministic ties and filters", async ({ page }) => {
+  await start(page);
+  const api = await apiSession(svc!);
+  for (const [name, body] of [["A", "[[B]] [[C]]"], ["B", ""], ["C", ""], ["D", "[[B]] [[C]]"], ["Alone", ""]]) {
+    await api("POST", "/notes", { path: name + ".md", content: "# " + name + "\n\n" + body });
+  }
+  await page.goto(graphUrl());
+  await page.getByText("Explain a connection", { exact: true }).click();
+  const target = page.getByLabel("To node");
+  await page.getByLabel("From node").selectOption("note:A.md");
+  await target.selectOption("note:B.md");
+  const path = page.getByRole("list", { name: "Connection path" });
+  await expect(path.getByRole("listitem")).toHaveCount(2);
+  await target.selectOption("note:D.md");
+  await expect(path.getByRole("link")).toHaveText(["A", "B", "D"]);
+  await expect(path).toContainText("links here → D");
+  await expect(page.locator(".graph-edge.is-hot")).toHaveCount(2);
+  await target.selectOption("note:Alone.md");
+  await expect(page.getByText("No path between these visible nodes.")).toBeVisible();
+  await page.getByLabel("Unlinked notes").uncheck();
+  await expect(page.getByText("A selected node is hidden by the filters.")).toBeVisible();
+});
+
 test("local graph shows one and two steps of a cycle without duplicates", async ({ page }) => {
   await start(page);
   const api = await apiSession(svc!);

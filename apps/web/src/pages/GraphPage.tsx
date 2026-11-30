@@ -10,6 +10,7 @@ import "../graph/graph.css";
 import { GraphDrawing } from "../graph/GraphDrawing";
 import { GraphList } from "../graph/GraphList";
 import { GraphFind } from "../graph/GraphFind";
+import { connectionPath } from "../graph/traversal";
 import { GraphSide } from "../graph/GraphSide";
 import { layoutGraph, type Point } from "../graph/layout";
 import { buildModel, summary, visibleItems, type GraphItem } from "../graph/model";
@@ -39,6 +40,7 @@ export function GraphPage() {
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [centreOn, setCentreOn] = useState<{ id: string }>();
+  const [endpoints, setEndpoints] = useState({ from: "", to: "" });
   const [hot, setHot] = useState<string | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
   const drawingBox = useRef<HTMLDivElement>(null);
@@ -54,6 +56,7 @@ export function GraphPage() {
   }, [layout, narrow]);
   const items = useMemo(() => (model ? visibleItems(model, { issues: showIssues, unlinked: showUnlinked }) : []), [model, showIssues, showUnlinked]);
   const inView = useMemo(() => new Set(items.map((i) => i.id)), [items]);
+  const connection = useMemo(() => model && endpoints.from && endpoints.to ? connectionPath(model, inView, endpoints.from, endpoints.to) : null, [model, inView, endpoints]);
 
   // ?focus=<node id> selects that node once its graph has loaded, and focuses it in the drawing.
   const applied = useRef<string | null>(null);
@@ -138,6 +141,7 @@ export function GraphPage() {
                       height={shown.height}
                       selected={selected}
                       centreOn={centreOn}
+                      path={connection?.path}
                       hot={hot}
                       onSelect={setSelected}
                       onHot={setHot}
@@ -155,6 +159,23 @@ export function GraphPage() {
               </ul>
             </>
           )}
+          <details className="graph-connection"><summary>Explain a connection</summary>
+            <div className="row">{(["from", "to"] as const).map(end => <label key={end}>{end === "from" ? "From node" : "To node"}
+              <select value={endpoints[end]} onChange={e => setEndpoints({ ...endpoints, [end]: e.target.value })}>
+                <option value="">Choose a node</option>{model.items.map(item => <option key={item.id} value={item.id}>
+                  {item.label} · {item.path ?? item.key}</option>)}
+              </select></label>)}</div>
+            {connection && <div role="status">
+              {!inView.has(endpoints.from) || !inView.has(endpoints.to) ? "A selected node is hidden by the filters." :
+                connection.limited ? "Search limit reached. Narrow the visible graph." :
+                !connection.path.length ? "No path between these visible nodes." :
+                <ol aria-label="Connection path">{connection.path.map((id, i) => {
+                  const item = model.byId.get(id)!;
+                  return <li key={id}>{i > 0 && <span>{model.byId.get(connection.path[i - 1]!)!.relations.get(id)?.join(", ")} → </span>}
+                    <Link to={item.href}>{item.label}</Link></li>;
+                })}</ol>}
+            </div>}
+          </details>
         </>
       ) : null}
     </section>
