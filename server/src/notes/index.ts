@@ -52,6 +52,11 @@ export function parseLimit(raw: unknown, fallback: number): number {
 
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
+    app.post("/api/v1/notes/duplicate", async (request, reply) => {
+      const b = z.strictObject({ workspaceId: z.string(), path: z.string(), revision: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose a saved note to copy.");
+      return reply.code(201).send(await state.requireService().duplicateNote(b.data.workspaceId, b.data.path, b.data.revision));
+    });
     app.get("/api/v1/files", async () => listAttachments(state.requireService()));
     app.get("/api/v1/notes/tree-times", async request => treeTimes(state.requireService(), (request.query as { files?: string }).files === "1"));
     app.get("/api/v1/files/content", async (request, reply) => {

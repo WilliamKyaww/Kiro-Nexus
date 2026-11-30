@@ -1,6 +1,6 @@
 // WorkspaceService: the only reader and writer of workspace files (DEC-005, R-C6).
 import { EventEmitter } from "node:events";
-import { cp, mkdir, readdir, readFile, realpath, stat } from "node:fs/promises";
+import { cp, link, mkdir, readdir, readFile, realpath, stat, unlink } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { monotonicFactory } from "ulid";
 import type { z } from "zod";
@@ -18,7 +18,7 @@ import { sameValue } from "../util/json";
 import { atomicWrite, createExclusive, sha256 } from "./atomic";
 import { acquireLock, releaseLock, type LockInfo } from "./lock";
 import { assertInsideRealRoot, resolveNotePath, resolveWorkspacePath } from "./paths";
-import { recoverRelocation } from "./relocate";
+import { checkedNotePath, recoverRelocation } from "./relocate";
 
 const ulid = monotonicFactory();
 export const newId = (prefix: string) => `${prefix}_${ulid()}`;
@@ -245,6 +245,31 @@ export class WorkspaceService {
       this.knownNoteHash.set(norm, sha256(content));
       this.emit({ type: "file.changed", path: norm, source: "nexus", revision: sha256(content) });
       return this.readNote(norm);
+    });
+  }
+
+  async duplicateNote(workspaceId: string, path: string, revision: string) {
+    return this.exclusive(async () => {
+      if (workspaceId !== this.manifest.workspaceId) throw new NexusError("CONFLICT", "The workspace changed.");
+      const source = await checkedNotePath(this.root, path);
+      if (relative(source.abs, await realpath(source.abs)) !== "") throw new NexusError("BAD_PATH", "Choose an ordinary workspace note.");
+      const bytes = await readFile(source.abs);
+      if (sha256(bytes) !== revision) throw new NexusError("REVISION_MISMATCH", "The saved note changed. Reopen it before copying.");
+      const temp = join(dirname(source.abs), "." + newId("copy") + ".tmp");
+      try {
+        await createExclusive(temp, bytes);
+        for (let n = 1; n <= 10000; n++) {
+          const target = this.notePath(source.rel.slice(0, -3) + " " + n + ".md");
+          try { await link(temp, target.abs); } catch (error) {
+            if (isNodeError(error) && error.code === "EEXIST") continue;
+            throw error;
+          }
+          this.knownNoteHash.set(target.rel, revision);
+          this.emit({ type: "file.changed", path: target.rel, source: "nexus", revision });
+          return { path: target.rel };
+        }
+        throw new NexusError("EXISTS", "No numbered copy name is available.");
+      } finally { await unlink(temp).catch(e => { if (!isNodeError(e) || e.code !== "ENOENT") throw e; }); }
     });
   }
 

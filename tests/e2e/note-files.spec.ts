@@ -15,6 +15,24 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => { await svc?.stop(); await rm(base, { recursive: true, force: true }); });
 
+test("concurrent copies keep exact saved bytes and opening a copy preserves the original draft", async ({ page }) => {
+  const path = "Field/Map.md", content = "# Map\r\n\r\n  Cove\r\n";
+  const { revision } = (await api("POST", "/notes", { path, content })).body;
+  await api("POST", "/notes", { path: "Field/Map 1.md", content: "Existing" });
+  const copies = await Promise.all([1, 2].map(() => api("POST", "/notes/duplicate", { workspaceId, path, revision })));
+  expect(copies.map(c => c.status)).toEqual([201, 201]);
+  expect(copies.map(c => c.body.path).sort()).toEqual(["Field/Map 2.md", "Field/Map 3.md"]);
+  for (const c of copies) expect(await readFile(join(ws, c.body.path), "utf8")).toBe(content);
+  expect(await readFile(join(ws, "Field/Map 1.md"), "utf8")).toBe("Existing");
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Field%2FMap.md&edit=1`);
+  const editor = page.getByRole("textbox", { name: /Markdown for/ }); await editor.fill("My draft");
+  await page.getByRole("button", { name: "Duplicate saved note" }).click();
+  await page.getByRole("link", { name: "Open Field/Map 4.md" }).click();
+  await expect(page.getByTitle("Field/Map 4.md", { exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goBack(); await expect(editor).toHaveValue("My draft");
+  expect(await readFile(join(ws, "Field/Map 4.md"), "utf8")).toBe(content);
+});
+
 test("rename checks the revision, preserves both files on conflicts and follows the renamed note", async ({ page }) => {
   const path = "Plans/Brief.md";
   const content = "# Brief\n\nLantern";

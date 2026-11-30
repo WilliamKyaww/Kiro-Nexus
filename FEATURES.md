@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Duplicate a saved note (verified by Codex, 30 November 2026)
+
+Duplicate saved note publishes a numbered sibling using exclusive creation. The result offers an Open link and leaves the original editor and its draft intact.
+
+Forty-one workspace tests and five file-operation journeys passed. Two concurrent requests produced distinct copies, skipped an occupied numbered sibling, preserved CRLF bytes, and reopening the original recovered its unsaved draft.
+
 ### Tree sorting and disclosure controls (verified by Codex, 30 November 2026)
 
 Tree options sort each folder’s entries by name or modification time, and expand or collapse every folder. Missing timestamps sort last and equal values use a stable path comparison. File creation time is offered when supported Windows timestamps are available. Ctrl+K opens the existing quick search.

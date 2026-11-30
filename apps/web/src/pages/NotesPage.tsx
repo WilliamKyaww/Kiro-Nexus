@@ -163,6 +163,8 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
   );
   const [restored] = useState(stored !== null);
   const [live, setLive] = useState(false);
+  const duplicate = useMutation({ mutationFn: (revision: string) => api.post<{ path: string }>("/notes/duplicate", { path, workspaceId: wsId, revision }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["notes"] }) });
   const openChanges = useOpenChanges().filter((c) => c.kind === "note.replaceSpan" && c.file === path);
   const pendingBlocks = openChanges.flatMap((c) => (c.lines ? [{ start: c.lines.start, end: c.lines.end, changeId: c.changeId, state: c.state }] : []));
   const [conflict, setConflict] = useState<{ content: string; revision: string } | null>(null);
@@ -408,6 +410,9 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
       <aside className="details note-side" aria-label="About this note">
         <section className="details-group">
           <h2>File</h2>
+          <button className="link-button" disabled={duplicate.isPending} onClick={() => duplicate.mutate(n.revision)}>Duplicate saved note</button>
+          {duplicate.data && <p role="status">Copy created. <Link to={notePathParam(duplicate.data.path)}>Open {duplicate.data.path}</Link></p>}
+          {duplicate.error && <ErrorNote error={duplicate.error} />}
           <MoveNote workspaceId={wsId} path={path} revision={n.revision} folders={folders} dirty={dirty || save.isPending} />
           <TrashNote workspaceId={wsId} path={path} revision={n.revision} disabled={dirty || save.isPending || openChanges.length > 0} />
         </section>
