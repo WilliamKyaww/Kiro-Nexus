@@ -48,6 +48,9 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 }
 .folder-dialog { width: min(360px, 92vw); padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
 .folder-dialog::backdrop { background: var(--scrim); }
+.history-dialog { width: min(640px, 92vw); max-height: 80vh; overflow: auto; }
+.history-dialog select { max-width: 100%; }
+.history-dialog .folder-actions { margin-top: 12px; }
 .folder-dialog form { display: grid; gap: 12px; }
 .folder-dialog h2 { margin: 0; font-size: 18px; }
 .folder-actions { display: flex; justify-content: flex-end; gap: 8px; }

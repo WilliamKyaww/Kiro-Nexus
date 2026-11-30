@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Manual note version history (verified by Codex, 30 November 2026)
+
+Version history records the original bytes before a manual save or restore. Compare the prior text with the current path, inspect changed lines, then restore against the compared revision. Each path retains up to 30 distinct versions within 16 MiB; a restore also saves the content it replaces.
+
+The file and draft suites passed 11 Edge journeys. The history test verified CRLF bytes after restart, restoring the replaced version, conflict refusal and pending review protection. The retention test passed for the count, deduplication and size limits.
+
 ### Workspace note tabs (verified by Codex, 30 November 2026)
 
 Opening notes builds a workspace-scoped tab strip. Identical basenames show their full paths. Arrow keys, Home and End switch tabs; Delete closes the selected tab. Reopen closed tab restores the most recently closed available note. Closing even the last tab retains its draft in this browser session.

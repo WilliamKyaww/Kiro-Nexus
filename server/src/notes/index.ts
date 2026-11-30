@@ -9,6 +9,7 @@ import { requireEngine } from "../review";
 import { relocateNote } from "../workspace/relocate";
 import { readTrashUnlocked, restoreNote, trashNote } from "../workspace/trash";
 import { listAttachments, openAttachment, previewLimit, treeTimes } from "../workspace/attachments";
+import { noteHistory, restoreVersion } from "../workspace/history";
 import type { AppState } from "../state";
 import { backlinksTo } from "./backlinks";
 import { IssueIndex } from "./issue-index";
@@ -52,6 +53,16 @@ export function parseLimit(raw: unknown, fallback: number): number {
 
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
+    app.get("/api/v1/notes/history", async request => {
+      const b = z.strictObject({ path: z.string(), version: z.string().optional() }).safeParse(request.query);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose a note path.");
+      return noteHistory(state.requireService(), b.data.path, b.data.version);
+    });
+    app.post("/api/v1/notes/history/restore", async request => {
+      const b = z.strictObject({ path: z.string(), workspaceId: z.string(), base: z.string(), version: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Select a version and compare the current note.");
+      return restoreVersion(state.requireService(), requireEngine(state), b.data.workspaceId, b.data.path, b.data.base, b.data.version);
+    });
     app.post("/api/v1/notes/duplicate", async (request, reply) => {
       const b = z.strictObject({ workspaceId: z.string(), path: z.string(), revision: z.string() }).safeParse(request.body);
       if (!b.success) throw new NexusError("VALIDATION", "Choose a saved note to copy.");

@@ -23,6 +23,15 @@ without Nexus. The authoritative schemas are the Zod definitions in
 
 ## General rules
 
+Manual note saves and restores capture the bytes they replace under
+`.nexus/history/<path-hash>.json`. History belongs to a workspace-relative
+path. The service checks the content hash before restoring. Each history file
+retains the newest 30 distinct revisions within a total of 16 MiB of decoded
+payload, with no time-based expiry. When a single original exceeds the cap,
+the operation reports the limit and preserves the original on disk. Snapshots
+are written before replacement, so a failed save can leave a snapshot of the
+still-current file. Agent edits keep their existing per-change review journal.
+
 Attachments remain ordinary non-Markdown files in the workspace. The Files
 API lists visible entries on request and reads a regular file through an
 authenticated handle bound to the current workspace. The viewer rejects

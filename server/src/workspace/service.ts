@@ -19,6 +19,7 @@ import { atomicWrite, createExclusive, sha256 } from "./atomic";
 import { acquireLock, releaseLock, type LockInfo } from "./lock";
 import { assertInsideRealRoot, resolveNotePath, resolveWorkspacePath } from "./paths";
 import { checkedNotePath, recoverRelocation } from "./relocate";
+import { keepVersion } from "./history";
 
 const ulid = monotonicFactory();
 export const newId = (prefix: string) => `${prefix}_${ulid()}`;
@@ -287,13 +288,18 @@ export class WorkspaceService {
         });
       }
       const bytes = preserveLineEndings(current.content, content);
+      if (sha256(bytes) !== current.revision) {
+        const before = await readFile(this.notePath(current.rel).abs);
+        if (sha256(before) !== current.revision) throw new NexusError("CONFLICT", "The note changed during saving. Compare and try again.");
+        await keepVersion(this, current.rel, before, "save");
+      }
       await this.writeNoteUnlocked(current.rel, bytes);
       return this.readNote(current.rel);
     });
   }
 
   /** Write note bytes. Callers must hold `exclusive` and have validated the base revision. */
-  async writeNoteUnlocked(rel: string, content: string): Promise<string> {
+  async writeNoteUnlocked(rel: string, content: string | Uint8Array): Promise<string> {
     const { rel: norm, abs } = this.notePath(rel);
     await assertInsideRealRoot(this.root, abs);
     try {

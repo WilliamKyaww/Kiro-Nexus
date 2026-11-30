@@ -15,6 +15,34 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => { await svc?.stop(); await rm(base, { recursive: true, force: true }); });
 
+test("manual history compares versions, rejects stale restores and keeps the replaced bytes after restart", async ({ page }) => {
+  const path = "Coast.md", original = "# First\r\n\r\nCove\r\n";
+  const first = (await api("POST", "/notes", { path, content: original })).body;
+  const saved = (await api("PUT", "/notes/content", { path, baseRevision: first.revision, content: "# Second\n\nHarbour\n" })).body;
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Coast.md`);
+  await page.getByRole("button", { name: "Version history" }).click();
+  const dialog = page.getByRole("dialog", { name: "Version history" });
+  await expect(dialog).toContainText("− Cove"); await expect(dialog).toContainText("+ Harbour");
+  const third = (await api("PUT", "/notes/content", { path, baseRevision: saved.revision, content: "Third\n" })).body;
+  await dialog.getByRole("button", { name: "Restore this version" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("note changed");
+  expect(await readFile(join(ws, path), "utf8")).toBe(third.content);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Version history" }).click();
+  await dialog.getByLabel("Saved version").selectOption(first.revision);
+  await expect(dialog).toContainText("+ Third");
+  await dialog.getByRole("button", { name: "Restore this version" }).click();
+  await expect(dialog).toBeHidden(); expect(await readFile(join(ws, path), "utf8")).toBe(original);
+  await svc.stop(); svc = await startService(join(base, "profile"), ws); api = await apiSession(svc);
+  const list = (await api("GET", "/notes/history?path=Coast.md")).body.versions;
+  expect(list[0].revision).toBe(third.revision);
+  expect((await api("POST", "/notes/history/restore", { workspaceId, path, base: first.revision, version: third.revision })).status).toBe(200);
+  expect(await readFile(join(ws, path), "utf8")).toBe(third.content);
+  await api("POST", "/review/demo");
+  const kickoff = (await api("GET", "/notes/content?path=meetings%2F2026-11-24%20kickoff.md")).body;
+  expect((await api("POST", "/notes/history/restore", { workspaceId, path: kickoff.path, base: kickoff.revision, version: third.revision })).status).toBe(409);
+});
+
 test("note tabs distinguish matching filenames, retain drafts and reopen by keyboard", async ({ page }) => {
   for (const folder of ["North", "South"]) await api("POST", "/notes", { path: folder + "/Brief.md", content: "# " + folder });
   await page.goto(`http://127.0.0.1:${svc.port}/notes?path=North%2FBrief.md&edit=1`);
