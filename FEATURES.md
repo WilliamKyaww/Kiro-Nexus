@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Find in graph (verified by Codex, 30 November 2026)
+
+Search for a node by label, issue key or path. Results identify type, path and filter state. Choosing a result reveals, selects, focuses and centres its node. Opening the item and returning with Back retains its identity.
+
+All seven graph journeys passed in Edge. The new test measured centring and selected the intended duplicate through a hidden-node filter.
+
 ### Graph viewport controls (verified by Codex, 30 November 2026)
 
 Zoom around the pointer, drag the background to pan, or use the keyboard on the canvas. Fit restores the complete drawing and Centre selected moves the viewport to the selected item. The graph data and layout stay independent of the viewport.

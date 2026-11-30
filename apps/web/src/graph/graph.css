@@ -37,6 +37,9 @@ body:has(.review-bar) .graph-page { min-height: calc(100dvh - var(--topbar-h) - 
 .graph-none { margin: 0; padding: 32px 24px; text-align: center; }
 .graph-svg { display: block; width: 100%; height: auto; touch-action: none; }
 .graph-viewport-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; background: var(--panel); }
+.graph-find { margin: 6px 0; }
+.graph-find label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.graph-find [role="region"] { display: grid; justify-items: start; gap: 4px; max-height: 30vh; overflow: auto; }
 
 .graph-edge { stroke: var(--graph-edge); stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
 .graph-edge.is-hot { stroke: var(--accent); stroke-width: 2px; }

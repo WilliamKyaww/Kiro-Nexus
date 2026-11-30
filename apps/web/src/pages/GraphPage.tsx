@@ -9,6 +9,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import "../graph/graph.css";
 import { GraphDrawing } from "../graph/GraphDrawing";
 import { GraphList } from "../graph/GraphList";
+import { GraphFind } from "../graph/GraphFind";
 import { GraphSide } from "../graph/GraphSide";
 import { layoutGraph, type Point } from "../graph/layout";
 import { buildModel, summary, visibleItems, type GraphItem } from "../graph/model";
@@ -37,6 +38,7 @@ export function GraphPage() {
   const [showUnlinked, setShowUnlinked] = useState(true);
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [centreOn, setCentreOn] = useState<{ id: string }>();
   const [hot, setHot] = useState<string | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
   const drawingBox = useRef<HTMLDivElement>(null);
@@ -112,6 +114,14 @@ export function GraphPage() {
       ) : null}
       {drawn && model && shown ? (
         <>
+          <GraphFind items={model.items} visible={inView} choose={item => {
+            if (item.kind === "issue") setShowIssues(true);
+            if (item.unlinked) setShowUnlinked(true);
+            setAsList(false); setSelected(item.id); setHot(item.id); setMissing(null); setCentreOn({ id: item.id });
+            applied.current = item.id;
+            setParams({ focus: item.id }, { replace: true });
+            requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(item.id)}"]`)?.focus());
+          }} />
           {missing ? <p className="notice" role="status">The item asked for is not in this workspace’s graph.</p> : null}
           {asList ? (
             <GraphList items={items} model={model} />
@@ -127,6 +137,7 @@ export function GraphPage() {
                       width={shown.width}
                       height={shown.height}
                       selected={selected}
+                      centreOn={centreOn}
                       hot={hot}
                       onSelect={setSelected}
                       onHot={setHot}

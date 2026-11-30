@@ -85,6 +85,7 @@ const EdgeLine = memo(function EdgeLine({ a, b, hot }: { a: Point; b: Point; hot
 });
 
 export interface GraphDrawingProps {
+  centreOn?: { id: string };
   items: GraphItem[];
   pairs: Array<readonly [string, string]>;
   positions: ReadonlyMap<string, Point>;
@@ -97,9 +98,13 @@ export interface GraphDrawingProps {
   onOpen: (item: GraphItem) => void;
 }
 
-export function GraphDrawing({ items, pairs, positions, width, height, selected, hot, onSelect, onHot, onOpen }: GraphDrawingProps) {
+export function GraphDrawing({ items, pairs, positions, width, height, selected, hot, onSelect, onHot, onOpen, centreOn }: GraphDrawingProps) {
   const svg = useRef<SVGSVGElement>(null);
   const [camera, setCamera] = useState(fit);
+  useEffect(() => {
+    const at = centreOn && positions.get(centreOn.id);
+    if (at) setCamera(c => ({ ...c, x: at.x / width, y: at.y / height }));
+  }, [centreOn, positions, width, height]);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const centre = (id: string | null) => {
     const at = id && positions.get(id);

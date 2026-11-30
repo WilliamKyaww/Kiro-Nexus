@@ -19,6 +19,32 @@ const side = (page: Page) => page.getByRole("complementary", { name: "Selected i
 const summary = (page: Page) => page.locator(".graph-summary");
 const graphUrl = (query = "") => `http://127.0.0.1:${svc!.port}/graph${query}`;
 
+test("find disambiguates paths, reveals a filtered result and retains it on Back", async ({ page }) => {
+  await start(page);
+  const api = await apiSession(svc!);
+  for (const folder of ["Birch", "Cove"]) await api("POST", "/notes", { path: folder + "/Plan.md", content: "# Survey plan" });
+  await page.goto(graphUrl());
+  await page.getByLabel("Unlinked notes").uncheck();
+  const search = page.getByRole("searchbox", { name: "Find in graph" });
+  await search.fill("never-matches");
+  await expect(page.getByText("No matching nodes.")).toBeVisible();
+  await search.fill("Survey plan");
+  const results = page.getByRole("region", { name: "Graph search results" });
+  await expect(results.getByRole("button")).toHaveCount(2);
+  await results.getByRole("button", { name: /Cove\/Plan.md.*Hidden by filters/ }).press("Enter");
+  await expect(page.getByLabel("Unlinked notes")).toBeChecked();
+  await expect(page.locator('.graph-node[data-id="note:Cove/Plan.md"]')).toBeFocused();
+  await expect.poll(() => page.locator(".graph-svg").evaluate(el => {
+    const svg = el as unknown as SVGSVGElement, box = svg.viewBox.baseVal;
+    const shape = el.querySelector('.is-selected .graph-hit') as SVGCircleElement;
+    return Math.abs(box.x + box.width / 2 - shape.cx.baseVal.value) < 0.01 && Math.abs(box.y + box.height / 2 - shape.cy.baseVal.value) < 0.01;
+  })).toBe(true);
+  await expect(side(page)).toContainText("Cove/Plan.md");
+  await side(page).getByRole("link", { name: "Open note" }).click();
+  await page.goBack();
+  await expect(side(page)).toContainText("Cove/Plan.md");
+});
+
 test("zoom keeps the point under the pointer, pan and centre retain the graph, and Fit restores it", async ({ page }) => {
   await start(page);
   await page.goto(graphUrl("?focus=" + encodeURIComponent(KICKOFF_ID)));
@@ -128,6 +154,8 @@ test("filters hide issues and unlinked notes; hover and focus show the side pane
   // Tab reaches the nodes, in note then issue order, and the side panel follows.
   await expect(side(page)).toHaveAttribute("aria-live", "polite");
   await page.getByRole("button", { name: "Show as list" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("searchbox", { name: "Find in graph" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Zoom in" })).toBeFocused();
   await page.locator(".graph-svg").focus();

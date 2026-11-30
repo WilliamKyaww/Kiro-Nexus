@@ -1,6 +1,6 @@
 # State
 
-- **Date updated:** 2026-11-29. The Manuscript research and development-hook
+- **Date updated:** 2026-11-30. The Manuscript research and development-hook
   audit is complete (DEC-038). See `docs/journal/2026-11-28.md` for the
   starting evidence and checks, and `.kiro/specs/manuscript-inspired/` for
   the inventory, design and sole implementation checklist.
@@ -21,7 +21,7 @@
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
 - **Active phase:** Codex is implementing the Manuscript-inspired checklist in sequence.
-  Task 16, Graph viewport controls, is verified. Task 17, finding nodes, is next.
+  Task 17, Find in graph, is verified. Task 18, the local graph, is next.
   Slice C’s separate live check still needs Will’s free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached
