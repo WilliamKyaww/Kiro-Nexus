@@ -13,7 +13,7 @@ interface Window {
   nexusNative?: NexusNative;
   nexusWeb?: {
     command(action: string, workspace: string, arg?: unknown): Promise<void>;
-    subscribe(callback: (state: { scope: string; page: WebPanePage | null }) => void): () => void;
+    subscribe(callback: (state: { scope: string; active: string; tabs: WebPanePage[] }) => void): () => void;
   };
 }
-interface WebPanePage { id: string; url: string; title: string; loading: boolean; notice: string }
+interface WebPanePage { id: string; url: string; title: string; loading: boolean; notice: string; back: boolean; forward: boolean }

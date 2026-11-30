@@ -18,6 +18,76 @@ test("web build opens a web reference in a separate browser tab and keeps the wo
   } finally { await svc.stop(); await rm(base, { recursive: true, force: true }); }
 });
 
+test("desktop web tabs have independent history and all guests close on workspace change", async () => {
+  const dir = await tempDir("nexus-web-tabs-"), ws = join(dir, "workspace"), other = join(dir, "second");
+  await mkdir(ws); await mkdir(other);
+  await writeFile(join(ws, "Links.md"), "[North](https://north.example.test/one) and [South](https://south.example.test/one)");
+  const env = { ...process.env, NEXUS_WORKSPACE: ws, NEXUS_PROFILE_DIR: join(dir, "profile") } as Record<string, string>;
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await electron.launch({ executablePath: createRequire(import.meta.url)("electron") as string, args: [resolve("apps/desktop/dist/main.cjs")], env });
+  try {
+    const win = await app.firstWindow();
+    await app.evaluate(({ app, clipboard }) => {
+      clipboard.writeText = async value => { (globalThis as { copied?: string }).copied = value; };
+      app.on("session-created", session => {
+        if (session.getStoragePath()) return;
+        session.protocol.handle("https", async req => {
+          const url = new URL(req.url);
+          if (url.pathname === "/slow") await new Promise(ok => setTimeout(ok, 1500));
+          if (url.pathname === "/redirect") return Response.redirect("http://127.0.0.1:1/private");
+          return new Response("<title>" + url.host.split(".")[0] + "</title><a href='/two'>Next</a>", { headers: { "content-type": "text/html" } });
+        });
+      });
+    });
+    await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
+    await win.getByTitle("Links.md", { exact: true }).click();
+    const north = win.getByRole("link", { name: "North", exact: true }), south = win.getByRole("link", { name: "South", exact: true });
+    await north.click();
+    const pane = win.getByRole("complementary", { name: "Web pane" });
+    const tabs = pane.getByRole("group", { name: "Web tabs" });
+    await expect(tabs.getByRole("button", { name: "north", exact: true })).toBeVisible();
+    const navigateGuest = (url: string) => app.evaluate(async ({ webContents }, url) => {
+      const guest = webContents.getAllWebContents().find(w => w.getURL().startsWith("https://north.example.test"))!;
+      await guest.executeJavaScript("location.assign(" + JSON.stringify(url) + "); void 0", true);
+    }, url);
+    await expect.poll(() => app.windows().some(p => p.url() === "https://north.example.test/one")).toBe(true);
+    const guestPage = app.windows().find(p => p.url() === "https://north.example.test/one")!;
+    await guestPage.getByRole("link", { name: "Next" }).click();
+    await expect(pane.locator(".web-address")).toHaveText("https://north.example.test/two");
+    await expect(pane.getByRole("button", { name: "Back", exact: true })).toBeEnabled();
+    await south.click();
+    await expect(tabs.getByRole("button", { name: "south", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(pane.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
+    await tabs.getByRole("button", { name: "north", exact: true }).click();
+    await pane.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(pane.locator(".web-address")).toHaveText("https://north.example.test/one");
+    await pane.getByRole("button", { name: "Forward", exact: true }).click();
+    await expect(pane.locator(".web-address")).toHaveText("https://north.example.test/two");
+    await pane.getByRole("button", { name: "Copy URL" }).click();
+    expect(await app.evaluate(() => (globalThis as { copied?: string }).copied)).toBe("https://north.example.test/two");
+    await pane.getByRole("button", { name: "Reload", exact: true }).click();
+    await navigateGuest("https://north.example.test/slow");
+    await pane.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(pane.getByRole("button", { name: "Reload", exact: true })).toBeVisible();
+    await app.evaluate(async ({ webContents }) => {
+      const g = webContents.getAllWebContents().find(w => w.getURL().startsWith("https://north.example.test"))!;
+      await g.executeJavaScript("window.open('https://south.example.test/popup'); void 0");
+    });
+    const guestCount = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter(w => !w.session.getStoragePath()).length);
+    expect(await guestCount()).toBe(2);
+    await navigateGuest("https://north.example.test/redirect");
+    await expect(pane.getByRole("status").filter({ hasText: /unavailable|could not/ })).toBeVisible();
+    await tabs.getByRole("button", { name: "Close tab north" }).click();
+    await tabs.getByRole("button", { name: "Close tab south" }).click();
+    await expect(south).toBeFocused(); expect(await guestCount()).toBe(0);
+    await north.click(); await south.click(); await expect.poll(guestCount).toBe(2);
+    await win.evaluate(async path => { const result = await fetch("/api/v1/workspace/open", { method: "POST",
+      headers: { authorization: "Bearer " + sessionStorage.getItem("nexus.session"), "content-type": "application/json" }, body: JSON.stringify({ path }) });
+      if (!result.ok) throw new Error("Fixture switch failed"); }, other);
+    await expect(pane).toHaveCount(0); await expect.poll(guestCount).toBe(0);
+  } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
 test("isolated desktop web pane keeps the note, handles restrictions and disposes its guest", async () => {
   const base = await tempDir("nexus-web-pane-"), ws = join(base, "vault");
   await mkdir(ws);

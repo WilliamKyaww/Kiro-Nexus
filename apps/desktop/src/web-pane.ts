@@ -1,4 +1,4 @@
-import { app, ipcMain, session, shell, WebContentsView, type BrowserWindow, type Rectangle, type WebContents, type AuthInfo, type AuthenticationResponseDetails, type Event } from "electron";
+import { app, clipboard, ipcMain, session, shell, WebContentsView, type BrowserWindow, type Rectangle, type WebContents, type AuthInfo, type AuthenticationResponseDetails, type Event } from "electron";
 import { randomUUID } from "node:crypto";
 import { createWebProxy, publicDestination, webUrl } from "./web-network";
 
@@ -35,6 +35,7 @@ export async function remotePage(initial: URL, notify: () => void) {
     notify();
   });
   wc.on("page-title-updated", (_e, title) => { state.title = title.slice(0, 200); notify(); });
+  wc.on("did-navigate-in-page", (_e, url, main) => { if (main && webUrl(url)) { state.url = url; notify(); } });
   wc.on("did-start-loading", () => { state.loading = true; notify(); });
   wc.on("did-stop-loading", () => { state.loading = false; notify(); });
   wc.on("did-fail-load", (_e, code, _desc, _url, main) => {
@@ -60,12 +61,22 @@ export async function remotePage(initial: URL, notify: () => void) {
 type Remote = Awaited<ReturnType<typeof remotePage>>;
 
 export function installWebPane(win: BrowserWindow, origin: string) {
-  let page: Remote | null = null, scope = "", generation = 0;
-  const publish = () => { if (!win.isDestroyed()) win.webContents.send("nexus:web-state", { scope, page: page?.state ?? null }); };
-  const close = () => {
+  const tabs = new Map<string, Remote>();
+  let active = "", scope = "", generation = 0;
+  const publish = () => {
+    if (!win.isDestroyed()) win.webContents.send("nexus:web-state", { scope, active, tabs: [...tabs.values()].map(tab => ({
+      ...tab.state, back: tab.view.webContents.navigationHistory.canGoBack(), forward: tab.view.webContents.navigationHistory.canGoForward(),
+    })) });
+  };
+  const remove = (tab: Remote) => {
+    tabs.delete(tab.state.id);
+    if (!win.isDestroyed()) win.contentView.removeChildView(tab.view);
+    tab.dispose();
+  };
+  const closeAll = () => {
     generation++;
-    const old = page; page = null;
-    if (old) { if (!win.isDestroyed()) win.contentView.removeChildView(old.view); old.dispose(); }
+    active = "";
+    for (const tab of tabs.values()) remove(tab);
     publish();
   };
   ipcMain.handle("nexus:web-command", async (event, action: unknown, workspace: unknown, arg: unknown) => {
@@ -74,17 +85,37 @@ export function installWebPane(win: BrowserWindow, origin: string) {
     if (action === "open") {
       const url = webUrl(arg);
       if (!url) throw new Error("Choose a public HTTPS link.");
-      close(); scope = workspace;
+      if (workspace !== scope) { closeAll(); scope = workspace; }
+      if (tabs.size >= 12) throw new Error("Close a web tab first.");
       const version = generation, next = await remotePage(url, publish);
       if (version !== generation || win.isDestroyed()) { next.dispose(); return; }
-      page = next; page.view.setVisible(false); win.contentView.addChildView(page.view); publish(); page.load(url.href);
+      if (tabs.size >= 12) { next.dispose(); throw new Error("Close a web tab first."); }
+      tabs.get(active)?.view.setVisible(false);
+      tabs.set(next.state.id, next); active = next.state.id;
+      next.view.setVisible(false); win.contentView.addChildView(next.view); publish(); next.load(url.href);
       return;
     }
     if (scope !== workspace) return;
-    if (action === "close") { close(); return; }
+    if (action === "close") { closeAll(); return; }
+    const page = tabs.get(active);
     if (!page) return;
+    if (action === "select" && typeof arg === "string" && tabs.has(arg)) {
+      if (active !== arg) { page.view.setVisible(false); active = arg; publish(); }
+      return;
+    }
+    if (action === "close-tab" && typeof arg === "string") {
+      const tab = tabs.get(arg);
+      if (tab) {
+        remove(tab);
+        if (arg === active) active = [...tabs.keys()].at(-1) ?? "";
+        publish();
+      }
+      return;
+    }
     if (action === "bounds") {
-      const box = arg as Rectangle | null;
+      const target = arg as { id?: string; box?: Rectangle | null } | null;
+      if (target?.id !== active) return;
+      const box = target.box;
       if (!box || ![box.x, box.y, box.width, box.height].every(Number.isFinite)) { page.view.setVisible(false); return; }
       const [w, h] = win.getContentSize();
       const x = Math.max(0, Math.round(box.x)), y = Math.max(0, Math.round(box.y));
@@ -92,6 +123,12 @@ export function installWebPane(win: BrowserWindow, origin: string) {
       if (width < 24 || height < 24) { page.view.setVisible(false); return; }
       page.view.setBounds({ x, y, width, height }); page.view.setVisible(true); return;
     }
+    const history = page.view.webContents.navigationHistory;
+    if (action === "back") { if (history.canGoBack()) history.goBack(); return; }
+    if (action === "forward") { if (history.canGoForward()) history.goForward(); return; }
+    if (action === "reload") { page.view.webContents.reload(); return; }
+    if (action === "stop") { page.view.webContents.stop(); return; }
+    if (action === "copy") { await clipboard.writeText(page.state.url); return; }
     if (action === "retry") { page.load(page.state.url); return; }
     if (action === "external") {
       const url = webUrl(page.state.url);
@@ -100,7 +137,7 @@ export function installWebPane(win: BrowserWindow, origin: string) {
     }
     throw new Error("Unknown web pane command.");
   });
-  win.webContents.on("render-process-gone", close);
-  win.webContents.on("did-start-navigation", d => { if (d.isMainFrame && !d.isSameDocument) close(); });
-  win.on("closed", () => { close(); ipcMain.removeHandler("nexus:web-command"); });
+  win.webContents.on("render-process-gone", closeAll);
+  win.webContents.on("did-start-navigation", d => { if (d.isMainFrame && !d.isSameDocument) closeAll(); });
+  win.on("closed", () => { closeAll(); ipcMain.removeHandler("nexus:web-command"); });
 }

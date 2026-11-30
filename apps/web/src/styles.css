@@ -587,8 +587,18 @@ body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 2
 }
 .desktop-web { position: fixed; z-index: 18; top: var(--topbar-h); right: 8px; bottom: 10px; width: min(42vw, 540px); display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .desktop-web p { margin: 2px 0; }
+.web-tab-list { display: flex; gap: 4px; overflow-x: auto; }
+.web-tab-list span { display: inline-flex; flex: none; }
+.web-tab-list button:first-child { display: inline-block; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-tab-list button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .web-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .web-guest-slot { flex: 1; min-height: 48px; background: var(--sunk); }
 body:has(.chat-panel[open]) .desktop-web { visibility: hidden; }
-@media (min-width: 901px) { body:has(.desktop-web):not(:has(.chat-panel[open])) .panel { margin-right: calc(min(42vw, 540px) + 16px); } }
+@media (min-width: 901px) {
+  body:has(.desktop-web):not(:has(.chat-panel[open])) .panel { margin-right: calc(min(42vw, 540px) + 16px); }
+  body:has(.desktop-web) .notes { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  body:has(.desktop-web) .notes > :is(.note-main, .files, .note-side) { grid-column: 1; grid-row: auto; }
+  body:has(.desktop-web) .notes > .files { max-height: 12rem; overflow: auto; border-bottom: 1px solid var(--line); }
+  body:has(.desktop-web) .doc-wrap { padding: 16px; }
+}
 @media (max-width: 900px) { .desktop-web { width: calc(100vw - 16px); top: 45vh; } }

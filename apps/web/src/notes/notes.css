@@ -192,7 +192,7 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 .selection-format select { min-width: 0; max-width: 100%; }
 .link-inspection { position: relative; }
 .link-inspection .link-destination { display: none; }
-.link-inspection:focus-within .link-destination { display: block; width: fit-content; max-width: 100%; overflow-wrap: anywhere; color: var(--ink-2); font: 12px/1.4 var(--mono); }
+.link-inspection:focus-within .link-destination { display: block; position: absolute; inset: 100% auto auto 0; z-index: 2; width: max-content; max-width: min(28ch, 60vw); padding: 4px 6px; pointer-events: none; overflow-wrap: anywhere; color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.4 var(--mono); }
 .note-source .live-toggle { display: flex; align-items: center; gap: 6px; width: fit-content; color: var(--ink-2); }
 .live-markdown { min-width: 0; border: 1px solid var(--control-line); border-radius: 8px; background: var(--sunk); }
 .live-markdown .cm-editor { min-height: 12rem; color: var(--ink); }

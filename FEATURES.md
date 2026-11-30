@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Desktop web tabs and history (verified by Codex, 30 November 2026)
+
+Each note link can open a separate ephemeral web tab. Switch between tabs, navigate their independent Chromium histories, reload or stop, copy the current URL or open it externally. Finishing the last tab returns focus to the note link. A workspace change disposes all guest views.
+
+Three browser and Electron journeys passed, including real link activation for Back/Forward, two independent tabs, copy, stop, restricted redirects, denied new windows, modal layering, external hand-off, last-tab closure and workspace switching.
+
 ### Isolated desktop web pane (verified by Codex, 30 November 2026)
 
 In Electron, a note’s public HTTPS link opens next to the workspace in an isolated guest. Trusted controls show its origin, restricted or failed state, retry and an explicit system-browser action. Opening a dialog hides the native guest. Closing the pane releases it and keeps the note draft. See DEC-041 for transport limits.
