@@ -15,6 +15,7 @@ import { extraNotes } from "../noteSlots";
 import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
+import { NoteTabs } from "../notes/NoteTabs";
 import { LocalGraph } from "../graph/LocalGraph";
 import { FileViewer } from "../notes/FileViewer";
 import { NewFolder } from "../notes/NewFolder";
@@ -69,7 +70,7 @@ export function NotesPage() {
         <NewNoteForm folders={notes.data?.folders ?? []} />
       </aside>
       {file ? <FileViewer key={`${wsId}:${file}`} path={file} workspaceId={wsId} /> : path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} folders={notes.data?.folders ?? []} /> : (
-        <section className="note-empty"><Icon name="note" /><p>Choose a note, or create one.</p></section>
+        <section className="note-empty"><NoteTabs key={wsId} workspace={wsId} current={null} notes={notes.data?.notes ?? []} /><Icon name="note" /><p>Choose a note, or create one.</p></section>
       )}
     </div>
   );
@@ -311,6 +312,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
           </div>
         </div>
         <div className={mode === "split" ? "doc-wrap split-view" : "doc-wrap"}>
+          <NoteTabs workspace={wsId} current={path} notes={allNotes} />
           <div className="doc-col">
             <BackToConversation />
             {restored && draft !== null && !conflict && !diskChanged ? (

@@ -30,6 +30,10 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 .local-graph { width: 100%; max-height: 220px; fill: var(--accent); background: var(--sunk); }
 .tree-options { margin-bottom: 4px; font-size: 12px; }
 .tree-options summary { cursor: pointer; }
+.note-tabs, .note-tabs [role="tablist"] { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.note-tabs { margin-bottom: 14px; }
+.note-tabs [role="tab"] { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink-2); overflow-wrap: anywhere; }
+.note-tabs [aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .tree-options label { margin-block: 6px; }
 .note-graph details { margin-bottom: 8px; }
 .note-graph summary { cursor: pointer; }

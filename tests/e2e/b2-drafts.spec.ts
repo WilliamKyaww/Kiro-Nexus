@@ -58,14 +58,14 @@ test("a save acknowledgement clears only the text that was submitted (deliberate
     await route.continue();
   });
   await editor(page).fill("# Kickoff\n\nFirst version.\n");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".save-state")).toHaveText("Saving…");
   await editor(page).fill("# Kickoff\n\nFirst version.\n\nTyped while saving.\n");
   await expect.poll(() => readFile(file(), "utf8")).toBe("# Kickoff\n\nFirst version.\n");
   await expect(page.locator(".save-state")).toHaveText("Unsaved changes");
   await expect(editor(page)).toHaveValue("# Kickoff\n\nFirst version.\n\nTyped while saving.\n");
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".save-state")).toHaveText("Saved", { timeout: 5000 });
   expect(await readFile(file(), "utf8")).toBe("# Kickoff\n\nFirst version.\n\nTyped while saving.\n");
 });

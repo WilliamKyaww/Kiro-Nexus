@@ -78,7 +78,7 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("textbox", { name: /Markdown for/ }).fill("# Kickoff\n\nMy unsaved draft\n");
   await writeFile(join(ws, "meetings", "Kickoff.md"), "# Kickoff\n\nNewer text from another editor\n");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   // The stale save shows both versions before anything is overwritten.
   await expect(page.getByTestId("compare-disk")).toHaveText("# Kickoff\n\nNewer text from another editor\n");
   await expect(page.getByTestId("compare-draft")).toHaveText("# Kickoff\n\nMy unsaved draft\n");
@@ -88,7 +88,7 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
   await expect(page.getByRole("textbox", { name: /Markdown for/ })).toHaveValue("# Kickoff\n\nNewer text from another editor\n");
   // Restore the agreed note through the UI so the restart check has headings.
   await page.getByRole("textbox", { name: /Markdown for/ }).fill("# Kickoff\n\n## Actions\n\n- [ ] Write the judge instructions\n");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
 
   // Restart: stop the service, start it again with the same profile, use a brand-new browser context.

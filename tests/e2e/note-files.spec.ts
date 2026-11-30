@@ -15,6 +15,26 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => { await svc?.stop(); await rm(base, { recursive: true, force: true }); });
 
+test("note tabs distinguish matching filenames, retain drafts and reopen by keyboard", async ({ page }) => {
+  for (const folder of ["North", "South"]) await api("POST", "/notes", { path: folder + "/Brief.md", content: "# " + folder });
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=North%2FBrief.md&edit=1`);
+  const editor = page.getByRole("textbox", { name: /Markdown for/ });
+  await editor.fill("# North draft");
+  await page.getByTitle("South/Brief.md", { exact: true }).click();
+  const south = page.getByRole("tab", { name: "South/Brief.md", exact: true }), north = page.getByRole("tab", { name: "North/Brief.md", exact: true });
+  await expect(south).toHaveAttribute("aria-selected", "true"); await south.press("ArrowLeft");
+  await expect(north).toBeFocused(); await expect(editor).toHaveValue("# North draft");
+  await north.press("Delete"); await expect(south).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Reopen closed tab" }).press("Enter");
+  await expect(north).toBeFocused(); await expect(editor).toHaveValue("# North draft");
+  await page.reload(); await expect(page.getByRole("tablist", { name: "Open notes" }).getByRole("tab")).toHaveCount(2);
+  await north.press("Delete"); await south.press("Delete");
+  await expect(page.getByRole("tablist", { name: "Open notes" })).toHaveCount(0);
+  await page.getByTitle("North/Brief.md", { exact: true }).click();
+  await expect(editor).toHaveValue("# North draft");
+  expect(await readFile(join(ws, "North/Brief.md"), "utf8")).toBe("# North");
+});
+
 test("concurrent copies keep exact saved bytes and opening a copy preserves the original draft", async ({ page }) => {
   const path = "Field/Map.md", content = "# Map\r\n\r\n  Cove\r\n";
   const { revision } = (await api("POST", "/notes", { path, content })).body;

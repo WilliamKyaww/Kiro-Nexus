@@ -66,7 +66,7 @@ test("desktop window is sandboxed, shows the same UI and keeps a note across rel
   await win.getByRole("textbox", { name: "Title" }).fill("Desktop note");
   await win.getByRole("button", { name: "Create note" }).click();
   await win.getByRole("textbox", { name: /Markdown for Desktop note\.md/ }).fill("# Desktop note\n\n## Agenda\n\nWritten in Electron.\n");
-  await win.getByRole("button", { name: "Save" }).click();
+  await win.getByRole("button", { name: "Save", exact: true }).click();
   await expect(win.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
   expect(await readdir(join(ws, ".nexus"))).toContain("lock");
 

@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Workspace note tabs (verified by Codex, 30 November 2026)
+
+Opening notes builds a workspace-scoped tab strip. Identical basenames show their full paths. Arrow keys, Home and End switch tabs; Delete closes the selected tab. Reopen closed tab restores the most recently closed available note. Closing even the last tab retains its draft in this browser session.
+
+Fifteen browser and Electron file/draft journeys passed. The tab test switched between identical names, used Delete and reopen, reloaded the tab list, closed the last view and recovered a draft while the on-disk file stayed unchanged.
+
 ### Duplicate a saved note (verified by Codex, 30 November 2026)
 
 Duplicate saved note publishes a numbered sibling using exclusive creation. The result offers an Open link and leaves the original editor and its draft intact.
