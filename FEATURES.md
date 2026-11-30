@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Static HTML reading (verified by Codex, 29 November 2026)
+
+HTML attachments start in escaped Source. Reading reconstructs text and known document formatting from an inert template, discarding source attributes, forms, scripts, embeds and remote resources.
+
+The Edge HTML journey verified the heading and bold text, absence of interactive and embedded elements, zero external requests, an unexecuted fixture script and unchanged file bytes.
+
 ### PDF attachment reader (verified by Codex, 29 November 2026)
 
 PDF attachments up to 16 MiB open in a local PDF.js worker shared by Edge and Electron. The reader provides page navigation, zoom from 50% to 200%, a canvas and expandable page text. Password-protected or unreadable documents offer the original download. The lazy viewer and local worker add approximately 0.45 MB and 1.27 MB uncompressed respectively.

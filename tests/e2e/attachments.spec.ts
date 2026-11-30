@@ -5,6 +5,24 @@ import { apiSession, launchUrl, startService, tempDir, type Service } from "./su
 import { fictionalPdf } from "./pdf-fixture";
 
 let base: string, ws: string, svc: Service, api: Awaited<ReturnType<typeof apiSession>>, workspaceId: string;
+test("static HTML shows formatting without navigation, script, forms or resource requests", async ({ page }) => {
+  const url = "https://fictional.invalid/fixture";
+  const html = '<h1>Survey</h1><p><b>Coast</b></p><script>document.title="Executed"</script>' +
+    `<img src="${url}"><iframe src="${url}"></iframe><a href="${url}">Reference</a><form action="${url}"><input></form>`;
+  let requests = 0;
+  await page.route("https://fictional.invalid/**", route => { requests++; return route.abort(); });
+  await writeFile(join(ws, "report.html"), html);
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?file=report.html`);
+  await expect(page.locator(".file-source")).toHaveText(html);
+  await page.getByRole("button", { name: "Reading" }).click();
+  const reading = page.getByRole("article", { name: "Static HTML" });
+  await expect(reading.getByRole("heading", { name: "Survey" })).toBeVisible();
+  await expect(reading.locator("b")).toHaveText("Coast");
+  await expect(reading.locator("script, iframe, img, a, form, input")).toHaveCount(0);
+  expect(requests).toBe(0);
+  expect(await page.title()).not.toBe("Executed");
+  expect(await readFile(join(ws, "report.html"), "utf8")).toBe(html);
+});
 test("PDF pages have readable content, keyboard navigation, zoom and a corrupt-file fallback", async ({ page }) => {
   const data = fictionalPdf();
   await writeFile(join(ws, "brief.pdf"), data);

@@ -11,7 +11,7 @@ export function FileViewer({ path, workspaceId }: { path: string; workspaceId: s
   const [refresh, setRefresh] = useState(0);
   const endpoint = "/files/content?" + new URLSearchParams({ path, workspaceId }) + "&mode=";
   const info = useQuery({ queryKey: ["attachment", workspaceId, path, refresh], enabled: workspaceId !== "none", queryFn: () => api.get<AttachmentInfo>(endpoint + "info") });
-  const textFile = !!info.data && ["txt", "py", "ts", "css", "json", "csv"].includes(info.data.extension);
+  const textFile = !!info.data && ["txt", "py", "ts", "css", "json", "csv", "html", "htm"].includes(info.data.extension);
   const imageFile = !!info.data && ["png", "svg"].includes(info.data.extension);
   const pdf = info.data?.extension === "pdf";
   const tooLarge = !!info.data && info.data.bytes > (info.data.extension === "png" || pdf ? MEDIA_PREVIEW_BYTES : TEXT_PREVIEW_BYTES);

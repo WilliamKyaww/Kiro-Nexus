@@ -26,7 +26,7 @@ The [inventory](requirements.md) identifies reference behaviours by ID. The [des
 - [x] **12 · P1 · CSV table (F1).** After 10, test commas inside quotes, escaped quotes, an embedded newline, empty trailing cells and formula-looking text. Show a bounded table, an explicit truncation indicator and the original source. Verify navigation by keyboard and unchanged bytes.
 - [x] **13 · P1 · Images (F1).** After 10, show PNG and inert SVG with an accessible label, loading/error states and size bounds. Use a fictional SVG that refers to an external resource. Require zero external requests or use the source fallback. Reopen the originating draft intact.
 - [x] **14 · P2 · PDF reader (F1).** After 10, assess the available desktop and browser viewers, including the cost/licence of any new parser. Open a two-page fixture, select page two, zoom in and return. Check readable page content, keyboard controls, a corrupt document and original-byte download. Report any platform fallback explicitly.
-- [ ] **15 · P2 · Static HTML reading (F1).** After 10, offer escaped Source first. Accept a reading mode only when a fixture’s heading and bold text render and its scripts, forms, external resources and navigation remain inert. Verify with request counters and the original bytes. Keep this surface separate from remote browsing.
+- [x] **15 · P2 · Static HTML reading (F1).** After 10, offer escaped Source first. Accept a reading mode only when a fixture’s heading and bold text render and its scripts, forms, external resources and navigation remain inert. Verify with request counters and the original bytes. Keep this surface separate from remote browsing.
 
 ## Graph and conversations
 

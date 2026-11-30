@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CsvPreview } from "./CsvPreview";
+import { StaticHtml } from "./StaticHtml";
 
 // Validate the syntax, then format the original tokens. Serialising parsed
 // JavaScript values would drop duplicate keys and alter numeric literals.
@@ -28,14 +29,15 @@ function formattedJson(source: string) {
 }
 
 export function TextFilePreview({ extension, source }: { extension: string; source: string }) {
-  const [raw, setRaw] = useState(false);
+  const html = extension === "html" || extension === "htm";
+  const [raw, setRaw] = useState(html);
   const formatted = useMemo(() => extension === "json" && !raw ? formattedJson(source) : null, [extension, raw, source]);
   return <>
-    {["json", "csv"].includes(extension) && <div className="seg" role="group" aria-label="Preview mode">
+    {(html || ["json", "csv"].includes(extension)) && <div className="seg" role="group" aria-label="Preview mode">
       <button aria-pressed={!raw} onClick={() => setRaw(false)}>Reading</button>
       <button aria-pressed={raw} onClick={() => setRaw(true)}>Source</button>
     </div>}
     {formatted?.notice && <p role="status">{formatted.notice}</p>}
-    {extension === "csv" && !raw ? <CsvPreview source={source} /> : <pre className="file-source">{formatted?.text ?? source}</pre>}
+    {html && !raw ? <StaticHtml source={source} /> : extension === "csv" && !raw ? <CsvPreview source={source} /> : <pre className="file-source">{formatted?.text ?? source}</pre>}
   </>;
 }
