@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { AnswerCard } from "../ask/AnswerCard";
-import { Composer } from "../ask/Composer";
+import { Composer, type ComposerOptions } from "../ask/Composer";
 import { EditCard } from "../ask/EditCard";
 import { cancelRun, editRunsToOpen, useAsk, useConversation, useProgress, type Message } from "../ask/ask";
 import { changeUrl, useReviewActions } from "../review/review";
@@ -42,6 +42,11 @@ function RetryButton({ message, edit, disabled, onRetry }: { message: Message; e
 
 export function ConversationPage() {
   const { id = "" } = useParams();
+  const { state } = useLocation();
+  return <ConversationSurface key={id} id={id} initialQuestion={typeof state?.chatDraft === "string" ? state.chatDraft : ""} />;
+}
+
+export function ConversationSurface({ id, inPanel = false, onReview, ...composer }: { id: string; inPanel?: boolean; onReview?: () => void } & ComposerOptions) {
   const conversation = useConversation(id);
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -49,7 +54,11 @@ export function ConversationPage() {
   const { correction } = useReviewActions();
   const endRef = useRef<HTMLDivElement>(null);
   const count = conversation.data?.messages.length ?? 0;
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [count]);
+  useEffect(() => {
+    const scroll = endRef.current?.closest<HTMLElement>(".chat-scroll");
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    else endRef.current?.scrollIntoView({ block: "end" });
+  }, [count]);
 
   // When an Edit answer that this tab asked for arrives, go to its first change, highlighted
   // (architecture 7.3, step 4). It happens once per run, so returning to the conversation later
@@ -61,11 +70,11 @@ export function ConversationPage() {
       const first = m.edit?.changes[0];
       if (first) {
         void client.invalidateQueries({ queryKey: ["review"] });
-        navigate(`${changeUrl(first)}&from=${encodeURIComponent(`/c/${id}`)}`);
+        onReview?.(); navigate(`${changeUrl(first)}&from=${encodeURIComponent(`/c/${id}`)}`);
         return;
       }
     }
-  }, [conversation.data, client, id, navigate]);
+  }, [conversation.data, client, id, navigate, onReview]);
 
   if (conversation.error) return <section className="page conversation"><ErrorNote error={conversation.error} /><Link className="link" to="/">Home</Link></section>;
   if (!conversation.data) return <section className="page conversation" aria-busy="true"><p className="muted">Loading conversation…</p></section>;
@@ -74,9 +83,9 @@ export function ConversationPage() {
   const userTurn = (index: number) => [...c.messages.slice(0, index)].reverse().find((m) => m.role === "user");
 
   return (
-    <section className="page conversation" aria-labelledby="conv-h">
-      <p className="crumbs"><Link to="/">Home</Link><Icon name="chevron-right" /><strong>Conversation</strong></p>
-      <h1 id="conv-h">{c.title}</h1>
+    <section className="page conversation" aria-label={inPanel ? c.title : undefined} aria-labelledby={inPanel ? undefined : "conv-h"}>
+      {!inPanel && <><p className="crumbs"><Link to="/">Home</Link><Icon name="chevron-right" /><strong>Conversation</strong></p>
+      <h1 id="conv-h">{c.title}</h1></>}
       <ol className="transcript">
         {c.messages.map((m, i) => (
           <li key={m.id} className={`turn ${m.role}${m.authority === "edit" ? " edit-turn" : ""}`}>
@@ -110,7 +119,7 @@ export function ConversationPage() {
         ))}
       </ol>
       <div ref={endRef} />
-      <Composer conversationId={c.id} busy={busy} />
+      <Composer conversationId={c.id} busy={busy} {...composer} />
       <p className="convo-hint">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Edit proposes changes that you accept or reject one at a time.</p>
     </section>
   );

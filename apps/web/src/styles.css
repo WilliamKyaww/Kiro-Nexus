@@ -570,3 +570,18 @@ body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 2
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   .flash { outline: 2px solid var(--flash-outline, var(--pend)); outline-offset: 3px; }
 }
+.chat-panel { position: fixed; inset: var(--topbar-h) 8px auto auto; width: min(390px, 42vw); height: calc(100dvh - var(--topbar-h) - var(--review-bar-h, 0px) - 16px); max-height: none; box-sizing: border-box; margin: 0; padding: 0; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; z-index: 25; }
+.chat-panel[open] { display: flex; flex-direction: column; }
+.chat-head { display: flex; align-items: center; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
+.chat-head select { flex: 1; min-width: 0; }
+.chat-scroll { padding: 12px; overflow-y: auto; min-height: 0; flex: 1; }
+.chat-scroll .conversation { max-width: 100%; padding: 0; }
+@media (min-width: 901px) {
+  body:has(.chat-panel[open]) .panel { margin-right: calc(min(390px, 42vw) + 16px); }
+  body:has(.chat-panel[open]) .notes { grid-template-columns: minmax(0, 1fr); }
+  body:has(.chat-panel[open]) .notes > :is(.files, .note-side, .file-viewer) { grid-column: 1; grid-row: auto; }
+}
+@media (max-width: 900px) {
+  .chat-panel { inset: 6px; width: calc(100vw - 12px); max-width: none; height: calc(100dvh - 12px); }
+  .chat-panel::backdrop { background: var(--scrim); }
+}

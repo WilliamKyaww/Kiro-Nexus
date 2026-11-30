@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Collapsible right-hand chat (verified by Codex, 30 November 2026)
+
+Chat opens beside the current work on desktop and as a modal on small screens. It shares the full conversation’s composer, citations, errors and review flow. Close and reopen preserves the thread and unsent text. Expand transfers the current draft to the same conversation. Workspace changes clear panel state.
+
+Thirteen conversation, Edit and shell journeys passed. Three focused panel tests also passed, covering AI off, the local provider double, a dirty note, citations, Escape and focus, a failed double-submit, workspace switching and an Edit that opened the review bar and returned to Ask.
+
 ### Explain a connection (verified by Codex, 30 November 2026)
 
 Choose two nodes to trace a shortest path through visible, explicit links. The ordered text lists the direction of each hop, the drawing highlights its edges, and the result updates with the filters. Equal-length routes have a deterministic choice.

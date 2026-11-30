@@ -71,6 +71,21 @@ async function setUp(page: Page): Promise<{ ws: string; profile: string }> {
 }
 
 /** The user explicitly switches to Edit and asks for the changes. */
+test("panel Edit requires the normal review and resets the composer to Ask", async ({ page }) => {
+  await setUp(page);
+  const id = new URL(page.url()).pathname.split("/").pop()!;
+  await nav(page, "Notes");
+  await page.getByRole("button", { name: "Chat panel" }).click();
+  const chat = page.getByRole("dialog", { name: "Chat panel" });
+  await chat.getByLabel("Conversation", { exact: true }).selectOption(id);
+  await chat.getByRole("button", { name: "Edit", exact: true }).click();
+  await chat.getByRole("textbox").fill(EDIT);
+  await chat.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(bar(page)).toBeVisible();
+  await expect(page.locator(".pending-block")).toContainText("Will writes the judge instructions");
+  await expect(chat.getByRole("button", { name: "Ask", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
 async function askForEdit(page: Page) {
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveAttribute("aria-pressed", "true");

@@ -17,6 +17,7 @@ import { ConversationPage } from "./pages/ConversationPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { setProgress } from "./ask/ask";
+import { ChatPanel } from "./ask/ChatPanel";
 import { extraShell } from "./slices";
 import { ThemeSwitch } from "./theme/ThemeSwitch";
 import { loadAppearance, receiveAppearance } from "./theme/appearance";
@@ -214,6 +215,7 @@ function Shell() {
           <span className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</span>
           <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
           <div className="top-actions">
+            {ws && !location.pathname.startsWith("/c/") && <ChatPanel key={ws.workspaceId} workspaceId={ws.workspaceId} />}
             <ThemeSwitch />
             {ws ? <NewMenu /> : null}
           </div>

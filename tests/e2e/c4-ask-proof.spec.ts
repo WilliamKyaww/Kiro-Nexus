@@ -69,6 +69,72 @@ async function askFromHome(page: Page, question: string) {
 
 const lastAnswer = (page: Page) => page.getByRole("article", { name: "Answer" }).last();
 
+test("panel handles a failed send once and clears the thread and composer on workspace switch", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "first"), ["--init-sample"]);
+  await page.goto(await launchUrl(svc)); await addProvider(page, "Panel fixture", "nexus-test-double"); await nav(page, "Notes");
+  const toggle = page.getByRole("button", { name: "Chat panel" });
+  await toggle.click();
+  const panel = page.getByRole("dialog", { name: "Chat panel" });
+  const input = panel.getByRole("textbox");
+  await input.fill(QUESTION); await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByRole("article", { name: "Answer" })).toBeVisible();
+  let posts = 0;
+  await page.route("**/api/v1/conversations/*/ask", async route => { posts++; await route.fulfill({
+    status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAVAILABLE", message: "Fictional provider unavailable." } }),
+  }); });
+  await input.fill("Keep my follow-up");
+  await panel.getByRole("form").evaluate(element => {
+    const form = element as HTMLFormElement;
+    form.requestSubmit(); form.requestSubmit();
+  });
+  await expect(panel.getByRole("alert")).toContainText("Fictional provider unavailable");
+  expect(posts).toBe(1); await expect(input).toHaveValue("Keep my follow-up");
+  const second = join(base, "second"); await mkdir(second);
+  const api = await apiSession(svc);
+  expect((await api("POST", "/workspace/open", { path: second })).status).toBe(200);
+  await expect(panel).toBeHidden();
+  await toggle.click(); await expect(input).toHaveValue("");
+  await expect(panel.getByRole("combobox")).toHaveValue("");
+  await expect(panel.getByRole("article", { name: "Answer" })).toHaveCount(0);
+});
+
+test("chat panel preserves a draft, opens citations and expands the same conversation", async ({ page }) => {
+  const ws = join(base, "ws");
+  svc = await startService(join(base, "profile"), ws, ["--init-sample"]);
+  await page.goto(await launchUrl(svc));
+  await nav(page, "Notes");
+  const button = page.getByRole("button", { name: "Chat panel" });
+  const panel = page.getByRole("dialog", { name: "Chat panel" });
+  await button.click(); await expect(panel.getByRole("button", { name: "Send" })).toBeDisabled();
+  await panel.getByRole("button", { name: "Close chat" }).click();
+  await addProvider(page, "Panel fixture", "nexus-test-double");
+  await nav(page, "Notes");
+  const note = page.getByRole("list", { name: "Note files", exact: true }).getByRole("link", { name: /kickoff/ });
+  await note.click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.getByRole("textbox", { name: /Markdown for/ });
+  const draft = (await editor.inputValue()) + "\nPanel draft";
+  await editor.fill(draft);
+  await button.click();
+  const composer = panel.getByRole("textbox", { name: "Ask about your notes and projects" });
+  await composer.fill(QUESTION); await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByRole("article", { name: "Answer" })).toBeVisible();
+  await expect(editor).toHaveValue(draft);
+  const id = await panel.getByRole("combobox", { name: "Conversation" }).inputValue();
+  await panel.getByRole("link", { name: /Kickoff.*Actions/ }).first().click();
+  await expect(panel).toBeVisible(); await expect(page).toHaveURL(/heading=actions/);
+  await composer.fill("Follow up about the plan");
+  await panel.getByRole("button", { name: "Close chat" }).click();
+  await button.click(); await expect(composer).toHaveValue("Follow up about the plan");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("Escape"); await expect(panel).toBeHidden(); await expect(button).toBeFocused();
+  await button.click();
+  await panel.getByRole("button", { name: "Expand chat" }).click();
+  await expect(page).toHaveURL(new RegExp("/c/" + id + "$"));
+  await expect(page.getByRole("textbox", { name: "Ask about your notes and projects" })).toHaveValue("Follow up about the plan");
+  expect(await readFile(join(ws, "meetings/2026-11-24 kickoff.md"), "utf8")).not.toContain("Panel draft");
+});
+
 test("the kickoff question is answered from both sources, citations open and return, and Ask changes nothing", async ({ page }) => {
   const ws = join(base, "ws");
   svc = await startService(join(base, "profile"), ws, ["--init-sample"]);

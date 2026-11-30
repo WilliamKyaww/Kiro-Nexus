@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
@@ -14,27 +14,36 @@ import { useAsk, useAskStatus } from "./ask";
  * segments, context chips, the provider link and Send. In a conversation it is the compact
  * one-row version, with its context chips under it.
  */
-export function Composer({ conversationId, busy = false }: { conversationId?: string; busy?: boolean }) {
+export interface ComposerOptions {
+  conversationId?: string; busy?: boolean; initialQuestion?: string;
+  onStarted?: (id: string) => void; onDraft?: (text: string) => void;
+}
+export function Composer({ conversationId, busy = false, onStarted, initialQuestion = "", onDraft }: ComposerOptions) {
   const status = useAskStatus();
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
   const ask = useAsk();
   const navigate = useNavigate();
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
+  const fieldId = useId();
+  const sending = useRef(false);
   const [mode, setMode] = useState<"ask" | "edit">("ask");
-  const compact = conversationId !== undefined;
+  const compact = conversationId !== undefined || !!onStarted;
   const available = status.data?.available === true;
   const editAvailable = available && status.data?.edit?.available === true;
   const editing = mode === "edit" && editAvailable;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const q = question.trim();
-    if (!q || !available || busy) return;
+    if (!q || !available || busy || sending.current || ask.isPending) return;
+    sending.current = true;
     ask.mutate({ question: q, conversationId, mode: editing ? "edit" : "ask" }, {
       onSuccess: (id) => {
         setQuestion("");
+        onDraft?.("");
         setMode("ask"); // Edit applies to one message; the next one is Ask again unless chosen
-        if (!conversationId) navigate(`/c/${id}`);
+        if (!conversationId) { if (onStarted) onStarted(id); else navigate(`/c/${id}`); }
       },
+      onSettled: () => { sending.current = false; },
     });
   };
   const p = status.data?.profile;
@@ -52,7 +61,7 @@ export function Composer({ conversationId, busy = false }: { conversationId?: st
       {available && p ? (
         <span className="chip" data-testid="model-chip">{p.fixture ? <span className="fixture-mark" aria-hidden="true" /> : null}Model: {p.model} via {p.receivingHost}{p.fixture ? " (test double)" : ""}</span>
       ) : (
-        <span className="chip" id="ai-off"><span className="off-dot" aria-hidden="true" />AI is off</span>
+        <span className="chip"><span className="off-dot" aria-hidden="true" />AI is off</span>
       )}
       {!available ? <Link className="link" to="/settings">Open Settings</Link> : null}
     </>
@@ -66,9 +75,9 @@ export function Composer({ conversationId, busy = false }: { conversationId?: st
   return (
     <form className={compact ? "composer-form composer-form-compact" : "composer-form"} onSubmit={submit} aria-label="Ask about your notes and projects">
       <div className={compact ? "composer composer-compact" : "composer"}>
-        <label htmlFor="composer" className="sr-only">{editing ? "Describe the changes for Nexus to propose" : "Ask about your notes and projects"}</label>
-        <textarea id="composer" rows={compact ? 1 : 3} value={question} onChange={(e) => setQuestion(e.target.value)}
-          disabled={!available || busy} aria-describedby="composer-mode-note"
+        <label htmlFor={fieldId} className="sr-only">{editing ? "Describe the changes for Nexus to propose" : "Ask about your notes and projects"}</label>
+        <textarea id={fieldId} rows={compact ? 1 : 3} value={question} onChange={(e) => { setQuestion(e.target.value); onDraft?.(e.target.value); }}
+          disabled={!available || busy} aria-describedby={fieldId + "-mode"}
           placeholder={!available ? "Set up an AI provider to ask questions" : editing ? "Create the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e); }} />
         <div className="composer-bar">
@@ -79,7 +88,7 @@ export function Composer({ conversationId, busy = false }: { conversationId?: st
       </div>
       <div className="composer-notes">
         {compact ? <div className="composer-chips">{chips}</div> : null}
-        <p id="composer-mode-note">
+        <p id={fieldId + "-mode"}>
           {editing
             ? "Edit proposes changes to your notes and issues. Nexus writes them for you to review one at a time, and keeps only what you accept."
             : "Ask only reads. It never changes your notes or issues."}
