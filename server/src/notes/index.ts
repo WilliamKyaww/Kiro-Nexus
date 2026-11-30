@@ -8,7 +8,7 @@ import { z } from "zod";
 import { requireEngine } from "../review";
 import { relocateNote } from "../workspace/relocate";
 import { readTrashUnlocked, restoreNote, trashNote } from "../workspace/trash";
-import { listAttachments, openAttachment, previewLimit } from "../workspace/attachments";
+import { listAttachments, openAttachment, previewLimit, treeTimes } from "../workspace/attachments";
 import type { AppState } from "../state";
 import { backlinksTo } from "./backlinks";
 import { IssueIndex } from "./issue-index";
@@ -53,6 +53,7 @@ export function parseLimit(raw: unknown, fallback: number): number {
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
     app.get("/api/v1/files", async () => listAttachments(state.requireService()));
+    app.get("/api/v1/notes/tree-times", async request => treeTimes(state.requireService(), (request.query as { files?: string }).files === "1"));
     app.get("/api/v1/files/content", async (request, reply) => {
       const query = z.strictObject({ path: z.string(), workspaceId: z.string(), mode: z.enum(["info", "preview", "download"]) }).safeParse(request.query);
       if (!query.success) throw new NexusError("VALIDATION", "Choose a workspace file.");

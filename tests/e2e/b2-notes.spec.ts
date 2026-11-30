@@ -1,5 +1,5 @@
 // B2 slice: section search and edits made in another editor while Nexus is open.
-import { mkdir, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, unlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
@@ -9,6 +9,29 @@ let svc: Service | null = null;
 const NOTE = "meetings/2026-11-24 kickoff.md";
 test.beforeEach(async () => { base = await tempDir("nexus-b2-"); });
 test.afterEach(async () => { await svc?.stop(); svc = null; await rm(base, { recursive: true, force: true }); });
+
+test("tree sorting and repeated expansion preserve duplicate names and quick open", async ({ page }) => {
+  const ws = join(base, "ws");
+  for (const folder of ["North", "South"]) {
+    await mkdir(join(ws, folder), { recursive: true }); await writeFile(join(ws, folder, "Brief.md"), "# " + folder);
+  }
+  for (const [name, date] of [["A", "2026-09-02"], ["Z", "2026-09-01"]]) {
+    const file = join(ws, name + ".md"); await writeFile(file, "# " + name); await utimes(file, new Date(date!), new Date(date!));
+  }
+  svc = await startService(join(base, "profile"), ws); await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/notes`);
+  await page.getByText("Tree options", { exact: true }).click();
+  const sort = page.getByLabel("Sort files"), tree = page.getByRole("list", { name: "Note files", exact: true });
+  const root = tree.locator(":scope > li > a");
+  await sort.selectOption("name-desc"); await expect(root).toHaveText(["Z", "A"]);
+  await sort.selectOption("modified-desc"); await expect(root).toHaveText(["A", "Z"]);
+  await sort.selectOption("modified-asc"); await expect(root).toHaveText(["Z", "A"]);
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: "Collapse all" }).click(); await expect(tree.getByRole("link", { name: "Brief" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Expand all" }).click(); await expect(tree.getByRole("link", { name: "Brief" })).toHaveCount(2);
+  }
+  await page.keyboard.press("Control+k"); await expect(page.getByRole("dialog")).toBeVisible();
+});
 
 test("outline distinguishes repeated headings and outgoing links expose ambiguous paths", async ({ page }) => {
   const ws = join(base, "ws");

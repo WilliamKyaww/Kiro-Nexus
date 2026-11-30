@@ -71,7 +71,9 @@ function useLiveUpdates(): boolean {
   const [connected, setConnected] = useState(false);
   useEffect(() => subscribeEvents((event) => {
     if (event.type === "workspace.changed") { void client.invalidateQueries(); return; }
-    if (event.type === "folders.changed") { void client.invalidateQueries({ queryKey: ["notes"] }); return; }
+    if (event.type === "folders.changed") {
+      void client.invalidateQueries({ queryKey: ["notes"] }); void client.invalidateQueries({ queryKey: ["tree-times"] }); return;
+    }
     if (event.type === "appearance.changed") { receiveAppearance(event.appearance); return; }
     if (event.type === "file.changed" && typeof event.path === "string") {
       if (event.path.startsWith(".nexus/")) {
@@ -84,6 +86,7 @@ function useLiveUpdates(): boolean {
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
         void client.invalidateQueries({ queryKey: ["trash"] });
+        void client.invalidateQueries({ queryKey: ["tree-times"] });
         void client.invalidateQueries({ queryKey: ["note", event.path] });
         void client.invalidateQueries({ queryKey: ["search"] });
         void client.invalidateQueries({ queryKey: ["backlinks"] }); // any note's links may point at the open one

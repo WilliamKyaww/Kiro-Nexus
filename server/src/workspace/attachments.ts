@@ -50,3 +50,21 @@ export async function openAttachment(service: WorkspaceService, path: string, wo
 export function previewLimit(extension: string) {
   return ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(extension) ? MEDIA_PREVIEW_BYTES : TEXT_PREVIEW_BYTES;
 }
+
+export async function treeTimes(service: WorkspaceService, includeFiles: boolean) {
+  const { notes, folders } = await service.listNoteTree();
+  const files = includeFiles ? (await listAttachments(service)).files : [];
+  const times: Record<string, { modified: number; created?: number }> = Object.create(null);
+  let hasCreation = process.platform === "win32";
+  const paths = [...notes, ...folders, ...files];
+  for (let i = 0; i < paths.length; i += 32) {
+    await Promise.all(paths.slice(i, i + 32).map(async path => {
+      const entry = await lstat(join(service.root, path)).catch(() => null);
+      if (!entry || entry.isSymbolicLink()) return;
+      const created = process.platform === "win32" && entry.birthtimeMs > 0 ? entry.birthtimeMs : undefined;
+      if (!created) hasCreation = false;
+      times[path] = { modified: entry.mtimeMs, created };
+    }));
+  }
+  return { times, hasCreation };
+}

@@ -40,7 +40,7 @@ The [inventory](requirements.md) identifies reference behaviours by ID. The [des
 
 ## Optional follow-ons
 
-- [ ] **23 · P2 · Tree sort and note shortcuts (N2, N4).** Extend 1 with name and modified-time sorting, a stable tie-break and expand/collapse all. Test repeated toggles with duplicate basenames and missing timestamps. Expose creation-time sort only where the timestamp can be identified truthfully. Reuse Ctrl+K for quick open.
+- [x] **23 · P2 · Tree sort and note shortcuts (N2, N4).** Extend 1 with name and modified-time sorting, a stable tie-break and expand/collapse all. Test repeated toggles with duplicate basenames and missing timestamps. Expose creation-time sort only where the timestamp can be identified truthfully. Reuse Ctrl+K for quick open.
 - [ ] **24 · P2 · Duplicate a note (N6).** Use exclusive create. Two requests for a copy must yield distinct sibling names or a clear collision. Preserve exact bytes, select the new row on request and leave the original draft intact.
 - [ ] **25 · P2 · Note tabs (N8).** Open the same-named notes from different folders and switch, close and reopen with keyboard controls. Reuse the workspace-scoped draft store. Warn or retain a dirty draft when closing the last view. A split editor group or detached window is a later scope decision.
 - [ ] **26 · P2 · Manual version history (N7).** Before merge, define local caps/retention, capture base revisions, show a diff, check conflicts and record the version being replaced. Restore, restart and recover the exact original in a fictional workspace without disturbing pending agent decisions.

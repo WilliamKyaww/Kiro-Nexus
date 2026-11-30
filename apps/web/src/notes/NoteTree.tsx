@@ -1,6 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
-import { notePathParam } from "../api";
+import { api, notePathParam } from "../api";
+import { treeOrder, type TreeOrder, type TreeTimes } from "./tree-sort";
 import { Icon } from "../components/Icon";
 import { attachmentUrl } from "./attachments";
 
@@ -10,7 +12,7 @@ interface Folder {
   notes: string[];
 }
 
-function buildTree(paths: readonly string[], folders: readonly string[]): Folder {
+function buildTree(paths: readonly string[], folders: readonly string[], compare: (a: string, b: string) => number): Folder {
   const root: Folder = { path: "", folders: new Map(), notes: [] };
   function ensureFolder(parts: string[]) {
     let parent = root;
@@ -26,6 +28,12 @@ function buildTree(paths: readonly string[], folders: readonly string[]): Folder
   }
   for (const folder of folders) ensureFolder(folder.split("/"));
   for (const path of paths) ensureFolder(path.split("/").slice(0, -1)).notes.push(path);
+  function sort(branch: Folder) {
+    branch.folders = new Map([...branch.folders].sort(([, a], [, b]) => compare(a.path, b.path)));
+    branch.notes.sort(compare);
+    for (const child of branch.folders.values()) sort(child);
+  }
+  sort(root);
   return root;
 }
 
@@ -42,7 +50,11 @@ export function NoteTree({ paths, folders, current, withDrafts, files }: {
   current: string | null;
   withDrafts: ReadonlySet<string>;
 }) {
-  const root = useMemo(() => buildTree([...paths, ...files], folders), [paths, files, folders]);
+  const [order, setOrder] = useState<TreeOrder>("name-asc"), [options, setOptions] = useState(false);
+  const includeFiles = files.length > 0;
+  const times = useQuery({ queryKey: ["tree-times", includeFiles], enabled: options || !order.startsWith("name"),
+    queryFn: () => api.get<TreeTimes>("/notes/tree-times?files=" + Number(includeFiles)) });
+  const root = useMemo(() => buildTree([...paths, ...files], folders, treeOrder(order, times.data?.times)), [paths, files, folders, order, times.data]);
   const tree = useRef<HTMLUListElement>(null);
   const currentLink = useRef<HTMLAnchorElement>(null);
   const location = useLocation();
@@ -88,5 +100,17 @@ export function NoteTree({ paths, folders, current, withDrafts, files }: {
     </>;
   }
 
-  return paths.length || files.length || folders.length ? <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul> : null;
+  const expand = (open: boolean) => tree.current?.querySelectorAll("details").forEach(d => { d.open = open; });
+  return paths.length || files.length || folders.length ? <>
+    <details className="tree-options" onToggle={e => setOptions(e.currentTarget.open)}><summary>Tree options</summary>
+      <label>Sort files<select value={order} onChange={e => setOrder(e.target.value as TreeOrder)}>
+        <option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option>
+        <option value="modified-desc">Modified newest first</option><option value="modified-asc">Modified oldest first</option>
+        {times.data?.hasCreation && <><option value="created-desc">File created newest first</option><option value="created-asc">File created oldest first</option></>}
+      </select></label>
+      <div className="row"><button className="btn" onClick={() => expand(true)}>Expand all</button>
+        <button className="btn" onClick={() => expand(false)}>Collapse all</button></div>
+    </details>
+    <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul>
+  </> : null;
 }

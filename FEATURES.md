@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Tree sorting and disclosure controls (verified by Codex, 30 November 2026)
+
+Tree options sort each folder’s entries by name or modification time, and expand or collapse every folder. Missing timestamps sort last and equal values use a stable path comparison. File creation time is offered when supported Windows timestamps are available. Ctrl+K opens the existing quick search.
+
+The sort unit test passed for tied and missing timestamps in both directions. Thirteen notes and layout journeys passed in Edge, including repeated disclosure toggles, same-named files and keyboard quick open.
+
 ### Desktop web tabs and history (verified by Codex, 30 November 2026)
 
 Each note link can open a separate ephemeral web tab. Switch between tabs, navigate their independent Chromium histories, reload or stop, copy the current URL or open it externally. Finishing the last tab returns focus to the note link. A workspace change disposes all guest views.
