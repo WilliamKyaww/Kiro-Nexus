@@ -105,7 +105,11 @@ function LinkRenderer({ href, children }: { href?: string; children?: ReactNode 
   }
   const attachment = from && href ? relativeAttachment(href, from) : null;
   if (attachment) return <Link to={attachmentUrl(attachment)}>{children}</Link>;
-  return <span className="link-inspection"><a href={href} title={href} target="_blank" rel="noreferrer noopener">{children}</a>
+  return <span className="link-inspection"><a href={href} title={href} target="_blank" rel="noreferrer noopener" onClick={e => {
+    if (from && window.nexusWeb && href?.startsWith("https://") && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault(); window.dispatchEvent(new CustomEvent("nexus-open-web", { detail: href }));
+    }
+  }}>{children}</a>
     <span className="link-destination">{href}</span></span>;
 }
 

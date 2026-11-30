@@ -2,6 +2,15 @@
 // Keys go to Electron main, which encrypts them; there is no way to read a key back.
 import { contextBridge, ipcRenderer } from "electron";
 
+contextBridge.exposeInMainWorld("nexusWeb", {
+  command: (action: string, workspace: string, arg?: unknown) => ipcRenderer.invoke("nexus:web-command", action, workspace, arg),
+  subscribe: (callback: (state: unknown) => void) => {
+    const handler = (_event: unknown, state: unknown) => callback(state);
+    ipcRenderer.on("nexus:web-state", handler);
+    return () => { ipcRenderer.removeListener("nexus:web-state", handler); };
+  },
+});
+
 contextBridge.exposeInMainWorld("nexusNative", {
   appInfo: (): { version: string; platform: string } => ipcRenderer.sendSync("nexus:app-info"),
   pickWorkspaceFolder: (): Promise<string | null> => ipcRenderer.invoke("nexus:pick-workspace-folder"),

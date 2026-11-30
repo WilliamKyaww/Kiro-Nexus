@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Isolated desktop web pane (verified by Codex, 30 November 2026)
+
+In Electron, a note’s public HTTPS link opens next to the workspace in an isolated guest. Trusted controls show its origin, restricted or failed state, retry and an explicit system-browser action. Opening a dialog hides the native guest. Closing the pane releases it and keeps the note draft. See DEC-041 for transport limits.
+
+Two network-policy tests and the controlled Edge/Electron journeys passed. The desktop fixture checked HTTP 403 and retry, the hand-off URL, guest isolation, refusal of a local service read, modal layering and disposal. External-site compatibility was not tested.
+
 ### Collapsible right-hand chat (verified by Codex, 30 November 2026)
 
 Chat opens beside the current work on desktop and as a modal on small screens. It shares the full conversation’s composer, citations, errors and review flow. Close and reopen preserves the thread and unsent text. Expand transfers the current draft to the same conversation. Workspace changes clear panel state.

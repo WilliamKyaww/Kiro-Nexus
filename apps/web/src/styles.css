@@ -585,3 +585,10 @@ body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 2
   .chat-panel { inset: 6px; width: calc(100vw - 12px); max-width: none; height: calc(100dvh - 12px); }
   .chat-panel::backdrop { background: var(--scrim); }
 }
+.desktop-web { position: fixed; z-index: 18; top: var(--topbar-h); right: 8px; bottom: 10px; width: min(42vw, 540px); display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.desktop-web p { margin: 2px 0; }
+.web-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-guest-slot { flex: 1; min-height: 48px; background: var(--sunk); }
+body:has(.chat-panel[open]) .desktop-web { visibility: hidden; }
+@media (min-width: 901px) { body:has(.desktop-web):not(:has(.chat-panel[open])) .panel { margin-right: calc(min(42vw, 540px) + 16px); } }
+@media (max-width: 900px) { .desktop-web { width: calc(100vw - 16px); top: 45vh; } }

@@ -6,6 +6,8 @@ import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } fr
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { appearanceFromText, effectiveTheme, type Appearance } from "@nexus/schema";
+import { installWebPane } from "./web-pane";
+import { webUrl } from "./web-network";
 
 const repoRoot = resolve(__dirname, "..", "..", "..");
 const profileDir = resolve(process.env.NEXUS_PROFILE_DIR ?? join(app.getPath("appData"), "Nexus"));
@@ -76,10 +78,11 @@ function sendStoredKeys(child: UtilityProcess): void {
     } catch { /* unreadable on this machine or user: skip */ }
   }
 }
-const fromAppOrigin = (event: IpcMainInvokeEvent) => servicePort !== null && (event.senderFrame?.url ?? "").startsWith(`http://127.0.0.1:${servicePort}/`);
+const fromAppOrigin = (event: Pick<IpcMainInvokeEvent, "sender" | "senderFrame">) => servicePort !== null && event.sender === mainWindow?.webContents &&
+  event.senderFrame === event.sender.mainFrame && (event.senderFrame?.url ?? "").startsWith(`http://127.0.0.1:${servicePort}/`);
 const validId = (v: unknown): v is string => typeof v === "string" && /^prf_[0-9A-HJKMNP-TV-Z]{26}$/.test(v);
 
-ipcMain.handle("nexus:key-storage", () => (encryptionAvailable() ? "os-protected" : "session"));
+ipcMain.handle("nexus:key-storage", e => { if (!fromAppOrigin(e)) throw new Error("Invalid sender."); return encryptionAvailable() ? "os-protected" : "session"; });
 ipcMain.handle("nexus:set-provider-key", (event, profileId: unknown, key: unknown) => {
   if (!fromAppOrigin(event) || !validId(profileId) || typeof key !== "string" || !key.trim() || key.length > 500) throw new Error("Invalid key request.");
   const storage = encryptionAvailable() ? "os-protected" : "session";
@@ -184,8 +187,9 @@ async function createWindow(): Promise<void> {
     },
   });
   const wc = mainWindow.webContents;
+  installWebPane(mainWindow, origin);
   wc.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) void shell.openExternal(url);
+    if (webUrl(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
   wc.on("will-navigate", (event, url) => {
@@ -197,8 +201,9 @@ async function createWindow(): Promise<void> {
   await mainWindow.loadURL(await launchUrl(port));
 }
 
-ipcMain.on("nexus:app-info", (event) => { event.returnValue = { version: app.getVersion(), platform: process.platform }; });
+ipcMain.on("nexus:app-info", (event) => { event.returnValue = fromAppOrigin(event) ? { version: app.getVersion(), platform: process.platform } : null; });
 ipcMain.handle("nexus:pick-workspace-folder", async (event) => {
+  if (!fromAppOrigin(event)) throw new Error("Invalid sender.");
   const win = BrowserWindow.fromWebContents(event.sender);
   const result = win
     ? await dialog.showOpenDialog(win, { title: "Choose a Nexus workspace folder", properties: ["openDirectory", "createDirectory"] })

@@ -18,6 +18,7 @@ import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPa
 import { useNotifications } from "./notifications/notifications";
 import { setProgress } from "./ask/ask";
 import { ChatPanel } from "./ask/ChatPanel";
+import { DesktopWebPane } from "./notes/DesktopWebPane";
 import { extraShell } from "./slices";
 import { ThemeSwitch } from "./theme/ThemeSwitch";
 import { loadAppearance, receiveAppearance } from "./theme/appearance";
@@ -258,6 +259,7 @@ function Shell() {
             </Routes>
           )}
         </main>
+        {ws && window.nexusWeb && <DesktopWebPane key={ws.workspaceId} workspaceId={ws.workspaceId} />}
       </div>
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
       <CommandPalette open={paletteOpen} hasWorkspace={!!ws} onClose={() => setPaletteOpen(false)} />

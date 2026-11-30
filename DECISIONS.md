@@ -1045,3 +1045,19 @@ workspace-scoped draft, revision check, explicit Save and wikilink rules.
 Opening the live editor loads the editor bundle on demand. Nexus supplies
 a fresh per-document style nonce so CodeMirror can install its styles while
 the script policy remains restricted to same-origin scripts.
+
+## DEC-041: Desktop web references run in an isolated Chromium guest
+
+30 November 2026. An explicit HTTPS link in a note opens a sandboxed
+`WebContentsView` with an ephemeral session and no Nexus preload. The
+trusted window owns its controls and validates the IPC sender. The guest
+has no permission grants, downloads, auxiliary windows or native dialogs.
+Its authenticated loopback tunnel resolves the destination, rejects local
+and reserved IPv4 addresses, and connects to the checked numeric address.
+Chromium verifies the destination’s TLS certificate. This first version
+supports public HTTPS on port 443 and IPv4 routes. A restricted or
+unavailable site can be retried or explicitly opened in the system browser.
+
+The web build keeps its separate-tab route. Electron tests use a fictional
+HTTPS response and intercept the system-browser hand-off. The control and
+isolation checks do not establish compatibility with arbitrary public sites.

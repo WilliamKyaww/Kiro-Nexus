@@ -11,4 +11,9 @@ interface NexusNative {
 
 interface Window {
   nexusNative?: NexusNative;
+  nexusWeb?: {
+    command(action: string, workspace: string, arg?: unknown): Promise<void>;
+    subscribe(callback: (state: { scope: string; page: WebPanePage | null }) => void): () => void;
+  };
 }
+interface WebPanePage { id: string; url: string; title: string; loading: boolean; notice: string }
