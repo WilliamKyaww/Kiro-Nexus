@@ -27,6 +27,9 @@ body:has(.review-bar) .notes { min-height: calc(100dvh - var(--topbar-h) - var(-
 .file-header h2 { margin: 0 auto 0 0; font-size: 16px; overflow-wrap: anywhere; }
 .file-source { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--mono); }
 .file-image { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; margin: 16px auto; }
+.local-graph { width: 100%; max-height: 220px; fill: var(--accent); background: var(--sunk); }
+.note-graph details { margin-bottom: 8px; }
+.note-graph summary { cursor: pointer; }
 .pdf-surface { max-height: 70vh; overflow: auto; background: var(--sunk); }
 .pdf-surface canvas { display: block; margin-inline: auto; }
 .csv-scroll { max-height: 65vh; overflow: auto; margin-top: 12px; }

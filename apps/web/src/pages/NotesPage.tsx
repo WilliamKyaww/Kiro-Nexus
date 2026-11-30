@@ -15,6 +15,7 @@ import { extraNotes } from "../noteSlots";
 import { useOpenChanges } from "../review/review";
 import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
+import { LocalGraph } from "../graph/LocalGraph";
 import { FileViewer } from "../notes/FileViewer";
 import { NewFolder } from "../notes/NewFolder";
 import { OutgoingLinks } from "../notes/OutgoingLinks";
@@ -444,9 +445,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
         </section>
         <OutgoingLinks text={showSaved ? n.content : text} from={n.path} notes={allNotes} />
         <Backlinks path={n.path} />
-        <p className="details-group note-graph">
-          <Link className="mini-graph" to={`/graph?focus=${encodeURIComponent(`note:${n.path}`)}`}><Icon name="graph" />Show in graph</Link>
-        </p>
+        <LocalGraph path={n.path} />
       </aside>
     </>
   );

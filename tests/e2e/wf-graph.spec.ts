@@ -19,6 +19,27 @@ const side = (page: Page) => page.getByRole("complementary", { name: "Selected i
 const summary = (page: Page) => page.locator(".graph-summary");
 const graphUrl = (query = "") => `http://127.0.0.1:${svc!.port}/graph${query}`;
 
+test("local graph shows one and two steps of a cycle without duplicates", async ({ page }) => {
+  await start(page);
+  const api = await apiSession(svc!);
+  for (const [name, links] of [["A", "[[B]]"], ["B", "[[C]]"], ["C", "[[D]]"], ["D", "[[A]]"]]) {
+    await api("POST", "/notes", { path: name + ".md", content: "# " + name + "\n\n" + links });
+  }
+  await page.goto(`http://127.0.0.1:${svc!.port}/notes?path=A.md`);
+  const panel = page.getByRole("region", { name: "Local graph" });
+  await panel.locator("summary").press("Enter");
+  const items = panel.getByRole("list", { name: "Connected items" });
+  await expect(items.getByRole("listitem")).toHaveCount(2);
+  await expect(items).toContainText("B · linked from here");
+  await expect(items).toContainText("D · links here");
+  await panel.getByRole("button", { name: "2 steps" }).click();
+  await expect(items.getByRole("listitem")).toHaveCount(3);
+  await expect(items.getByRole("link", { name: "C", exact: true })).toHaveCount(1);
+  await expect(panel.locator("svg.local-graph circle")).toHaveCount(4);
+  await panel.getByRole("link", { name: "Show in graph" }).click();
+  await expect(side(page)).toContainText("A.md");
+});
+
 test("find disambiguates paths, reveals a filtered result and retains it on Back", async ({ page }) => {
   await start(page);
   const api = await apiSession(svc!);

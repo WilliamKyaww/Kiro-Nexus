@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Local graph in Notes (verified by Codex, 30 November 2026)
+
+Expand Local graph beside a note to see direct neighbours or include second-degree neighbours. The drawing and labelled text list share the same explicit edges, and Show in graph opens the full view focused on the note.
+
+The Edge cycle fixture verified both depths, forward and reverse link labels, exact unique circles and list entries, and navigation to the focused graph.
+
 ### Find in graph (verified by Codex, 30 November 2026)
 
 Search for a node by label, issue key or path. Results identify type, path and filter state. Choosing a result reveals, selects, focuses and centres its node. Opening the item and returning with Back retains its identity.
