@@ -18,6 +18,11 @@
 //   NEXUS_LIVE_OUT_DIR    where the report goes (default .tmp/live-check)
 //   NEXUS_LIVE_ANSWER_TIMEOUT_MS  how long to wait for the answer (default 240000)
 //
+//   npm run live:check -- --from-profile [dir]
+//     Uses the keys and fallback chain of a Nexus profile (default %APPDATA%\Nexus, DEC-045,
+//     DEC-046) instead of one pasted key: its providers.json and encrypted key vault are copied
+//     into the disposable profile, which is deleted at the end, and Auto routing answers.
+//
 // Exit status: 0 live pass; 1 the answer failed a check; 2 setup or service error;
 // 3 the provider rejected the key; 4 timed out; 5 the model lacks tool calling and
 // structured output; 6 the transport worked but the provider was the test double
@@ -31,7 +36,7 @@ import { join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { redactSecrets, sanitiseDeep, sanitiseDiagnostic } from "../server/src/providers/sanitise.mjs";
-import { repoRoot } from "./launcher-lib.mjs";
+import { defaultProfile, repoRoot } from "./launcher-lib.mjs";
 
 export const EXIT = { pass: 0, checkFailed: 1, setup: 2, auth: 3, timeout: 4, unsupported: 5, fixture: 6, provider: 7 };
 const QUESTION = "Which action from the kickoff still has no issue?";
@@ -463,12 +468,21 @@ async function readKey() {
   return typed?.trim() || null;
 }
 
+/** --from-profile [dir]: the profile whose keys and routing the check uses, or null. */
+function sourceProfile() {
+  const i = process.argv.indexOf("--from-profile");
+  if (i < 0) return null;
+  const next = process.argv[i + 1];
+  return next && !next.startsWith("--") ? next : defaultProfile();
+}
+
 async function main() {
-  const key = await readKey();
+  const fromProfile = sourceProfile();
+  const key = fromProfile ? null : await readKey();
   activeKey = key ?? "";
-  if (!key) throw new CheckError(EXIT.setup, "No key was given. Run npm run live:check in a terminal and paste the key when asked. Nothing was sent.");
-  const baseUrl = process.env.NEXUS_LIVE_BASE_URL ?? "https://api.groq.com/openai/v1";
-  const model = process.env.NEXUS_LIVE_MODEL ?? "openai/gpt-oss-20b";
+  if (!key && !fromProfile) throw new CheckError(EXIT.setup, "No key was given. Run npm run live:check in a terminal and paste the key when asked. Nothing was sent.");
+  let baseUrl = process.env.NEXUS_LIVE_BASE_URL ?? "https://api.groq.com/openai/v1";
+  let model = process.env.NEXUS_LIVE_MODEL ?? "openai/gpt-oss-20b";
   const answerTimeoutMs = Number(process.env.NEXUS_LIVE_ANSWER_TIMEOUT_MS ?? 240_000);
   const outDir = process.env.NEXUS_LIVE_OUT_DIR ?? join(repoRoot, ".tmp", "live-check");
   const bundle = join(repoRoot, "server", "dist", "main.mjs");
@@ -507,6 +521,14 @@ async function main() {
     const ws = join(base, "ws");
     const profile = join(base, "profile");
     await cp(join(repoRoot, "samples", "meeting-workspace"), ws, { recursive: true });
+    if (fromProfile) {
+      // The profile's routing and encrypted vault only; the copy is deleted with the temp folder.
+      await mkdir(profile, { recursive: true });
+      for (const f of ["providers.json", "keys.vault.json", "vault.key"]) {
+        if (!existsSync(join(fromProfile, f))) throw new CheckError(EXIT.setup, `${f} is missing from ${fromProfile}. Add keys on the Keys page first.`);
+        await cp(join(fromProfile, f), join(profile, f));
+      }
+    }
     const env = { ...process.env };
     delete env.NEXUS_LIVE_KEY; // the service gets the key over its API, never through its environment
     child = spawn(process.execPath, [bundle, "--profile", profile, "--workspace", ws], { stdio: ["ignore", "pipe", "pipe"], env });
@@ -556,15 +578,28 @@ async function main() {
     const auth = { authorization: `Bearer ${token}` };
     const api = (method, path, opts = {}) => http(method, path, { ...opts, headers: auth });
 
-    const profileView = await api("POST", "/providers", { body: { name: "Live check", baseUrl, model }, expect: [201] });
-    await api("PUT", `/providers/${profileView.id}/session-key`, { body: { key } });
     let tested;
-    try {
-      tested = await api("POST", `/providers/${profileView.id}/test`, { timeoutMs: PROBE_MS });
-    } catch (e) {
-      const providerCode = e.body?.error?.details?.providerCode;
-      if (providerCode) throw new CheckError(providerExit(providerCode), `Provider test failed (${providerCode}): ${e.body.error.message}`);
-      throw e;
+    if (fromProfile) {
+      // Auto routing over the profile's chain: availability names the route that leads.
+      const status = await api("GET", "/ask/status");
+      if (!status?.available) throw new CheckError(EXIT.setup, `AI is not available from that profile: ${status?.message ?? "no route"}`);
+      tested = { profile: { capabilities: { ...status.profile.capabilities, fixture: status.profile.fixture } } };
+      model = `auto (first: ${status.profile.model})`;
+      baseUrl = `auto (first: ${status.profile.receivingHost})`;
+      report.model = model;
+      report.baseUrl = baseUrl;
+      report.provider = `auto via ${status.profile.name}`;
+      say(`Using the profile's fallback chain (${status.routing?.routes ?? "?"} routes), led by ${status.profile.name} ${status.profile.model}.`);
+    } else {
+      const profileView = await api("POST", "/providers", { body: { name: "Live check", baseUrl, model }, expect: [201] });
+      await api("PUT", `/providers/${profileView.id}/session-key`, { body: { key } });
+      try {
+        tested = await api("POST", `/providers/${profileView.id}/test`, { timeoutMs: PROBE_MS });
+      } catch (e) {
+        const providerCode = e.body?.error?.details?.providerCode;
+        if (providerCode) throw new CheckError(providerExit(providerCode), `Provider test failed (${providerCode}): ${e.body.error.message}`);
+        throw e;
+      }
     }
     const caps = tested?.profile?.capabilities;
     if (!caps) throw new CheckError(EXIT.setup, "The provider test returned no capabilities.");

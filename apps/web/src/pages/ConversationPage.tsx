@@ -8,6 +8,8 @@ import { Composer, type ComposerOptions } from "../ask/Composer";
 import { EditCard } from "../ask/EditCard";
 import { cancelRun, editRunsToOpen, useAsk, useConversation, useProgress, type Message } from "../ask/ask";
 import { changeUrl, useReviewActions } from "../review/review";
+import { ChatReply } from "../chat/ChatBits";
+import { useChatPrefs } from "../chat/chatPrefs";
 
 function Running({ message }: { message: Message }) {
   const activity = useProgress(message.runId);
@@ -46,11 +48,12 @@ export function ConversationPage() {
   return <ConversationSurface key={id} id={id} initialQuestion={typeof state?.chatDraft === "string" ? state.chatDraft : ""} />;
 }
 
-export function ConversationSurface({ id, inPanel = false, onReview, ...composer }: { id: string; inPanel?: boolean; onReview?: () => void } & ComposerOptions) {
+export function ConversationSurface({ id, inPanel = false, inChat = false, onReview, ...composer }: { id: string; inPanel?: boolean; inChat?: boolean; onReview?: () => void } & ComposerOptions) {
   const conversation = useConversation(id);
   const client = useQueryClient();
   const navigate = useNavigate();
   const retry = useAsk();
+  const prefs = useChatPrefs();
   const { correction } = useReviewActions();
   const endRef = useRef<HTMLDivElement>(null);
   const count = conversation.data?.messages.length ?? 0;
@@ -84,8 +87,9 @@ export function ConversationSurface({ id, inPanel = false, onReview, ...composer
 
   return (
     <section className="page conversation" aria-label={inPanel ? c.title : undefined} aria-labelledby={inPanel ? undefined : "conv-h"}>
-      {!inPanel && <><p className="crumbs"><Link to="/">Home</Link><Icon name="chevron-right" /><strong>Conversation</strong></p>
+      {!inPanel && !inChat && <><p className="crumbs"><Link to="/chat">Chat</Link><Icon name="chevron-right" /><strong>Conversation</strong></p>
       <h1 id="conv-h">{c.title}</h1></>}
+      {inChat ? <h1 id="conv-h" className="chat-title">{c.title}</h1> : null}
       <ol className="transcript">
         {c.messages.map((m, i) => (
           <li key={m.id} className={`turn ${m.role}${m.authority === "edit" ? " edit-turn" : ""}`}>
@@ -98,7 +102,7 @@ export function ConversationSurface({ id, inPanel = false, onReview, ...composer
               </div>
             ) : null}
             {m.role === "assistant" && m.status === "running" ? <Running message={m} /> : null}
-            {m.role === "assistant" && m.status === "complete" ? <AnswerCard message={m} conversationId={c.id} /> : null}
+            {m.role === "assistant" && m.status === "complete" ? (m.authority === "chat" || (!m.answer && m.text) ? <ChatReply message={m} /> : <AnswerCard message={m} conversationId={c.id} />) : null}
             {m.role === "assistant" && (m.status === "failed" || m.status === "cancelled") ? (
               <div className={m.status === "failed" ? "error" : "notice"} role={m.status === "failed" ? "alert" : "note"}>
                 <p>{m.status === "cancelled" ? "Cancelled." : m.correctionOf ? "The correction did not finish." : "This question could not be answered."} {m.error?.message}</p>
@@ -109,9 +113,9 @@ export function ConversationSurface({ id, inPanel = false, onReview, ...composer
                       return;
                     }
                     const turn = userTurn(i);
-                    retry.mutate({ question: turn?.text ?? "", conversationId: c.id, mode: turn?.authority ?? "ask" }, { onSuccess: () => void client.invalidateQueries({ queryKey: ["conversation", c.id] }) });
+                    retry.mutate({ question: turn?.text ?? "", conversationId: c.id, mode: turn?.authority ?? "ask", route: prefs.route }, { onSuccess: () => void client.invalidateQueries({ queryKey: ["conversation", c.id] }) });
                   }} />
-                {m.error?.code === "PROVIDER_AUTH" ? <> <Link className="link" to="/settings">Check the key in Settings</Link></> : null}
+                {m.error?.code === "PROVIDER_AUTH" ? <> <Link className="link" to="/settings">Check the key in Settings</Link> · <Link className="link" to="/keys">Open Keys</Link></> : null}
               </div>
             ) : null}
             {m.role === "assistant" && m.status !== "running" ? <EditCard message={m} conversationId={c.id} /> : null}
@@ -120,7 +124,7 @@ export function ConversationSurface({ id, inPanel = false, onReview, ...composer
       </ol>
       <div ref={endRef} />
       <Composer conversationId={c.id} busy={busy} {...composer} />
-      <p className="convo-hint">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Edit proposes changes that you accept or reject one at a time.</p>
+      {inChat ? null : <p className="convo-hint">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Edit proposes changes that you accept or reject one at a time.</p>}
     </section>
   );
 }

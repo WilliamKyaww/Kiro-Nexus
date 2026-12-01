@@ -9,7 +9,9 @@ import { client, openSession, startService } from "../../test/harness";
 import { copySampleWorkspace } from "../workspace/service";
 import { ProviderError, chat } from "./openai";
 import { probeProfile } from "./probe";
-import { ProviderRegistry, normaliseBaseUrl } from "./profiles";
+import { normaliseBaseUrl } from "./profiles";
+import { ProviderStore } from "./store";
+import { KeyVault } from "./vault";
 
 const FAKE_KEY = "nexus-fake-key-7f3a9c2e1b";
 let double: ProviderDouble;
@@ -18,21 +20,30 @@ beforeAll(async () => { double = await startProviderDouble(); base = await mkdte
 afterAll(async () => { await double.close(); await rm(base, { recursive: true, force: true }); });
 
 describe("profiles", () => {
-  it("accepts https and local http only, and keeps no key", async () => {
+  it("accepts https and local http only, and keeps no key in providers.json", async () => {
     expect(normaliseBaseUrl("https://api.groq.com/openai/v1/")).toBe("https://api.groq.com/openai/v1");
     expect(normaliseBaseUrl("http://127.0.0.1:11434/v1")).toBe("http://127.0.0.1:11434/v1");
     expect(() => normaliseBaseUrl("http://example.com/v1")).toThrow(/https/);
     expect(() => normaliseBaseUrl("https://user:pw@example.com/v1")).toThrow();
-    const reg = await ProviderRegistry.load(join(base, "reg"));
-    const a = await reg.add({ name: "A", baseUrl: double.baseUrl, model: "nexus-test-double" });
-    const b = await reg.add({ name: "B", baseUrl: double.baseUrl, model: "nexus-test-double-structured" });
-    expect(reg.list().selectedId).toBe(a.id);
-    await reg.select(b.id);
-    await reg.remove(b.id);
-    expect(reg.list().selectedId).toBe(a.id);
-    const saved = await readFile(join(base, "reg", "providers.json"), "utf8");
-    expect(saved).not.toContain("key");
-    expect((await ProviderRegistry.load(join(base, "reg"))).list().profiles.map((p) => p.name)).toEqual(["A"]);
+    const dir = join(base, "reg");
+    const vault = await KeyVault.open(dir, { protection: "file" });
+    const store = await ProviderStore.load(dir, vault);
+    const model = (id: string) => [{ id, enabled: true, toolCalling: "unknown" as const, structuredOutput: "unknown" as const, testedAt: null, detail: null, fixture: false, source: "manual" as const }];
+    const a = await store.addProvider({ name: "A", baseUrl: double.baseUrl, models: model("nexus-test-double") });
+    const b = await store.addProvider({ name: "B", baseUrl: double.baseUrl, models: model("nexus-test-double-structured") });
+    await store.addKey(a.id, FAKE_KEY);
+    await store.addKey(b.id, FAKE_KEY);
+    expect(store.inUse()?.provider.id).toBe(a.id); // auto: the first in the chain
+    await store.pin(b.id);
+    expect(store.inUse()?.provider.id).toBe(b.id);
+    await store.removeProvider(b.id);
+    expect(store.inUse()?.provider.id).toBe(a.id);
+    expect(store.routing().mode).toBe("auto");
+    const saved = await readFile(join(dir, "providers.json"), "utf8");
+    expect(saved).not.toContain(FAKE_KEY);
+    const reopened = await ProviderStore.load(dir, await KeyVault.open(dir, { protection: "file" }));
+    expect(reopened.providers().map((p) => p.name)).toEqual(["A"]);
+    expect(reopened.secret(reopened.keysFor(a.id)[0]!.id)).toBe(FAKE_KEY);
   });
 });
 
@@ -71,7 +82,7 @@ describe("adapter and probes", () => {
 });
 
 describe("provider API in the real service", () => {
-  it("adds, tests, selects and removes a profile, and the key never leaves service memory", async () => {
+  it("adds, tests, selects and removes a profile, and the key is never on disk in plain text", async () => {
     const ws = await copySampleWorkspace(join(process.cwd(), "samples", "meeting-workspace"), join(base, "ws"));
     const profileDir = join(base, "profile");
     const svc = await startService({ profile: profileDir, workspace: ws });
@@ -83,7 +94,7 @@ describe("provider API in the real service", () => {
       const id = added.body.id;
       expect(added.body).toMatchObject({ hasKey: false, receivingHost: `127.0.0.1:${double.port}` });
       expect((await api.post(`/providers/${id}/test`)).status).toBe(400); // no key yet
-      expect((await api.put(`/providers/${id}/session-key`, { key: FAKE_KEY })).body).toMatchObject({ hasKey: true, keyStorage: "session" });
+      expect((await api.put(`/providers/${id}/session-key`, { key: FAKE_KEY })).body).toMatchObject({ hasKey: true, keyStorage: "file" });
       const tested = await api.post(`/providers/${id}/test`);
       expect(tested.body.profile.capabilities).toMatchObject({ toolCalling: "yes", structuredOutput: "yes", fixture: true });
       expect(JSON.stringify((await api.get("/providers")).body)).not.toContain(FAKE_KEY);

@@ -1,5 +1,6 @@
 // Slice C1: provider settings in the browser and in Electron, with the deterministic
-// test double (a labelled fixture, not AI). The key is fake.
+// test double (a labelled fixture, not AI). The key is fake. Since DEC-045 both keep keys in
+// the service's key vault, encrypted with a master key that Windows protects.
 import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -48,7 +49,7 @@ test("browser: add, test, select and remove a provider; the key stays out of the
   await expect(card).toContainText("Tool calling: Yes · Structured output: Yes");
   await expect(card).toContainText("Test double (fixture, not AI)");
   await expect(card).toContainText(`sends excerpts to 127.0.0.1:${double.port}`);
-  await expect(card).toContainText("Key kept for this session only");
+  await expect(card).toContainText("Key saved, protected by Windows");
   await expect(card).toContainText("In use");
   const storage = await page.evaluate(() => JSON.stringify({ s: { ...sessionStorage }, l: { ...localStorage } }));
   expect(storage).not.toContain(FAKE_KEY);
@@ -67,7 +68,7 @@ test("browser: add, test, select and remove a provider; the key stays out of the
   expect(await filesContaining(join(base, "ws"), FAKE_KEY)).toEqual([]);
 });
 
-test("Electron: the key is encrypted by the OS, survives a relaunch, and never reaches renderer storage", async () => {
+test("Electron: the key is encrypted in the vault, survives a relaunch, and never reaches renderer storage", async () => {
   const require = createRequire(import.meta.url);
   const electronPath = require("electron") as string;
   const profile = join(base, "profile");
@@ -84,9 +85,10 @@ test("Electron: the key is encrypted by the OS, survives a relaunch, and never r
   let card = win.getByRole("listitem", { name: "Provider Local test double" });
   await expect(card).toContainText("Key saved, protected by Windows");
   await expect(card).toContainText("Tool calling: Yes");
-  const secrets = await readFile(join(profile, "secrets.bin"), "utf8");
-  expect(secrets).not.toContain(FAKE_KEY);
-  expect(Object.keys(JSON.parse(secrets).keys)).toHaveLength(1);
+  const vault = await readFile(join(profile, "keys.vault.json"), "utf8");
+  expect(vault).not.toContain(FAKE_KEY);
+  expect(Object.keys(JSON.parse(vault).keys)).toHaveLength(1);
+  expect(JSON.parse(await readFile(join(profile, "vault.key"), "utf8")).protection).toBe("windows");
   expect(await win.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }))).not.toContain(FAKE_KEY);
   await app.close();
 
@@ -100,7 +102,7 @@ test("Electron: the key is encrypted by the OS, survives a relaunch, and never r
   await card.getByRole("button", { name: "Remove" }).click();
   await expect(card).toHaveCount(0);
   await app.close();
-  expect(JSON.parse(await readFile(join(profile, "secrets.bin"), "utf8")).keys).toEqual({});
+  expect(JSON.parse(await readFile(join(profile, "keys.vault.json"), "utf8")).keys).toEqual({});
   expect(await filesContaining(profile, FAKE_KEY)).toEqual([]);
   expect(await filesContaining(ws, FAKE_KEY)).toEqual([]);
 });

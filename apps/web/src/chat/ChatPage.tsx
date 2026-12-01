@@ -1,0 +1,133 @@
+// The Chat page (nexus-refresh), modelled on FreeLLMAPI's Playground: conversations on the left,
+// the thread in the middle, and a Settings sidebar on the right. Both side panels collapse.
+import { useMemo, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { ApiError, api } from "../api";
+import { Icon } from "../components/Icon";
+import { Composer } from "../ask/Composer";
+import { useConversations } from "../ask/ask";
+import { ConversationSurface } from "../pages/ConversationPage";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChatSettings } from "./ChatSettings";
+import { routeLabel, useRoutableModels } from "./ChatBits";
+import { setChatPrefs, useChatPrefs } from "./chatPrefs";
+import "./chat.css";
+
+const ago = (iso: string) => {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86_400)} d ago`;
+};
+
+function ConversationList({ activeId, onHide }: { activeId: string | null; onHide: () => void }) {
+  const conversations = useConversations();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const list = useMemo(() => (conversations.data?.conversations ?? []).filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase())), [conversations.data, query]);
+  const rename = async (id: string) => {
+    try { await api.patch(`/conversations/${encodeURIComponent(id)}`, { title }); } catch (e) { setError(e instanceof ApiError ? e.message : "Could not rename it."); }
+    setRenaming(null);
+    await client.invalidateQueries({ queryKey: ["conversations"] });
+    await client.invalidateQueries({ queryKey: ["conversation", id] });
+  };
+  const remove = async (id: string) => {
+    try {
+      await api.del(`/conversations/${encodeURIComponent(id)}`);
+      if (id === activeId) navigate("/chat");
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Could not delete it."); }
+    setConfirm(null);
+    await client.invalidateQueries({ queryKey: ["conversations"] });
+  };
+  return (
+    <aside className="chat-side chat-list" aria-label="Conversations">
+      <header className="side-head">
+        <h2>Conversations</h2>
+        <span className="side-head-actions">
+          <Link className="icon-btn" to="/chat" aria-label="New chat" title="New chat"><Icon name="plus" /></Link>
+          <button type="button" className="icon-btn" onClick={onHide} aria-label="Hide conversations" title="Hide conversations"><Icon name="panel-left" /></button>
+        </span>
+      </header>
+      <label className="search-field side-search"><Icon name="search" /><input type="search" placeholder="Search conversations" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search conversations" /></label>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      <ul className="conv-list">
+        {list.map((c) => (
+          <li key={c.id} className={c.id === activeId ? "is-active" : undefined}>
+            {renaming === c.id ? (
+              <form className="conv-rename" onSubmit={(e) => { e.preventDefault(); void rename(c.id); }}>
+                <input className="input input-sm" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Conversation title" autoFocus />
+                <button type="submit" className="btn btn-sm btn-primary">Save</button>
+                <button type="button" className="btn btn-sm" onClick={() => setRenaming(null)}>Cancel</button>
+              </form>
+            ) : confirm === c.id ? (
+              <div className="conv-confirm" role="group" aria-label="Delete this conversation?">
+                <span>Delete “{c.title}”?</span>
+                <button type="button" className="btn btn-sm btn-danger" onClick={() => void remove(c.id)}>Delete</button>
+                <button type="button" className="btn btn-sm" onClick={() => setConfirm(null)}>Keep</button>
+              </div>
+            ) : (
+              <>
+                <Link to={`/c/${c.id}`} className="conv-link" aria-current={c.id === activeId ? "page" : undefined}>
+                  <span className="conv-title">{c.title}</span>
+                  <span className="conv-meta">{ago(c.updatedAt)} · {c.messages} message{c.messages === 1 ? "" : "s"}</span>
+                </Link>
+                <span className="conv-actions">
+                  <button type="button" className="icon-btn" aria-label={`Rename ${c.title}`} title="Rename" onClick={() => { setRenaming(c.id); setTitle(c.title); }}><Icon name="edit" /></button>
+                  <button type="button" className="icon-btn" aria-label={`Delete ${c.title}`} title="Delete" onClick={() => setConfirm(c.id)}><Icon name="trash" /></button>
+                </span>
+              </>
+            )}
+          </li>
+        ))}
+        {conversations.data && !list.length ? <li className="muted conv-empty">{query ? "No conversation matches." : "No conversations yet."}</li> : null}
+      </ul>
+    </aside>
+  );
+}
+
+export function ChatPage() {
+  const { id } = useParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const prefs = useChatPrefs();
+  const { groups } = useRoutableModels();
+  const narrow = typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches;
+  const [leftOpen, setLeftOpen] = useState(prefs.left && !narrow);
+  const [rightOpen, setRightOpen] = useState(prefs.right && !narrow);
+  const showLeft = (v: boolean) => { setLeftOpen(v); if (!narrow) setChatPrefs({ left: v }); };
+  const showRight = (v: boolean) => { setRightOpen(v); if (!narrow) setChatPrefs({ right: v }); };
+  const draft = typeof state?.chatDraft === "string" ? state.chatDraft : "";
+  return (
+    <div className={`chat-layout view-flush${leftOpen ? " left-open" : ""}${rightOpen ? " right-open" : ""}`}>
+      {leftOpen ? <ConversationList activeId={id ?? null} onHide={() => showLeft(false)} /> : null}
+      <section className="chat-main" aria-label="Chat">
+        <header className="chat-bar">
+          {!leftOpen ? <button type="button" className="icon-btn" onClick={() => showLeft(true)} aria-label="Show conversations" title="Show conversations"><Icon name="panel-left" /></button> : null}
+          <span className="chat-bar-title"><strong>Chat</strong><span className="muted"> · {routeLabel(prefs.route, groups)}</span></span>
+          <span className="chat-bar-actions">
+            {id ? <Link className="btn btn-sm" to="/chat"><Icon name="plus" /> New chat</Link> : null}
+            {!rightOpen ? <button type="button" className="icon-btn" onClick={() => showRight(true)} aria-label="Show settings" title="Show settings"><Icon name="panel" /></button> : null}
+          </span>
+        </header>
+        <div className="chat-scroll-area">
+          {id ? (
+            <ConversationSurface key={id} id={id} inChat rememberMode initialQuestion={draft} />
+          ) : (
+            <div className="chat-new">
+              <h1 className="chat-hello">What shall we work on?</h1>
+              <p className="muted">Ask about your notes and projects, or chat with any of your models. Answers name the model and how long it took.</p>
+              <Composer rememberMode onStarted={(cid) => navigate(`/c/${cid}`)} initialQuestion={draft} />
+            </div>
+          )}
+        </div>
+      </section>
+      {rightOpen ? <ChatSettings onClose={() => showRight(false)} /> : null}
+    </div>
+  );
+}

@@ -1,11 +1,13 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
-import { useAsk, useAskStatus } from "./ask";
+import { useAsk, useAskStatus, type AskMode } from "./ask";
+import { ModelPicker } from "../chat/ChatBits";
+import { setChatPrefs, useChatPrefs } from "../chat/chatPrefs";
 
 /**
  * The composer. Ask only reads. Edit, chosen explicitly for one message at a time, lets Nexus
@@ -17,8 +19,10 @@ import { useAsk, useAskStatus } from "./ask";
 export interface ComposerOptions {
   conversationId?: string; busy?: boolean; initialQuestion?: string;
   onStarted?: (id: string) => void; onDraft?: (text: string) => void;
+  /** The chat page: the mode follows the chat settings, and Enter sends (Shift+Enter for a new line). */
+  rememberMode?: boolean;
 }
-export function Composer({ conversationId, busy = false, onStarted, initialQuestion = "", onDraft }: ComposerOptions) {
+export function Composer({ conversationId, busy = false, onStarted, initialQuestion = "", onDraft, rememberMode = false }: ComposerOptions) {
   const status = useAskStatus();
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
   const ask = useAsk();
@@ -26,21 +30,28 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
   const [question, setQuestion] = useState(initialQuestion);
   const fieldId = useId();
   const sending = useRef(false);
-  const [mode, setMode] = useState<"ask" | "edit">("ask");
+  const prefs = useChatPrefs();
+  const [mode, setModeState] = useState<AskMode>(rememberMode ? prefs.mode : "ask");
+  useEffect(() => { if (rememberMode) setModeState(prefs.mode); }, [rememberMode, prefs.mode]);
+  const setMode = (m: AskMode) => { setModeState(m); if (rememberMode && m !== "edit") setChatPrefs({ mode: m }); };
   const compact = conversationId !== undefined || !!onStarted;
   const available = status.data?.available === true;
+  // General chat needs only a switched-on key, not a tested tool-calling model.
+  const chatAvailable = available || (status.data?.routing?.routes ?? 0) > 0;
   const editAvailable = available && status.data?.edit?.available === true;
   const editing = mode === "edit" && editAvailable;
+  const chatting = mode === "chat";
+  const canSend = chatting ? chatAvailable : available;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const q = question.trim();
-    if (!q || !available || busy || sending.current || ask.isPending) return;
+    if (!q || !canSend || busy || sending.current || ask.isPending) return;
     sending.current = true;
-    ask.mutate({ question: q, conversationId, mode: editing ? "edit" : "ask" }, {
+    ask.mutate({ question: q, conversationId, mode: editing ? "edit" : chatting ? "chat" : "ask", route: prefs.route }, {
       onSuccess: (id) => {
         setQuestion("");
         onDraft?.("");
-        setMode("ask"); // Edit applies to one message; the next one is Ask again unless chosen
+        if (editing) setMode(rememberMode ? prefs.mode : "ask"); // Edit applies to one message
         if (!conversationId) { if (onStarted) onStarted(id); else navigate(`/c/${id}`); }
       },
       onSettled: () => { sending.current = false; },
@@ -51,23 +62,26 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
 
   const segments = (
     <div className="seg" role="group" aria-label="Mode">
-      <button type="button" aria-pressed={!editing} onClick={() => setMode("ask")}>Ask</button>
-      <button type="button" aria-pressed={editing} disabled={!editAvailable} title={editTitle} onClick={() => setMode("edit")}>Edit</button>
+      <button type="button" aria-pressed={!editing && !chatting} onClick={() => setMode("ask")} title="Answers from your notes and issues, with citations. Read-only.">Ask</button>
+      <button type="button" aria-pressed={editing} disabled={!editAvailable} title={editTitle ?? "Proposes changes you review one at a time"} onClick={() => setMode("edit")}>Edit</button>
+      <button type="button" aria-pressed={chatting} disabled={!chatAvailable} title="General chat with the model. It does not read your workspace." onClick={() => setMode("chat")}>Chat</button>
     </div>
   );
   const chips = (
     <>
       <span className="chip"><Icon name="folder" /><span className="sr-only">Workspace: </span>{workspace.data?.workspace?.name ?? "none"}</span>
-      {available && p ? (
-        <span className="chip" data-testid="model-chip">{p.fixture ? <span className="fixture-mark" aria-hidden="true" /> : null}Model: {p.model} via {p.receivingHost}{p.fixture ? " (test double)" : ""}</span>
+      {(available || (chatting && chatAvailable)) && p ? (
+        <ModelPicker chip={prefs.route
+          ? <span data-testid="model-chip">Model: {prefs.route.modelId}</span>
+          : <span data-testid="model-chip">{p.fixture ? <span className="fixture-mark" aria-hidden="true" /> : null}Model: {p.model} via {p.receivingHost}{p.fixture ? " (test double)" : ""}</span>} />
       ) : (
         <span className="chip"><span className="off-dot" aria-hidden="true" />AI is off</span>
       )}
-      {!available ? <Link className="link" to="/settings">Open Settings</Link> : null}
+      {!canSend ? <Link className="link" to="/keys">Add a key</Link> : null}
     </>
   );
   const send = (
-    <button type="submit" className="btn btn-primary btn-send" disabled={!available || !question.trim() || ask.isPending || busy}>
+    <button type="submit" className="btn btn-primary btn-send" disabled={!canSend || !question.trim() || ask.isPending || busy}>
       <Icon name="send" /><span>{ask.isPending ? "Sending…" : "Send"}</span>
     </button>
   );
@@ -77,9 +91,12 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
       <div className={compact ? "composer composer-compact" : "composer"}>
         <label htmlFor={fieldId} className="sr-only">{editing ? "Describe the changes for Nexus to propose" : "Ask about your notes and projects"}</label>
         <textarea id={fieldId} rows={compact ? 1 : 3} value={question} onChange={(e) => { setQuestion(e.target.value); onDraft?.(e.target.value); }}
-          disabled={!available || busy} aria-describedby={fieldId + "-mode"}
-          placeholder={!available ? "Set up an AI provider to ask questions" : editing ? "Create the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e); }} />
+          disabled={!canSend || busy} aria-describedby={fieldId + "-mode"}
+          placeholder={!canSend ? "Set up an AI provider to ask questions" : chatting ? "Message the model (Enter to send, Shift+Enter for a new line)" : editing ? "Create the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e);
+            else if (e.key === "Enter" && !e.shiftKey && (rememberMode || chatting) && !e.nativeEvent.isComposing) submit(e);
+          }} />
         <div className="composer-bar">
           {segments}
           {compact ? null : chips}
@@ -91,10 +108,11 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
         <p id={fieldId + "-mode"}>
           {editing
             ? "Edit proposes changes to your notes and issues. Nexus writes them for you to review one at a time, and keeps only what you accept."
+            : chatting ? "Chat talks to the model directly. It does not read your notes or issues."
             : "Ask only reads. It never changes your notes or issues."}
         </p>
-        {!available ? <p>{status.data?.message ?? "Checking AI…"} Notes and projects work fully without it.</p> : null}
-        {available && p ? <p>{editing ? "Edit" : "Ask"} sends excerpts of the notes and issues it reads to {p.receivingHost}.</p> : null}
+        {!canSend ? <p>{status.data?.message ?? "Checking AI…"} Notes and projects work fully without it.</p> : null}
+        {available && p && !chatting ? <p>{editing ? "Edit" : "Ask"} sends excerpts of the notes and issues it reads to {prefs.route ? "the chosen model's provider" : p.receivingHost}.</p> : null}
         {available && !editAvailable && status.data?.edit?.message ? <p>{status.data.edit.message}</p> : null}
       </div>
       {ask.error ? <ErrorNote error={ask.error} /> : null}

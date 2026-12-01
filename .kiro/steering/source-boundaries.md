@@ -62,3 +62,16 @@ describes one of his screenshots:
 Record every incorporated library, asset or snippet, with its licence, in
 `docs/licences.md` when the first one is added. The rules require disclosure
 of pre-existing work beyond standard frameworks, libraries and templates.
+
+## Will's permission of 1 December 2026 (nexus-refresh)
+
+For the nexus-refresh increment Will allowed Claude Code to:
+
+- run FreeLLMAPI, Manuscript and Temporal and look at them as a user, including the recordings
+  and screenshots already kept under `.tmp/` and `docs/design/references/`;
+- find and read FreeLLMAPI's `.env` key export, so his personal free-provider keys can be
+  imported into Nexus's key vault in his user profile. The keys never enter this repository or
+  a workspace.
+
+Their source code, configuration, prompts, assets and history remain off limits. Nexus's
+provider catalogue is written from the providers' public documentation.

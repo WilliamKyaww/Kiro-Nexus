@@ -28,7 +28,8 @@ export async function startService(opts: { profile: string; workspace?: string; 
   if (opts.workspace) args.push("--workspace", opts.workspace);
   if (opts.port) args.push("--port", String(opts.port));
   if (opts.webDist) args.push("--web-dist", opts.webDist);
-  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...opts.env } });
+  // The key vault uses a local key file in tests (fast); vault.test.ts covers Windows protection.
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NEXUS_VAULT_PROTECTION: "file", ...opts.env } });
   let stderr = "";
   child.stderr!.on("data", (d) => { stderr += d; });
   const exited = new Promise<number | null>((r) => child.once("exit", (code) => r(code)));

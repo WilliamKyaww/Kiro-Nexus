@@ -28,7 +28,7 @@ const now = () => new Date().toISOString();
 
 type CollectionName = "workspace" | "projects" | "issues";
 /** `.nexus` data files written through `updateDataFile` (wireframe features). */
-export type DataFileName = "calendar.json" | "activity.json";
+export type DataFileName = "calendar.json" | "activity.json" | "timetable.json";
 const collectionFiles: Record<CollectionName, string> = {
   workspace: "workspace.json",
   projects: "projects.json",
@@ -428,6 +428,15 @@ export class WorkspaceService {
       } catch (e) {
         throw new NexusError("WRITE_FAILED", `Could not save the conversation: ${(e as Error).message}`);
       }
+    });
+  }
+
+  async deleteConversation(id: string): Promise<void> {
+    if (!/^cnv_[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new NexusError("VALIDATION", "Invalid conversation ID.");
+    await this.exclusive(async () => {
+      await unlink(join(this.conversationsDir(), `${id}.json`)).catch((e) => {
+        if (!(isNodeError(e) && e.code === "ENOENT")) throw new NexusError("WRITE_FAILED", `Could not delete the conversation: ${(e as Error).message}`);
+      });
     });
   }
 

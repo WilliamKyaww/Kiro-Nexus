@@ -217,7 +217,7 @@ describe("Ask over HTTP", () => {
     c = (await api.get(`/conversations/${conv.id}`)).body;
     expect(c.messages).toHaveLength(6);
     expect(c.messages[5]).toMatchObject({ status: "failed", error: { code: "INTERRUPTED" } });
-    // Keys were session-only in this browser-style run, so AI is off again after the restart.
-    expect((await api.get("/ask/status")).body.reason).toBe("no-key");
+    // Keys live in the profile's key vault (DEC-045), so AI is still on after the restart.
+    expect((await api.get("/ask/status")).body).toMatchObject({ available: true });
   });
 });

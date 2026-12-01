@@ -49,8 +49,14 @@ export function NotesPage() {
     mutationFn: (change: PreferenceChange & { workspaceId: string }) => api.patch<NotesPreferences>("/notes/ui", change),
     onSuccess: (ui, { workspaceId }) => { client.setQueryData(["notes-ui", workspaceId], ui); },
   });
-  const savePreference = (change: PreferenceChange) => preferenceChange.mutate({ ...change, workspaceId: wsId });
-  const pendingEditor = preferenceChange.isPending && preferenceChange.variables?.workspaceId === wsId
+  // The Live Markdown switch shows the new state in the same event, not when the mutation's own
+  // state next renders: a controlled checkbox otherwise snaps back for a moment (nexus-refresh).
+  const [liveNow, setLiveNow] = useState<{ workspaceId: string; live: boolean } | null>(null);
+  const savePreference = (change: PreferenceChange) => {
+    if (change.kind === "editor") setLiveNow({ workspaceId: wsId, live: change.live });
+    preferenceChange.mutate({ ...change, workspaceId: wsId }, { onSettled: () => { if (change.kind === "editor") setLiveNow(null); } });
+  };
+  const pendingEditor = liveNow?.workspaceId === wsId ? liveNow : preferenceChange.isPending && preferenceChange.variables?.workspaceId === wsId
     && preferenceChange.variables.kind === "editor" ? preferenceChange.variables : null;
   const preferencesBusy = !preferences.data || preferenceChange.isPending;
   const file = params.get("file");

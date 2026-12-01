@@ -4,7 +4,7 @@ import type { ProposedOperation, RunOutcome } from "@nexus/schema";
 import { NexusError } from "../errors";
 import { effectiveAcceptedIssues } from "../scheduler/reminders";
 import type { ProviderProfile } from "../providers/profiles";
-import { ProviderError, chat, type ChatMessage } from "../providers/openai";
+import { ProviderError, chat, type ChatMessage, type ChatRequest, type ChatResult } from "../providers/openai";
 import { FINAL_ANSWER_SCHEMA, FINAL_ANSWER_TOOL, RawAnswer, validateAnswer, type ValidatedAnswer } from "./answer";
 import { contextBlock, type PriorTurn } from "./context";
 import { EDIT_SYSTEM, PROPOSE_TOOL, ProposeArgs, toProposedOperations } from "./edit";
@@ -49,6 +49,35 @@ const SYSTEM_EDIT = [...EDIT_INTRO, ...SYSTEM_BODY, EDIT_SYSTEM].join("\n");
 
 export interface AskProgress { step: number; activity: string }
 
+/** One model call of a run, without the address, model or key (the Llm supplies those). */
+export interface LlmCall {
+  messages: ChatMessage[];
+  tools?: ChatRequest["tools"];
+  toolChoice?: unknown;
+  responseFormat?: unknown;
+  signal?: AbortSignal;
+  onRetry?: (why: string) => void;
+}
+
+/**
+ * Who answers a run. A single profile (tests, the live check) or the fallback router (DEC-046):
+ * `info` is read when the run starts (mode choice) and again when it finishes (the label of the
+ * route that answered).
+ */
+export interface Llm {
+  info: { model: string; profileName: string; receivingHost: string; capabilities: { toolCalling: string; structuredOutput: string }; fixture: boolean };
+  chat(call: LlmCall): Promise<ChatResult>;
+  /** Route details for the answer's footer (router only). */
+  trace?(): { provider: string; model: string; latencyMs: number; tokensIn: number | null; tokensOut: number | null; fallbacks: string[] } | null;
+}
+
+export function profileLlm(profile: ProviderProfile, key: string, receivingHost: string): Llm {
+  return {
+    info: { model: profile.model, profileName: profile.name, receivingHost, capabilities: profile.capabilities, fixture: profile.capabilities.fixture },
+    chat: (call) => chat({ baseUrl: profile.baseUrl, model: profile.model, key, ...call }),
+  };
+}
+
 /** What an Edit run proposed: tentative writes awaiting the user's review, never accepted. */
 export interface EditOutcome {
   reviewRunId: string | null;
@@ -85,6 +114,8 @@ export interface AskResult {
   contextTurns: number;
   /** The run's authority, chosen by the user: Ask runs never receive a write tool. */
   authority: "ask" | "edit";
+  /** The route that answered (router runs), for the answer's footer. */
+  route: ReturnType<NonNullable<Llm["trace"]>> | null;
   /** Edit runs only: what was proposed for review (null when nothing was proposed). */
   edit: EditOutcome | null;
 }
@@ -117,9 +148,11 @@ function scopeNote(c: Consulted, ws: ReadOnlyWorkspace): string {
 export async function runAsk(opts: {
   workspace: ReadOnlyWorkspace;
   question: string;
-  profile: ProviderProfile;
-  key: string;
-  receivingHost: string;
+  /** Either a profile and its key, or an Llm (the router). */
+  profile?: ProviderProfile;
+  key?: string;
+  llm?: Llm;
+  receivingHost?: string;
   signal?: AbortSignal;
   onProgress?: (p: AskProgress) => void;
   /** For tests: a lower issue cap (retrieval-first reading and tool-mode completion). */
@@ -136,9 +169,11 @@ export async function runAsk(opts: {
   /** Prefix for the operation IDs of this run's proposals (unique per run). */
   opPrefix?: string;
 }): Promise<AskResult> {
-  const { workspace, question, profile } = opts;
+  const { workspace, question } = opts;
+  if (!opts.llm && (!opts.profile || opts.key === undefined)) throw new NexusError("INTERNAL", "A run needs a model.");
+  const llm = opts.llm ?? profileLlm(opts.profile!, opts.key!, opts.receivingHost ?? "");
   const authority = opts.authority ?? "ask";
-  const caps = profile.capabilities;
+  const caps = llm.info.capabilities;
   const mode = caps.toolCalling === "yes" ? "tools" : caps.structuredOutput === "yes" ? "retrieval-first" : null;
   if (!mode) throw new NexusError("VALIDATION", "This model has not shown tool calling or structured output. Test it in Settings, or choose another model.");
   if (authority === "edit" && (mode !== "tools" || !opts.propose)) {
@@ -151,13 +186,13 @@ export async function runAsk(opts: {
   // Accepted records only: a new issue still awaiting review is not counted (architecture 7.7).
   consulted.issueTotal = effectiveAcceptedIssues(workspace.issues(), workspace.unsettledChanges()).length;
   const tools = makeAskTools(workspace, handles, consulted);
-  const base = { baseUrl: profile.baseUrl, model: profile.model, key: opts.key, signal, onRetry: (w: string) => opts.onProgress?.({ step: 0, activity: w }) };
+  const base = { signal, onRetry: (w: string) => opts.onProgress?.({ step: 0, activity: w }) };
   let fixture = false;
   const rejected: string[] = [];
   const context = contextBlock(opts.history ?? []);
   let edit: EditOutcome | null = null;
   const finish = (raw: unknown, steps: number, plainReplyIgnored = false): AskResult => ({
-    answer: validateAnswer(raw, handles, issueCoverage(consulted)), mode, model: profile.model, profileName: profile.name, receivingHost: opts.receivingHost,
+    answer: validateAnswer(raw, handles, issueCoverage(consulted)), mode, model: llm.info.model, profileName: llm.info.profileName, receivingHost: llm.info.receivingHost, route: llm.trace?.() ?? null,
     fixture, steps, rejectedToolCalls: rejected, consulted, scopeNote: scopeNote(consulted, workspace), plainReplyIgnored, contextTurns: context?.turns ?? 0,
     authority, edit,
   });
@@ -261,8 +296,8 @@ export async function runAsk(opts: {
         question, ...(context ? { conversationContext: context.text } : {}),
         sections, issues, issueCoverage: { read: coverage.read, total: coverage.total }, issueNote, projectsInWorkspace: workspace.projects().map((p) => p.key),
       };
-      opts.onProgress?.({ step: 2, activity: `Asking ${profile.model}` });
-      const r = await chat({
+      opts.onProgress?.({ step: 2, activity: `Asking ${llm.info.model}` });
+      const r = await llm.chat({
         ...base,
         messages: [
           { role: "system", content: `${SYSTEM}\nAll retrieved data is supplied below; reply only with the final_answer JSON object.` },
@@ -283,10 +318,10 @@ export async function runAsk(opts: {
     ];
     let nudged = false;
     for (let step = 1; step <= MAX_STEPS; step++) {
-      opts.onProgress?.({ step, activity: step === 1 ? `Asking ${profile.model}` : "Reading the workspace" });
+      opts.onProgress?.({ step, activity: step === 1 ? `Asking ${llm.info.model}` : "Reading the workspace" });
       // Ask runs never receive propose_changes (architecture section 9).
       const offered = authority === "edit" ? [...TOOL_DEFINITIONS, FINAL_ANSWER_TOOL, PROPOSE_TOOL] : [...TOOL_DEFINITIONS, FINAL_ANSWER_TOOL];
-      const r = await chat({ ...base, messages, tools: offered, toolChoice: "auto" });
+      const r = await llm.chat({ ...base, messages, tools: offered, toolChoice: "auto" });
       fixture ||= r.fixture;
       const calls = r.message.tool_calls ?? [];
       if (calls.length === 0) {

@@ -1,21 +1,35 @@
-// Provider settings API and key delivery (PRD-074 to PRD-076).
+// Providers, keys and routing (PRD-074 to PRD-076, DEC-045, DEC-046). The /providers routes are
+// the Settings form's single-key view, kept for compatibility; the /keys routes are the Keys page.
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { RouteContext } from "../app";
 import { NexusError } from "../errors";
 import type { AppState } from "../state";
-import { KeyStore, type KeyStorage } from "./keys";
 import { ProviderError } from "./openai";
-import { NewProfileRequest, PROVIDER_TEMPLATES, ProviderRegistry, receivingHost, type ProviderProfile } from "./profiles";
+import { NewProfileRequest, PROVIDER_TEMPLATES } from "./profiles";
 import { probeProfile } from "./probe";
+import { UsageLog, type RouterDeps } from "./router";
+import { redactSecrets, sanitiseDiagnostic } from "./sanitise.mjs";
+import { ProviderStore, receivingHost, resolveCall, type ProviderEntry } from "./store";
+import { KeyVault } from "./vault";
+import { keysRoutes } from "./keysRoutes";
 
-export interface AiContext { registry: ProviderRegistry; keys: KeyStore; desktop: boolean }
+export interface Redactor { redact(text: string): string; sanitise(text: string | null, max?: number): string | null; known(): string[] }
+export interface AiContext { store: ProviderStore; vault: KeyVault; usage: UsageLog; keys: Redactor; deps: RouterDeps; desktop: boolean }
 const contexts = new WeakMap<AppState, AiContext>();
 
 export async function installProviders(state: AppState): Promise<AiContext> {
-  const ctx: AiContext = { registry: await ProviderRegistry.load(state.profileDir), keys: new KeyStore(), desktop: process.env.NEXUS_DESKTOP === "1" };
+  const vault = await KeyVault.open(state.profileDir, { log: state.log });
+  const store = await ProviderStore.load(state.profileDir, vault, state.log);
+  const keys: Redactor = {
+    known: () => vault.known(),
+    redact: (text) => redactSecrets(text, vault.known()),
+    sanitise: (text, max = 400) => (text === null ? null : sanitiseDiagnostic(text, { keys: vault.known(), max }) || null),
+  };
+  const usage = UsageLog.for(state.profileDir);
+  const ctx: AiContext = { store, vault, usage, keys, deps: { store, usage, known: keys.known }, desktop: process.env.NEXUS_DESKTOP === "1" };
   contexts.set(state, ctx);
-  state.addLogRedactor((line) => ctx.keys.redact(line));
+  state.addLogRedactor((line) => keys.redact(line));
   return ctx;
 }
 
@@ -25,21 +39,41 @@ export function aiContext(state: AppState): AiContext {
   return ctx;
 }
 
-/** Messages from Electron main over the private utilityProcess port. */
+/**
+ * Messages from Electron main over the private utilityProcess port. Since DEC-045 the service's
+ * vault holds every key; main only forwards keys it kept in secrets.bin before, once, so they
+ * move into the vault.
+ */
 export function handleParentMessage(state: AppState, data: unknown): void {
   const ctx = contexts.get(state);
-  const m = data as { type?: string; profileId?: string; key?: string; storage?: KeyStorage };
-  if (!ctx || typeof m?.profileId !== "string") return;
-  if (m.type === "provider-key" && typeof m.key === "string") {
-    try { ctx.keys.set(m.profileId, m.key, m.storage === "os-protected" ? "os-protected" : "session"); } catch { state.log("providers: ignored an invalid key from the desktop app"); }
-  }
-  if (m.type === "provider-key-delete") ctx.keys.delete(m.profileId);
+  const m = data as { type?: string; profileId?: string; key?: string };
+  if (!ctx || typeof m?.profileId !== "string" || m.type !== "provider-key" || typeof m.key !== "string") return;
+  const providerId = m.profileId;
+  const key = m.key;
+  void (async () => {
+    try {
+      if (!ctx.store.providers().some((p) => p.id === providerId) || ctx.store.keysFor(providerId).length) return;
+      await ctx.store.setPrimaryKey(providerId, key);
+      state.log("providers: moved a desktop key into the key vault");
+      state.publish({ type: "keys.changed" });
+    } catch { state.log("providers: ignored an invalid key from the desktop app"); }
+  })();
 }
 
-export function profileView(ctx: AiContext, p: ProviderProfile) {
-  // detail holds provider diagnostics; sanitise again on the way out (older files, new keys).
-  const capabilities = { ...p.capabilities, detail: ctx.keys.sanitise(p.capabilities.detail) };
-  return { ...p, capabilities, hasKey: ctx.keys.has(p.id), keyStorage: ctx.keys.storage(p.id), receivingHost: receivingHost(p.baseUrl) };
+export const storageLabel = (ctx: AiContext) => (ctx.vault.protection() === "windows" ? "os-protected" : "file");
+
+/** The Settings list's view of a provider: its first model and first key, as one "profile". */
+export function profileView(ctx: AiContext, p: ProviderEntry) {
+  const model = p.models[0];
+  const hasKey = !!ctx.store.primaryKey(p.id);
+  const capabilities = {
+    toolCalling: model?.toolCalling ?? "unknown", structuredOutput: model?.structuredOutput ?? "unknown",
+    testedAt: model?.testedAt ?? null, detail: ctx.keys.sanitise(model?.detail ?? null), fixture: model?.fixture ?? false,
+  };
+  return {
+    id: p.id, name: p.name, baseUrl: p.baseUrl, model: model?.id ?? "", createdAt: p.createdAt, catalogueId: p.catalogueId, enabled: p.enabled,
+    capabilities, hasKey, keyStorage: hasKey ? storageLabel(ctx) : null, keyCount: ctx.store.keysFor(p.id).length, receivingHost: receivingHost(p.baseUrl),
+  };
 }
 
 export function describeProviderError(e: unknown, ctx: AiContext): { code: string; message: string } {
@@ -51,64 +85,89 @@ export function describeProviderError(e: unknown, ctx: AiContext): { code: strin
   return { code: "INTERNAL", message: "Something went wrong while talking to the provider." };
 }
 
+/** Probe a provider's model with its first usable key, and save what was learned. */
+export async function testModel(ctx: AiContext, providerId: string, modelId: string) {
+  const p = ctx.store.provider(providerId);
+  const model = ctx.store.model(p.id, modelId);
+  const keyEntry = ctx.store.usableKeys(p.id, modelId)[0] ?? ctx.store.primaryKey(p.id);
+  const secret = keyEntry ? ctx.store.secret(keyEntry.id) : null;
+  if (!keyEntry || !secret) throw new NexusError("VALIDATION", "Add a key for this provider first.");
+  try {
+    const { baseUrl, bearer } = resolveCall(p, secret);
+    const caps = await probeProfile({ baseUrl, model: model.id }, bearer);
+    await ctx.store.updateModel(p.id, model.id, { ...caps, detail: ctx.keys.sanitise(caps.detail) });
+    await ctx.store.setHealth(keyEntry.id, { status: "healthy", checkedAt: new Date().toISOString(), latencyMs: null, detail: null });
+    return ctx.store.model(p.id, model.id);
+  } catch (e) {
+    const err = describeProviderError(e, ctx);
+    await ctx.store.updateModel(p.id, model.id, { testedAt: new Date().toISOString(), detail: err.message, toolCalling: "error", structuredOutput: "error" });
+    if (e instanceof ProviderError && e.kind === "auth") await ctx.store.setHealth(keyEntry.id, { status: "auth_failed", checkedAt: new Date().toISOString(), latencyMs: null, detail: err.message });
+    throw new NexusError("VALIDATION", err.message, { providerCode: err.code });
+  }
+}
+
 const SessionKeyRequest = z.strictObject({ key: z.string().min(1).max(500) });
 
 export function providerRoutes(state: AppState) {
   return (app: FastifyInstance, rc: RouteContext) => {
     const id = (r: { params: unknown }) => (r.params as { id: string }).id;
+    const changed = () => state.publish({ type: "keys.changed" });
     app.get("/api/v1/providers", async () => {
       const ctx = aiContext(state);
-      const data = ctx.registry.list();
       return {
-        selectedId: data.selectedId,
-        profiles: data.profiles.map((p) => profileView(ctx, p)),
+        selectedId: ctx.store.inUse()?.provider.id ?? null,
+        routingMode: ctx.store.routing().mode,
+        profiles: ctx.store.providers().map((p) => profileView(ctx, p)),
         templates: PROVIDER_TEMPLATES,
-        desktopKeys: ctx.desktop,
+        keyStorage: storageLabel(ctx),
+        desktopKeys: false,
       };
     });
     app.post("/api/v1/providers", async (request, reply) => {
       const ctx = aiContext(state);
-      const p = await ctx.registry.add(rc.parse(NewProfileRequest, request.body));
+      const input = rc.parse(NewProfileRequest, request.body);
+      const p = await ctx.store.addProvider({
+        name: input.name, baseUrl: input.baseUrl,
+        models: [{ id: input.model, enabled: true, toolCalling: "unknown", structuredOutput: "unknown", testedAt: null, detail: null, fixture: false, source: "manual" }],
+      });
+      changed();
       return reply.code(201).send(profileView(ctx, p));
     });
     app.delete("/api/v1/providers/:id", async (request) => {
-      const ctx = aiContext(state);
-      await ctx.registry.remove(id(request));
-      ctx.keys.delete(id(request));
+      await aiContext(state).store.removeProvider(id(request));
+      changed();
       return { ok: true };
     });
     app.post("/api/v1/providers/:id/select", async (request) => {
       const ctx = aiContext(state);
-      await ctx.registry.select(id(request));
-      return profileView(ctx, ctx.registry.get(id(request)));
+      await ctx.store.pin(id(request));
+      changed();
+      return profileView(ctx, ctx.store.provider(id(request)));
     });
-    // Browser route: the key lives in service memory for this session only.
+    // The Settings form's key: stored in the key vault (DEC-045), so it survives a restart.
     app.put("/api/v1/providers/:id/session-key", async (request) => {
       const ctx = aiContext(state);
-      ctx.registry.get(id(request));
+      ctx.store.provider(id(request));
       const { key } = rc.parse(SessionKeyRequest, request.body);
-      try { ctx.keys.set(id(request), key, "session"); } catch (e) { throw new NexusError("VALIDATION", (e as Error).message); }
-      return profileView(ctx, ctx.registry.get(id(request)));
+      await ctx.store.setPrimaryKey(id(request), key);
+      changed();
+      return profileView(ctx, ctx.store.provider(id(request)));
     });
     app.delete("/api/v1/providers/:id/session-key", async (request) => {
-      aiContext(state).keys.delete(id(request));
+      const ctx = aiContext(state);
+      const k = ctx.store.keysFor(id(request))[0];
+      if (k) await ctx.store.removeKey(k.id);
+      changed();
       return { ok: true };
     });
     app.post("/api/v1/providers/:id/test", async (request) => {
       const ctx = aiContext(state);
-      const p = ctx.registry.get(id(request));
-      const key = ctx.keys.reveal(p.id);
-      if (!key) throw new NexusError("VALIDATION", "Add a key for this profile first.");
-      try {
-        const caps = await probeProfile(p, key);
-        // Sanitised before it is saved: non-fatal probe errors carry the provider's own text.
-        const safe = { ...caps, detail: ctx.keys.sanitise(caps.detail) };
-        return { profile: profileView(ctx, await ctx.registry.setCapabilities(p.id, safe)) };
-      } catch (e) {
-        const err = describeProviderError(e, ctx);
-        await ctx.registry.setCapabilities(p.id, { ...p.capabilities, testedAt: new Date().toISOString(), detail: err.message, toolCalling: "error", structuredOutput: "error" });
-        throw new NexusError("VALIDATION", err.message, { providerCode: err.code });
-      }
+      const p = ctx.store.provider(id(request));
+      if (!p.models[0]) throw new NexusError("VALIDATION", "This provider has no model to test.");
+      if (!ctx.store.primaryKey(p.id)) throw new NexusError("VALIDATION", "Add a key for this profile first.");
+      try { await testModel(ctx, p.id, p.models[0].id); } finally { changed(); }
+      return { profile: profileView(ctx, ctx.store.provider(p.id)) };
     });
+    keysRoutes(state)(app, rc);
   };
 }

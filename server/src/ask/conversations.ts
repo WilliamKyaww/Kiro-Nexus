@@ -39,10 +39,14 @@ export const Message = z.object({
     scopeNote: z.string(), steps: z.number(), rejectedToolCalls: z.array(z.string()), plainReplyIgnored: z.boolean(),
     // Added in the corrective pass: earlier turns given to the model as context.
     contextTurns: z.number().optional(),
+    // Added with the fallback router (DEC-046): the route that answered, its time and tokens.
+    route: z.object({
+      provider: z.string(), model: z.string(), latencyMs: z.number(), tokensIn: z.number().nullable(), tokensOut: z.number().nullable(), fallbacks: z.array(z.string()),
+    }).nullable().optional(),
   }).nullable(),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
   // Added in run 4 (Edit mode). Older files have neither field: those turns were Ask turns.
-  authority: z.enum(["ask", "edit"]).optional(),
+  authority: z.enum(["ask", "edit", "chat"]).optional(),
   edit: z.object({
     reviewRunId: z.string().nullable(),
     phase: z.string().nullable(),
@@ -110,6 +114,11 @@ export class ConversationStore {
     const c: Conversation = { schemaVersion: 1, id: newId("cnv"), title: title.slice(0, 120) || "New conversation", createdAt: at, updatedAt: at, messages: [] };
     await this.save(c);
     return c;
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.get(id);
+    await this.service.deleteConversation(id);
   }
 
   async list(): Promise<Array<{ id: string; title: string; updatedAt: string; messages: number }>> {

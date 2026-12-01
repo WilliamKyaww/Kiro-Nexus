@@ -91,9 +91,9 @@ test.describe("with no workspace open", () => {
     await page.goto(await launchUrl(svc));
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Search notes, issues and pages" });
-    await expect(dialog.getByRole("option")).toHaveText([/Settings/, /Workspace/]);
+    await expect(dialog.getByRole("option")).toHaveText([/Keys/, /Settings/, /Workspace/]);
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Keys", level: 1 })).toBeVisible(); // the first page that opens without a workspace
   });
 });
 
@@ -118,10 +118,10 @@ test.describe("search from anywhere", () => {
     await expect(combobox(page)).toHaveAttribute("aria-expanded", "true");
     await expect(combobox(page)).toHaveAttribute("aria-controls", "palette-list");
     await expect(palette(page).getByRole("group", { name: "Pages" }).getByRole("option"))
-      .toHaveText([/^Home/, /^Notes/, /^Graph/, /^Projects/, /^Calendar/, /^Notifications/, /^Settings/, /^Workspace/]);
+      .toHaveText([/^Home/, /^Chat/, /^Notes/, /^Graph/, /^Projects/, /^Calendar/, /^Notifications/, /^Keys/, /^Settings/, /^Workspace/]);
     await expect(activeOption(page)).toContainText("Home");
     await page.keyboard.press("ArrowDown");
-    await expect(activeOption(page)).toContainText("Notes");
+    await expect(activeOption(page)).toContainText("Chat");
     const activeId = await activeOption(page).getAttribute("id");
     await expect(combobox(page)).toHaveAttribute("aria-activedescendant", activeId!);
     await page.keyboard.press("ArrowUp");
@@ -207,7 +207,7 @@ test.describe("recent notes and note times", () => {
     await expect(page).toHaveURL(/path=plans%2Fretro\.md/);
     await expect(recent.getByRole("link", { name: "Fictional retrospective" })).toHaveAttribute("aria-current", "page");
     // The section links are still the only links in "Sections".
-    await expect(sections(page).getByRole("link")).toHaveText(["Home", "Notes", "Graph", "Projects", "Calendar", "Notifications", "Settings"]);
+    await expect(sections(page).getByRole("link")).toHaveText(["Home", "Chat", "Notes", "Graph", "Projects", "Calendar", "Notifications", "Keys", "Settings"]);
   });
 
   test("a note says when it was edited, exactly on hover and for assistive technology, next to Saved", async ({ page }) => {

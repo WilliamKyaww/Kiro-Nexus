@@ -47,6 +47,25 @@ const PATHS = {
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   // A person: who made a change on an issue's activity timeline.
   person: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" /></>,
+  // Keys, chat and the redesigned shell (nexus-refresh).
+  key: <><circle cx="8" cy="15" r="3.5" /><path d="m10.5 12.5 8-8M15.5 7.5l2 2M17.5 5.5l2 2" /></>,
+  refresh: <path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5v4h-4" />,
+  flag: <path d="M6 20.5V4.5m0 0h10l-2 3.5 2 3.5H6" />,
+  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
+  download: <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" />,
+  upload: <path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M5 19.5h14" />,
+  more: <><circle cx="6" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18" cy="12" r="1.2" /></>,
+  grip: <><circle cx="9" cy="7" r="1" /><circle cx="15" cy="7" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="9" cy="17" r="1" /><circle cx="15" cy="17" r="1" /></>,
+  "eye-off": <><path d="M4 4l16 16M10.6 6.2A9 9 0 0 1 12 6c6 0 9 6 9 6a15 15 0 0 1-2.6 3.4M6.5 7.6C4.2 9.2 3 12 3 12s3 6 9 6a8.6 8.6 0 0 0 3.6-.8" /><path d="M10 10.2a2.5 2.5 0 0 0 3.8 3.3" /></>,
+  sparkle: <path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.9L12 18.5l-1.8-5.8-5.7-1.9L10.2 9zM18.5 3.5v3M17 5h3" />,
+  panel: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M14.5 4.5v15" /></>,
+  "panel-left": <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9.5 4.5v15" /></>,
+  bolt: <path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" />,
+  shield: <path d="M12 3.5 19 6v5.5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z" />,
+  list: <path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
+  timetable: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M8.5 13.5h3v3h-3z" /></>,
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
+  chat: <path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3.5V16.5h0a1 1 0 0 1-1-1z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

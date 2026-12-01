@@ -2,7 +2,7 @@
 // code and loads the same web UI in a sandboxed window (architecture 4.2).
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, safeStorage, shell, utilityProcess, type IpcMainInvokeEvent, type UtilityProcess } from "electron";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { appearanceFromText, effectiveTheme, type Appearance } from "@nexus/schema";
@@ -53,55 +53,25 @@ function startService(): Promise<number> {
   });
 }
 
-// ---------- Provider keys (PRD-076): encrypted with safeStorage (DPAPI on Windows) ----------
+// ---------- Provider keys (DEC-045): the service's key vault holds them ----------
+// Before DEC-045 main kept keys in secrets.bin (safeStorage). Those keys are forwarded once, so
+// the service moves them into its vault, and the file is renamed so they are not sent again.
 const secretsFile = join(profileDir, "secrets.bin");
-type Secrets = { version: 1; keys: Record<string, string> };
-function readSecrets(): Secrets {
-  try {
-    const data = JSON.parse(readFileSync(secretsFile, "utf8")) as Secrets;
-    return data?.version === 1 && data.keys && typeof data.keys === "object" ? data : { version: 1, keys: {} };
-  } catch {
-    return { version: 1, keys: {} };
-  }
-}
-function writeSecrets(s: Secrets): void {
-  const tmp = `${secretsFile}.tmp-${randomBytes(4).toString("hex")}`;
-  writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-  renameSync(tmp, secretsFile);
-}
 const encryptionAvailable = () => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } };
 function sendStoredKeys(child: UtilityProcess): void {
-  if (!encryptionAvailable()) return;
-  for (const [profileId, b64] of Object.entries(readSecrets().keys)) {
-    try {
-      child.postMessage({ type: "provider-key", profileId, key: safeStorage.decryptString(Buffer.from(b64, "base64")), storage: "os-protected" });
-    } catch { /* unreadable on this machine or user: skip */ }
-  }
+  if (!existsSync(secretsFile) || !encryptionAvailable()) return;
+  try {
+    const data = JSON.parse(readFileSync(secretsFile, "utf8")) as { version?: number; keys?: Record<string, string> };
+    for (const [profileId, b64] of Object.entries(data?.keys ?? {})) {
+      try {
+        child.postMessage({ type: "provider-key", profileId, key: safeStorage.decryptString(Buffer.from(b64, "base64")) });
+      } catch { /* unreadable on this machine or user: skip */ }
+    }
+    renameSync(secretsFile, `${secretsFile}.migrated`);
+  } catch { /* unreadable file: leave it */ }
 }
 const fromAppOrigin = (event: Pick<IpcMainInvokeEvent, "sender" | "senderFrame">) => servicePort !== null && event.sender === mainWindow?.webContents &&
   event.senderFrame === event.sender.mainFrame && (event.senderFrame?.url ?? "").startsWith(`http://127.0.0.1:${servicePort}/`);
-const validId = (v: unknown): v is string => typeof v === "string" && /^prf_[0-9A-HJKMNP-TV-Z]{26}$/.test(v);
-
-ipcMain.handle("nexus:key-storage", e => { if (!fromAppOrigin(e)) throw new Error("Invalid sender."); return encryptionAvailable() ? "os-protected" : "session"; });
-ipcMain.handle("nexus:set-provider-key", (event, profileId: unknown, key: unknown) => {
-  if (!fromAppOrigin(event) || !validId(profileId) || typeof key !== "string" || !key.trim() || key.length > 500) throw new Error("Invalid key request.");
-  const storage = encryptionAvailable() ? "os-protected" : "session";
-  if (storage === "os-protected") {
-    const s = readSecrets();
-    s.keys[profileId] = safeStorage.encryptString(key.trim()).toString("base64");
-    writeSecrets(s);
-  }
-  service?.postMessage({ type: "provider-key", profileId, key: key.trim(), storage });
-  return storage;
-});
-ipcMain.handle("nexus:delete-provider-key", (event, profileId: unknown) => {
-  if (!fromAppOrigin(event) || !validId(profileId)) throw new Error("Invalid key request.");
-  const s = readSecrets();
-  delete s.keys[profileId];
-  writeSecrets(s);
-  service?.postMessage({ type: "provider-key-delete", profileId });
-  return true;
-});
 
 // ---------- Reminders (B4, PRD-043): the native surface for the service's delivery record ----------
 interface NativeDelivery { id: string; kind: string; title: string; detail: string; targetKey: string | null; workspaceId: string }

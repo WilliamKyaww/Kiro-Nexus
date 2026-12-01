@@ -1,6 +1,7 @@
 // The shared stylesheet loads first, so each area's own file (imported by its components) can
 // refine a shared rule at the same specificity (UI port, phase 1).
 import "./styles.css";
+import "./components/components.css";
 // Each area's screen rules, in the order they had inside styles.css before phase 2, so the
 // cascade is unchanged. Components may import their area's file again; Vite loads it once.
 import "./ask/ask.css";

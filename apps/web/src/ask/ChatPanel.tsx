@@ -31,6 +31,14 @@ export function ChatPanel({ workspaceId }: { workspaceId: string }) {
     present(); mq.addEventListener("change", present); document.addEventListener("keydown", escape);
     return () => { mq.removeEventListener("change", present); document.removeEventListener("keydown", escape); d.close(); };
   }, [opened]);
+  // Ctrl+J (Cmd+J) opens and closes the chat beside the page, as in Manuscript.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") { e.preventDefault(); setMounted(true); setOpened((o) => !o); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const close = () => { setOpened(false); trigger.current?.focus(); };
   const onDraft = (value: string) => drafts.current.set(id, value);
   return <><button ref={trigger} className="btn" type="button" aria-label="Chat panel" aria-expanded={opened}

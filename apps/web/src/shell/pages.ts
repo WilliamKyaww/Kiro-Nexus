@@ -15,11 +15,13 @@ export interface PageEntry {
 
 export const sections: PageEntry[] = [
   { to: "/", label: "Home", end: true, needsWorkspace: true, icon: "home" },
+  { to: "/chat", label: "Chat", needsWorkspace: true, icon: "chat" },
   { to: "/notes", label: "Notes", needsWorkspace: true, icon: "note" },
   { to: "/graph", label: "Graph", needsWorkspace: true, icon: "graph" },
   { to: "/projects", label: "Projects", needsWorkspace: true, icon: "board" },
   { to: "/calendar", label: "Calendar", needsWorkspace: true, icon: "calendar" },
   { to: "/notifications", label: "Notifications", needsWorkspace: true, icon: "bell" },
+  { to: "/keys", label: "Keys", needsWorkspace: false, icon: "key" },
   { to: "/settings", label: "Settings", needsWorkspace: false, icon: "settings" },
 ];
 
@@ -27,7 +29,7 @@ export const sections: PageEntry[] = [
 export const pages: PageEntry[] = [...sections, { to: "/workspace", label: "Workspace", needsWorkspace: false, icon: "folder" }];
 
 /** Paths that render without a workspace; every other path goes to the Workspace page. */
-export const opensWithoutWorkspace = (pathname: string) => pathname === "/workspace" || pathname === "/settings";
+export const opensWithoutWorkspace = (pathname: string) => pathname === "/workspace" || pathname === "/settings" || pathname === "/keys";
 
 /**
  * Navigation state for the Workspace page: it moves focus to its first field when it sees this,

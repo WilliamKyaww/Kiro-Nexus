@@ -5,7 +5,7 @@ import { sanitiseDiagnostic } from "./sanitise.mjs";
 
 type Cap = ProviderProfile["capabilities"];
 
-export async function probeProfile(profile: ProviderProfile, key: string, signal?: AbortSignal): Promise<Cap> {
+export async function probeProfile(profile: Pick<ProviderProfile, "baseUrl" | "model">, key: string, signal?: AbortSignal): Promise<Cap> {
   const base = { baseUrl: profile.baseUrl, model: profile.model, key, signal, timeoutMs: 30_000, maxRetries: 1 };
   const notes: string[] = [];
   const failures: ProviderError[] = [];

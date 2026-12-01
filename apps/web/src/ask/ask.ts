@@ -20,10 +20,14 @@ export interface Message {
   id: string; role: "user" | "assistant"; at: string; runId: string | null; text: string | null;
   status: "complete" | "running" | "failed" | "cancelled";
   answer: StoredAnswer | null;
-  meta: null | { profileName: string; model: string; receivingHost: string; mode: string; fixture: boolean; scopeNote: string; steps: number; rejectedToolCalls: string[]; plainReplyIgnored: boolean };
+  meta: null | {
+    profileName: string; model: string; receivingHost: string; mode: string; fixture: boolean; scopeNote: string; steps: number; rejectedToolCalls: string[]; plainReplyIgnored: boolean;
+    /** The route that answered (DEC-046): provider, model, time, tokens and fallbacks. */
+    route?: { provider: string; model: string; latencyMs: number; tokensIn: number | null; tokensOut: number | null; fallbacks: string[] } | null;
+  };
   error: null | { code: string; message: string };
   /** The run's authority. Absent in older conversations, whose turns were all Ask turns. */
-  authority?: "ask" | "edit";
+  authority?: "ask" | "edit" | "chat";
   /** Edit turns only: what the run proposed for review. */
   edit?: EditOutcome | null;
   /** A correction's turns: the rejected change they correct (R6-5). */
@@ -37,12 +41,22 @@ export interface AskStatus {
   profile: null | { id: string; name: string; model: string; receivingHost: string; fixture: boolean };
   /** Edit needs a model that has shown tool calling. */
   edit?: { available: boolean; message: string | null };
+  /** Auto (the fallback chain), one pinned model, or a model chosen for this question. */
+  routing?: { mode: "auto" | "pinned" | "chosen"; routes: number };
 }
+export type AskMode = "ask" | "edit" | "chat";
+export interface RouteChoice { providerId: string; modelId: string }
 
 export const askStatusKey = ["ask", "status"] as const;
 export const useAskStatus = () => useQuery({ queryKey: askStatusKey, queryFn: () => api.get<AskStatus>("/ask/status") });
 export const useConversations = () => useQuery({ queryKey: ["conversations"], queryFn: () => api.get<{ conversations: Array<{ id: string; title: string; updatedAt: string; messages: number }> }>("/conversations") });
-export const useConversation = (id: string) => useQuery({ queryKey: ["conversation", id], queryFn: () => api.get<Conversation>(`/conversations/${encodeURIComponent(id)}`) });
+// While an answer is running, poll as well as listening for "ask.done": a run that fails within
+// milliseconds can finish before this page's first read registers for the event (nexus-refresh).
+export const useConversation = (id: string) => useQuery({
+  queryKey: ["conversation", id],
+  queryFn: () => api.get<Conversation>(`/conversations/${encodeURIComponent(id)}`),
+  refetchInterval: (q) => (q.state.data?.messages.some((m) => m.status === "running") ? 1500 : false),
+});
 
 // Live progress per run, fed by "ask.progress" events.
 let progress: Record<string, string> = {};
@@ -65,9 +79,9 @@ export const editRunsToOpen = new Set<string>();
 export function useAsk() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ question, conversationId, mode = "ask" }: { question: string; conversationId?: string; mode?: "ask" | "edit" }) => {
+    mutationFn: async ({ question, conversationId, mode = "ask", route = null }: { question: string; conversationId?: string; mode?: AskMode; route?: RouteChoice | null }) => {
       const id = conversationId ?? (await api.post<{ id: string }>("/conversations", {})).id;
-      const started = await api.post<{ runId: string }>(`/conversations/${encodeURIComponent(id)}/ask`, { question, mode });
+      const started = await api.post<{ runId: string }>(`/conversations/${encodeURIComponent(id)}/ask`, { question, mode, ...(route ? { route } : {}) });
       if (mode === "edit") editRunsToOpen.add(started.runId);
       return id;
     },

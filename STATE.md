@@ -1,5 +1,12 @@
 # State
 
+- **Nexus refresh (1 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's key
+  management and Playground, a Manuscript- and Temporal-style redesign with autosave, a personal
+  timetable and the remaining features. The [nexus-refresh checklist](.kiro/specs/nexus-refresh/tasks.md)
+  is the active spec. Phase A (key vault, fallback router, Keys page, Chat page) is built and
+  verified against the test double (DEC-045, DEC-046); importing Will's own keys and the live
+  answer come next, then the redesign (phase B), the timetable (C) and the further features (D).
+
 - **Notes and Graph refinement (1 December 2026).** Codex implemented the
   compact Notes layout, context actions, profile-scoped preferences and
   the stable Graph viewport in DEC-044. The
@@ -73,6 +80,14 @@
   to DEC-014).
 
 ## Authorisation
+
+- **1 December, nexus-refresh (Will, to Claude Code, Opus 5.5).** Plan approved in plan mode,
+  then auto mode. Scope: FreeLLMAPI-style keys, routing and chat; the Manuscript/Temporal
+  redesign with autosave on by default; a personal weekly timetable in the workspace; then every
+  catalogued gap and other valuable features, in value order. Will allowed running FreeLLMAPI,
+  Manuscript and Temporal as a user and reading FreeLLMAPI's `.env` export to import his keys
+  into the profile's vault (`.kiro/steering/source-boundaries.md`). Their source stays off limits.
+  Local milestone commits under DEC-004 without AI trailers; no push.
 
 - **1 December, Temporal-inspired implementation.** Will authorised the
   recording study and implementation, one verified group at a time, with

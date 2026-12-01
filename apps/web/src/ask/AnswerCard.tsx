@@ -1,3 +1,4 @@
+import { RouteFooter } from "../chat/ChatBits";
 import { Link } from "react-router";
 import { Icon } from "../components/Icon";
 import { exactTime } from "../shell/time";
@@ -79,6 +80,7 @@ export function AnswerCard({ message, conversationId }: { message: Message; conv
       {a.removedCitations > 0 ? <p className="answer-note">Nexus removed {a.removedCitations} citation{a.removedCitations === 1 ? "" : "s"} that did not match any source it retrieved.</p> : null}
       {meta?.rejectedToolCalls.length ? <p className="answer-note">Nexus blocked an attempt to use {meta.rejectedToolCalls.join(", ")}: Ask is read-only.</p> : null}
       {meta ? <p className="answer-scope">{meta.scopeNote}</p> : null}
+      <RouteFooter meta={meta} />
     </article>
   );
 }

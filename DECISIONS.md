@@ -1109,3 +1109,54 @@ Both editor surfaces use the existing draft and explicit save.
 The selected node's connection list has its own scroll area. The graph fits
 the actual drawing area and uses that geometry for zoom and drag. A fictional
 33-link hub reproduces the canvas displacement in the previous layout.
+
+## DEC-045: Provider keys live in a vault the user can manage
+
+1 December 2026. Will asked for FreeLLMAPI's key management in Nexus: many free providers, many
+keys each, switches, reveal, copy, rename, model scope, flag, check, delete, import and export.
+Claude Code (Opus 5.5) re-implemented the behaviour from the user's side; FreeLLMAPI's source
+was not read.
+
+The service owns an encrypted key vault in the user profile folder (`keys.vault.json`, one
+AES-256-GCM entry per key). On Windows its master key is wrapped with DPAPI for the current
+user, through PowerShell, so no native dependency is added; elsewhere it is a local key file and
+the UI says so. Browser and desktop modes share the vault, so keys now survive a restart in the
+browser too. Electron main no longer stores keys: it forwards those in the old `secrets.bin`
+once and renames the file.
+
+This amends R-S7 and the slice C rule that no HTTP response carries a key. At Will's request,
+reveal and export return a key, only on an explicit action, with `Cache-Control: no-store`,
+never logged and never kept in renderer storage. A revealed key is hidden again after 30
+seconds. Exports warn that the file holds working keys. The repository, workspaces, logs and
+builds still never contain a key, and the secret scan and sanitiser tests still enforce it.
+
+`providers.json` moves to schema 2: providers with model lists, keys with labels, a
+four-plus-four-character hint, switches, a flag (a note that does not change routing), a note,
+an optional model scope, health and cooldown, and the routing chain. Version 1 profiles migrate.
+The Settings form's single-key routes stay as a view over the first model and key.
+
+Nexus's provider catalogue is written from public documentation. Providers in Will's `.env`
+with no confirmed public address are imported switched off until he adds it.
+
+## DEC-046: A fallback router answers Ask, Edit and a new Chat mode
+
+1 December 2026. Will asked for "a stable way of using different free API keys unified in one
+system". Every model call now goes through `routeChat`. In Auto, a request goes down an ordered
+chain of provider models. Within a provider, keys rotate least recently used first. A 429 cools
+a key down, a 401 or 403 marks it rejected, and a model that refuses tools or a response format
+is marked and skipped for that need. Timeouts, network errors and 5xx move on. A pinned route,
+or the only route, behaves as a single profile did, with the adapter's retries.
+
+Hand-added models must still be tested before Ask relies on them, so the earlier guarantees
+hold. Catalogue and listed models with unknown capabilities are tried and corrected by the
+provider's own refusal. An Ask run prefers the route that answered its previous step. Fallback
+stays within the capability the run needs.
+
+Answers record the provider, model, time, tokens and fallbacks, shown as
+"provider · model · ms". A usage log in the profile (no keys, bounded at 2 MB) feeds the Keys
+page's Usage tab.
+
+A Chat page follows FreeLLMAPI's Playground: conversations (search, rename, delete), the
+thread, and a Settings sidebar with the model choice and the same switches as the Keys page. A
+new Chat mode is general chat without workspace access. Ask stays grounded and read-only, and
+Edit still proposes changes for review only.

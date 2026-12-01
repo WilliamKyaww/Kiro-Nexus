@@ -6,6 +6,34 @@ not features.
 
 ## Product behaviour
 
+### Keys, fallback routing and the chat playground (verified by Claude Code, 1 December 2026, against the test double)
+
+The Keys page lists providers, each with any number of keys. Switches on providers and keys
+change routing everywhere. Each key can be shown (hidden again after 30 seconds), copied,
+renamed or replaced, given a note and a model scope, flagged as not working (a note that does
+not change routing), checked and deleted. Check all skips switched-off keys. Filters cover
+text, Healthy, Issues and Disabled, and selected keys can be switched, checked or deleted
+together. A `.env` file or a Nexus export imports in one step; export and Download .env
+warn first. A catalogue of 25 free providers shows which are configured, with sign-up links.
+
+Keys are encrypted in the profile's key vault, protected by Windows, and survive a restart in
+the browser as well as the desktop app (DEC-045). The fallback router (DEC-046) tries the
+chain in order. It cools down a rate-limited key, marks a rejected key and moves to the
+provider's next key, and skips a model that refuses tools. The Models & routing tab reorders
+the chain by drag or Alt+Arrow, or pins one model. The Usage tab shows requests, success,
+rate limits, time and tokens per model.
+
+The Chat page has conversations (search, rename, delete), the thread, and a Settings sidebar
+with the model choice and the key switches. Chat mode is general chat without workspace
+access. Ask and Edit answers show "provider · model · ms", tokens and any fallback. The model
+chip on Home and in the chat dock opens the same choice. Ctrl+J toggles the dock.
+
+Checks: `vault.test.ts` (4, including real Windows data protection), `router.test.ts` (10),
+`providers.test.ts`, `ask-http.test.ts`, `sanitise.test.ts`, `live-check-cli.test.ts`;
+`keys-page.spec.ts` (2), `c1-providers.spec.ts` (browser and Electron), and the c3, c4, c5,
+j7 and appearance-conversation specs. Screenshots in `.tmp/refresh/keys1/` and
+`.tmp/refresh/chat1/` were looked at in both themes and at 390 px.
+
 ### Compact Notes and Graph (verified by Codex, 1 December 2026)
 
 Notes has a compact file toolbar, document tabs, a centred reading column

@@ -14,6 +14,8 @@ import { WorkspacePage } from "./pages/WorkspacePage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ConversationPage } from "./pages/ConversationPage";
+import { KeysPage } from "./keys/KeysPage";
+import { ChatPage } from "./chat/ChatPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { setProgress } from "./ask/ask";
@@ -94,6 +96,11 @@ function useLiveUpdates(): boolean {
       }
       void client.invalidateQueries({ queryKey: ["review"] }); // pending markers follow the new content
     }
+    if (event.type === "keys.changed") {
+      for (const key of ["keys", "providers", "usage"]) void client.invalidateQueries({ queryKey: [key] });
+      void client.invalidateQueries({ queryKey: ["ask", "status"] });
+    }
+    if (event.type === "conversations.changed") void client.invalidateQueries({ queryKey: ["conversations"] });
     if (event.type === "ask.progress" && typeof event.runId === "string") setProgress(event.runId, String(event.activity ?? ""));
     if (event.type === "ask.done" && typeof event.runId === "string") {
       setProgress(event.runId, null);
@@ -126,7 +133,7 @@ function SectionLink({ section, unavailable, onUnavailable }: { section: PageEnt
   }
   // An issue belongs to Projects and a conversation to Home: the section is raised as in the
   // wireframe, while aria-current="page" stays for the link to the page itself.
-  const within = (section.to === "/projects" && /^\/issues\//.test(pathname)) || (section.to === "/" && /^\/c\//.test(pathname));
+  const within = (section.to === "/projects" && /^\/issues\//.test(pathname)) || (section.to === "/chat" && /^\/c\//.test(pathname));
   return (
     <NavLink to={section.to} end={section.end} className={({ isActive }) => (isActive ? "active" : within ? "active is-within" : undefined)}>
       {icon}<span className="nav-text">{section.label}</span>{section.to === "/notifications" ? <UnseenBadge /> : null}
@@ -219,7 +226,7 @@ function Shell() {
           <span className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</span>
           <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
           <div className="top-actions">
-            {ws && !location.pathname.startsWith("/c/") && <ChatPanel key={ws.workspaceId} workspaceId={ws.workspaceId} />}
+            {ws && !location.pathname.startsWith("/c/") && location.pathname !== "/chat" && <ChatPanel key={ws.workspaceId} workspaceId={ws.workspaceId} />}
             <ThemeSwitch />
             {ws ? <NewMenu /> : null}
           </div>
@@ -248,7 +255,8 @@ function Shell() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/workspace" element={<WorkspacePage />} />
-              <Route path="/c/:id" element={<ConversationPage />} />
+              <Route path="/chat" element={<ChatPage />} />
+              <Route path="/c/:id" element={<ChatPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/graph" element={<GraphPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
@@ -258,6 +266,7 @@ function Shell() {
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/notifications/open" element={<OpenNotificationPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/keys" element={<KeysPage />} />
               <Route path="*" element={<PlaceholderPage title="Not found" body="This page does not exist." action={{ to: "/", label: "Go to Home" }} />} />
             </Routes>
           )}

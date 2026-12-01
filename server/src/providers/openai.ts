@@ -27,6 +27,10 @@ export interface ChatRequest {
   signal?: AbortSignal;
   timeoutMs?: number;
   maxRetries?: number;
+  /** A cap on the reply, for key checks. */
+  maxTokens?: number;
+  /** Extra headers some providers ask for (OpenRouter's referer and title). */
+  headers?: Record<string, string>;
   /** Called with a short status line for each retry (for progress display). */
   onRetry?: (why: string) => void;
 }
@@ -35,6 +39,8 @@ export interface ChatResult {
   message: { content: string | null; tool_calls?: ChatMessage["tool_calls"] };
   fixture: boolean;
   model: string;
+  /** Token counts when the provider reports them. */
+  usage?: { tokensIn: number | null; tokensOut: number | null };
 }
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
@@ -63,13 +69,14 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
       try {
         res = await fetch(`${req.baseUrl}/chat/completions`, {
           method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${req.key}` },
+          headers: { "content-type": "application/json", authorization: `Bearer ${req.key}`, ...(req.headers ?? {}) },
           body: JSON.stringify({
             model: req.model,
             messages: req.messages,
             ...(req.tools ? { tools: req.tools } : {}),
             ...(req.toolChoice ? { tool_choice: req.toolChoice } : {}),
             ...(req.responseFormat ? { response_format: req.responseFormat } : {}),
+            ...(req.maxTokens ? { max_tokens: req.maxTokens } : {}),
             temperature: 0,
           }),
           signal: controller.signal,
@@ -93,7 +100,9 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
       if (!res.ok) throw new ProviderError("http", `The provider refused the request (${res.status})${said ? `: ${said}` : "."}`, res.status);
       const message = (body as { choices?: Array<{ message?: ChatResult["message"] }> })?.choices?.[0]?.message;
       if (!message) throw new ProviderError("bad_response", "The provider returned a response Nexus could not read.");
-      return { message, fixture, model: String((body as { model?: unknown })?.model ?? req.model) };
+      const u = (body as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } })?.usage;
+      const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+      return { message, fixture, model: String((body as { model?: unknown })?.model ?? req.model), usage: { tokensIn: num(u?.prompt_tokens), tokensOut: num(u?.completion_tokens) } };
     } catch (e) {
       const err = e instanceof ProviderError ? e : new ProviderError("network", "Could not reach the provider.");
       const retriable = err.kind === "rate_limit" || err.kind === "timeout" || (err.kind === "http" && (err.status ?? 0) >= 500) || err.kind === "network";

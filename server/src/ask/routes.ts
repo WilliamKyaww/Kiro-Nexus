@@ -5,20 +5,25 @@ import type { RouteContext } from "../app";
 import { NexusError } from "../errors";
 import { faultDelay } from "../faults";
 import { searchIndexFor } from "../notes";
-import { aiContext, describeProviderError } from "../providers";
-import { receivingHost } from "../providers/profiles";
+import { aiContext, describeProviderError, type AiContext } from "../providers";
+import { routeChat, type RoutedResult } from "../providers/router";
+import { receivingHost, usableFor, type Candidate, type RouteRef } from "../providers/store";
 import { requireEngine } from "../review";
 import type { AppState } from "../state";
 import { newId, type WorkspaceService } from "../workspace/service";
 import { priorTurns, type PriorTurn } from "./context";
 import type { ProposedOperation } from "@nexus/schema";
-import { editOutcome, runAsk, type EditOutcome } from "./coordinator";
+import { editOutcome, runAsk, type EditOutcome, type Llm } from "./coordinator";
 import { ConversationStore, type Conversation } from "./conversations";
 import { readOnlyWorkspace } from "./workspace";
+import { chatAvailability, chatHistory, runChat } from "./chatRun";
 
 // `mode` is the run's authority, chosen by the user with the composer's Ask/Edit switch.
-const AskRequest = z.strictObject({ question: z.string().trim().min(3).max(2000), mode: z.enum(["ask", "edit"]).default("ask") });
+const RouteChoice = z.strictObject({ providerId: z.string().max(40), modelId: z.string().max(200) }).nullable().optional();
+const AskRequest = z.strictObject({ question: z.string().trim().min(1).max(8000), mode: z.enum(["ask", "edit", "chat"]).default("ask"), route: RouteChoice })
+  .refine((b) => b.mode === "chat" || b.question.length >= 3, { message: "Ask at least three characters.", path: ["question"] });
 const NewConversation = z.strictObject({ title: z.string().trim().max(120).optional() });
+const RenameConversation = z.strictObject({ title: z.string().trim().min(1).max(120) });
 
 interface ActiveRun { controller: AbortController; conversationId: string; activity: string }
 const runs = new Map<string, ActiveRun>();
@@ -53,20 +58,91 @@ export interface CorrectionRun {
   onEnd: (askRunId: string, outcome: { state: "no-change" | "failed"; message: string }) => Promise<void>;
 }
 
-export function askAvailability(state: AppState) {
+const profileOf = (c: Candidate) => ({
+  id: c.provider.id, name: c.provider.name, model: c.model.id, receivingHost: receivingHost(c.provider.baseUrl), fixture: c.model.fixture,
+  capabilities: { toolCalling: c.model.toolCalling, structuredOutput: c.model.structuredOutput, testedAt: c.model.testedAt, detail: null, fixture: c.model.fixture },
+});
+
+/** The candidate a chosen route names, when it is switched on and has a key. */
+function chosen(ctx: AiContext, route: RouteRef | null | undefined): Candidate | null {
+  if (!route) return null;
+  const provider = ctx.store.providers().find((p) => p.id === route.providerId);
+  const model = provider?.models.find((m) => m.id === route.modelId);
+  if (!provider || !model || !provider.enabled || !model.enabled) return null;
+  return ctx.store.keysFor(provider.id).some((k) => k.enabled && ctx.store.secret(k.id)) ? { provider, model } : null;
+}
+
+/**
+ * Whether Ask can run, and with which model first (DEC-046). Auto: the fallback chain; pinned:
+ * the one model. `route` is a per-question choice from the chat sidebar.
+ */
+export function askAvailability(state: AppState, route?: RouteRef | null) {
   const ctx = aiContext(state);
-  const p = ctx.registry.selected();
-  if (!p) return { available: false as const, reason: "no-profile", message: "AI is off: no provider is set up.", profile: null };
-  const profile = { id: p.id, name: p.name, model: p.model, receivingHost: receivingHost(p.baseUrl), fixture: p.capabilities.fixture, capabilities: p.capabilities };
-  if (!ctx.keys.has(p.id)) return { available: false as const, reason: "no-key", message: `AI is off: add a key for ${p.name} in Settings.`, profile };
-  if (p.capabilities.toolCalling !== "yes" && p.capabilities.structuredOutput !== "yes") {
-    return { available: false as const, reason: "untested", message: `AI is off: test ${p.name} in Settings first.`, profile };
+  const routing = { mode: route ? "chosen" : ctx.store.routing().mode, routes: ctx.store.candidates(null).length };
+  if (!ctx.store.providers().length) return { available: false as const, reason: "no-profile", message: "AI is off: no provider is set up.", profile: null, routing };
+  const pick = route ? chosen(ctx, route) : null;
+  const all = route ? (pick ? [pick] : []) : ctx.store.candidates(null);
+  const first = all[0] ?? null;
+  if (!first) {
+    const p = ctx.store.providers()[0]!;
+    const profile = p.models[0] ? profileOf({ provider: p, model: p.models[0] }) : null;
+    return { available: false as const, reason: "no-key", message: route ? "AI is off for that model: switch on a key for it on the Keys page." : `AI is off: add a key for ${p.name} on the Keys page or in Settings.`, profile, routing };
+  }
+  const tools = pick ? (usableFor(pick.model, "tools") ? [pick] : []) : ctx.store.candidates("tools");
+  const structured = pick ? (usableFor(pick.model, "structured") ? [pick] : []) : ctx.store.candidates("structured");
+  // The route most likely to answer first: one whose keys are not rejected or cooling down.
+  const ready = (c: Candidate) => ctx.store.usableKeys(c.provider.id, c.model.id).length > 0;
+  const lead = tools.find(ready) ?? structured.find(ready) ?? tools[0] ?? structured[0] ?? first;
+  const profile = profileOf(lead);
+  if (!tools.length && !structured.length) {
+    return { available: false as const, reason: "untested", message: `AI is off: test ${first.provider.name} in Settings first.`, profile, routing };
   }
   // Edit mode requires tool calling (architecture section 9).
-  const edit = p.capabilities.toolCalling === "yes"
+  const edit = tools.length
     ? { available: true, message: null }
-    : { available: false, message: `Edit needs a model that has shown tool calling. ${p.name} answers in Ask only.` };
-  return { available: true as const, reason: null, message: null, profile, edit };
+    : { available: false, message: `Edit needs a model that has shown tool calling. ${lead.provider.name} answers in Ask only.` };
+  return { available: true as const, reason: null, message: null, profile, edit, routing };
+}
+
+/**
+ * The router as a run's model (DEC-046): each step goes along the chain, preferring the route
+ * that answered the previous step. `info` names the route that answered last.
+ */
+export function routerLlm(state: AppState, route: RouteRef | null | undefined): Llm {
+  const ctx = aiContext(state);
+  const availability = askAvailability(state, route);
+  if (!availability.available) throw new NexusError("VALIDATION", availability.message, { reason: availability.reason });
+  const p = availability.profile;
+  const pinned = route ? chosen(ctx, route) : null;
+  const structuredOk = pinned ? usableFor(pinned.model, "structured") : ctx.store.candidates("structured").length > 0;
+  const info = {
+    model: p.model, profileName: p.name, receivingHost: p.receivingHost, fixture: p.fixture,
+    capabilities: { toolCalling: availability.edit.available ? "yes" : "no", structuredOutput: structuredOk ? "yes" : "no" },
+  };
+  let prefer: RouteRef | null = null;
+  let last: RoutedResult | null = null;
+  let totalMs = 0;
+  let tokensIn: number | null = null;
+  let tokensOut: number | null = null;
+  const fallbacks: string[] = [];
+  return {
+    info,
+    async chat(call) {
+      const r = await routeChat(ctx.deps, call, { prefer, route: pinned ? { providerId: pinned.provider.id, modelId: pinned.model.id } : null, purpose: call.tools?.length ? "ask-tools" : "ask" });
+      last = r;
+      prefer = { providerId: r.route.providerId, modelId: r.route.modelId };
+      info.model = r.route.modelId;
+      info.profileName = r.route.providerName;
+      info.receivingHost = r.route.receivingHost;
+      info.fixture ||= r.fixture;
+      totalMs += r.latencyMs;
+      if (r.usage?.tokensIn != null) tokensIn = (tokensIn ?? 0) + r.usage.tokensIn;
+      if (r.usage?.tokensOut != null) tokensOut = (tokensOut ?? 0) + r.usage.tokensOut;
+      for (const a of r.attempts) if (a.outcome !== "ok" && a.outcome !== "no_key") fallbacks.push(`${a.provider} · ${a.model}: ${a.outcome.replace("_", " ")}`);
+      return r;
+    },
+    trace: () => (last ? { provider: last.route.providerName, model: last.route.modelId, latencyMs: totalMs, tokensIn, tokensOut, fallbacks: fallbacks.slice(0, 8) } : null),
+  };
 }
 
 export function askRoutes(state: AppState) {
@@ -76,6 +152,19 @@ export function askRoutes(state: AppState) {
 
     app.get("/api/v1/ask/status", async () => askAvailability(state));
     app.get("/api/v1/conversations", async () => ({ conversations: await store().list() }));
+    app.patch("/api/v1/conversations/:id", async (request) => {
+      const { title } = rc.parse(RenameConversation, request.body);
+      await store().update(id(request), (c) => { c.title = title; });
+      state.publish({ type: "conversations.changed" });
+      return { ok: true };
+    });
+    app.delete("/api/v1/conversations/:id", async (request) => {
+      const conversationId = id(request);
+      if (busy.has(conversationId)) throw busyError();
+      await store().remove(conversationId);
+      state.publish({ type: "conversations.changed" });
+      return { ok: true };
+    });
     app.post("/api/v1/conversations", async (request, reply) => {
       const { title } = rc.parse(NewConversation, request.body);
       return reply.code(201).send(await store().create(title ?? ""));
@@ -91,14 +180,14 @@ export function askRoutes(state: AppState) {
     });
 
     app.post("/api/v1/conversations/:id/ask", async (request, reply) => {
-      const { question, mode } = rc.parse(AskRequest, request.body);
+      const { question, mode, route } = rc.parse(AskRequest, request.body);
       const service = state.requireService();
       const conversationId = id(request);
       // Admission: check and take the slot with no await in between (one run per conversation).
       if (busy.has(conversationId)) throw busyError();
       busy.add(conversationId);
       try {
-        return reply.code(202).send(await startRun(state, service, conversationId, question, mode));
+        return reply.code(202).send(await startRun(state, service, conversationId, question, mode, { route: route ?? null }));
       } catch (e) {
         busy.delete(conversationId); // nothing was started: release the slot
         throw e;
@@ -112,15 +201,15 @@ export function askRoutes(state: AppState) {
  * the conversation's slot in `busy`; once this returns, the background task owns it and
  * releases it only after the answer has been written.
  */
-export async function startRun(state: AppState, service: WorkspaceService, conversationId: string, question: string, authority: "ask" | "edit", extra: { runId?: string; correction?: CorrectionRun } = {}): Promise<{ runId: string; conversationId: string }> {
+export async function startRun(state: AppState, service: WorkspaceService, conversationId: string, question: string, authority: "ask" | "edit" | "chat", extra: { runId?: string; correction?: CorrectionRun; route?: RouteRef | null } = {}): Promise<{ runId: string; conversationId: string }> {
+  if (authority === "chat") return startChat(state, service, conversationId, question, extra.route ?? null);
   const conversations = new ConversationStore(service);
-  const availability = askAvailability(state);
+  const availability = askAvailability(state, extra.route);
   if (!availability.available) throw new NexusError("VALIDATION", availability.message, { reason: availability.reason });
   if (authority === "edit" && !availability.edit.available) throw new NexusError("VALIDATION", availability.edit.message!, { reason: "edit-needs-tools" });
   const ctx = aiContext(state);
-  // Pin the profile and model for this run.
-  const profile = structuredClone(ctx.registry.selected()!);
-  const key = ctx.keys.reveal(profile.id)!;
+  // The router answers the run; a chosen route pins it to one model (DEC-046).
+  const llm = routerLlm(state, extra.route);
   const runId = extra.runId ?? newId("run");
   const correction = extra.correction;
   const at = new Date().toISOString();
@@ -155,9 +244,9 @@ export async function startRun(state: AppState, service: WorkspaceService, conve
       }
       // A correction may change only the disputed target: the engine refuses anything else, and
       // the refusal goes back to the model.
-      const fixtureLabel = profile.capabilities.fixture ? " (test double, not AI)" : "";
+      const fixtureLabel = llm.info.fixture ? " (test double, not AI)" : "";
       const outcome = await engine.propose(
-        { kind: "agent", label: `Edit by ${profile.model}${fixtureLabel}`, conversationId, model: profile.model }, operations, "agent",
+        { kind: "agent", label: `Edit by ${llm.info.model}${fixtureLabel}`, conversationId, model: llm.info.model }, operations, "agent",
         correction ? { supersedes: correction.changeId, correctionRunId: runId } : {},
       );
       made.outcome = editOutcome(outcome);
@@ -169,13 +258,13 @@ export async function startRun(state: AppState, service: WorkspaceService, conve
     let update: Partial<Conversation["messages"][number]>;
     try {
       const result = await runAsk({
-        workspace, question: correction?.modelQuestion ?? question, profile, key, receivingHost: receivingHost(profile.baseUrl), signal: controller.signal, history,
+        workspace, question: correction?.modelQuestion ?? question, llm, signal: controller.signal, history,
         authority, propose, opPrefix: `op-${runId}`,
         onProgress: (p) => { state.publish({ type: "ask.progress", runId, conversationId, activity: p.activity }); },
       });
       update = {
         status: "complete", answer: result.answer, edit: result.edit,
-        meta: { profileName: result.profileName, model: result.model, receivingHost: result.receivingHost, mode: result.mode, fixture: result.fixture, scopeNote: result.scopeNote, steps: result.steps, rejectedToolCalls: result.rejectedToolCalls, plainReplyIgnored: result.plainReplyIgnored, contextTurns: result.contextTurns },
+        meta: { profileName: result.profileName, model: result.model, receivingHost: result.receivingHost, mode: result.mode, fixture: result.fixture, scopeNote: result.scopeNote, steps: result.steps, rejectedToolCalls: result.rejectedToolCalls, plainReplyIgnored: result.plainReplyIgnored, contextTurns: result.contextTurns, route: result.route },
       };
     } catch (e) {
       const err = e instanceof NexusError ? { code: e.code, message: e.message } : describeProviderError(e, ctx);
@@ -202,6 +291,54 @@ export async function startRun(state: AppState, service: WorkspaceService, conve
       state.log(`ask: could not save the answer: ${(e as Error).message.slice(0, 120)}`);
     } finally {
       busy.delete(conversationId); // the answer is durable (or could not be saved): admit the next question
+    }
+    state.publish({ type: "ask.done", runId, conversationId });
+  })();
+  return { runId, conversationId };
+}
+
+/** A general chat turn (DEC-046): no workspace access, the reply kept as text. */
+async function startChat(state: AppState, service: WorkspaceService, conversationId: string, question: string, route: RouteRef | null): Promise<{ runId: string; conversationId: string }> {
+  const conversations = new ConversationStore(service);
+  const availability = chatAvailability(state, route);
+  if (!availability.available) throw new NexusError("VALIDATION", availability.message, { reason: "no-route" });
+  const ctx = aiContext(state);
+  const runId = newId("run");
+  const at = new Date().toISOString();
+  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority: "chat" as const };
+  let history: ReturnType<typeof chatHistory> = [];
+  await conversations.update(conversationId, (c) => {
+    history = chatHistory(c.messages);
+    c.messages.push({ id: newId("msg"), role: "user", at, runId, text: question, status: "complete", answer: null, meta: null, error: null, authority: "chat" });
+    if (c.messages.filter((m) => m.role === "user").length === 1 && c.title === "New conversation") c.title = question.slice(0, 80);
+    c.messages.push(pending);
+    c.updatedAt = at;
+  });
+  const controller = new AbortController();
+  runs.set(runId, { controller, conversationId, activity: "Starting" });
+  state.publish({ type: "ask.progress", runId, conversationId, activity: "Starting" });
+  void (async () => {
+    let update: Partial<Conversation["messages"][number]>;
+    try {
+      const r = await runChat(state, { question, history, route, signal: controller.signal, onProgress: (activity) => state.publish({ type: "ask.progress", runId, conversationId, activity }) });
+      update = { status: "complete", text: r.text, meta: r.meta };
+    } catch (e) {
+      const err = e instanceof NexusError ? { code: e.code, message: e.message } : describeProviderError(e, ctx);
+      update = { status: err.code === "CANCELLED" ? "cancelled" : "failed", error: err.code === "CANCELLED" ? { code: "CANCELLED", message: "You cancelled this question." } : err };
+      state.log(`chat: run ${update.status} (${err.code})`);
+    } finally {
+      runs.delete(runId);
+    }
+    try {
+      await conversations.update(conversationId, (latest) => {
+        const msg = latest.messages.find((m) => m.id === pending.id);
+        if (msg) Object.assign(msg, update);
+        latest.updatedAt = new Date().toISOString();
+      });
+    } catch (e) {
+      state.log(`chat: could not save the answer: ${(e as Error).message.slice(0, 120)}`);
+    } finally {
+      busy.delete(conversationId);
     }
     state.publish({ type: "ask.done", runId, conversationId });
   })();

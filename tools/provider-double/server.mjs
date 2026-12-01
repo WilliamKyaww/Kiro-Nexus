@@ -345,7 +345,7 @@ export function handleChat(body) {
   const schemaName = body.response_format?.json_schema?.name;
   if (variant === "structured" && wantsTools) return { status: 400, body: { error: { message: "This model does not support tools.", type: "invalid_request_error" } } };
   if (variant === "none" && (wantsTools || body.response_format)) return { status: 400, body: { error: { message: "This model supports neither tools nor response_format.", type: "invalid_request_error" } } };
-  const reply = (message) => ({ status: 200, body: { id: "chatcmpl-fixture", object: "chat.completion", model, choices: [{ index: 0, message: { role: "assistant", content: null, ...message }, finish_reason: message.tool_calls ? "tool_calls" : "stop" }] } });
+  const reply = (message) => ({ status: 200, body: { id: "chatcmpl-fixture", object: "chat.completion", model, choices: [{ index: 0, message: { role: "assistant", content: null, ...message }, finish_reason: message.tool_calls ? "tool_calls" : "stop" }], usage: { prompt_tokens: 120, completion_tokens: 30, total_tokens: 150 } } });
   // Capability probes.
   if (wantsTools && body.tools.some((t) => t.function?.name === "ping")) return reply({ tool_calls: [toolCall("ping", { value: "nexus" }, 1)] });
   if (schemaName === "probe") return reply({ content: JSON.stringify({ ok: true }) });
@@ -356,6 +356,8 @@ export function handleChat(body) {
   return reply({ content: "Fixture reply." });
 }
 
+const MODEL_IDS = ["nexus-test-double", "nexus-test-double-structured", "nexus-test-double-none", "nexus-test-double-429", "nexus-test-double-plain", "nexus-test-double-free"];
+
 export function startProviderDouble(port = 0) {
   const requests = [];
   const server = createServer((req, res) => {
@@ -363,6 +365,12 @@ export function startProviderDouble(port = 0) {
       res.writeHead(status, { "content-type": "application/json", "x-nexus-fixture": "1", ...headers });
       res.end(JSON.stringify(body));
     };
+    // GET /models: the variants a key can use (the Keys page's "Refresh models").
+    if (req.method === "GET" && req.url?.endsWith("/models")) {
+      const auth = req.headers.authorization ?? "";
+      if (!auth.startsWith("Bearer ") || auth === "Bearer invalid-key") return send(401, { error: { message: "Invalid API key provided." } });
+      return send(200, { object: "list", data: MODEL_IDS.map((id) => ({ id, object: "model", owned_by: "nexus-fixture" })) });
+    }
     if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) return send(404, { error: { message: "Not found" } });
     const auth = req.headers.authorization ?? "";
     let raw = "";

@@ -11,7 +11,7 @@ import { AppearanceSettings } from "../theme/AppearanceSettings";
 type Cap = "unknown" | "yes" | "no" | "error";
 export interface ProviderView {
   id: string; name: string; baseUrl: string; model: string; receivingHost: string;
-  hasKey: boolean; keyStorage: "os-protected" | "session" | null;
+  hasKey: boolean; keyStorage: "os-protected" | "file" | null;
   capabilities: { toolCalling: Cap; structuredOutput: Cap; testedAt: string | null; detail: string | null; fixture: boolean };
 }
 export interface ProvidersResponse {
@@ -27,12 +27,11 @@ export function useProviders() {
 }
 
 const capLabel = (c: Cap) => ({ yes: "Yes", no: "No", error: "Could not check", unknown: "Not tested" })[c];
-const storageLabel = (p: ProviderView) => !p.hasKey ? "No key" : p.keyStorage === "os-protected" ? "Key saved, protected by Windows" : "Key kept for this session only";
+const storageLabel = (p: ProviderView) => !p.hasKey ? "No key" : p.keyStorage === "os-protected" ? "Key saved, protected by Windows" : "Key saved in this profile's key file";
 
-/** Store a key without it ever touching renderer storage: desktop → encrypted by Electron main; browser → service memory. */
+/** Store a key in the service's key vault (DEC-045); it never touches renderer storage. */
 async function storeKey(profileId: string, key: string): Promise<void> {
-  if (window.nexusNative) await window.nexusNative.setProviderKey(profileId, key);
-  else await api.put(`/providers/${encodeURIComponent(profileId)}/session-key`, { key });
+  await api.put(`/providers/${encodeURIComponent(profileId)}/session-key`, { key });
 }
 
 /**
@@ -57,10 +56,7 @@ export function SettingsPage() {
   });
   const select = useMutation({ mutationFn: (id: string) => api.post(`/providers/${encodeURIComponent(id)}/select`), onSuccess: () => void refresh() });
   const remove = useMutation({
-    mutationFn: async (id: string) => {
-      if (window.nexusNative) await window.nexusNative.deleteProviderKey(id);
-      await api.del(`/providers/${encodeURIComponent(id)}`);
-    },
+    mutationFn: async (id: string) => { await api.del(`/providers/${encodeURIComponent(id)}`); },
     onSuccess: () => { setMessage("Profile removed, and its key deleted."); void refresh(); },
   });
 
@@ -243,7 +239,7 @@ function AddProvider({ templates, onAdded, testAfter }: { templates: ProvidersRe
       <label>Base URL<input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.example.com/v1" required /></label>
       <label>Model<input value={model} onChange={(e) => setModel(e.target.value)} required /></label>
       <label>API key<input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
-      <p className="set-hint">{window.nexusNative ? "The desktop app encrypts the key with Windows protection, outside your workspace." : "In the browser the key is kept for this session only and is never written to disk."}</p>
+      <p className="set-hint">Keys are encrypted in your user profile, outside your workspace, and survive a restart. Manage every key on the Keys page.</p>
       <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={add.isPending}>Add provider</button></div>
       {add.error ? <ErrorNote error={add.error} /> : null}
     </form>

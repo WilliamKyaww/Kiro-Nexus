@@ -13,10 +13,10 @@ const results: SearchAllView = {
 
 describe("the pages", () => {
   it("offers every section, Settings and Workspace before any typing", () => {
-    expect(matchingPages("", true).map((p) => p.label)).toEqual(["Home", "Notes", "Graph", "Projects", "Calendar", "Notifications", "Settings", "Workspace"]);
+    expect(matchingPages("", true).map((p) => p.label)).toEqual(["Home", "Chat", "Notes", "Graph", "Projects", "Calendar", "Notifications", "Keys", "Settings", "Workspace"]);
   });
-  it("offers only Settings and Workspace while no workspace is open", () => {
-    expect(matchingPages("", false).map((p) => p.to)).toEqual(["/settings", "/workspace"]);
+  it("offers only Keys, Settings and Workspace while no workspace is open", () => {
+    expect(matchingPages("", false).map((p) => p.to)).toEqual(["/keys", "/settings", "/workspace"]);
   });
   it("filters by name, ignoring case", () => {
     expect(matchingPages("CAL", true).map((p) => p.label)).toEqual(["Calendar"]);
