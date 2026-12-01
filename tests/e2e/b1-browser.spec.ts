@@ -70,6 +70,7 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
   expect(page.url()).toContain("heading=actions");
 
   // Note -> issue via the Linked issues panel.
+  await page.getByRole("button", { name: "Note details" }).click();
   await page.getByRole("complementary", { name: "About this note" }).getByRole("link", { name: /NEX-1/ }).click();
   await expect(page.getByRole("heading", { name: "NEX-1 Write the judge instructions" })).toBeVisible();
 

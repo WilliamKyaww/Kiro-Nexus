@@ -20,7 +20,7 @@ test("tree sorting and repeated expansion preserve duplicate names and quick ope
   }
   svc = await startService(join(base, "profile"), ws); await page.goto(await launchUrl(svc));
   await page.goto(`http://127.0.0.1:${svc.port}/notes`);
-  await page.getByText("Tree options", { exact: true }).click();
+  await page.getByRole("button", { name: "Change sort order" }).click();
   const sort = page.getByLabel("Sort files"), tree = page.getByRole("list", { name: "Note files", exact: true });
   const root = tree.locator(":scope > li > a");
   await sort.selectOption("name-desc"); await expect(root).toHaveText(["Z", "A"]);
@@ -43,6 +43,7 @@ test("outline distinguishes repeated headings and outgoing links expose ambiguou
   }
   await page.goto(await launchUrl(svc));
   await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Index.md`);
+  await page.getByRole("button", { name: "Note details" }).click();
   const outline = page.getByRole("region", { name: "Note outline" });
   await outline.getByRole("link", { name: "Walk" }).nth(1).press("Enter");
   await expect(page.locator("#h-walk-1")).toBeFocused();

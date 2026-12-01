@@ -6,6 +6,26 @@ not features.
 
 ## Product behaviour
 
+### Compact Notes and Graph (verified by Codex, 1 December 2026)
+
+Notes has a compact file toolbar, document tabs, a centred reading column
+and on-demand details. Focus on note hides the desktop section rail.
+Split places Edit and Preview alongside each other on desktop and stacks
+them on narrow screens. Live Markdown adds reading typography to headings,
+links and emphasis while keeping the existing explicit save flow.
+
+Right-click or press Shift+F10 on a tree item or in the editor for contextual
+actions. Folder actions can create inside the chosen folder. Bookmarks and
+the Live Markdown preference survive a service relaunch. Dragging across
+text reveals formatting shortcuts for the selection.
+
+Graph colours distinguish notes and issues. Labels prioritise the selected
+node and available space. The connections panel scrolls independently of
+the canvas. Edge verified a 33-link selection while scrolling down and up,
+pointer-centred zoom, keyboard navigation and the 500-node fixture.
+The browser checks are in `live-editor.spec.ts`, `note-files.spec.ts`
+and `wf-graph.spec.ts`.
+
 ### Timetable and project planning (verified by Codex, 1 December 2026)
 
 Calendar offers Day and Week alongside Month and Agenda. The timetable shows

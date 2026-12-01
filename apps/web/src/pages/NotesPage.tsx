@@ -1,5 +1,3 @@
-// The Notes page in the wireframe's three panes (UI port, phase 2): the files, the note under a
-// sticky note bar, and the note's details. Its behaviour is unchanged; notes/notes.css lays it out.
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -33,52 +31,88 @@ import { checkCitedSection, resolveHeadingParam, type HeadingAlias, type Heading
 import { NoteEdited } from "../shell/NoteEdited";
 const LiveMarkdownEditor = lazy(() => import("../notes/LiveMarkdownEditor"));
 
-/** Workspace identity that scopes drafts; "none" before a workspace is known. */
-function useWorkspaceId(): string {
-  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
-  return workspace.data?.workspace?.workspaceId ?? "none";
-}
+const EMPTY_PATHS: string[] = [];
+interface NotesPreferences { live: boolean; bookmarks: string[] }
+type PreferenceChange = { kind: "editor"; live: boolean } | { kind: "bookmark"; path: string; checked: boolean };
 
 export function NotesPage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const path = params.get("path");
   const heading = params.get("heading");
   const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[]; folders: string[] }>("/notes") });
-  const wsId = useWorkspaceId();
+  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
+  const wsId = workspace.data?.workspace?.workspaceId ?? "none";
+  const client = useQueryClient();
+  const preferences = useQuery({ queryKey: ["notes-ui", wsId], enabled: wsId !== "none",
+    queryFn: () => api.get<NotesPreferences>("/notes/ui") });
+  const preferenceChange = useMutation({
+    mutationFn: (change: PreferenceChange & { workspaceId: string }) => api.patch<NotesPreferences>("/notes/ui", change),
+    onSuccess: (ui, { workspaceId }) => { client.setQueryData(["notes-ui", workspaceId], ui); },
+  });
+  const savePreference = (change: PreferenceChange) => preferenceChange.mutate({ ...change, workspaceId: wsId });
+  const pendingEditor = preferenceChange.isPending && preferenceChange.variables?.workspaceId === wsId
+    && preferenceChange.variables.kind === "editor" ? preferenceChange.variables : null;
+  const preferencesBusy = !preferences.data || preferenceChange.isPending;
   const file = params.get("file");
   const [showFiles, setShowFiles] = useState(!!file);
+  const [showDetails, setShowDetails] = useState(false);
+  const [focusNote, setFocusNote] = useState(false);
+  const [folderRequest, setFolderRequest] = useState<{ parent: string; workspaceId: string }>();
   const attachments = useQuery({ queryKey: ["attachments", wsId], enabled: wsId !== "none" && showFiles,
     queryFn: () => api.get<{ files: string[]; truncated: boolean }>("/files") });
   useEffect(() => { if (file) setShowFiles(true); }, [file]);
   useSyncExternalStore(drafts.subscribe, drafts.version);
   const withDrafts = new Set(drafts.paths(wsId));
+  const folders = notes.data?.folders ?? EMPTY_PATHS;
+  const paths = notes.data?.notes ?? EMPTY_PATHS;
+  const newNote = (folder?: string) => {
+    const next = new URLSearchParams(params);
+    next.set("new", "note");
+    if (folder !== undefined) next.set("folder", folder);
+    setParams(next, { replace: true });
+  };
 
   return (
-    <div className={path || file ? "notes view-flush has-note" : "notes view-flush"}>
+    <div className={`notes view-flush${path || file ? " has-note" : ""}${path && !file && showDetails ? " has-details" : ""}${path && !file && focusNote ? " note-focus" : ""}`}>
       <aside className="files" aria-label="Notes">
-        <div className="file-visibility"><h1 className="pane-title">Notes</h1>
-          <label><input type="checkbox" checked={showFiles} onChange={e => setShowFiles(e.target.checked)} />Attachments</label></div>
-        <div className="files-toolbar">
-          <NoteSearch />
-          <NewFolder key={wsId} workspaceId={wsId} current={path} folders={notes.data?.folders ?? []} />
-          <TrashList key={`trash:${wsId}`} workspaceId={wsId} />
-        </div>
+        <h1 className="visually-hidden">Notes</h1>
+        <NoteTree key={wsId} paths={paths} files={showFiles ? attachments.data?.files ?? EMPTY_PATHS : EMPTY_PATHS}
+          folders={folders} current={file || path} withDrafts={withDrafts} onNewNote={newNote}
+          bookmarks={preferences.data?.bookmarks ?? EMPTY_PATHS} bookmarksBusy={preferencesBusy}
+          setBookmark={(path, checked) => savePreference({ kind: "bookmark", path, checked })}
+          onNewFolder={parent => setFolderRequest({ parent, workspaceId: wsId })} toolbarStart={<>
+            <button className="note-icon" type="button" aria-label="New note" title="New note" onClick={() => newNote()}><Icon name="plus" /></button>
+            <NewFolder key={wsId} workspaceId={wsId} current={path} folders={folders}
+              request={folderRequest?.workspaceId === wsId ? folderRequest : undefined} />
+          </>} toolbarEnd={<>
+            <label className="note-icon file-attachments" title="Attachments"><input type="checkbox" checked={showFiles}
+              onChange={e => setShowFiles(e.target.checked)} /><Icon name="paperclip" /><span className="visually-hidden">Attachments</span></label>
+            <TrashList key={`trash:${wsId}`} workspaceId={wsId} />
+          </>} aboveTree={<>
+            <NoteSearch />
+            {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Create one below.</p>}
+            <NewNoteForm showByDefault={!path && !file} folders={folders} />
+          </>} />
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
+        {(preferenceChange.error || preferences.error) && <ErrorNote error={preferenceChange.error ?? preferences.error} />}
         {showFiles && attachments.error && <ErrorNote error={attachments.error} />}
         {showFiles && attachments.data?.truncated && <p>Showing the first 10,000 attachments.</p>}
-        <NoteTree key={wsId} paths={notes.data?.notes ?? []} files={showFiles ? attachments.data?.files ?? [] : []} folders={notes.data?.folders ?? []} current={file || path} withDrafts={withDrafts} />
-        {notes.isSuccess && notes.data.notes.length === 0 ? <p className="muted files-empty">No notes yet. Create one below.</p> : null}
-        <NewNoteForm folders={notes.data?.folders ?? []} />
+        {workspace.data?.workspace && <Link className="note-workspace" to="/workspace" title="Manage workspace">
+          <Icon name="folder" /><span>{workspace.data.workspace.name}</span><Icon name="chevron-right" /></Link>}
       </aside>
-      {file ? <FileViewer key={`${wsId}:${file}`} path={file} workspaceId={wsId} /> : path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={notes.data?.notes ?? []} folders={notes.data?.folders ?? []} /> : (
-        <section className="note-empty"><NoteTabs key={wsId} workspace={wsId} current={null} notes={notes.data?.notes ?? []} /><Icon name="note" /><p>Choose a note, or create one.</p></section>
+      {file ? <FileViewer key={`${wsId}:${file}`} path={file} workspaceId={wsId} /> : path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={paths} folders={folders}
+        showDetails={showDetails} toggleDetails={() => setShowDetails(value => !value)} newNote={newNote}
+        focusNote={focusNote} toggleFocus={() => setFocusNote(value => !value)}
+        live={pendingEditor?.live ?? preferences.data?.live ?? false} liveBusy={preferencesBusy}
+        changeLive={value => savePreference({ kind: "editor", live: value })} /> : (
+        <section className="note-empty"><NoteTabs key={wsId} workspace={wsId} current={null} notes={paths} onNew={() => newNote()} /><Icon name="note" /><p>Choose a note, or create one.</p></section>
       )}
     </div>
   );
 }
 
-function NewNoteForm({ folders }: { folders: string[] }) {
+function NewNoteForm({ folders, showByDefault }: { folders: string[]; showByDefault: boolean }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [title, setTitle] = useState("");
@@ -88,16 +122,16 @@ function NewNoteForm({ folders }: { folders: string[] }) {
   const [params, setParams] = useSearchParams();
   const titleField = useRef<HTMLInputElement>(null);
   const wantsNew = params.get("new") === "note";
-  // At 900 px and below, while a note is open, the fields wait behind a "New note" button so the
-  // note starts near the top (notes.css); on wider screens, or with no note open, they always show.
   const [open, setOpen] = useState(false);
   const focusTitle = useRef(false);
   useEffect(() => {
     if (!wantsNew) return;
+    setFolder(params.get("folder") ?? "");
     if (open) titleField.current?.focus();
     else { focusTitle.current = true; setOpen(true); }
     const next = new URLSearchParams(params);
     next.delete("new");
+    next.delete("folder");
     setParams(next, { replace: true });
   }, [wantsNew, params, setParams, open]);
   useEffect(() => {
@@ -108,6 +142,7 @@ function NewNoteForm({ folders }: { folders: string[] }) {
     onSuccess: (note) => {
       void client.invalidateQueries({ queryKey: ["notes"] });
       setTitle("");
+      setFolder("");
       setOpen(false);
       navigate(notePathParam(note.path) + "&edit=1");
     },
@@ -120,18 +155,15 @@ function NewNoteForm({ folders }: { folders: string[] }) {
     create.mutate({ path: `${dir ? dir + "/" : ""}${clean}.md`, content: `# ${clean}\n\n` });
   };
   return (
-    <form className={open ? "new-note is-open" : "new-note"} onSubmit={submit} aria-label="Create a note">
+    <form className="new-note" hidden={!open && !showByDefault} onSubmit={submit} aria-label="Create a note">
       <p className="pane-title">New note</p>
-      {/* Shown only on narrow screens with a note open: it reveals the fields and moves focus to the title. */}
-      <button type="button" className="btn new-note-toggle" onClick={() => { focusTitle.current = true; setOpen(true); }}>
-        <Icon name="plus" />New note
-      </button>
       <label>Title<input ref={titleField} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meeting notes" required /></label>
       <label>Folder (optional)<input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="meetings" list="known-folders" /></label>
       <datalist id="known-folders">
         {folders.map((f) => <option key={f} value={f} />)}
       </datalist>
-      <button type="submit" className="btn" disabled={create.isPending}><Icon name="plus" />Create note</button>
+      <div className="row"><button type="submit" className="btn" disabled={create.isPending}>Create note</button>
+        {!showByDefault && <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>}</div>
       {create.error ? <ErrorNote error={create.error} /> : null}
     </form>
   );
@@ -146,7 +178,12 @@ function NewNoteForm({ folders }: { folders: string[] }) {
  * - A stale base (the file changed) never overwrites: both texts are shown and the
  *   user chooses.
  */
-function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; path: string; heading: string | null; allNotes: string[]; folders: string[] }) {
+function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggleDetails, newNote, focusNote, toggleFocus, live, liveBusy, changeLive }: {
+  wsId: string; path: string; heading: string | null; allNotes: string[]; folders: string[];
+  showDetails: boolean; toggleDetails: () => void; newNote: () => void;
+  focusNote: boolean; toggleFocus: () => void;
+  live: boolean; liveBusy: boolean; changeLive: (value: boolean) => void;
+}) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const note = useQuery({ queryKey: ["note", path], queryFn: () => api.get<NoteView>(`/notes/content?path=${encodeURIComponent(path)}`) });
@@ -165,7 +202,6 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
     (params.get("edit") === "1" || stored !== null) && !heading && !changeParam && lineParam === null ? "edit" : "preview",
   );
   const [restored] = useState(stored !== null);
-  const [live, setLive] = useState(false);
   const duplicate = useMutation({ mutationFn: (revision: string) => api.post<{ path: string }>("/notes/duplicate", { path, workspaceId: wsId, revision }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["notes"] }) });
   const openChanges = useOpenChanges().filter((c) => c.kind === "note.replaceSpan" && c.file === path);
@@ -295,26 +331,35 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
   if (!note.data) return <section className="note-main note-state" aria-busy="true"><p className="muted">Loading note…</p></section>;
   const n = note.data;
   const status = save.isPending ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
+  const words = text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 
   return (
     <>
       <section className="note-main" aria-labelledby="note-title">
-        <div className="note-bar">
-          <p className="crumbs note-path" id="note-title"><PathCrumbs path={n.path} /></p>
-          <RenameNote workspaceId={wsId} path={path} revision={n.revision} dirty={dirty || save.isPending} />
-          <div className="note-bar-actions">
-            <span className="saved"><span className="save-state" role="status">{status}</span><NoteEdited modifiedAt={n.modifiedAt} /></span>
-            <div className="seg" role="group" aria-label="View">
-              <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>Preview</button>
-              <button type="button" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}>Edit</button>
-              <button type="button" aria-pressed={mode === "split"} onClick={() => { setMode("split"); setShowSaved(false); }}>Split</button>
+        <div className="note-chrome">
+          <div className="note-tab-bar">
+            <NoteTabs workspace={wsId} current={path} notes={allNotes} onNew={newNote} />
+            <div className="note-tab-actions">
+              <button type="button" className="note-icon note-focus-toggle" aria-label="Focus on note" title="Focus on note"
+                aria-pressed={focusNote} aria-controls="sidebar" onClick={toggleFocus}><Icon name="fit" /></button>
+              <button type="button" className="note-icon" aria-label="Note details" title="Note details"
+                aria-expanded={showDetails} aria-controls="note-details" onClick={toggleDetails}><Icon name="split" /></button>
             </div>
-            {/* Primary only while there is something to save; otherwise a quiet, disabled button. */}
-            <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
+          </div>
+          <div className="note-bar">
+            <p className="crumbs note-path" id="note-title"><PathCrumbs path={n.path} /></p>
+            <RenameNote workspaceId={wsId} path={path} revision={n.revision} dirty={dirty || save.isPending} />
+            <div className="note-bar-actions">
+              <div className="seg" role="group" aria-label="View">
+                <button type="button" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}><Icon name="edit" />Edit</button>
+                <button type="button" aria-pressed={mode === "split"} onClick={() => { setMode("split"); setShowSaved(false); }}><Icon name="split" />Split</button>
+                <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}><Icon name="eye" />Preview</button>
+              </div>
+              <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
+            </div>
           </div>
         </div>
         <div className={mode === "split" ? "doc-wrap split-view" : "doc-wrap"}>
-          <NoteTabs workspace={wsId} current={path} notes={allNotes} />
           <div className="doc-col">
             <BackToConversation />
             {restored && draft !== null && !conflict && !diskChanged ? (
@@ -391,14 +436,17 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
               </div>
             ) : null}
             {extraNotes.aboveContent.map((Slot, i) => <Slot key={i} path={n.path} />)}
+            {mode !== "preview" && <div className="editor-options">
+              <label className="live-toggle"><input type="checkbox" checked={live} disabled={liveBusy} onChange={e => changeLive(e.target.checked)} />Live Markdown</label>
+              {mode === "split" && <span className="split-preview-label">Preview</span>}
+            </div>}
             <div className="note-panes">
               {mode !== "preview" && (
                 <div className="note-source">
                   <label htmlFor="note-editor" className="visually-hidden">Markdown for {n.path}</label>
-                  <label className="live-toggle"><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />Live Markdown</label>
                   {live ? <Suspense fallback={<p role="status">Opening editor…</p>}><LiveMarkdownEditor value={text} onChange={setText} notes={allNotes} path={n.path} /></Suspense>
                     : <WikilinkEditor id="note-editor" value={text} onChange={setText} notes={allNotes} path={n.path} describedBy="save-help" />}
-                  <p id="save-help" className="note-source-help">Ctrl+S saves. Type [[ to link a note, then # for one of its headings. Nexus writes exactly this text to the .md file. Unsaved drafts stay in this tab when you switch pages.</p>
+                  <p id="save-help" className="visually-hidden">Ctrl+S saves. Type [[ to link a note, then # for one of its headings.</p>
                 </div>
               )}
               {mode !== "edit" && (
@@ -410,17 +458,21 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
             {save.error && !(save.error instanceof ApiError && save.error.code === "REVISION_MISMATCH") ? <ErrorNote error={save.error} /> : null}
           </div>
         </div>
+        <footer className="note-status"><NoteEdited modifiedAt={n.modifiedAt} /><span className="save-state" role="status">{status}</span>
+          <span>{words} {words === 1 ? "word" : "words"}</span></footer>
       </section>
-      <aside className="details note-side" aria-label="About this note">
+      <aside className="details note-side" id="note-details" aria-label="About this note" hidden={!showDetails}>
         <section className="details-group">
           <h2>File</h2>
-          <NoteHistory workspaceId={wsId} path={path} disabled={dirty || save.isPending || openChanges.length > 0} />
-          <MergeNote workspaceId={wsId} path={path} notes={allNotes} disabled={dirty || save.isPending || openChanges.length > 0} />
-          <button className="link-button" disabled={duplicate.isPending} onClick={() => duplicate.mutate(n.revision)}>Duplicate saved note</button>
-          {duplicate.data && <p role="status">Copy created. <Link to={notePathParam(duplicate.data.path)}>Open {duplicate.data.path}</Link></p>}
-          {duplicate.error && <ErrorNote error={duplicate.error} />}
-          <MoveNote workspaceId={wsId} path={path} revision={n.revision} folders={folders} dirty={dirty || save.isPending} />
-          <TrashNote workspaceId={wsId} path={path} revision={n.revision} disabled={dirty || save.isPending || openChanges.length > 0} />
+          <div className="file-actions">
+            <NoteHistory workspaceId={wsId} path={path} disabled={dirty || save.isPending || openChanges.length > 0} />
+            <MergeNote workspaceId={wsId} path={path} notes={allNotes} disabled={dirty || save.isPending || openChanges.length > 0} />
+            <button className="link-button" disabled={duplicate.isPending} onClick={() => duplicate.mutate(n.revision)}>Duplicate saved note</button>
+            {duplicate.data && <p role="status">Copy created. <Link to={notePathParam(duplicate.data.path)}>Open {duplicate.data.path}</Link></p>}
+            {duplicate.error && <ErrorNote error={duplicate.error} />}
+            <MoveNote workspaceId={wsId} path={path} revision={n.revision} folders={folders} dirty={dirty || save.isPending} />
+            <TrashNote workspaceId={wsId} path={path} revision={n.revision} disabled={dirty || save.isPending || openChanges.length > 0} />
+          </div>
         </section>
         <section className="details-group" aria-label="Note outline">
           <h2>Outline</h2>
@@ -474,7 +526,7 @@ function PathCrumbs({ path }: { path: string }) {
           <span className="crumb">{folder}</span><Icon name="chevron-right" /><span className="visually-hidden">/</span>
         </Fragment>
       ))}
-      <strong>{name}</strong>
+      <strong>{name.replace(/\.md$/i, "")}<span className="visually-hidden">{name.match(/\.md$/i)?.[0]}</span></strong>
     </>
   );
 }

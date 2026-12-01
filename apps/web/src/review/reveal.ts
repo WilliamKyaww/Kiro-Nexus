@@ -15,7 +15,7 @@ export function reviewBarHeight(): number {
 function topBarBottom(): number {
   const top = document.querySelector<HTMLElement>(".topbar");
   const bottom = top ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
-  const noteBar = document.querySelector<HTMLElement>(".note-bar");
+  const noteBar = document.querySelector<HTMLElement>(".note-chrome");
   return noteBar ? bottom + noteBar.getBoundingClientRect().height : bottom;
 }
 

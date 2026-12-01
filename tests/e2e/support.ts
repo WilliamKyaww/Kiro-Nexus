@@ -4,8 +4,14 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import type { Page } from "@playwright/test";
 
 export interface Service { port: number; profile: string; child: ChildProcess; stop: () => Promise<void> }
+
+export async function openNoteDetails(page: Page): Promise<void> {
+  const closed = page.getByRole("button", { name: "Note details", expanded: false });
+  await closed.click();
+}
 
 export async function tempDir(prefix: string): Promise<string> {
   return mkdtemp(join(tmpdir(), prefix));

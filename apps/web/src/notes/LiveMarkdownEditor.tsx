@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { EditorState, Prec, Transaction, type Range } from "@codemirror/state";
 import { EditorView, ViewPlugin, Decoration, keymap, type ViewUpdate, type DecorationSet } from "@codemirror/view";
-import { markdown } from "@codemirror/lang-markdown";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
 import { formatSelection, type Format } from "./formatting";
@@ -10,22 +10,44 @@ import { acceptCompletion, autocompletion, type CompletionContext } from "@codem
 import { completableLinkAt, completion, headingNoteProblem, headingSuggestions, noteSuggestions } from "./wikilinks";
 import { api } from "../api";
 import type { NoteView } from "@nexus/schema";
+import { parseWikilinks } from "@nexus/markdown";
 
-const marks = new Set(["HeaderMark", "EmphasisMark", "CodeMark"]);
+const marks = new Set(["HeaderMark", "EmphasisMark", "CodeMark", "StrikethroughMark"]);
 function presentation(view: EditorView): DecorationSet {
   const ranges: Range<Decoration>[] = [];
-  const selected = view.state.selection.ranges.map(r => ({
+  const tree = syntaxTree(view.state);
+  const selected = view.hasFocus ? view.state.selection.ranges.map(r => ({
     from: view.state.doc.lineAt(r.from).from, to: view.state.doc.lineAt(r.to).to,
-  }));
+  })) : [];
+  const active = (from: number, to: number) => selected.some(r => r.from <= to && r.to >= from);
   for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({ from, to, enter(node) {
+    tree.iterate({ from, to, enter(node) {
       const kind = node.name;
-      if (marks.has(kind) && !selected.some(r => r.from <= node.to && r.to >= node.from)) {
-        ranges.push(Decoration.replace({}).range(node.from, node.to));
+      if ((kind === "FencedCode" || kind === "CodeBlock")) return false;
+      if (marks.has(kind) && !active(node.from, node.to)) {
+        const space = kind === "HeaderMark" && view.state.sliceDoc(node.to, node.to + 1) === " " ? 1 : 0;
+        ranges.push(Decoration.replace({}).range(node.from, node.to + space));
       } else if (/^ATXHeading[1-6]$/.test(kind)) {
-        ranges.push(Decoration.line({ class: "live-heading" }).range(view.state.doc.lineAt(node.from).from));
+        ranges.push(Decoration.line({ class: "live-heading live-h" + kind.at(-1) }).range(view.state.doc.lineAt(node.from).from));
       } else if (kind === "StrongEmphasis" || kind === "Emphasis") {
         ranges.push(Decoration.mark({ class: kind === "Emphasis" ? "live-em" : "live-strong" }).range(node.from, node.to));
+      } else if (kind === "InlineCode" || kind === "Link") {
+        ranges.push(Decoration.mark({ class: kind === "Link" ? "live-link" : "live-code" }).range(node.from, node.to));
+      } else if (kind === "Strikethrough") {
+        ranges.push(Decoration.mark({ class: "live-strike" }).range(node.from, node.to));
+      } else if (kind === "Paragraph") {
+        for (const link of parseWikilinks(view.state.sliceDoc(node.from, node.to))) {
+          const start = node.from + link.index, end = start + link.raw.length;
+          let insideCodeOrLink = false;
+          for (let inner = tree.resolveInner(start + 1, 1); ; inner = inner.parent) {
+            if (inner.name === "InlineCode" || inner.name === "Link") { insideCodeOrLink = true; break; }
+            if (!inner.parent) break;
+          }
+          if (insideCodeOrLink || active(start, end)) continue;
+          const labelStart = start + (link.alias ? link.raw.indexOf("|") + 1 : 2);
+          ranges.push(Decoration.mark({ class: "live-link" }).range(start, end));
+          ranges.push(Decoration.replace({}).range(start, labelStart), Decoration.replace({}).range(end - 2, end));
+        }
       }
     } });
   }
@@ -35,7 +57,7 @@ const livePresentation = ViewPlugin.fromClass(class {
   decorations: DecorationSet;
   constructor(view: EditorView) { this.decorations = presentation(view); }
   update(u: ViewUpdate) {
-    if (u.docChanged || u.selectionSet || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = presentation(u.view);
+    if (u.docChanged || u.selectionSet || u.focusChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = presentation(u.view);
   }
 }, { decorations: p => p.decorations });
 
@@ -80,7 +102,7 @@ export default function LiveMarkdownEditor(props: Props) {
       })) };
     }
     const view = new EditorView({ parent: host.current, state: EditorState.create({ doc: value, extensions: [
-      markdown(), history(), livePresentation, EditorView.lineWrapping,
+      markdown({ base: markdownLanguage }), history(), livePresentation, EditorView.lineWrapping,
       EditorView.cspNonce.of(document.querySelector<HTMLMetaElement>('meta[name="nexus-style"]')?.nonce ?? ""),
       EditorView.contentAttributes.of({ id: "note-editor", "aria-label": "Markdown for " + path, "aria-describedby": "save-help", spellcheck: "true" }),
       autocompletion({ override: [complete], activateOnTypingDelay: 80, interactionDelay: 0 }),
@@ -100,5 +122,22 @@ export default function LiveMarkdownEditor(props: Props) {
       changes: { from: 0, to: view.state.doc.length, insert: text }, annotations: Transaction.addToHistory.of(false),
     });
   }, [props.value]);
-  return <><FormatSelection apply={format} /><div className="live-markdown" ref={host} /></>;
+  return <FormatSelection apply={format} focus={() => editor.current?.focus()}
+    selection={() => {
+      const view = editor.current;
+      if (!view) return "";
+      const { from, to } = view.state.selection.main;
+      return view.state.sliceDoc(from, to);
+    }}
+    replace={text => {
+      const view = editor.current;
+      if (view) view.dispatch(view.state.replaceSelection(text));
+    }}
+    selectAll={() => {
+      const view = editor.current;
+      view?.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+      view?.focus();
+    }}>
+    <div className="live-markdown" ref={host} />
+  </FormatSelection>;
 }

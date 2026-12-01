@@ -1096,3 +1096,16 @@ reminder links without adding stored copies of each occurrence.
 Board and Backlog share URL filters and sorting. Rank edits use the full card
 order. Filtered and sorted views still allow direct status updates. Labels and
 checklists are revision-checked manual issue fields. [Inventory and evidence](docs/design/TEMPORAL_FEATURE_INVENTORY.md).
+
+## DEC-044: Compact Notes and a stable Graph viewport
+
+1 December 2026. Will supplied visual references for a compact notebook,
+context actions, aligned editing and preview, and a more legible graph.
+Nexus keeps its palette system and adds focus mode and an on-demand details
+pane. The local Nexus profile stores the optional Live Markdown preference
+and workspace-scoped relative bookmarks across service relaunches.
+Both editor surfaces use the existing draft and explicit save.
+
+The selected node's connection list has its own scroll area. The graph fits
+the actual drawing area and uses that geometry for zoom and drag. A fictional
+33-link hub reproduces the canvas displacement in the previous layout.

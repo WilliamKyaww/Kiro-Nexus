@@ -14,6 +14,7 @@ import {
 } from "@nexus/schema";
 import { injectAppearance, readAppearance } from "./appearance";
 import { NexusError } from "./errors";
+import { notesUiRoutes } from "./notes-ui";
 import { SessionManager, bearer } from "./security/session";
 import type { AppState } from "./state";
 import { copySampleWorkspace } from "./workspace/service";
@@ -150,6 +151,7 @@ export function createApp(options: AppOptions): FastifyInstance {
   });
 
   // ---------- Notes ----------
+  notesUiRoutes(app, ctx);
   app.get("/api/v1/notes", async () => state.requireService().listNoteTree());
   app.post("/api/v1/folders", async (request, reply) => {
     const { workspaceId, parent, name } = parseBody(CreateFolderRequest, request.body);

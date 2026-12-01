@@ -150,15 +150,25 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
     setActive(0);
   };
 
+  const replace = (text: string, range?: { from: number; to: number; start: number; end: number }) => {
+    const el = ref.current;
+    if (!el) return;
+    const { from, to, start, end } = range ?? {
+      from: el.selectionStart, to: el.selectionEnd,
+      start: el.selectionStart + text.length, end: el.selectionStart + text.length,
+    };
+    el.focus({ preventScroll: true }); el.setSelectionRange(from, to);
+    if (!document.execCommand("insertText", false, text)) {
+      el.setRangeText(text, from, to); onChange(el.value);
+    }
+    el.setSelectionRange(start, end);
+    track();
+  };
   const format = (kind: Format, url?: string) => {
     const el = ref.current;
     if (!el) return;
     const edit = formatSelection(el.value, el.selectionStart, el.selectionEnd, kind, url);
-    el.focus(); el.setSelectionRange(edit.from, edit.to);
-    if (!document.execCommand("insertText", false, edit.insert)) {
-      el.setRangeText(edit.insert, edit.from, edit.to); onChange(el.value);
-    }
-    el.setSelectionRange(edit.start, edit.end);
+    replace(edit.insert, edit);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && /^[bi]$/i.test(e.key)) {
@@ -173,8 +183,9 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
   };
 
   return (
-    <>
-    <FormatSelection apply={format} />
+    <FormatSelection apply={format} focus={() => ref.current?.focus({ preventScroll: true })}
+      selection={() => { const el = ref.current; return el ? el.value.slice(el.selectionStart, el.selectionEnd) : ""; }}
+      replace={replace} selectAll={() => { ref.current?.focus({ preventScroll: true }); ref.current?.select(); }}>
     <div className="wikilink-editor">
       <textarea
         id={id}
@@ -217,6 +228,6 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
       <span className="visually-hidden" role="status" aria-live="polite">
         {open ? (options.length ? `${options.length} ${wanted!.part === "heading" ? "heading" : "note"}${options.length === 1 ? "" : "s"}. Up and down to choose, Enter to insert, Escape to close.` : status) : ""}
       </span>
-    </div></>
+    </div></FormatSelection>
   );
 }

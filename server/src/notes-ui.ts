@@ -1,0 +1,49 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import type { FastifyInstance } from "fastify";
+import type { RouteContext } from "./app";
+import { withProfileLock } from "./appearance";
+import { isNodeError, NexusError } from "./errors";
+import { atomicWrite } from "./workspace/atomic";
+
+const WorkspaceId = z.string().regex(/^wsp_[0-9A-HJKMNP-TV-Z]{26}$/);
+const BookmarkPath = z.string().min(1).max(1024);
+const Preference = z.object({ live: z.boolean(), bookmarks: z.record(WorkspaceId, z.array(BookmarkPath)) });
+const Patch = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("editor"), live: z.boolean(), workspaceId: WorkspaceId }),
+  z.object({ kind: z.literal("bookmark"), path: BookmarkPath, checked: z.boolean(), workspaceId: WorkspaceId }),
+]);
+
+export function notesUiRoutes(app: FastifyInstance, { state, parse }: RouteContext) {
+  const file = join(state.profileDir, "notes-ui.json");
+  const read = async () => {
+    try { return Preference.parse(JSON.parse(await readFile(file, "utf8"))); }
+    catch (error) {
+      if (isNodeError(error) && error.code === "ENOENT") return Preference.parse({ live: false, bookmarks: {} });
+      throw new NexusError("WRITE_FAILED", "The Notes preferences file could not be read.");
+    }
+  };
+  app.get("/api/v1/notes/ui", async () => {
+    const { workspaceId } = state.requireService().manifest;
+    const prefs = await read();
+    return { live: prefs.live, bookmarks: prefs.bookmarks[workspaceId] ?? [] };
+  });
+  app.patch("/api/v1/notes/ui", async request => {
+    const patch = parse(Patch, request.body);
+    return withProfileLock(state.profileDir, async () => {
+      if (state.requireService().manifest.workspaceId !== patch.workspaceId) {
+        throw new NexusError("CONFLICT", "The workspace changed. Try again in the current workspace.");
+      }
+      const prefs = await read();
+      const bookmarks = new Set(prefs.bookmarks[patch.workspaceId]);
+      if (patch.kind === "editor") prefs.live = patch.live;
+      else if (patch.checked) bookmarks.add(patch.path);
+      else bookmarks.delete(patch.path);
+      if (bookmarks.size) prefs.bookmarks[patch.workspaceId] = [...bookmarks];
+      else delete prefs.bookmarks[patch.workspaceId];
+      await atomicWrite(file, JSON.stringify(prefs));
+      return { live: prefs.live, bookmarks: [...bookmarks] };
+    }, { notesUi: true });
+  });
+}

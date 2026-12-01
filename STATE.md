@@ -1,5 +1,12 @@
 # State
 
+- **Notes and Graph refinement (1 December 2026).** Codex implemented the
+  compact Notes layout, context actions, profile-scoped preferences and
+  the stable Graph viewport in DEC-044. The
+  [implementation checklist](.kiro/specs/manuscript-inspired/tasks.md)
+  records the desktop, mobile and graph scroll evidence. Build, typecheck,
+  609 unit tests and 25 targeted Edge and Electron journeys passed.
+
 - **Temporal adaptation (1 December 2026):** Codex delivered the timetable,
   calendar and project board increments in DEC-043. The [reference inventory](docs/design/TEMPORAL_FEATURE_INVENTORY.md)
   links to the visual evidence. The [active spec](.kiro/specs/temporal-inspired/tasks.md)
@@ -27,9 +34,9 @@
   fast-forwarded to the UI port, and Kiro then repaired all seventeen, plus
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
-- **Manuscript-inspired implementation:** all 27 numbered increments in
-  `.kiro/specs/manuscript-inspired/tasks.md` are verified. The final
-  increment is recoverable note merge (DEC-042). The unnumbered ideas at
+- **Manuscript-inspired implementation:** all numbered increments in
+  `.kiro/specs/manuscript-inspired/tasks.md` are verified. The latest
+  increments are the Notes and Graph refinement (DEC-044). The unnumbered ideas at
   the end of the spec remain candidates for a future product decision.
   Slice C’s separate live check still needs Will’s free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and

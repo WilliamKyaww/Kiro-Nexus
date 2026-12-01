@@ -2,6 +2,7 @@
 // action (wireframe features, Requirement 12.3). It is a polite live region, so a change of
 // selection is read out. In the wireframe's style since the UI port: each link is a compact row
 // with the note or board icon, and Open is a secondary button.
+import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
 import type { IssueStatus } from "@nexus/schema";
 import "./graph.css";
@@ -31,8 +32,10 @@ export function NeighbourList({ item, model, label }: { item: GraphItem; model: 
 }
 
 export function GraphSide({ item, model, hiddenByFilter }: { item: GraphItem | null; model: GraphModel; hiddenByFilter: boolean }) {
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { if (panel.current) panel.current.scrollTop = 0; }, [item?.id]);
   return (
-    <aside className="graph-side" aria-label="Selected item" aria-live="polite">
+    <aside ref={panel} className="graph-side" aria-label="Selected item" aria-live="polite">
       {!item ? (
         <p className="muted">Hover over or focus an item in the graph to see its links here.</p>
       ) : (

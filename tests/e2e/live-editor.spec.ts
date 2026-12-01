@@ -3,6 +3,72 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { apiSession, launchUrl, startService, tempDir } from "./support";
 
+test("editor actions format the draft and split preview stays aligned", async ({ page }) => {
+  const dir = await tempDir("nexus-note-chrome-");
+  const ws = join(dir, "ws");
+  const service = await startService(join(dir, "profile"), ws, ["--init-sample"]);
+  try {
+    const api = await apiSession(service);
+    await api("POST", "/notes", { path: "Survey.md", content: "# Survey\n\nHarbour lights" });
+    await page.setViewportSize({ width: 1536, height: 816 });
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.goto(await launchUrl(service));
+    await page.goto(`http://127.0.0.1:${service.port}/notes?path=Survey.md`);
+    await expect(page.getByRole("tab", { name: "Survey.md" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "About this note" })).toBeHidden();
+    await page.getByRole("button", { name: "Focus on note" }).click();
+    await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden();
+    const shots = process.env.NEXUS_REFINEMENT_SHOTS;
+    if (shots) await page.screenshot({ path: join(shots, "notes-preview.png") });
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const editor = page.getByRole("textbox", { name: "Markdown for Survey.md" });
+    const source = (await editor.boundingBox())!;
+    const lineHeight = await editor.evaluate(el => Number.parseFloat(getComputedStyle(el).lineHeight));
+    const lineY = source.y + 2.5 * lineHeight;
+    await page.mouse.move(source.x + 2, lineY);
+    await page.mouse.down();
+    await page.mouse.move(source.x + 90, lineY, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.getByRole("group", { name: "Selection shortcuts" })).toBeVisible();
+    if (shots) await page.screenshot({ path: join(shots, "notes-selection.png") });
+    await editor.click({ button: "right" });
+    const menu = page.getByRole("menu", { name: "Editor actions" });
+    await expect(menu).toBeVisible();
+    if (shots) await page.screenshot({ path: join(shots, "notes-context.png") });
+    await menu.getByRole("menuitem", { name: "Format", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "Format" }).getByRole("menuitem", { name: "Strikethrough" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeFocused();
+    await editor.press("Control+End");
+    await editor.press("Shift+Home");
+    await editor.press("Shift+F10");
+    await menu.getByRole("menuitem", { name: "Format", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Strikethrough" }).click();
+    await expect(editor).toHaveValue("# Survey\n\n~~Harbour lights~~");
+
+    await page.getByLabel("Live Markdown").check();
+    await expect(page.locator(".live-h1")).toBeVisible();
+    if (shots) await page.screenshot({ path: join(shots, "notes-edit.png") });
+    await page.getByRole("button", { name: "Split", exact: true }).click();
+    const heading = page.locator(".preview h1");
+    const liveHeading = page.locator(".live-h1");
+    const left = (await liveHeading.boundingBox())!, right = (await heading.boundingBox())!;
+    expect(Math.abs(left.y - right.y)).toBeLessThan(4);
+    expect(left.x).toBeLessThan(right.x);
+    await expect(page.locator(".preview del")).toHaveText("Harbour lights");
+    await expect(page.locator(".live-strike")).toHaveText("Harbour lights");
+    if (shots) await page.screenshot({ path: join(shots, "notes-split.png") });
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await heading.boundingBox())!.y).toBeGreaterThan((await liveHeading.boundingBox())!.y);
+    expect(await page.locator(".notes").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    if (shots) await page.screenshot({ path: join(shots, "notes-mobile.png"), fullPage: true });
+    await expect(page.locator(".save-state")).toHaveText("Unsaved changes");
+    expect(await readFile(join(ws, "Survey.md"), "utf8")).toBe("# Survey\n\nHarbour lights");
+  } finally { await service.stop(); await rm(dir, { recursive: true, force: true }); }
+});
+
 test("format a selection, undo once and inspect a link using the keyboard", async ({ page }) => {
   const dir = await tempDir("nexus-format-");
   const ws = join(dir, "ws");

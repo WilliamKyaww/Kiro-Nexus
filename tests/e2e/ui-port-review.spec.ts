@@ -32,10 +32,9 @@ test("M1: on a phone with a note open, the new-note fields wait behind a button 
   // The note starts near the top: only the search and the chips stand above its bar.
   expect((await page.locator(".note-bar").boundingBox())!.y).toBeLessThan(260);
 
-  await form.getByRole("button", { name: "New note" }).click();
+  await page.getByRole("button", { name: "New note", exact: true }).click();
   await expect(title).toBeVisible();
   await expect(title).toBeFocused();
-  await expect(form.getByRole("button", { name: "New note" })).toBeHidden();
 
   // With no note open the fields show at once, and the shell's New note still lands on the title.
   await page.goto(`http://127.0.0.1:${svc!.port}/notes`);

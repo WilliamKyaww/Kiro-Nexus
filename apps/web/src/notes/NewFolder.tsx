@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 
-export function NewFolder({ workspaceId, folders, current }: { workspaceId: string; folders: string[]; current: string | null }) {
+export function NewFolder({ workspaceId, folders, current, request }: {
+  workspaceId: string; folders: string[]; current: string | null; request?: { parent: string };
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const [parent, setParent] = useState("");
@@ -17,15 +19,17 @@ export function NewFolder({ workspaceId, folders, current }: { workspaceId: stri
       dialog.current?.close();
     },
   });
-  function open() {
+  function open(inside: string) {
     create.reset();
     setName("");
-    setParent(current?.split("/").slice(0, -1).join("/") ?? "");
+    setParent(inside);
     dialog.current?.showModal();
     nameField.current?.focus();
   }
+  useEffect(() => { if (request) open(request.parent); }, [request]);
   return <>
-    <button className="btn folder-action" type="button" title="New folder" aria-label="New folder" onClick={open} disabled={workspaceId === "none"}>
+    <button className="note-icon folder-action" type="button" title="New folder" aria-label="New folder"
+      onClick={() => open(current?.split("/").slice(0, -1).join("/") ?? "")} disabled={workspaceId === "none"}>
       <Icon name="folder" />
     </button>
     <dialog ref={dialog} aria-labelledby="folder-title" className="folder-dialog"

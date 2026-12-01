@@ -67,7 +67,7 @@ export function GraphPage() {
     setMissing(null);
     setSelected(focusParam);
     setHot(focusParam);
-    requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(focusParam)}"]`)?.focus());
+    requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(focusParam)}"]`)?.focus({ preventScroll: true }));
   }, [model, focusParam]);
 
   const open = useCallback((item: GraphItem) => {
@@ -91,7 +91,7 @@ export function GraphPage() {
           <h1 id="graph-h">Graph</h1>
           {drawn ? (
             <p className="sub graph-summary">
-              {summary(model!)} Bigger shapes have more links.
+              {summary(model!)}
               {hidden > 0 ? ` ${hidden === 1 ? "1 item is" : `${hidden} items are`} hidden by the filters.` : ""}
             </p>
           ) : null}
@@ -123,7 +123,7 @@ export function GraphPage() {
             setAsList(false); setSelected(item.id); setHot(item.id); setMissing(null); setCentreOn({ id: item.id });
             applied.current = item.id;
             setParams({ focus: item.id }, { replace: true });
-            requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(item.id)}"]`)?.focus());
+            requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(item.id)}"]`)?.focus({ preventScroll: true }));
           }} />
           {missing ? <p className="notice" role="status">The item asked for is not in this workspace’s graph.</p> : null}
           {asList ? (

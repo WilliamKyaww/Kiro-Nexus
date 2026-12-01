@@ -397,6 +397,11 @@ label > input, label > select, label > textarea { font-weight: 400; }
 .panel { grid-column: 2; grid-row: 2; position: relative; min-width: 0; min-height: calc(100dvh - var(--topbar-h) - 10px); margin: 0 10px 10px 0; padding: 28px 36px 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: var(--whisper); transition: margin-bottom 0.25s var(--ease); }
 /* A screen that lays out its own panes edge to edge (Notes) can opt out of the panel's padding. */
 .panel:has(> .view-flush) { padding: 0; }
+@media (min-width: 901px) {
+  .app:has(.note-focus) { --sidebar-w: 0px; }
+  .app:has(.note-focus) > .sidebar { display: none; }
+  .app:has(.note-focus) .brand { width: auto; margin-right: 16px; }
+}
 /* The Bar Never Covers Rule: while the review bar is open the panel ends above it. */
 body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 20px); min-height: calc(100dvh - var(--topbar-h) - var(--review-bar-h, 64px) - 20px); }
 .scrim { display: none; }
@@ -580,6 +585,7 @@ body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 2
   body:has(.chat-panel[open]) .panel { margin-right: calc(min(390px, 42vw) + 16px); }
   body:has(.chat-panel[open]) .notes { grid-template-columns: minmax(0, 1fr); }
   body:has(.chat-panel[open]) .notes > :is(.files, .note-side, .file-viewer) { grid-column: 1; grid-row: auto; }
+  body:has(.chat-panel[open], .desktop-web) .notes > .files { position: static; height: auto; max-height: 12rem; overflow: auto; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 900px) {
   .chat-panel { inset: 6px; width: calc(100vw - 12px); max-width: none; height: calc(100dvh - 12px); }

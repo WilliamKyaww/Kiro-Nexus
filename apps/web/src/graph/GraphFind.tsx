@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "../components/Icon";
 import { kindWord, type GraphItem } from "./model";
 
 export function GraphFind({ items, visible, choose }: { items: GraphItem[]; visible: ReadonlySet<string>; choose: (item: GraphItem) => void }) {
@@ -6,7 +7,7 @@ export function GraphFind({ items, visible, choose }: { items: GraphItem[]; visi
   const term = query.trim().toLocaleLowerCase("en-GB");
   const matches = term ? items.filter(item => [item.label, item.path, item.key].some(v => v?.toLocaleLowerCase("en-GB").includes(term))) : [];
   const select = (item: GraphItem) => { choose(item); setQuery(""); };
-  return <search className="graph-find"><label>Find in graph<input type="search" value={query} onChange={e => setQuery(e.target.value)}
+  return <search className="graph-find"><label><Icon name="search" /><span className="visually-hidden">Find in graph</span><input type="search" placeholder="Find in graph" value={query} onChange={e => setQuery(e.target.value)}
     onKeyDown={e => {
       if (e.key === "Escape") setQuery("");
       if (e.key === "Enter" && matches.length === 1) { e.preventDefault(); select(matches[0]!); }

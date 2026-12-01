@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { apiSession, launchUrl, startService, type Service } from "./support";
+import { apiSession, launchUrl, openNoteDetails, startService, type Service } from "./support";
 
 let base: string, ws: string, svc: Service, api: Awaited<ReturnType<typeof apiSession>>, workspaceId: string;
 test.beforeEach(async ({ page }) => {
@@ -15,6 +15,44 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => { await svc?.stop(); await rm(base, { recursive: true, force: true }); });
 
+test("folder context actions create inside that folder and Notes preferences survive a relaunch", async ({ page }) => {
+  const path = "Field/Survey.md";
+  await api("POST", "/notes", { path, content: "# Survey" });
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(path)}`);
+  const folder = page.getByTitle("Field", { exact: true });
+  const menu = page.getByRole("menu", { name: "Folder actions" });
+  await folder.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "New note" }).click();
+  const form = page.getByRole("form", { name: "Create a note" });
+  await expect(form.getByLabel("Title")).toBeFocused();
+  await expect(form.getByLabel("Folder (optional)")).toHaveValue("Field");
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await folder.press("Shift+F10");
+  await menu.getByRole("menuitem", { name: "New folder" }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await expect(dialog.getByLabel("Inside")).toHaveValue("Field");
+  await dialog.getByLabel("Folder name").fill("Cove");
+  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await expect(page.getByTitle("Field/Cove", { exact: true })).toBeVisible();
+  await folder.click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Bookmark", exact: true }).click();
+  await expect(page.getByText("Bookmarks", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Live Markdown").check();
+  await expect(page.getByLabel("Live Markdown")).toBeEnabled();
+  await svc.stop();
+  svc = await startService(join(base, "profile"), ws);
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(path)}&edit=1`);
+  await expect(page.getByLabel("Live Markdown")).toBeChecked();
+  await expect(page.locator(".live-markdown")).toBeVisible();
+  await page.getByText("Bookmarks", { exact: true }).click();
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect(page.getByTitle("Field/Cove", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Field", exact: true }).click();
+  await expect(page.getByTitle("Field/Cove", { exact: true })).toBeVisible();
+});
+
 test("merge previews links and history, cancel preserves files, confirmation navigates to the exact result", async ({ page }) => {
   const src = "Log/Source.md", dest = "Log/Handbook.md", index = "Survey.md";
   const original = "# Handbook\r\n\r\n## Details\r\n\r\nFirst";
@@ -22,6 +60,7 @@ test("merge previews links and history, cancel preserves files, confirmation nav
   const references = "[[Source#Details|Field details]]\r\n\r\n`[[Source]]`";
   for (const [path, content] of [[src, append], [dest, original], [index, references]]) await api("POST", "/notes", { path, content });
   await page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(src)}`);
+  await openNoteDetails(page);
   const launch = page.getByRole("button", { name: "Merge note", exact: true });
   const dialog = page.getByRole("dialog", { name: "Merge notes" });
   const prepare = async () => {
@@ -46,6 +85,7 @@ test("manual history compares versions, rejects stale restores and keeps the rep
   const first = (await api("POST", "/notes", { path, content: original })).body;
   const saved = (await api("PUT", "/notes/content", { path, baseRevision: first.revision, content: "# Second\n\nHarbour\n" })).body;
   await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Coast.md`);
+  await openNoteDetails(page);
   await page.getByRole("button", { name: "Version history" }).click();
   const dialog = page.getByRole("dialog", { name: "Version history" });
   await expect(dialog).toContainText("− Cove"); await expect(dialog).toContainText("+ Harbour");
@@ -99,6 +139,7 @@ test("concurrent copies keep exact saved bytes and opening a copy preserves the 
   for (const c of copies) expect(await readFile(join(ws, c.body.path), "utf8")).toBe(content);
   expect(await readFile(join(ws, "Field/Map 1.md"), "utf8")).toBe("Existing");
   await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Field%2FMap.md&edit=1`);
+  await openNoteDetails(page);
   const editor = page.getByRole("textbox", { name: /Markdown for/ }); await editor.fill("My draft");
   await page.getByRole("button", { name: "Duplicate saved note" }).click();
   await page.getByRole("link", { name: "Open Field/Map 4.md" }).click();
@@ -157,6 +198,7 @@ test("move a note through the folder picker, then race two destinations", async 
   const content = "# North\n\nCairn";
   const revision = (await api("POST", "/notes", { path: source, content })).body.revision;
   await page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(source)}`);
+  await openNoteDetails(page);
   const trigger = page.getByRole("button", { name: "Move note" });
   const dialog = page.getByRole("dialog", { name: "Move Plan.md" });
   await trigger.click();
@@ -191,6 +233,7 @@ test("trash a linked note, restart, refuse an occupied path and restore exact by
   await api("POST", "/notes", { path: "Atlas.md", content: "[[Moss]]" });
   const go = (p: string) => page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(p)}`);
   await go(path);
+  await openNoteDetails(page);
   const trigger = page.getByRole("button", { name: "Move to trash", exact: true });
   await trigger.click();
   const confirm = page.getByRole("dialog", { name: "Move to trash?" });
@@ -221,6 +264,7 @@ test("trash a linked note, restart, refuse an occupied path and restore exact by
   expect(await readFile(join(ws, path), "utf8")).toBe(content);
   await go("Atlas.md");
   await expect(page.locator(".preview").getByRole("link", { name: "Moss" })).toBeVisible();
+  await openNoteDetails(page);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("textbox", { name: /Markdown for/ }).fill("Unsaved");
   await expect(trigger).toBeDisabled();

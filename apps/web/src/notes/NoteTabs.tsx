@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { notePathParam } from "../api";
+import { Icon } from "../components/Icon";
 import { drafts } from "./drafts";
 
 interface TabState { open: string[]; closed: string[] }
@@ -11,7 +12,7 @@ function read(workspace: string): TabState {
   catch { return { open: [], closed: [] }; }
 }
 
-export function NoteTabs({ workspace, current, notes }: { workspace: string; current: string | null; notes: string[] }) {
+export function NoteTabs({ workspace, current, notes, onNew }: { workspace: string; current: string | null; notes: string[]; onNew: () => void }) {
   const [tabs, setTabs] = useState(() => read(workspace));
   const nav = useNavigate(), location = useLocation();
   const group = useRef<HTMLDivElement>(null);
@@ -26,7 +27,14 @@ export function NoteTabs({ workspace, current, notes }: { workspace: string; cur
     if (selected && !tabs.open.includes(selected)) update({ open: [...open, selected], closed: closed.filter(p => p !== selected) });
   }, [selected]);
   useLayoutEffect(() => {
-    if (location.state?.focusNoteTab) group.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    const active = group.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (location.state?.focusNoteTab) active?.focus({ preventScroll: true });
+    const list = active?.closest<HTMLDivElement>('[role="tablist"]');
+    if (active && list) {
+      const row = active.parentElement!.getBoundingClientRect(), rail = list.getBoundingClientRect();
+      if (row.right > rail.right) list.scrollLeft += row.right - rail.right;
+      else if (row.left < rail.left) list.scrollLeft += row.left - rail.left;
+    }
   }, [location.key, tabs.open]);
   const choose = (path: string | null, focus = true) => nav(path ? notePathParam(path) : "/notes", { state: { focusNoteTab: focus } });
   const close = (path: string) => {
@@ -43,17 +51,23 @@ export function NoteTabs({ workspace, current, notes }: { workspace: string; cur
     else return;
     e.preventDefault();
   };
-  if (!open.length && !closed.length) return null;
   return <div className="note-tabs" ref={group}>
     {open.length > 0 && <div role="tablist" aria-label="Open notes">{open.map((path, i) => {
       const name = path.split("/").pop()!;
       const duplicate = open.some(other => other !== path && other.split("/").pop() === name);
-      return <button key={path} type="button" role="tab" aria-label={path} aria-selected={current === path}
+      const dirty = !!drafts.get(workspace, path);
+      return <div key={path} className="note-tab" data-active={current === path}>
+        <button type="button" role="tab" aria-label={path} aria-selected={current === path}
         tabIndex={path === current || (!selected && i === 0) ? 0 : -1} onKeyDown={e => keyboard(e, path, i)} onClick={() => choose(path)}>
-        {duplicate ? path : name}{drafts.get(workspace, path) && <span aria-label="Unsaved draft"> •</span>}
-      </button>;
+          <Icon name="note" /><span>{(duplicate ? path : name).replace(/\.md$/i, "")}</span>
+          {dirty && <span className="draft-dot" title="Unsaved draft" />}
+        </button>
+        <button className="note-icon close-tab" type="button" aria-label={current === path ? "Close note tab" : `Close ${path}`}
+          title="Close note tab" tabIndex={current === path ? 0 : -1} onClick={() => close(path)}><Icon name="x" /></button>
+      </div>;
     })}</div>}
-    {selected && <button className="link-button" onClick={() => close(selected)}>Close note tab</button>}
-    {closed.length > 0 && <button className="link-button" onClick={() => choose(closed[0]!)}>Reopen closed tab</button>}
+    {closed.length > 0 && <button type="button" className="note-icon" aria-label="Reopen closed tab" title="Reopen closed tab"
+      onClick={() => choose(closed[0]!)}><Icon name="clock" /></button>}
+    <button type="button" className="note-icon" aria-label="New note tab" title="New note" onClick={onNew}><Icon name="plus" /></button>
   </div>;
 }

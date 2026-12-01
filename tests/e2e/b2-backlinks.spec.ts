@@ -3,7 +3,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
+import { apiSession, launchUrl, openNoteDetails, startService, tempDir, type Service } from "./support";
 
 const KICKOFF = "meetings/2026-11-24 kickoff.md";
 const SCRIPT = "planning/demo script.md";
@@ -22,6 +22,7 @@ const put = async (ws: string, rel: string, text: string) => {
 async function openNote(page: Page, rel: string) {
   await page.goto(`http://127.0.0.1:${svc!.port}/notes?path=${encodeURIComponent(rel)}`);
   await expect(page.locator("#note-title")).toHaveText(rel);
+  await openNoteDetails(page);
 }
 async function start(): Promise<{ ws: string; profile: string; page?: never }> {
   const ws = join(base, "ws");
@@ -81,6 +82,7 @@ test("backlinks show each passage, open it, follow edits outside Nexus and a res
   const page2 = await (await browser.newContext()).newPage();
   await page2.goto(await launchUrl(svc));
   await page2.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(KICKOFF)}`);
+  await openNoteDetails(page2);
   await expect(panel(page2).getByRole("listitem")).toHaveCount(2);
 
   // A second fictional workspace has its own links only.
@@ -90,6 +92,7 @@ test("backlinks show each passage, open it, follow edits outside Nexus and a res
   const api2 = await apiSession(svc);
   expect((await api2("POST", "/workspace/open", { path: second })).status).toBe(200);
   await page2.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(KICKOFF)}`);
+  await openNoteDetails(page2);
   const own = panel(page2).getByRole("listitem");
   await expect(own).toHaveCount(1);
   await expect(own).toContainText("Index");

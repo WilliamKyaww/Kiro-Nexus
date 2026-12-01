@@ -35,6 +35,7 @@ test("a draft survives visiting Projects, an issue link and the Back button", as
   await expect(page.getByTestId("draft-restored")).toBeVisible();
   await expect(page.locator(".save-state")).toHaveText("Unsaved changes");
 
+  await page.getByRole("button", { name: "Note details" }).click();
   await page.getByRole("complementary", { name: "About this note" }).getByRole("link", { name: /NEX-1/ }).click();
   await expect(page.getByRole("heading", { name: "NEX-1 Build calendar view" })).toBeVisible();
   await page.goBack();

@@ -19,6 +19,47 @@ const side = (page: Page) => page.getByRole("complementary", { name: "Selected i
 const summary = (page: Page) => page.locator(".graph-summary");
 const graphUrl = (query = "") => `http://127.0.0.1:${svc!.port}/graph${query}`;
 
+test("a long connection list scrolls without shifting or zooming the graph", async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 816 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  const api = await start(page, false);
+  const titles = Array.from({ length: 33 }, (_, i) => `Harbour ${i + 1}`);
+  for (const title of titles) {
+    expect((await api("POST", "/notes", { path: `${title}.md`, content: `# ${title}` })).status).toBe(201);
+  }
+  expect((await api("POST", "/notes", {
+    path: "Harbour index.md", content: "# Harbour index\n\n" + titles.map(title => `[[${title}]]`).join("\n"),
+  })).status).toBe(201);
+  await page.goto(graphUrl());
+  const svg = page.locator(".graph-svg");
+  await expect(svg.locator(".graph-node")).toHaveCount(36);
+  const geometry = () => svg.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const canvas = el.closest(".graph-canvas")!.getBoundingClientRect();
+    return { top: box.top - canvas.top, height: box.height, canvasHeight: canvas.height };
+  });
+  const initial = await geometry();
+  await node(page, "Note: Harbour index, 33 links").focus();
+  await expect(side(page)).toContainText("Linked with 33");
+  expect(await geometry()).toEqual(initial);
+
+  const viewBox = await svg.getAttribute("viewBox");
+  const connections = await side(page).boundingBox();
+  await page.mouse.move(connections!.x + 30, connections!.y + 140);
+  await page.mouse.wheel(0, 450);
+  await expect.poll(() => side(page).evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(() => side(page).evaluate(el => el.scrollTop)).toBe(0);
+  await expect(svg).toHaveAttribute("viewBox", viewBox!);
+  expect(await geometry()).toEqual(initial);
+  const shots = process.env.NEXUS_REFINEMENT_SHOTS;
+  if (shots) {
+    await page.screenshot({ path: join(shots, "graph-connections.png") });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: join(shots, "graph-mobile.png"), fullPage: true });
+  }
+});
+
 test("explain a connection with directional hops, deterministic ties and filters", async ({ page }) => {
   await start(page);
   const api = await apiSession(svc!);
@@ -49,6 +90,7 @@ test("local graph shows one and two steps of a cycle without duplicates", async 
     await api("POST", "/notes", { path: name + ".md", content: "# " + name + "\n\n" + links });
   }
   await page.goto(`http://127.0.0.1:${svc!.port}/notes?path=A.md`);
+  await page.getByRole("button", { name: "Note details" }).click();
   const panel = page.getByRole("region", { name: "Local graph" });
   await panel.locator("summary").press("Enter");
   const items = panel.getByRole("list", { name: "Connected items" });

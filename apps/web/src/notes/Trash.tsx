@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { drafts } from "./drafts";
+import { Icon } from "../components/Icon";
 
 export function TrashNote({ workspaceId, path, revision, disabled }: { workspaceId: string; path: string; revision: string; disabled: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -56,9 +57,9 @@ export function TrashList({ workspaceId }: { workspaceId: string }) {
     },
   });
   return <>
-    <button type="button" className="btn" disabled={workspaceId === "none"} onClick={() => {
+    <button type="button" className="note-icon" aria-label="Trash" title="Trash" disabled={workspaceId === "none"} onClick={() => {
       restore.reset(); setOpen(true); dialog.current?.showModal();
-    }}>Trash</button>
+    }}><Icon name="trash" /></button>
     <dialog ref={dialog} className="folder-dialog" aria-labelledby="trash-list-title" onClose={() => setOpen(false)}>
       <h2 id="trash-list-title">Trash</h2>
       {list.isPending && <p role="status">Loading trash…</p>}

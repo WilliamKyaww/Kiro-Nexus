@@ -65,9 +65,11 @@ async function removeStale(path: string, judged: LockHolder): Promise<void> {
 }
 
 /** Runs `task` while this process holds the profile's appearance lock. */
-export async function withProfileLock<T>(profileDir: string, task: () => Promise<T>, opts: { waitMs?: number } = {}): Promise<T> {
+export async function withProfileLock<T>(profileDir: string, task: () => Promise<T>, opts: {
+  waitMs?: number; notesUi?: boolean;
+} = {}): Promise<T> {
   await mkdir(profileDir, { recursive: true });
-  const path = lockOf(profileDir);
+  const path = opts.notesUi ? join(profileDir, "notes-ui.json.lock") : lockOf(profileDir);
   const token = randomBytes(12).toString("hex");
   const deadline = Date.now() + (opts.waitMs ?? LOCK_WAIT_MS);
   for (;;) {
@@ -81,7 +83,9 @@ export async function withProfileLock<T>(profileDir: string, task: () => Promise
     }
     const holder = await holderOf(path);
     if (holder && isStale(holder)) { await removeStale(path, holder); continue; }
-    if (Date.now() > deadline) throw new NexusError("LOCKED", "Another Nexus window is saving the appearance. Try again in a moment.");
+    if (Date.now() > deadline) throw new NexusError("LOCKED", opts.notesUi
+      ? "Another Nexus window is saving Notes preferences. Try again in a moment."
+      : "Another Nexus window is saving the appearance. Try again in a moment.");
     await sleep(LOCK_RETRY_MS);
   }
   try {

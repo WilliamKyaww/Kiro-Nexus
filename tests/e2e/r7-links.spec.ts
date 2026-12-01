@@ -38,6 +38,7 @@ test("R7-14: a formatted alias is a link in the preview, the backlinks and the g
 
   await link.click();
   await expect(page.locator("#note-title")).toHaveText("Target.md");
+  await page.getByRole("button", { name: "Note details" }).click();
   const items = page.getByRole("region", { name: "Backlinks" }).getByRole("listitem");
   await expect(items).toHaveCount(1);
   await expect(items).toContainText("meeting");
