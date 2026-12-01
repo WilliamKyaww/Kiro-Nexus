@@ -3,9 +3,11 @@
 - **Nexus refresh (1 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's key
   management and Playground, a Manuscript- and Temporal-style redesign with autosave, a personal
   timetable and the remaining features. The [nexus-refresh checklist](.kiro/specs/nexus-refresh/tasks.md)
-  is the active spec. Phase A (key vault, fallback router, Keys page, Chat page) is built and
-  verified against the test double (DEC-045, DEC-046); importing Will's own keys and the live
-  answer come next, then the redesign (phase B), the timetable (C) and the further features (D).
+  is the active spec. Phase A (key vault, fallback router, Keys page, Chat page) is done
+  (`13dc154`, DEC-045, DEC-046). Will's 23 keys are imported into `%APPDATA%\Nexus`: 8 were
+  healthy on 1 December, and his chain leads with Google `gemini-flash-lite-latest`. **Q1 is
+  closed:** `npm run live:check -- --from-profile` gave a live pass (exit 0,
+  `docs/judge-ai-route.md`). Next: the redesign (phase B), the timetable (C), then phase D.
 
 - **Notes and Graph refinement (1 December 2026).** Codex implemented the
   compact Notes layout, context actions, profile-scoped preferences and
@@ -652,10 +654,10 @@ Will ran. Its eleven findings were repaired in run 5
 
 ## Unverified
 
-- **Live AI (Q1).** No free provider was configured, and Kiro did not look
-  for credentials. Nothing shows how a real model handles the tools,
-  paging, citations, follow-up context or the kickoff question. The Groq
-  template is a candidate only.
+- **Live AI (Q1): closed on 1 December.** Will's own keys through the Auto
+  chain answered the kickoff question twice with every check passing
+  (Google `gemini-flash-lite-latest`, tool mode). Still untested live: Edit
+  proposals, the correction loop and other models' tracking entries.
 - **Masked key prompt in a real console.** It was tested with a simulated
   terminal; Will's PowerShell window has not been tried.
 - **Tracking claims from a real model.** The wording heuristic was
@@ -735,12 +737,12 @@ Will ran. Its eleven findings were repaired in run 5
 
 ## Human actions pending
 
-1. **Will: run the live check** with a free Groq key (steps and exit
-   statuses in `docs/judge-ai-route.md`). In a PowerShell window in the
-   repository, run `npm run build`, then `npm run live:check`, and paste
-   the key at the masked prompt. Check the exit status with
-   `$LASTEXITCODE`. The result is written to `.tmp/live-check/`,
-   sanitised. Close Q1 only on exit 0 (a live pass).
+1. **Done (1 December, Claude Code): the live check passed** with Will's
+   imported keys (`npm run live:check -- --from-profile`, exit 0). Will:
+   paste your current Groq key on the Keys page if the 7 November one is
+   retired, and fix or remove the keys the check reported as refused
+   (NavyAI's free plan is paused; OrcaRouter says its key was reset; Reka,
+   Requesty, Ollama, AINative and Hugging Face ask for credit).
 2. **Will: add the reviewer's name** to
    `docs/reviews/2026-11-24-e61a3d4-corrective.md`. The review of
    `e61a3d4` is recorded without attribution.
@@ -832,7 +834,7 @@ Will ran. Its eleven findings were repaired in run 5
 ## Blockers and risks
 
 - **Blocker:** none for the existing work.
-- **Blocked:** the live check (slice C, task 5) needs Will's free key.
+- **Unblocked:** the live check passed on 1 December (Q1 closed).
 - **Risk:** the R7 repairs (`3b2871b` to `2a2fac8`) and the UI port are
   verified by Kiro's tests only. The R7 review showed that Kiro's tests can
   pass while adjacent cases fail. Independent re-verification is outstanding.

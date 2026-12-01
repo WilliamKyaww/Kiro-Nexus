@@ -1,9 +1,13 @@
 # How judges can try the AI workflow (Q1 and Q5, PRD-091)
 
-- **Status (2026-11-24):**
-  - **No live route has been tested yet.** Q1 stays open until a real free
-    call succeeds.
-  - Everything below is a proposal, unless it is marked as tested.
+- **Status (2026-12-01): Q1 is closed by a live pass.** Claude Code ran
+  `npm run live:check -- --from-profile` against Will's own free keys, imported
+  into his profile's key vault (DEC-045), through the Auto fallback chain
+  (DEC-046). Exit 0: both turns passed every check. Google AI Studio
+  `gemini-flash-lite-latest` answered in tool mode (3.8 s and 3.0 s, about
+  9,200 and 7,700 tokens in), with no fallback needed. The sanitised report
+  is `.tmp/live-check/live-check-2026-12-01T19-36-58-891Z.json`.
+  - The judge route (Q5) is still a proposal, below.
 - **Rule (DEC-014):** the distributable never contains a private provider
   key. A scripted replay or the test double can show the interface, but
   neither is evidence of live AI behaviour.
@@ -13,7 +17,9 @@
 | Route | Status | Evidence |
 | --- | --- | --- |
 | Deterministic test double (`tools/provider-double/server.mjs`) | Tested. It is a fixture, not AI | `npm test` and `npm run test:e2e` (the C1 to C4 specs) |
-| Groq free plan, `openai/gpt-oss-20b` (Settings template) | **Not tested.** It is a candidate only | None yet. See "Live check" below |
+| Google AI Studio, `gemini-flash-lite-latest`, via the Auto chain | **Tested live, 1 December 2026: exit 0** | `live-check-2026-12-01T19-36-58-891Z.json`; tool calling and structured output probed yes |
+| Groq `openai/gpt-oss-120b`, Cohere `command-a-03-2025`, Cloudflare `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Agnes `agnes-3.0-flash` | **Probed live, 1 December 2026**: tool calling and structured output yes | The Keys page's model test on Will's profile; next in his chain |
+| Groq free plan, `openai/gpt-oss-20b` (Settings template) | Not tested on its own | Superseded by the chain above |
 | Team-provided relay (Option A below) | **Proposed, not built** | None |
 
 ## Live check (for Will, using his own free key)

@@ -177,7 +177,9 @@ export async function listModels(provider: ProviderEntry, secret: string, signal
     if (!res.ok) throw new ProviderError("http", `The provider refused the model list (${res.status}).`, res.status);
     const body = await res.json().catch(() => null) as { data?: Array<{ id?: unknown }> ; models?: Array<{ id?: unknown; name?: unknown }> } | null;
     const list = body?.data ?? body?.models ?? [];
-    return list.map((m) => String(m.id ?? (m as { name?: unknown }).name ?? "")).filter((id) => id && id.length <= 200);
+    // Google lists "models/gemini-…"; its OpenAI-compatible chat endpoint takes the bare name.
+    const ids = list.map((m) => String(m.id ?? (m as { name?: unknown }).name ?? "").replace(/^models\//, "")).filter((id) => id && id.length <= 200);
+    return [...new Set(ids)];
   } finally {
     clearTimeout(timer);
   }

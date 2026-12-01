@@ -126,6 +126,20 @@ const modelFrom = (id: string, source: ModelEntry["source"], tools: Capability =
   id, enabled: true, toolCalling: tools, structuredOutput: structured, testedAt: null, detail: null, fixture: false, source,
 });
 
+/**
+ * How likely a listed model is to be a free, general chat model worth chaining: well-known open
+ * families and ":free" variants score high; image, speech, embedding and safety models score 0.
+ */
+export function chatModelScore(id: string): number {
+  const s = id.toLowerCase();
+  if (/(image|vision|-vl\b|vl-|flux|sdxl|diffusion|dall|tts|whisper|transcribe|audio|speech|embed|rerank|guard|safety|moderation|ocr|realistic|reality|anime|video|music|omni|search|coder)/.test(s)) return 0;
+  let score = 1;
+  if (/:free$|-free$/.test(s)) score += 4;
+  if (/gpt-oss|llama-3\.3-70b|llama-4|deepseek-(v3|chat)|qwen-?3|glm-4\.[5-9]|glm-5|kimi-k2|gemma-?[34]|gemini|mistral|command|nemotron-3\.5-(super|lightning)/.test(s)) score += 3;
+  if (/\b(1|1\.7|3|4|7|8)b\b|nano|mini|tiny|small/.test(s)) score -= 1;
+  return score;
+}
+
 export type Need = "tools" | "structured" | "text";
 
 /** Whether a model may be tried for a need. Hand-added models must be tested first (as before). */
@@ -274,10 +288,10 @@ export class ProviderStore {
       added++;
     }
     p.modelsFetchedAt = new Date().toISOString();
-    // A router with nothing chained yet gets its first free models in the chain.
+    // A router with nothing chained yet gets its two likeliest free chat models in the chain.
     if (!this.data.routing.chain.some((c) => c.providerId === providerId)) {
-      const free = p.models.filter((m) => /:free$|free/i.test(m.id)).slice(0, 2);
-      for (const m of free.length ? free : p.models.slice(0, 1)) this.addToChain(providerId, m.id);
+      const best = p.models.map((m) => ({ m, score: chatModelScore(m.id) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 2);
+      for (const { m } of best) this.addToChain(providerId, m.id);
     }
     await this.save();
     return { added, total: p.models.length };

@@ -38,7 +38,7 @@ export const CATALOGUE: CatalogueEntry[] = [
     envNames: ["GOOGLE", "GEMINI", "GOOGLE_AI_STUDIO", "GOOGLE_GENERATIVE_AI"], signUpUrl: "https://aistudio.google.com/apikey",
     docsUrl: "https://ai.google.dev/gemini-api/docs/openai", priority: 10, listsModels: true,
     note: "Gemini Flash models on the free tier, with per-minute and per-day limits.",
-    models: [m("gemini-2.5-flash", "yes", "yes", true), m("gemini-flash-lite-latest", "yes", "yes", true), m("gemini-2.5-flash-lite", "yes", "yes"), m("gemini-2.5-pro", "yes", "yes")],
+    models: [m("gemini-flash-latest", "yes", "yes", true), m("gemini-flash-lite-latest", "yes", "yes", true), m("gemini-3.5-flash", "yes", "yes"), m("gemini-3.5-flash-lite", "yes", "yes")],
   },
   {
     id: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1", envNames: ["GROQ"],
@@ -56,13 +56,13 @@ export const CATALOGUE: CatalogueEntry[] = [
     id: "openrouter", name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", envNames: ["OPENROUTER"],
     signUpUrl: "https://openrouter.ai/settings/keys", docsUrl: "https://openrouter.ai/docs", priority: 30, listsModels: true,
     note: "Many models; those ending in :free cost nothing, with daily request limits.",
-    models: [m("openai/gpt-oss-20b:free", "yes", "unknown", true), m("meta-llama/llama-3.3-70b-instruct:free", "yes", "unknown"), m("deepseek/deepseek-chat-v3.1:free", "yes", "unknown"), m("z-ai/glm-4.5-air:free", "yes", "unknown")],
+    models: [m("meta-llama/llama-3.3-70b-instruct:free", "yes", "unknown", true), m("z-ai/glm-4.5-air:free", "yes", "unknown"), m("deepseek/deepseek-chat-v3.1:free", "yes", "unknown"), m("google/gemma-4-31b-it:free", "unknown", "unknown")],
   },
   {
     id: "nvidia", name: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", envNames: ["NVIDIA", "NVIDIA_NIM", "NIM"],
     signUpUrl: "https://build.nvidia.com/", docsUrl: "https://docs.api.nvidia.com/", priority: 35, listsModels: true,
     note: "Hosted open models for development use, rate limited per minute.",
-    models: [m("meta/llama-3.3-70b-instruct", "yes", "unknown", true), m("openai/gpt-oss-120b", "yes", "unknown"), m("deepseek-ai/deepseek-v3.1", "yes", "unknown"), m("moonshotai/kimi-k2-instruct", "yes", "unknown")],
+    models: [m("openai/gpt-oss-120b", "yes", "unknown", true), m("deepseek-ai/deepseek-v3.1", "yes", "unknown"), m("moonshotai/kimi-k2-instruct", "yes", "unknown")],
   },
   {
     id: "mistral", name: "Mistral", baseUrl: "https://api.mistral.ai/v1", envNames: ["MISTRAL"],

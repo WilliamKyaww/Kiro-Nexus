@@ -152,10 +152,22 @@ describe("keys, hints and imports", () => {
     expect(summary.skipped.map((s) => s.name)).toEqual(["PORT"]);
     expect(store.providers().find((p) => p.name === "Mystery")?.enabled).toBe(false);
     // Catalogue providers start their fallback chain with the strongest free routes.
-    expect(store.routing().chain[0]).toMatchObject({ modelId: "gemini-2.5-flash" });
+    expect(store.routing().chain[0]).toMatchObject({ modelId: "gemini-flash-latest" });
     expect((await importKeys(store, items)).added).toEqual([]);
     const env = exportEnv(store);
     expect(env).toContain(`GROQ_KEY=${KEY}`);
     expect(env).toContain("CLOUDFLARE_KEY=acc123:token-abcdef-123456");
+  });
+});
+
+describe("choosing models from a provider's list", () => {
+  it("prefers free general chat models and never chains image, speech or safety models", async () => {
+    const { chatModelScore } = await import("./store");
+    expect(chatModelScore("absolutereality:free")).toBe(0);
+    expect(chatModelScore("agnes-image-2.0-flash:free")).toBe(0);
+    expect(chatModelScore("whisper-large-v3")).toBe(0);
+    expect(chatModelScore("nvidia/llama-3.1-nemotron-safety-guard-8b-v3")).toBe(0);
+    expect(chatModelScore("openai/gpt-oss-120b:free")).toBeGreaterThan(chatModelScore("openai/gpt-oss-120b"));
+    expect(chatModelScore("google/gemma-4-31b-it:free")).toBeGreaterThan(chatModelScore("liquid/lfm-3-1.7b:free"));
   });
 });

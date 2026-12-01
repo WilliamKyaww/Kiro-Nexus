@@ -20,9 +20,11 @@ have run.
 - [x] **A5 · Chat.** Chat page, Settings sidebar, Chat mode, model picker, route footer, Ctrl+J.
   Checks: `keys-page.spec.ts` (Chat), the c3, c4, c5, j7 and appearance-conversation specs,
   screenshots in `.tmp/refresh/chat1/`.
-- [ ] **A6 · Will's keys and a live answer.** Import the 7 November `.env` into
-  `%APPDATA%\Nexus`, check every key, answer one Auto question live, and run
-  `npm run live:check -- --from-profile`.
+- [x] **A6 · Will's keys and a live answer.** `scripts/import-keys.mjs` imported 23 keys into
+  `%APPDATA%\Nexus` (20 added, 3 switched off until their address is known). Check all: 8
+  healthy. Router models are now chosen by `chatModelScore`, and Google's `models/` prefix is
+  dropped. Will's chain: Google flash-lite, Groq gpt-oss-120b, Cohere, Cloudflare, Agnes, Zhipu,
+  Google flash, Pollinations. `npm run live:check -- --from-profile`: **live pass, exit 0**.
 
 ## B · Design system, shell and pages
 
