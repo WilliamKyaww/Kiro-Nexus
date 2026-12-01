@@ -1061,3 +1061,20 @@ unavailable site can be retried or explicitly opened in the system browser.
 The web build keeps its separate-tab route. Electron tests use a fictional
 HTTPS response and intercept the system-browser hand-off. The control and
 isolation checks do not establish compatibility with arbitrary public sites.
+
+## DEC-042: Confirm note merges against a recoverable file plan
+
+30 November 2026. Codex implemented manual merge as a separate workspace
+operation. Preview pins the original bytes of each affected record and note.
+The writer rechecks the plan before confirmation, durably records which write
+it is attempting, snapshots the destination, then archives the source last.
+The service records one completion receipt. Recovery preserves divergent
+outside edits and reverses known attempted writes on conflict.
+
+Nexus uses its shared wikilink resolver and the locally pinned Markdown
+parser for links, images and reference definitions. It remaps appended
+heading slugs and preserves issue and calendar references. Ambiguous targets,
+overlapping reference definitions, affected pending reviews and historical
+citations to the source require user resolution. Raw source contents and
+private journals stay inside the workspace. The executable checks are in
+`server/src/workspace/merge.test.ts` and `tests/e2e/note-files.spec.ts`.

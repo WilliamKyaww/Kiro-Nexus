@@ -74,6 +74,24 @@ Copy-Item -Recurse samples\making-of-nexus "$HOME\Documents\The making of Nexus"
 
 Start with its *Start here* note, then try **Graph** and **Calendar** (December).
 
+### Working with notes and reference files
+
+In **Notes**, use **Tree options** to sort folders and files. **Split** shows
+your draft beside its Markdown preview. **Live Markdown** offers an alternative
+editor with keyboard link completion. Ctrl+S saves in either editor.
+
+The **File** section contains duplication, move, trash, version history and
+merge. Open a merge preview to see the destination, affected links and records
+before confirming. The source remains recoverable from **Trash**. Enable
+**Attachments** to open local text, code, JSON, CSV, images, PDF or static
+HTML without changing the original file.
+
+**Chat** opens the existing conversation beside your work. In Electron,
+an HTTPS link in a note opens a separate web pane. In a browser it opens a
+browser tab. **Local graph** shows nearby links from a note, while the full
+**Graph** can find a node and explain the shortest visible path between two
+items. See [verified features](FEATURES.md) for the checks and limitations.
+
 ### A five-minute walkthrough (fictional sample)
 
 1. **Notes.**

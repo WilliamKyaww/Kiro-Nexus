@@ -23,6 +23,16 @@ without Nexus. The authoritative schemas are the Zod definitions in
 
 ## General rules
 
+A manual merge writes its plan under `.nexus/state/merge-note.json` before
+changing files. The service checks the confirmed source and destination
+revisions, referring note contents and structured records. It snapshots each
+note it changes, rewrites the planned links and moves the original source to
+trash last. A retry or restart recognises already-written bytes and the
+reserved trash ID. A conflicting outside edit causes recovery to preserve
+the divergent file and reverse only previously attempted writes that still
+match their planned results. A small receipt replaces the finished journal.
+Transactions are limited to 16 MiB of journalled before/after file data.
+
 Manual note saves and restores capture the bytes they replace under
 `.nexus/history/<path-hash>.json`. History belongs to a workspace-relative
 path. The service checks the content hash before restoring. Each history file

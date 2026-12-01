@@ -18,6 +18,35 @@ const absent = (error: unknown) => isNodeError(error) && error.code === "ENOENT"
 const info = (path: string) => lstat(path, { bigint: true }).catch(error => { if (absent(error)) return null; throw error; });
 const save = (dir: string, entry: Entry) => atomicWrite(join(dir, entry.id + ".json"), JSON.stringify(entry) + "\n");
 
+export async function archiveMergeSource(service: WorkspaceService, id: string, path: string, revision: string, at: string) {
+  if (!idPattern.test(id)) throw new NexusError("INVALID_DATA", "Invalid merge trash identity.");
+  const src = await checkedNotePath(service.root, path), dir = (await trashDir(service.root, true))!;
+  const target = join(dir, id + ".md"), meta = join(dir, id + ".json");
+  const archived = await info(target);
+  if (archived) {
+    if (!archived.isFile() || sha256(await readFile(target)) !== revision) throw new NexusError("CONFLICT", "The merged note’s trash payload changed.");
+    const saved = record.parse(JSON.parse(await readFile(meta, "utf8")));
+    if (saved.id !== id || saved.path !== path || saved.revision !== revision) throw new NexusError("CONFLICT", "The merged note’s trash record changed.");
+    return;
+  }
+  const bytes = await service.readNoteRaw(path);
+  if (!bytes || bytes.revision !== revision) throw new NexusError("CONFLICT", "The merge source changed before it could be archived.");
+  await save(dir, { schemaVersion: 1, id, path, deletedAt: at, revision, restoring: false });
+  await rename(src.abs, target);
+  service.events.emit("change", { type: "file.changed", path, revision: null, source: "nexus" });
+}
+
+export async function mergeArchived(root: string, id: string, revision: string) {
+  if (!idPattern.test(id)) throw new NexusError("INVALID_DATA", "Invalid merge trash identity.");
+  const dir = await trashDir(root);
+  if (!dir) return false;
+  const path = join(dir, id + ".md");
+  const entry = await info(path);
+  if (!entry) return false;
+  if (!entry.isFile() || sha256(await readFile(path)) !== revision) throw new NexusError("CONFLICT", "The merge trash payload changed.");
+  return true;
+}
+
 async function trashDir(root: string, create = false) {
   const dir = join(root, ".nexus", "trash");
   if (create) await mkdir(dir, { recursive: true });

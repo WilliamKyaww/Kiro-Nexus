@@ -15,6 +15,32 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => { await svc?.stop(); await rm(base, { recursive: true, force: true }); });
 
+test("merge previews links and history, cancel preserves files, confirmation navigates to the exact result", async ({ page }) => {
+  const src = "Log/Source.md", dest = "Log/Handbook.md", index = "Survey.md";
+  const original = "# Handbook\r\n\r\n## Details\r\n\r\nFirst";
+  const append = "# Field\r\n\r\n## Details\r\n\r\nSeabirds and [[Handbook]]";
+  const references = "[[Source#Details|Field details]]\r\n\r\n`[[Source]]`";
+  for (const [path, content] of [[src, append], [dest, original], [index, references]]) await api("POST", "/notes", { path, content });
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(src)}`);
+  const launch = page.getByRole("button", { name: "Merge note", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Merge notes" });
+  const prepare = async () => {
+    await launch.click(); await dialog.getByLabel("Destination note").selectOption(dest);
+    await dialog.getByRole("button", { name: "Preview merge" }).click();
+    await expect(dialog.getByRole("region", { name: "Merge preview" })).toContainText(index);
+  };
+  await prepare(); await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(await readFile(join(ws, src), "utf8")).toBe(append); expect(await readFile(join(ws, dest), "utf8")).toBe(original);
+  await prepare(); await dialog.getByRole("button", { name: "Confirm merge" }).click();
+  await expect(page.getByTitle(dest, { exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".preview")).toContainText("Seabirds");
+  expect(await readFile(join(ws, dest), "utf8")).toBe(original + "\r\n\r\n" + append);
+  expect(await readFile(join(ws, index), "utf8")).toBe("[[Log/Handbook#details-1|Field details]]\r\n\r\n`[[Source]]`");
+  expect((await api("GET", "/trash")).body.entries[0].path).toBe(src);
+  const versions = (await api("GET", "/notes/history?path=" + encodeURIComponent(dest))).body.versions;
+  expect((await api("GET", "/notes/history?path=" + encodeURIComponent(dest) + "&version=" + encodeURIComponent(versions[0].revision))).body.content).toBe(original);
+});
+
 test("manual history compares versions, rejects stale restores and keeps the replaced bytes after restart", async ({ page }) => {
   const path = "Coast.md", original = "# First\r\n\r\nCove\r\n";
   const first = (await api("POST", "/notes", { path, content: original })).body;

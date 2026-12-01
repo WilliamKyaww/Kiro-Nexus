@@ -38,13 +38,11 @@ pass on `e61a3d4` and run 4:
   design proposal (DEC-026). Will decided on 25 November that the app moves
   to it without waiting for Hein. Next: port the shell, then each screen,
   keeping the accessible names the tests use. Not authorised yet.
-- [~] **B2 Notes.** Done: section search, outside edits and draft
-  protection (`.kiro/specs/notes-search-watch/`), and in run 6 the
-  backlinks panel and `[[` completion (`.kiro/specs/backlinks-completion/`,
-  DEC-030). Remaining: rename, move and delete in the UI, and the CodeMirror
-  editor (PRD-020, PRD-021). See the [Manuscript-inspired implementation
-  checklist](.kiro/specs/manuscript-inspired/tasks.md) for the proposed
-  note increments and their order. Owner: Will.
+- [x] **B2 Notes.** The original search, outside-edit protection, backlinks
+  and link completion are joined by folder management, rename, move, trash
+  and optional live CodeMirror editing (PRD-020, PRD-021). Individual checks
+  and follow-on increments are recorded in the [implementation checklist](.kiro/specs/manuscript-inspired/tasks.md)
+  and `FEATURES.md`.
 - [~] **B3 Board and calendar** (PRD-030 to PRD-033). Owner: Hein. Spec:
   `.kiro/specs/board-calendar/`. Done (by Kiro in run 4): tasks 1 to 3,
   the board, the backlog view, status moves and the month view of dated

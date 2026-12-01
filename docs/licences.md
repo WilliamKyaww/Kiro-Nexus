@@ -28,6 +28,7 @@ The initial packages came from the public npm registry on 24 November
 | --- | --- | --- | --- |
 | `@codemirror/state` | 6.7.6 | MIT | Editor state and transactions |
 | `pdfjs-dist` | 6.5.438 | Apache-2.0 | Local, on-demand PDF rendering and text extraction in Edge and Electron |
+| `mdast-util-from-markdown` | 2.1.0 | MIT | Identifies real Markdown links, images and reference definitions when merging notes |
 | `@codemirror/view` | 6.44.2 | MIT | Live Markdown editing surface |
 | `@codemirror/lang-markdown` | 6.5.3 | MIT | Markdown grammar |
 | `@codemirror/language` | 6.13.1 | MIT | Syntax tree for formatting marks |

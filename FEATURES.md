@@ -6,6 +6,21 @@ not features.
 
 ## Product behaviour
 
+### Recoverable note merge (verified by Codex, 30 November 2026)
+
+Open **Merge note** on a saved note, select a destination and preview the
+result. Confirmation appends once, retargets affected Markdown links,
+wikilinks, issue links and calendar references, records previous note bytes
+in history and archives the original source in trash. The destination opens
+with its new contents. A stale preview or ambiguous reference is refused.
+
+The Edge journey checked cancellation, the open editor, exact CRLF bytes,
+a repeated heading, a preserved code example, history and the trash payload.
+Eight service tests covered reference definitions, relative attachments,
+stale plans, outside edits, and retry after interruption before or after
+archival. One test terminated the service process during a write, restarted
+it and replayed the confirmation against the recovered workspace.
+
 ### Manual note version history (verified by Codex, 30 November 2026)
 
 Version history records the original bytes before a manual save or restore. Compare the prior text with the current path, inspect changed lines, then restore against the compared revision. Each path retains up to 30 distinct versions within 16 MiB; a restore also saves the content it replaces.

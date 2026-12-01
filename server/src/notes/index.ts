@@ -10,6 +10,7 @@ import { relocateNote } from "../workspace/relocate";
 import { readTrashUnlocked, restoreNote, trashNote } from "../workspace/trash";
 import { listAttachments, openAttachment, previewLimit, treeTimes } from "../workspace/attachments";
 import { noteHistory, restoreVersion } from "../workspace/history";
+import { previewMerge, confirmMerge } from "../workspace/merge";
 import type { AppState } from "../state";
 import { backlinksTo } from "./backlinks";
 import { IssueIndex } from "./issue-index";
@@ -53,6 +54,16 @@ export function parseLimit(raw: unknown, fallback: number): number {
 
 export function notesRoutes(state: AppState) {
   return (app: FastifyInstance) => {
+    app.post("/api/v1/notes/merge/preview", async request => {
+      const b = z.strictObject({ workspaceId: z.string(), from: z.string(), to: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose two notes.");
+      return previewMerge(state.requireService(), requireEngine(state), b.data.workspaceId, b.data.from, b.data.to);
+    });
+    app.post("/api/v1/notes/merge/confirm", async request => {
+      const b = z.strictObject({ workspaceId: z.string(), id: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Confirm a merge preview.");
+      return confirmMerge(state.requireService(), requireEngine(state), b.data.workspaceId, b.data.id);
+    });
     app.get("/api/v1/notes/history", async request => {
       const b = z.strictObject({ path: z.string(), version: z.string().optional() }).safeParse(request.query);
       if (!b.success) throw new NexusError("VALIDATION", "Choose a note path.");

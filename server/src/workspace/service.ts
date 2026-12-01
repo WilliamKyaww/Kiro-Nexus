@@ -20,6 +20,7 @@ import { acquireLock, releaseLock, type LockInfo } from "./lock";
 import { assertInsideRealRoot, resolveNotePath, resolveWorkspacePath } from "./paths";
 import { checkedNotePath, recoverRelocation } from "./relocate";
 import { keepVersion } from "./history";
+import { recoverMerge } from "./merge";
 
 const ulid = monotonicFactory();
 export const newId = (prefix: string) => `${prefix}_${ulid()}`;
@@ -101,6 +102,7 @@ export class WorkspaceService {
       const service = new WorkspaceService(root, options.lock, manifest, projects, issues);
       await recoverRelocation(root);
       service.diskHash = hashes;
+      await recoverMerge(service);
       return service;
     } catch (e) {
       await releaseLock(root, options.lock.instanceId);
@@ -388,6 +390,15 @@ export class WorkspaceService {
     if (name === "issues") this.issues = parseCollection(name, IssuesFile, text);
     if (name === "workspace") this.manifest = parseCollection(name, WorkspaceManifest, text);
     this.diskHash[name] = sha256(bytes);
+  }
+
+  /** Merge recovery has already compared the exact bytes under the writer. */
+  async replaceIssuesUnlocked(text: string): Promise<void> {
+    const bytes = Buffer.from(text);
+    IssuesFile.parse(JSON.parse(text));
+    await atomicWrite(this.collectionPath("issues"), bytes);
+    this.reloadCollection("issues", bytes);
+    this.emit({ type: "file.changed", path: ".nexus/issues.json", source: "nexus", revision: sha256(bytes) });
   }
 
   issuesSnapshot(): IssuesFile {

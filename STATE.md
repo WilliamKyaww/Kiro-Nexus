@@ -1,6 +1,6 @@
 # State
 
-- **Date updated:** 2026-11-30. The Manuscript research and development-hook
+- **Date updated:** 2026-12-01. The Manuscript research and development-hook
   audit is complete (DEC-038). See `docs/journal/2026-11-28.md` for the
   starting evidence and checks, and `.kiro/specs/manuscript-inspired/` for
   the inventory, design and sole implementation checklist.
@@ -20,8 +20,10 @@
   fast-forwarded to the UI port, and Kiro then repaired all seventeen, plus
   three defects the reviewer described without an ID, each with a test that
   failed first (`3b2871b` to `2a2fac8`, DEC-036; the milestone log below).
-- **Active phase:** Codex is implementing the Manuscript-inspired checklist in sequence.
-  Task 26, Manual note version history, is verified. Task 27, recoverable note merge, is next.
+- **Manuscript-inspired implementation:** all 27 numbered increments in
+  `.kiro/specs/manuscript-inspired/tasks.md` are verified. The final
+  increment is recoverable note merge (DEC-042). The unnumbered ideas at
+  the end of the spec remain candidates for a future product decision.
   Slice C’s separate live check still needs Will’s free key.
 - **Integrated on 27 November:** the UI port (`.kiro/specs/ui-port/`) and
   the second sample workspace, `samples/making-of-nexus/` (DEC-035), reached
@@ -688,7 +690,8 @@ Will ran. Its eleven findings were repaired in run 5
   - activity does not record edits made to `issues.json` outside Nexus;
   - the issue search finds agent changes still awaiting review, because it
     reads the file on disk (Ask is unaffected);
-  - the graph has no zoom or pan, and every node is a Tab stop;
+  - graph zoom and pan have since shipped in the Manuscript-inspired work.
+    Every node remains a Tab stop and the graph also offers a list view;
   - the comments in `packages/schema/src/reminders.ts` and
     `server/src/scheduler/scheduler.ts` still say Hein's slice writes events.
 - **Electron close with an unsaved draft.** The reviewer's Electron test
@@ -759,7 +762,7 @@ Will ran. Its eleven findings were repaired in run 5
 | # | Assumption (Kiro's) | For |
 | --- | --- | --- |
 | 1 | A single root package with path aliases replaces npm workspaces (techstack section 1) | Will |
-| 2 | B1 and B2 use a `<textarea>` editor, with CodeMirror still in the B2 backlog | Will, Hein |
+| 2 | The textarea remains the initial source editor. Live Markdown now offers CodeMirror 6 (DEC-040). | Will, Hein |
 | 3 | The web UI takes a typed folder path, because browsers have no native picker. Electron has **Browse…** | Hein |
 | 4 | The app follows the wireframe's design (DEC-034), adopted by Will without Hein's review. Hein may still revise the identity | Hein |
 | 5 | Impeccable telemetry is left on globally and disabled per call. Decide whether to run `npx impeccable telemetry off` | Will |
@@ -815,7 +818,9 @@ Will ran. Its eleven findings were repaired in run 5
 
 ## Next action
 
-- **Codex:** implement one verified task per increment using the active spec.
+- **Codex:** the numbered implementation checklist is complete. Release
+  checks remain under `docs/submission-checklist.md`. The Windows zip
+  recorded on 27 November predates these features.
 - **Will:**
   - Try the ported app from the main folder: `Start Nexus.bat` now
     rebuilds it with the new design. The making-of sample is in README, "A
@@ -849,9 +854,14 @@ Will ran. Its eleven findings were repaired in run 5
 > - for the Windows zip, `npm run package:win` then `npm run package:smoke`
 >   (9 checks).
 >
-> For the nested note tree, Codex verified 593 unit and integration tests
-> (89 files) and 120 browser and Electron tests passing, with 4 optional
-> screenshot runs skipped. The build, typecheck and secret scan also passed.
+> At completion of the Manuscript-inspired spec, Codex verified 609 unit
+> and integration tests in 98 files and 32 development-hook tests. The
+> standard Edge/Electron run passed 154 cases. All four opt-in capture cases
+> then passed separately, producing 64 local screenshots. Both reports
+> recorded zero failures and zero flaky cases.
+> The build, typecheck and secret scan passed. A separate local TLS fixture
+> also exercised the production Electron guest and authenticated tunnel;
+> DNS and the final socket were mapped to a disposable local HTTPS server.
 >
 > If Will supplies a live-check result, record it in slice C task 5 and
 > in `docs/judge-ai-route.md`. Close Q1 only on exit 0 from a real free

@@ -54,4 +54,21 @@ Render browser controls in trusted Nexus UI. Route an explicit note link to a we
 
 ## Scope decisions for individual increments
 
-Proposed defaults are read-only attachments, explicit note saves, one auxiliary panel on small screens and HTTPS-only desktop browsing. These keep first increments independently testable. Use the existing project and palette routes for duplicates. Later options include templates, bookmarks, clipboard formats, document tabs, richer formatting, snapshots, merge and chat history management. The task list identifies which have buildable increments. Educational study tools, automatic inference of graph edges, provider replacement and automatic extraction of web content are outside the workplace use case. Existing submission tasks, including live-provider verification and independent R7 re-review, keep their own gates.
+### Manual merge transaction
+
+The preview pins the workspace, source and destination revisions and the exact
+before/after contents of affected files. The user sees the append, backlink
+updates, issue/event references, destination history and recoverable source.
+Confirmation recomputes this plan under the workspace writer. A changed plan,
+ambiguous link, unsafe relative reference, affected review or historical
+source citation requires resolution before writing.
+
+A private write-ahead record precedes all changes. Each write accepts its
+expected original bytes or recognises its already-written result. The source
+enters trash last under a reserved ID. Retry and startup use that same record.
+If an outside edit intervenes before archival, preserve it and reverse only
+writes whose bytes still equal the planned result. Keep a receipt to recognise
+a repeated confirmation. All stored note snapshots and trash bytes remain
+outside discovery, search, graph and Ask.
+
+The implemented defaults are read-only attachments, explicit note saves, a narrow-screen chat overlay and HTTPS-only desktop browsing. The [task checklist](tasks.md) records which increments were verified. Its final paragraph identifies the remaining candidates for future scope decisions, including templates and bookmarks. Educational study tools, automatic inference of graph edges, provider replacement and automatic extraction of web content are outside the workplace use case. Submission readiness and real-provider verification are tracked separately in `STATE.md`.

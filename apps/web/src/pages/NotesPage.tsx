@@ -17,6 +17,7 @@ import { NoteSearch } from "../components/NoteSearch";
 import { NoteTree } from "../notes/NoteTree";
 import { NoteTabs } from "../notes/NoteTabs";
 import { NoteHistory } from "../notes/NoteHistory";
+import { MergeNote } from "../notes/MergeNote";
 import { LocalGraph } from "../graph/LocalGraph";
 import { FileViewer } from "../notes/FileViewer";
 import { NewFolder } from "../notes/NewFolder";
@@ -414,6 +415,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders }: { wsId: string; 
         <section className="details-group">
           <h2>File</h2>
           <NoteHistory workspaceId={wsId} path={path} disabled={dirty || save.isPending || openChanges.length > 0} />
+          <MergeNote workspaceId={wsId} path={path} notes={allNotes} disabled={dirty || save.isPending || openChanges.length > 0} />
           <button className="link-button" disabled={duplicate.isPending} onClick={() => duplicate.mutate(n.revision)}>Duplicate saved note</button>
           {duplicate.data && <p role="status">Copy created. <Link to={notePathParam(duplicate.data.path)}>Open {duplicate.data.path}</Link></p>}
           {duplicate.error && <ErrorNote error={duplicate.error} />}
