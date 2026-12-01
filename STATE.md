@@ -1,5 +1,12 @@
 # State
 
+- **Temporal adaptation (1 December 2026):** Codex delivered the timetable,
+  calendar and project board increments in DEC-043. The [reference inventory](docs/design/TEMPORAL_FEATURE_INVENTORY.md)
+  links to the visual evidence. The [active spec](.kiro/specs/temporal-inspired/tasks.md)
+  records the verified work and open follow-ons. The next bounded lifecycle
+  task is to define project and issue archive/restore behaviour around links,
+  pending reviews and reminders.
+
 - **Date updated:** 2026-12-01. The Manuscript research and development-hook
   audit is complete (DEC-038). See `docs/journal/2026-11-28.md` for the
   starting evidence and checks, and `.kiro/specs/manuscript-inspired/` for
@@ -59,6 +66,11 @@
   to DEC-014).
 
 ## Authorisation
+
+- **1 December, Temporal-inspired implementation.** Will authorised the
+  recording study and implementation, one verified group at a time, with
+  source code off limits and Codex self-review. The local screenshot
+  references and checked-in inventory use the existing reference boundaries.
 
 - **28 November, feature implementation.** Will authorised Codex to begin the
   Manuscript-inspired work one feature at a time. Select a bounded task from

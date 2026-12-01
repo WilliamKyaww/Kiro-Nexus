@@ -2,7 +2,7 @@
 // sees accepted values: a value proposed by a change and not yet accepted is
 // never scheduled (D-C3, PRD-066).
 import {
-  CalendarEvent, DEFAULT_REMINDER_SETTINGS, isTimeZone, localDateOf, localTimeOf, zonedTimeToUtc, zonedTimeToUtcChecked,
+  CalendarEvent, DEFAULT_REMINDER_SETTINGS, isTimeZone, localDateOf, localTimeOf, weeklyEventInstances, zonedTimeToUtc, zonedTimeToUtcChecked,
   type ChangeRecord, type Due, type Issue, type ReminderProblem, type ReminderSettings,
 } from "@nexus/schema";
 import { sameValue } from "../review/records";
@@ -49,6 +49,7 @@ export function reminderInstant(due: Due, timeZone: string, settings: Pick<Remin
 /** One reminder that will fire (or has fired) for an issue or an event. */
 export interface Occurrence {
   key: string; kind: "issue" | "event"; targetId: string; targetKey: string; title: string; detail: string; rule: string; at: Date;
+  due: NonNullable<Due>;
 }
 
 function detailFor(due: NonNullable<Due>, kind: "issue" | "event", timeZone: string): string {
@@ -81,17 +82,19 @@ export function occurrences(issues: Issue[], events: CalendarEvent[], settings: 
     isolated(() => {
       if ("timeZone" in due && !isTimeZone(due.timeZone)) throw new UnknownZone(due.timeZone);
       const r = reminderInstant(due, timeZone, settings)!;
-      add({ key: `issue:${issue.id}:${r.rule}:${r.at.toISOString()}`, kind: "issue", targetId: issue.id, targetKey: issue.key, title: issue.title, detail: detailFor(due, "issue", timeZone), rule: r.rule, at: r.at });
+      add({ key: `issue:${issue.id}:${r.rule}:${r.at.toISOString()}`, kind: "issue", targetId: issue.id, targetKey: issue.key, title: issue.title, detail: detailFor(due, "issue", timeZone), rule: r.rule, at: r.at, due });
     }, (why) => skip({ file: ".nexus/issues.json", record: issue.key, message: `${why} in its due date, so it has no reminder.` }));
   }
   for (const event of events) {
     if (event.reminder === false || !event.start) continue;
-    const start = event.start;
+    const anchor = event.start;
     isolated(() => {
-      if ("timeZone" in start && !isTimeZone(start.timeZone)) throw new UnknownZone(start.timeZone);
-      const r = reminderInstant(start, timeZone, settings)!;
-      const day = "date" in start ? start.date : localDateOf(start.dateTime, timeZone);
-      add({ key: `event:${event.id}:${r.rule}:${r.at.toISOString()}`, kind: "event", targetId: event.id, targetKey: day.slice(0, 7), title: event.title, detail: detailFor(start, "event", timeZone), rule: r.rule, at: r.at });
+      if ("timeZone" in anchor && !isTimeZone(anchor.timeZone)) throw new UnknownZone(anchor.timeZone);
+      for (const { id, start } of weeklyEventInstances({ ...event, start: anchor, end: null })) {
+        const r = reminderInstant(start, timeZone, settings)!;
+        const day = "date" in start ? start.date : localDateOf(start.dateTime, timeZone);
+        add({ key: `event:${id}:${r.rule}:${r.at.toISOString()}`, kind: "event", targetId: id, targetKey: day.slice(0, 7), title: event.title, detail: detailFor(start, "event", timeZone), rule: r.rule, at: r.at, due: start });
+      }
     }, (why) => skip({ file: ".nexus/calendar.json", record: event.id, message: `${why} in its start, so it has no reminder.` }));
   }
   return [...out.values()].sort((a, b) => a.at.getTime() - b.at.getTime());

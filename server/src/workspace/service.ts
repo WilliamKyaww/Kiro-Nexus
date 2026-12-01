@@ -579,6 +579,19 @@ export class WorkspaceService {
     });
   }
 
+  async renameProject(id: string, name: string, baseName: string): Promise<Project> {
+    return this.exclusive(async () => {
+      const current = this.projects.projects.find((project) => project.id === id);
+      if (!current) throw new NexusError("NOT_FOUND", "Project not found.");
+      if (current.name === name) return current;
+      if (current.name !== baseName) throw new NexusError("REVISION_MISMATCH", "The project was renamed elsewhere. Reopen the form to use the latest name.");
+      const updated = { ...current, name, updatedAt: now(), revision: current.revision + 1 };
+      const projects = this.projects.projects.map((project) => project.id === id ? updated : project);
+      await this.writeCollectionUnlocked("projects", ProjectsFile, { ...this.projects, projects });
+      return updated;
+    });
+  }
+
   /**
    * Advance each project's counter past the given issues' numbers (a proposal's new issues),
    * so that no later issue can be given one of their keys. Callers must hold `exclusive`.
@@ -746,9 +759,10 @@ export class WorkspaceService {
       const current = this.issues.issues.find((i) => i.key === key || i.id === key);
       if (!current) throw new NexusError("NOT_FOUND", `Issue not found: ${key}`);
       // An issue saved before the assignee existed has no field: that is the same as null (Requirement 10.4).
-      const comparable: Issue = { ...current, assignee: current.assignee ?? null };
-      if (current.revision !== baseRevision) {
-        const fields = (Object.keys(patch) as Array<keyof IssuePatch>).filter((f) => patch[f] !== undefined);
+      const comparable: Issue = { ...current, assignee: current.assignee ?? null, labels: current.labels ?? [], checklist: current.checklist ?? [] };
+      const fields = (Object.keys(patch) as Array<keyof IssuePatch>).filter((f) =>
+        patch[f] !== undefined && (current.revision !== baseRevision || ((f === "labels" || f === "checklist") && baseValues?.[f] !== undefined)));
+      if (fields.length) {
         const conflictingFields = baseValues
           ? fields.filter((f) => !(f in baseValues) || !(sameValue(comparable[f], baseValues[f]) || sameValue(comparable[f], patch[f])))
           : fields;

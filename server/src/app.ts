@@ -10,7 +10,7 @@ import type { ServerResponse } from "node:http";
 import type { z } from "zod";
 import {
   CreateFolderRequest, CreateIssueRequest, CreateNoteRequest, CreateProjectRequest, OpenWorkspaceRequest, SampleWorkspaceRequest,
-  SaveNoteRequest, SessionRequest, UpdateIssueRequest, type WorkspaceView,
+  RenameProjectRequest, SaveNoteRequest, SessionRequest, UpdateIssueRequest, type WorkspaceView,
 } from "@nexus/schema";
 import { injectAppearance, readAppearance } from "./appearance";
 import { NexusError } from "./errors";
@@ -175,6 +175,10 @@ export function createApp(options: AppOptions): FastifyInstance {
   app.post("/api/v1/projects", async (request, reply) => {
     const body = parseBody(CreateProjectRequest, request.body);
     return reply.code(201).send(await state.requireService().createProject(body.key, body.name));
+  });
+  app.patch("/api/v1/projects/:id", async (request) => {
+    const { name, baseName } = parseBody(RenameProjectRequest, request.body);
+    return state.requireService().renameProject((request.params as { id: string }).id, name, baseName);
   });
   app.get("/api/v1/issues", async (request) => {
     const projectId = (request.query as { projectId?: string }).projectId;

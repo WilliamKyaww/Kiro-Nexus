@@ -74,7 +74,7 @@ describe("the event store", () => {
       good,
       { id: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E2", title: "Somewhere", start: { dateTime: "2026-12-03T10:00:00.000Z", timeZone: "Mars/Olympus" } },
       { ...good, title: "Copy" },
-      { id: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E3", title: "Room booked", start: { date: "2026-12-04" }, location: "Room 2" },
+      { id: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E3", title: "Room booked", start: { date: "2026-12-04" }, venueCode: "Room 2" },
     ];
     await handWritten(rows);
     const before = await readFile(FILE(), "utf8");
@@ -85,7 +85,7 @@ describe("the event store", () => {
     expect(view.problems).toEqual([
       { file: ".nexus/calendar.json", record: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E2", message: 'Nexus does not recognise the time zone "Mars/Olympus" in its start.' },
       { file: ".nexus/calendar.json", record: HAND, message: "Another event earlier in the file has the same ID, so only the first is shown." },
-      { file: ".nexus/calendar.json", record: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E3", message: 'It has a field Nexus does not know ("location").' },
+      { file: ".nexus/calendar.json", record: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E3", message: 'It has a field Nexus does not know ("venueCode").' },
     ]);
     for (const attempt of [
       () => createEvent(service, { title: "New", start: { date: "2026-12-05" } }),

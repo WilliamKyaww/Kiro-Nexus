@@ -38,13 +38,10 @@ export async function upcomingReminders(scheduler: Scheduler, unsettled: ChangeR
   const issues = effectiveAcceptedIssues(all, unsettled);
   const pending = pendingDueIssues(all, unsettled);
   const { events } = await scheduler.events();
-  const dueOf = new Map<string, UpcomingReminder["due"]>();
-  for (const i of issues) if (i.due) dueOf.set(`issue:${i.id}`, i.due);
-  for (const e of events) if (e.start) dueOf.set(`event:${e.id}`, e.start);
   return undelivered(occurrences(issues, events, settings, scheduler.service.manifest.timeZone), floor, log)
     .filter((o) => o.at.getTime() >= now && o.at.getTime() <= until)
     .map((o) => ({
       kind: o.kind, targetId: o.targetId, targetKey: o.targetKey, title: o.title, detail: o.detail, at: o.at.toISOString(),
-      due: dueOf.get(`${o.kind}:${o.targetId}`)!, pendingChange: o.kind === "issue" && pending.has(o.targetId),
+      due: o.due, pendingChange: o.kind === "issue" && pending.has(o.targetId),
     }));
 }

@@ -18,6 +18,7 @@ import { IssueActivity, activityKey } from "../issues/Activity";
 import { acknowledge } from "../issues/acknowledge";
 import { Avatar, usePeople } from "../issues/Assignee";
 import { DueDateNotes } from "../issues/DueDateEditor";
+import { IssueOrganisation } from "../issues/IssueOrganisation";
 import { describeDue, dueFromInput, dueInputValue } from "../issues/dueEdit";
 import "../issues/issues.css";
 
@@ -118,8 +119,8 @@ export function IssuePage() {
   const dirty = form !== null;
   const set = (patch: IssuePatch) => setDraft((d) => ({ values: { ...d?.values, ...patch }, base: d?.base ?? i }));
   const baseValuesFor = (patch: IssuePatch, from: IssueView): IssuePatch =>
-    // An issue from before the assignee existed has no field; its base is "unassigned" (null).
-    Object.fromEntries(Object.keys(patch).map((f) => [f, f === "assignee" ? from.assignee ?? null : from[f as keyof IssuePatch]])) as IssuePatch;
+    Object.fromEntries(Object.keys(patch).map((f) => [f, ({ ...from, assignee: from.assignee ?? null,
+      labels: from.labels ?? [], checklist: from.checklist ?? [] })[f as keyof IssuePatch]])) as IssuePatch;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!form) return;
@@ -129,7 +130,7 @@ export function IssuePage() {
   const changedElsewhere = editBase && form
     ? (Object.keys(form) as Array<keyof IssuePatch>).filter((f) => JSON.stringify(i[f]) !== JSON.stringify(editBase[f]))
     : [];
-  const fieldName: Record<string, string> = { title: "Title", description: "Description", status: "Status", priority: "Priority", assignee: "Assignee", due: "Due date", noteLinks: "Linked notes" };
+  const fieldName: Record<string, string> = { title: "Title", description: "Description", status: "Status", priority: "Priority", assignee: "Assignee", due: "Due date", noteLinks: "Linked notes", labels: "Labels", checklist: "Checklist" };
   const shown = (f: string, v: unknown) => (f === "due" ? describeDue((v ?? null) as Due)
     : v === null || v === undefined ? "none" : typeof v === "string" ? v : JSON.stringify(v));
   const dueDrafted = !!form && "due" in form;
@@ -195,6 +196,7 @@ export function IssuePage() {
             <label className="issue-desc"><span className="issue-section-label">Description</span>
               <textarea rows={3} value={value.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description" data-field="description" />
             </label>
+            <IssueOrganisation key={i.id} labels={form?.labels ?? i.labels ?? []} checklist={form?.checklist ?? i.checklist ?? []} onChange={set} />
           </div>
           <aside className="props" aria-label="Properties">
             <div className="props-list">
@@ -243,6 +245,9 @@ export function IssuePage() {
               {dirty ? <button type="button" onClick={() => { setDraft(null); setConflict(null); }}>Discard changes</button> : null}
               <span className="save-state" role="status">{dirty ? "Unsaved changes" : `Saved · revision ${i.revision}`}</span>
             </div>
+            <Link className="btn issue-schedule" to={`/calendar?new=event&issue=${encodeURIComponent(i.id)}`}>
+              <Icon name="calendar" />Schedule work
+            </Link>
             {update.error && !conflict ? <ErrorNote error={update.error} /> : null}
           </aside>
         </form>

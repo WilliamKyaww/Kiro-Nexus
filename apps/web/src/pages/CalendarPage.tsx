@@ -3,29 +3,30 @@
 // (DEC-023). Events are kept in .nexus/calendar.json (wireframe features, Requirements 4 to 6).
 // Laid out as the wireframe's calendar (UI port): the month's navigation and title on the left,
 // the legend, the view switch and New event on the right, then the month grid or the agenda.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
-import { dueLocalDate, localDateOf, localTimeOf, type ChangeView, type EventView, type Issue, type ReminderProblem, type WorkspaceView } from "@nexus/schema";
+import { Link } from "react-router";
+import { dueLocalDate, EventCategory, localDateOf, localTimeOf, seriesEventId, weeklyEventInstances, type ChangeView, type EventView, type Issue, type Project, type ReminderProblem, type WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, StatusIcon } from "../components/Icon";
 import { statusLabel } from "../format";
-import { addMonths, dayTitle, monthOf, monthTitle, monthWeeks } from "../calendar/month";
+import { dayTitle, monthOf, monthTitle, monthWeeks, weekTitle } from "../calendar/month";
 import { agendaDays, eventDays, firstDay, lastDay, type IssueEntry } from "../calendar/events";
 import { EventDialog } from "../calendar/EventDialog";
+import { CalendarFilters } from "../calendar/CalendarFilters";
 import { EventEntry } from "../calendar/EventEntry";
+import { Timetable } from "../calendar/Timetable";
+import { useCalendarNavigation } from "../calendar/useCalendarNavigation";
 import { useEvents } from "../calendar/useEvents";
 import "../calendar/calendar.css";
 import { DueDateEditor, type DueEditState } from "../issues/DueDateEditor";
 import { dueDayLabel, NO_EDIT, type DueEdit } from "../issues/dueEdit";
 import { dueView } from "../issues/proposed";
 import { useOpenChanges } from "../review/review";
+import { useNow } from "../shell/time";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-/** At this width and below the calendar opens in Agenda, unless the URL asks for a view (Requirement 5.4). */
-const NARROW = "(max-width: 640px)";
 type Item = IssueEntry<Issue>;
-type View = "month" | "agenda";
 /** An open date editor, kept by issue ID with its unsaved state (R5-11). */
 interface OpenEditor { key: string; edit: DueEdit }
 /** What a day cell needs to show an issue's date editor. */
@@ -44,6 +45,8 @@ interface EventControls {
   currentId: string | null;
   writable: boolean;
   notes: string[] | null;
+  projects: ReadonlyMap<string, Project>;
+  issues: ReadonlyMap<string, Issue>;
   toggle: (id: string, day: string) => void;
   edit: (event: EventView) => void;
 }
@@ -53,8 +56,8 @@ export function CalendarPage() {
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
   const events = useEvents();
   const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[] }>("/notes") });
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   const changes = useOpenChanges();
-  const [params, setParams] = useSearchParams();
   // Open editors live here, keyed by issue ID, not in the day cell. When another tab's save
   // moves an issue to another day, its editor and unsaved date move with it (R5-11).
   const [open, setOpen] = useState<ReadonlyMap<string, OpenEditor>>(() => new Map());
@@ -71,29 +74,25 @@ export function CalendarPage() {
     refocus,
   };
   const tz = workspace.data?.workspace?.timeZone ?? "UTC";
-  const today = localDateOf(new Date(), tz);
-  const requested = params.get("month");
-  const month = requested && /^\d{4}-\d{2}$/.test(requested) ? requested : monthOf(today);
-  const eventParam = params.get("event");
-  // The view is in the URL. Without one, an event link opens its month; otherwise a narrow screen
-  // opens in Agenda and a wide one in Month, decided when the page opens.
-  const [narrowAtOpen] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches);
-  const requestedView = params.get("view");
-  const view: View = requestedView === "month" || requestedView === "agenda" ? requestedView : eventParam ? "month" : narrowAtOpen ? "agenda" : "month";
-  /** The URL with these parameters changed; an event link or a new-event request is not kept. */
-  const go = (changes: Record<string, string | null>, replace = false) => {
-    const next = new URLSearchParams(params);
-    next.delete("event");
-    next.delete("new");
-    for (const [k, v] of Object.entries(changes)) { if (v === null) next.delete(k); else next.set(k, v); }
-    setParams(next, { replace });
-  };
+  const now = useNow();
+  const today = localDateOf(now, tz);
+  const nav = useCalendarNavigation(today);
+  const { params, setParams, eventParam, view, month, date, week, timed, go } = nav;
+  const dates = view === "week" ? week : [date];
+  const projectId = params.get("project") ?? "";
+  const entryParam = params.get("entries");
+  const entries = entryParam === "events" || entryParam === "issues" ? entryParam : "";
+  const category = EventCategory.safeParse(params.get("category")).data ?? "";
+  const filtered = Boolean(projectId || entries || category);
+  const loading = issues.isPending || events.isPending;
+  const projectsById = new Map(projects.data?.projects.map((project) => [project.id, project]));
+  const issueById = new Map((issues.data?.issues ?? []).map((issue) => [issue.id, issue]));
 
   // ---------- Events ----------
-  const allEvents = events.data?.events ?? [];
+  const allEvents = useMemo(() => events.data?.events.flatMap(weeklyEventInstances) ?? [], [events.data]);
   const writable = events.data?.writable ?? false;
   const [openEvent, setOpenEvent] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ event: EventView | null } | null>(null);
+  const [dialog, setDialog] = useState<{ event: EventView | null; date?: string; start?: string; issue?: Issue } | null>(null);
   const newButton = useRef<HTMLButtonElement>(null);
   const handledEvent = useRef<string | null>(null);
   /** Where focus goes once the dialog has closed and the page shows the result. */
@@ -104,54 +103,69 @@ export function CalendarPage() {
     afterDialog.current = null;
     // What opened the dialog; or the saved event's entry if that moved; or New event after a delete.
     const saved = next.savedId ? document.querySelector<HTMLElement>(`[data-event-id="${next.savedId}"]`) : null;
-    (next.opener?.isConnected ? next.opener : saved ?? newButton.current)?.focus();
+    (saved ?? (next.opener?.isConnected ? next.opener : newButton.current))?.focus();
   });
   const ready = !!events.data && !!workspace.data;
   const linked = eventParam && ready ? allEvents.find((e) => e.id === eventParam) ?? null : null;
+  const filteredEvents = allEvents.filter((event) => event.id === eventParam ||
+    (entries !== "issues" && (!projectId || event.projectId === projectId || (event.issueId && issueById.get(event.issueId)?.projectId === projectId))
+      && (!category || event.category === category)));
   const missingEvent = !!eventParam && ready && !linked;
   useEffect(() => { if (!eventParam) handledEvent.current = null; }, [eventParam]);
   // `?event=<id>` (a reminder): that event's month, with the event shown and focused (Requirement 6).
   useEffect(() => {
     if (!eventParam || !ready || handledEvent.current === eventParam) return;
     if (!linked) { handledEvent.current = eventParam; return; }
-    const on = monthOf(firstDay(linked, tz));
-    if (on !== month) { // the event has moved since the reminder: follow it
+    const on = firstDay(linked, tz);
+    if (monthOf(on) !== month || (timed && date !== on) || (view === "agenda" && on < today)) {
       const next = new URLSearchParams(params);
-      next.set("month", on);
+      next.set("month", monthOf(on));
+      next.set("date", on);
+      if (view === "agenda" && on < today) next.set("view", "month");
       setParams(next, { replace: true });
       return;
     }
     handledEvent.current = eventParam;
-    setOpenEvent(entryKey(linked.id, firstDay(linked, tz)));
+    setOpenEvent(entryKey(linked.id, on));
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-event-id="${linked.id}"]`)?.focus());
-  }, [eventParam, ready, linked, month, tz, params, setParams]);
+  }, [eventParam, ready, linked, month, tz, params, setParams, timed, date, view, today]);
   // `?new=event` (the shell's New menu): the new-event form, with focus in its first field (Requirement 13.1).
   useEffect(() => {
     if (params.get("new") !== "event" || !events.data) return;
-    if (events.data.writable) setDialog({ event: null });
+    const issueId = params.get("issue");
+    if (issueId && !issues.data && !issues.isError) return;
+    const issue = issues.data?.issues.find(({ id }) => id === issueId);
+    if (events.data.writable) setDialog({ event: null, ...(issue ? { issue, start: "09:00" } : {}) });
     const next = new URLSearchParams(params);
     next.delete("new");
+    next.delete("issue");
     setParams(next, { replace: true });
-  }, [params, events.data, setParams]);
+  }, [params, events.data, issues.data, issues.isError, setParams]);
   const controls: EventControls = {
     openKey: openEvent,
     currentId: linked?.id ?? null,
     writable,
     notes: notes.data?.notes ?? null,
+    projects: projectsById,
+    issues: issueById,
     toggle: (id, day) => setOpenEvent((o) => (o === entryKey(id, day) ? null : entryKey(id, day))),
-    edit: (event) => setDialog({ event }),
+    edit: (event) => {
+      const anchor = events.data?.events.find(({ id }) => id === seriesEventId(event.id));
+      if (anchor) setDialog({ event: anchor });
+    },
   };
   // Each event on the days of this month's grid that it covers, however long it is (R7-15).
   const weeks = monthWeeks(month);
-  const gridFrom = weeks[0]![0]!.date;
-  const gridTo = weeks.at(-1)!.at(-1)!.date;
+  const gridFrom = timed ? dates[0]! : weeks[0]![0]!.date;
+  const gridTo = timed ? dates.at(-1)! : weeks.at(-1)!.at(-1)!.date;
   const eventsByDate = new Map<string, EventView[]>();
-  for (const e of allEvents) for (const d of eventDays(e, tz, gridFrom, gridTo)) eventsByDate.set(d, [...(eventsByDate.get(d) ?? []), e]);
+  for (const e of filteredEvents) for (const d of eventDays(e, tz, gridFrom, gridTo)) eventsByDate.set(d, [...(eventsByDate.get(d) ?? []), e]);
 
   // ---------- Dated issues ----------
   const byDate = new Map<string, Item[]>();
   const put = (date: string | null, item: Item) => { if (date) byDate.set(date, [...(byDate.get(date) ?? []), item]); };
   for (const issue of issues.data?.issues ?? []) {
+    if (entries === "events" || (projectId && issue.projectId !== projectId)) continue;
     const d = dueView(issue, changes);
     put(dueLocalDate(d.accepted, tz), { issue, kind: "due", changeId: null, due: d.accepted });
     if (d.proposed !== null) put(dueLocalDate(d.proposed, tz), { issue, kind: "proposed", changeId: d.changeId, due: d.proposed });
@@ -159,24 +173,43 @@ export function CalendarPage() {
   const datedThisMonth = weeks.flat().filter((d) => d.inMonth).reduce((n, d) => n + (byDate.get(d.date)?.length ?? 0) + (eventsByDate.get(d.date)?.length ?? 0), 0);
   // An unsaved date whose issue is no longer on a day shown here (another tab moved it to
   // another month or removed its date, or the user changed month) is kept above the grid.
-  const shownDays = view === "month" ? weeks.flat().map((d) => d.date) : [...byDate.keys()].filter((d) => d >= today);
+  const shownDays = timed ? dates : view === "month" ? weeks.flat().map((d) => d.date) : [...byDate.keys()].filter((d) => d >= today);
   const shown = new Set(shownDays.flatMap((date) => (byDate.get(date) ?? []).filter((i) => i.kind === "due").map((i) => i.issue.id)));
-  const issueById = new Map((issues.data?.issues ?? []).map((i) => [i.id, i]));
   const away = issues.data ? [...open].filter(([id, o]) => !shown.has(id) && (o.edit.draft !== null || o.edit.saving)) : [];
-  const newDate = view === "month" && month !== monthOf(today) ? `${month}-01` : today;
+  const newDate = view === "agenda" ? today : view === "month" && monthOf(date) !== month ? `${month}-01` : date;
+  const newEvent = (date: string, start?: string) => { if (writable) setDialog({ event: null, date, start }); };
   // The legend names amber only while a proposed date is on screen (the Amber Lamp Rule).
   const anyProposed = shownDays.some((d) => byDate.get(d)?.some((i) => i.kind === "proposed"));
+  const keyboard = (event: KeyboardEvent<HTMLElement>) => {
+    if (dialog || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable], [role=dialog]")) return;
+    switch (event.key.toLowerCase()) {
+      case "m": nav.selectView("month"); break;
+      case "w": nav.selectView("week"); break;
+      case "d": nav.selectView("day"); break;
+      case "t": nav.reset(); break;
+      case "e": newEvent(newDate); break;
+      case "arrowleft": if (view === "agenda") return; nav.move(-1); break;
+      case "arrowright": if (view === "agenda") return; nav.move(1); break;
+      default: return;
+    }
+    event.preventDefault();
+  };
+  const period = view === "month" ? monthTitle(month)
+    : view === "week" ? weekTitle(week[0]!, week[6]!)
+    : `${dayTitle(date)} ${date.slice(0, 4)}`;
   return (
-    <section className={`page calendar-page is-${view}`} aria-labelledby="calendar-h">
+    <section className={`page calendar-page is-${view}`} aria-labelledby="calendar-h" onKeyDown={keyboard}>
       {/* The page's name for assistive technology; the month (or Agenda) is the visible title. */}
       <h1 id="calendar-h" className="sr-only">Calendar</h1>
       <header className="cal-head">
-        {view === "month" ? (
+        {view !== "agenda" ? (
           <div className="cal-nav">
-            <button type="button" className="icon-btn icon-btn-line" aria-label="Previous month" onClick={() => go({ month: addMonths(month, -1) })}><Icon name="chevron-left" /></button>
-            <button type="button" className="btn" onClick={() => go({ month: null })} disabled={month === monthOf(today)}>Today</button>
-            <button type="button" className="icon-btn icon-btn-line" aria-label="Next month" onClick={() => go({ month: addMonths(month, 1) })}><Icon name="chevron-right" /></button>
-            <h2 id="month-h" className="cal-title">{monthTitle(month)}</h2>
+            <button type="button" className="icon-btn icon-btn-line" aria-label={`Previous ${view}`} onClick={() => nav.move(-1)}><Icon name="chevron-left" /></button>
+            <button type="button" className="btn" aria-keyshortcuts="T" onClick={nav.reset} disabled={view === "month" ? month === monthOf(today) && date === today : date === today}>Today</button>
+            <button type="button" className="icon-btn icon-btn-line" aria-label={`Next ${view}`} onClick={() => nav.move(1)}><Icon name="chevron-right" /></button>
+            <input className="cal-jump" type="date" aria-label="Go to date" value={newDate} onChange={(event) => nav.selectDate(event.target.value)} />
+            <h2 id="month-h" className="cal-title" aria-live="polite">{period}</h2>
           </div>
         ) : (
           <div className="cal-nav cal-nav-agenda">
@@ -192,14 +225,21 @@ export function CalendarPage() {
             {anyProposed ? <span className="lg lg-proposed">Proposed date</span> : null}
           </div>
           <div className="segmented" role="group" aria-label="Calendar view">
-            <button type="button" aria-pressed={view === "month"} onClick={() => go({ view: "month" })}>Month</button>
-            <button type="button" aria-pressed={view === "agenda"} onClick={() => go({ view: "agenda" })}>Agenda</button>
+            <button type="button" aria-keyshortcuts="M" aria-pressed={view === "month"} onClick={() => nav.selectView("month")}>Month</button>
+            <button type="button" aria-keyshortcuts="W" aria-pressed={view === "week"} onClick={() => nav.selectView("week")}>Week</button>
+            <button type="button" aria-keyshortcuts="D" aria-pressed={view === "day"} onClick={() => nav.selectView("day")}>Day</button>
+            <button type="button" aria-pressed={view === "agenda"} onClick={() => nav.selectView("agenda")}>Agenda</button>
           </div>
-          <button type="button" className="btn btn-primary" ref={newButton} onClick={() => setDialog({ event: null })} disabled={!writable}
+          <button type="button" className="btn btn-primary" aria-keyshortcuts="E" ref={newButton} onClick={() => newEvent(newDate)} disabled={!writable}
             aria-describedby={events.data && !writable ? "calendar-problems-h" : undefined}><Icon name="plus" />New event</button>
         </div>
       </header>
-      <p className="cal-zone">Events and dated issues are shown on their local date in the workspace time zone ({tz}). {view === "month" && datedThisMonth === 0 ? "Nothing is scheduled this month." : ""}</p>
+      <CalendarFilters projects={projects.data?.projects ?? []} projectId={projectId} entries={entries} category={category} update={go} />
+      <p className="cal-zone">
+        Events and dated issues are shown in the workspace time zone ({tz}).
+        {loading ? " Loading schedule…" : view === "month" && datedThisMonth === 0
+          ? filtered ? " No items match these filters." : " Nothing is scheduled this month." : ""}
+      </p>
       {issues.error ? <ErrorNote error={issues.error} /> : null}
       {events.error ? <ErrorNote error={events.error} /> : null}
       {missingEvent ? (
@@ -222,9 +262,10 @@ export function CalendarPage() {
               );
             }
             const on = dueLocalDate(dueView(issue, changes).accepted, tz);
+            const outside = on && view === "month" && monthOf(on) !== month;
             return (
               <CalendarEditor key={id} issue={issue} changes={changes} editors={editors} className="calendar-away-item"
-                note={<>{issue.key} {issue.title} {on ? `is due on ${dueDayLabel(on)}, outside ${view === "month" ? monthTitle(month) : "the agenda"}.` : "no longer has a due date."} Your unsaved date is still here.</>} />
+                note={<>{issue.key} {issue.title} {on ? `is due on ${dueDayLabel(on)}${outside ? `, outside ${monthTitle(month)}.` : ". Its date editor is outside the current view."}` : "no longer has a due date."} Your unsaved date is still here.</>} />
             );
           })}
         </section>
@@ -242,7 +283,9 @@ export function CalendarPage() {
                 <li key={day.date} className={`day${day.inMonth ? "" : " outside"}${day.date === today ? " today" : ""}${count ? "" : " empty"}`}
                   aria-label={`${dayTitle(day.date)}${day.date === today ? ", today" : ""}${count ? `, ${count} item${count === 1 ? "" : "s"}` : ""}`}
                   data-date={day.date} data-weekday={i % 7}>
-                  <span className="day-number" aria-hidden="true">{Number(day.date.slice(8))}</span>
+                  {writable ? <button type="button" className="day-number cal-day-add" aria-label={`Add event on ${dayTitle(day.date)}`}
+                    title="Add event" onClick={() => newEvent(day.date)}>{Number(day.date.slice(8))}</button>
+                    : <span className="day-number" aria-hidden="true">{Number(day.date.slice(8))}</span>}
                   <span className="day-title" aria-hidden="true">{dayTitle(day.date)}</span>
                   {count ? (
                     <ul className="day-items">
@@ -255,12 +298,26 @@ export function CalendarPage() {
             })}
           </ol>
         </div>
+      ) : timed ? (
+        <Timetable dates={dates} selected={date} today={today} now={now} zone={tz} events={filteredEvents}
+          onSelectDate={nav.selectDate} onNew={writable ? newEvent : null}
+          eventEntry={(event, day) => <EventItem event={event} day={day} tz={tz} controls={controls} />}
+          dayEntries={(day) => (
+            <>
+              {eventsByDate.get(day)?.filter((event) => "date" in event.start).map((event) =>
+                <EventItem key={event.id} event={event} day={day} tz={tz} controls={controls} />)}
+              {byDate.get(day)?.map((item) =>
+                <CalendarItem key={`${item.issue.id}-${item.kind}`} item={item} changes={changes} tz={tz} editors={editors} />)}
+            </>
+          )} />
       ) : (
-        <Agenda events={allEvents} byDate={byDate} tz={tz} today={today} changes={changes} editors={editors} controls={controls} />
+        <Agenda events={filteredEvents} byDate={byDate} tz={tz} today={today} changes={changes} editors={editors} controls={controls}
+          filtered={filtered} loading={loading} />
       )}
       <p className="cal-foot">Due dates set here and on the board are the same date on the same issue.</p>
       {dialog ? (
-        <EventDialog key={dialog.event?.id ?? "new"} event={dialog.event} defaultDate={newDate} timeZone={tz}
+        <EventDialog key={dialog.event?.id ?? "new"} event={dialog.event} defaultDate={dialog.date ?? newDate} defaultStart={dialog.start}
+          defaultProject={dialog.issue?.projectId ?? (projectsById.has(projectId) ? projectId : undefined)} defaultIssue={dialog.issue} timeZone={tz}
           onClose={(result, opener) => {
             afterDialog.current = { opener, savedId: result.saved?.id ?? null };
             if (result.deleted) setOpenEvent(null);
@@ -283,11 +340,13 @@ function CalendarProblems({ problems, writable }: { problems: ReminderProblem[];
   );
 }
 /** The agenda (Requirement 5): from today, each day with events or dated issues, in time order; an event on each day it covers. */
-function Agenda({ events, byDate, tz, today, changes, editors, controls }: {
+function Agenda({ events, byDate, tz, today, changes, editors, controls, filtered, loading }: {
   events: EventView[]; byDate: ReadonlyMap<string, Item[]>; tz: string; today: string; changes: ChangeView[]; editors: Editors; controls: EventControls;
+  filtered: boolean; loading: boolean;
 }) {
   const days = agendaDays(events, byDate, tz, today);
-  if (!days.length) return <p className="agenda-empty">Nothing is scheduled from today. Add an event, or give an issue a due date.</p>;
+  if (!days.length) return loading ? null : <p className="agenda-empty">{filtered
+    ? "No items match these filters from today." : "Nothing is scheduled from today. Add an event, or give an issue a due date."}</p>;
   return (
     <ol className="agenda" aria-labelledby="agenda-h">
       {days.map((day) => (
@@ -322,7 +381,9 @@ function Agenda({ events, byDate, tz, today, changes, editors, controls }: {
 function EventItem({ event, day, tz, controls }: { event: EventView; day: string; tz: string; controls: EventControls }) {
   return (
     <EventEntry event={event} timeZone={tz} open={controls.openKey === entryKey(event.id, day)} current={controls.currentId === event.id}
-      writable={controls.writable} notes={controls.notes} onToggle={() => controls.toggle(event.id, day)} onEdit={controls.edit} />
+      writable={controls.writable} notes={controls.notes} project={event.projectId ? controls.projects.get(event.projectId) : undefined}
+      issue={event.issueId ? controls.issues.get(event.issueId) : undefined}
+      onToggle={() => controls.toggle(event.id, day)} onEdit={controls.edit} />
   );
 }
 /**
@@ -334,7 +395,7 @@ function EventItem({ event, day, tz, controls }: { event: EventView; day: string
 function CalendarItem({ item, changes, tz, editors }: { item: Item; changes: ChangeView[]; tz: string; editors: Editors }) {
   const { issue } = item;
   // A timed due date sits on its day in the workspace zone; its time there explains the day (R4-10).
-  const due = issue.due && "dateTime" in issue.due ? issue.due : null;
+  const due = item.due && "dateTime" in item.due ? item.due : null;
   const time = due ? <span className="cal-time" title={`${localTimeOf(due.dateTime, due.timeZone)} in ${due.timeZone}`}>{localTimeOf(due.dateTime, tz)}</span> : null;
   const ring = <StatusIcon status={issue.status} decorative />;
   const done = issue.status === "done" ? " is-done" : "";

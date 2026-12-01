@@ -29,3 +29,5 @@
 | Which reference features can we implement next? | [Design](../.kiro/specs/manuscript-inspired/design.md) and [implementation checklist](../.kiro/specs/manuscript-inspired/tasks.md) |
 | Where did Kiro stop, and what did the subsequent audit verify? | [28 November audit](journal/2026-11-28.md) |
 | Which development hooks run and how can I check them? | [Development tooling](tooling.md) |
+| Which React hooks handle dates, board filtering and updates? | [Frontend hooks](frontend-hooks.md) |
+| Which Temporal behaviours fit Nexus, and where is the work tracked? | [Temporal feature inventory](design/TEMPORAL_FEATURE_INVENTORY.md) and [implementation checklist](../.kiro/specs/temporal-inspired/tasks.md) |

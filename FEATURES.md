@@ -6,6 +6,30 @@ not features.
 
 ## Product behaviour
 
+### Timetable and project planning (verified by Codex, 1 December 2026)
+
+Calendar offers Day and Week alongside Month and Agenda. The timetable shows
+timed event duration and overlap, all-day commitments, issue deadlines and
+the current workspace time. Date and hour controls prefill event creation.
+Events can carry a category, project, issue, location and description.
+Project, category and entry filters work across views. The event form offers
+duration presets, weekly series and discard confirmation.
+
+**Schedule work** on an issue opens a prefilled event form. The resulting
+event links back to the same issue. Weekly series retain their local start
+time across a clock change and reminders open the correct occurrence.
+Edits and deletion apply to the whole series.
+
+Projects can be renamed in place. Board and Backlog share text, status,
+priority, assignee, deadline and label filters, plus due date and priority
+sorting. Card status can change from either view. The issue form saves labels
+and checklist items, and cards show checklist progress.
+
+Edge journeys in `wf-calendar.spec.ts` and `wf-board.spec.ts` checked
+restart, stale writes, renderer-to-file persistence, keyboard actions and
+390 px layouts. The [feature inventory](docs/design/TEMPORAL_FEATURE_INVENTORY.md)
+links to local captures and the acceptance checklist.
+
 ### Recoverable note merge (verified by Codex, 30 November 2026)
 
 Open **Merge note** on a saved note, select a destination and preview the

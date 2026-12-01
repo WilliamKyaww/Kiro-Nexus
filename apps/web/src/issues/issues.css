@@ -44,6 +44,11 @@
 /* The key chip comes first in the heading, so its name stays "NEX Nexus hackathon"; it shows after the name. */
 .title-row h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .title-row h1 .key-chip { order: 1; }
+.rename-project { width: min(25rem, calc(100% - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--ink); box-shadow: var(--pop); }
+.rename-project::backdrop { background: var(--scrim); }
+.rename-project form { display: grid; gap: 8px; margin: 0; }
+.rename-project h2 { margin: 0 0 4px; }
+.rename-project .row { margin-top: 6px; }
 /* New issue: an inline form at the right of the title. */
 .board-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .board-new label { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
@@ -58,6 +63,11 @@
 .board-tabs button[aria-pressed="true"] { border-bottom-color: var(--ink); color: var(--ink); }
 .board-tabs button:focus-visible { outline-offset: -2px; border-radius: 6px 6px 0 0; }
 .board-empty { margin: 0 0 12px; }
+.board-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; margin: 0 0 12px; }
+.board-filters label { display: grid; gap: 3px; min-width: 0; max-width: 100%; color: var(--ink-2); font-size: 12.5px; }
+.board-filters label:first-child { flex: 1 1 12rem; max-width: 22rem; }
+.board-filters input, .board-filters select { width: 100%; min-width: 0; }
+.board-late { color: var(--bad); }
 .board-announce { min-width: 0; margin: 0 0 8px auto; color: var(--ink-2); font-size: 12.5px; font-weight: 550; line-height: 1.4; text-align: right; }
 .board-hint { margin: 0 0 14px; color: var(--ink-3); font-size: 12.5px; }
 /* Three columns on the Well. */
@@ -65,6 +75,7 @@
 .columns { position: relative; display: grid; grid-template-columns: repeat(3, minmax(250px, 1fr)); gap: 14px; align-items: stretch; overflow-x: auto; padding-bottom: 6px; }
 .col { display: flex; flex-direction: column; min-width: 0; min-height: 400px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); transition: background-color 0.15s, border-color 0.15s; }
 .col.drop { border-color: var(--accent-line); background: var(--accent-soft); }
+.columns.single-column { grid-template-columns: minmax(0, 1fr); }
 .col-head { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 2px 10px 6px; }
 .col-head h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; }
 .col-count { color: var(--ink-3); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -81,10 +92,17 @@
 .card { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); box-shadow: var(--rise); cursor: grab; transition: border-color 0.12s, box-shadow 0.12s, opacity 0.12s; }
 .card:hover { border-color: var(--line-2); box-shadow: var(--lift); }
 .card:active { cursor: grabbing; }
+.card[draggable="false"] { cursor: default; }
 .card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .card.dragging { opacity: 0.45; }
 .card[data-state="pending"] { border-color: var(--pend-line); background: var(--pend-wash); }
 .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; margin-bottom: 4px; font-size: 12px; }
+.card-heading { display: flex; align-items: center; gap: 5px; }
+.card-top .card-complete { width: 26px; height: 26px; margin: -3px 0 -3px -5px; }
+.card-progress { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: var(--ink-3); font-size: 12px; }
+.card-progress progress { flex: 1 1 auto; min-width: 0; max-width: 12rem; height: 8px; accent-color: var(--accent); }
+.issue-labels { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
+.issue-labels li { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; padding: 2px 7px; border-radius: 5px; background: var(--sunk); color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
 .card-title { display: block; margin-bottom: 10px; color: var(--ink); font-weight: 550; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
 .card-title:hover { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .card-title:focus-visible { outline-offset: 4px; border-radius: 5px; }
@@ -142,6 +160,17 @@
 .issue-desc { display: block; margin: 20px 0 0; font-weight: 400; }
 .issue-section-label { display: block; margin: 0 0 6px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .issue-desc textarea { display: block; width: calc(100% + 9px); max-width: 68ch; min-height: calc(1.65em * 2 + 16px); margin-left: -9px; padding: 7px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--doc-ink); font: 400 15px/1.65 var(--font); resize: none; field-sizing: content; }
+.issue-organisation { display: grid; gap: 14px; max-width: 38rem; margin-top: 18px; }
+.issue-organisation fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.issue-organisation legend { padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.issue-organisation legend .muted { margin-left: 6px; font-weight: 400; }
+.issue-organisation .issue-labels li { border: 1px solid var(--line); }
+.issue-add-item { margin-top: 7px; }
+.issue-add-item input { flex: 1 1 9rem; min-width: 0; }
+.issue-checklist { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.issue-checklist li { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; }
+.issue-checklist input { min-width: 0; }
+.issue-checklist input[type="checkbox"] { width: 16px; height: 16px; min-height: 16px; }
 /* Quiet until used: a hairline on hover, the control edge and the panel fill while editing. */
 .issue-title-field textarea:hover, .issue-desc textarea:hover { border-color: var(--line-2); }
 .issue-title-field textarea:focus, .issue-desc textarea:focus { border-color: var(--control-line); background: var(--raised); }
@@ -178,6 +207,7 @@
 .props-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .props-save .save-state { flex-basis: 100%; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .props .error { margin: 10px 0 0; }
+.issue-schedule { margin-top: 10px; }
 
 /* Linked notes: outlined chips, each with its remove button. */
 .links .linked { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -244,6 +274,9 @@
   .backlog th, .backlog td { padding-inline: 6px; }
   .backlog td:first-child { min-width: 8.5rem; }
   .backlog .cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .backlog .card-status { position: relative; min-width: 30px; min-height: 30px; }
+  .backlog .card-status select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .backlog .card-status:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
   .backlog .due-pending { display: inline-grid; justify-items: start; }
   .issue-title h1, .issue-title-field textarea { font-size: 24px; }
   .issue-page .pending-change { grid-template-columns: minmax(0, 1fr); }

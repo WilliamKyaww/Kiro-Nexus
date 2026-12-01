@@ -99,6 +99,10 @@ export function fieldChanges(before: Issue, after: Issue, fields: Array<keyof Is
     const from = before[field] ?? null;
     const to = after[field] ?? null;
     if (sameValue(from, to)) continue;
+    if (field === "checklist") {
+      out.push({ action: "changed", field });
+      continue;
+    }
     out.push(field === "description" ? { action: "changed", field, diff: descriptionDiff(String(from ?? ""), String(to ?? "")) } : { action: "changed", field, from, to });
   }
   return out;

@@ -4,7 +4,7 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { launchUrl, startService, tempDir, type Service } from "./support";
+import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
 
 let base: string;
 let ws: string;
@@ -55,6 +55,106 @@ const ORDER_ROWS = [
   { key: "NEX-4", title: "Record the demo video", status: "in_progress", rank: "00000004" },
   { key: "NEX-6", title: "Check the licence list", status: "todo", rank: "00000002" },
 ];
+
+test("project filters and sort stay in sync across Board and Backlog", async ({ page }) => {
+  await openSeeded(page, ORDER_ROWS);
+  const filters = page.getByRole("group", { name: "Issue filters" });
+  await filters.getByLabel("Search issues").fill("calendar");
+  await filters.getByRole("combobox", { name: "Priority", exact: true }).selectOption("high");
+  await filters.getByRole("combobox", { name: "Status", exact: true }).selectOption("in_progress");
+  await expect(card(page, "NEX-1")).toBeVisible();
+  await expect(card(page, "NEX-1")).toHaveAttribute("draggable", "false");
+  await expect(column(page, "todo")).toHaveCount(0);
+  await expect(page.getByText(/1 of 5 issues shown/)).toBeVisible();
+  await page.getByRole("button", { name: "Backlog" }).click();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+  const savedRank = (await issue("NEX-1")).rank;
+  await page.getByLabel("Status of NEX-1").selectOption("done");
+  await expect(page.getByText(/0 of 5 issues shown/)).toBeVisible();
+  expect((await issue("NEX-1")).rank).toBe(savedRank);
+  expect((await issue("NEX-1")).status).toBe("done");
+  await filters.getByRole("button", { name: "Reset filters" }).click();
+  await filters.getByLabel("Sort by").selectOption("priority");
+  await expect(page.getByRole("table").getByRole("row").nth(1)).toContainText("NEX-1");
+  await page.reload();
+  await expect(filters.getByLabel("Sort by")).toHaveValue("priority");
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+  await filters.getByRole("button", { name: "Reset filters" }).click();
+  await expect(card(page, "NEX-1")).toHaveAttribute("draggable", "true");
+  if (process.env.NEXUS_TEMPORAL_SHOTS) {
+    await page.screenshot({ path: `${process.env.NEXUS_TEMPORAL_SHOTS}/board.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(filters.getByLabel("Deadline")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("issue labels and checklist progress are saved and visible on the board", async ({ page }) => {
+  await openSeeded(page, ORDER_ROWS);
+  await card(page, "NEX-1").getByRole("link").click();
+  const label = page.getByRole("textbox", { name: "New label" });
+  await label.fill("Operations");
+  await label.press("Enter");
+  await label.fill("operations");
+  await expect(page.getByRole("button", { name: "Add label" })).toBeDisabled();
+  await label.clear();
+  const check = page.getByRole("textbox", { name: "New checklist item" });
+  await check.fill("Confirm delivery window");
+  await check.press("Enter");
+  await check.fill("Confirm equipment");
+  await check.press("Enter");
+  await page.getByRole("checkbox", { name: "Complete Confirm delivery window" }).check();
+  await page.getByRole("textbox", { name: "Checklist item 2" }).fill("Check spare equipment");
+  await page.getByRole("button", { name: "Save issue" }).click();
+  await expect(page.locator(".save-state")).toHaveText(/Saved/);
+  const saved = await issue("NEX-1");
+  expect(saved.labels).toEqual(["Operations"]);
+  expect(saved.checklist).toMatchObject([{ text: "Confirm delivery window", done: true }, { text: "Check spare equipment", done: false }]);
+  const client = await apiSession(svc!);
+  const other = await apiSession(svc!);
+  expect((await client("PATCH", "/issues/NEX-1", {
+    baseRevision: saved.revision, patch: { priority: "urgent" }, baseValues: { priority: saved.priority },
+  })).status).toBe(200);
+  expect((await other("PATCH", "/issues/NEX-1", {
+    baseRevision: saved.revision, patch: { labels: ["Operations", "Shipping"] }, baseValues: { labels: saved.labels },
+  })).status).toBe(200);
+  expect(await client("PATCH", "/issues/NEX-1", {
+    baseRevision: saved.revision, patch: { labels: ["Facilities"] }, baseValues: { labels: saved.labels },
+  })).toMatchObject({ status: 409, body: { error: { details: { conflictingFields: ["labels"] } } } });
+  expect(await issue("NEX-1")).toMatchObject({ priority: "urgent", labels: ["Operations", "Shipping"] });
+  await restart(page);
+  await go(page, "/projects/NEX");
+  const filters = page.getByRole("group", { name: "Issue filters" });
+  await filters.getByRole("combobox", { name: "Label", exact: true }).selectOption("operations");
+  const entry = card(page, "NEX-1");
+  await expect(entry.getByRole("progressbar", { name: "Checklist completed" })).toHaveAttribute("value", "1");
+  await expect(entry).toContainText("Operations");
+  await expect(card(page, "NEX-2")).toHaveCount(0);
+  await entry.getByRole("button", { name: "Complete NEX-1" }).click();
+  await expect(column(page, "done").getByTestId("card-NEX-1")).toBeVisible();
+  await entry.getByRole("button", { name: "Reopen NEX-1" }).click();
+  await expect(column(page, "todo").getByTestId("card-NEX-1")).toBeVisible();
+  if (process.env.NEXUS_TEMPORAL_SHOTS) await page.screenshot({ path: `${process.env.NEXUS_TEMPORAL_SHOTS}/board-labels.png` });
+});
+
+test("project rename keeps the board URL, issue numbers and project links", async ({ page }) => {
+  await openSeeded(page, ORDER_ROWS);
+  const api = await apiSession(svc!);
+  const [project] = (await api("GET", "/projects")).body.projects;
+  await page.getByRole("button", { name: "Rename project" }).click();
+  const edit = page.getByRole("dialog", { name: "Rename project" });
+  await edit.getByRole("textbox", { name: "Project name" }).fill("Exhibition delivery");
+  await edit.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("heading", { name: "NEX Exhibition delivery" })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/NEX$/);
+  expect(await api("PATCH", `/projects/${project.id}`, { name: "Stale rename", baseName: project.name })).toMatchObject({ status: 409 });
+  await restart(page);
+  await go(page, "/projects/NEX");
+  await card(page, "NEX-1").getByRole("link").click();
+  await expect(page.getByRole("link", { name: "Exhibition delivery" }).last()).toHaveAttribute("href", "/projects/NEX");
+  const [saved] = (await apiSession(svc!).then((client) => client("GET", "/projects"))).body.projects;
+  expect(saved).toMatchObject({ name: "Exhibition delivery", id: project.id, key: project.key, nextIssueNumber: project.nextIssueNumber });
+});
 
 async function openSeeded(page: Page, rows: Parameters<typeof seed>[0]) {
   await svc!.stop();

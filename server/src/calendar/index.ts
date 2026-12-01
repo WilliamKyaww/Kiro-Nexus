@@ -5,7 +5,7 @@
 // one, changing and deleting use `/api/v1/events` and `/api/v1/events/:id`.
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { CreateEventRequest, EventId, UpdateEventRequest, type EventsView, type EventView } from "@nexus/schema";
+import { CreateEventRequest, EventId, EventOccurrenceId, UpdateEventRequest, type EventsView, type EventView } from "@nexus/schema";
 import type { RouteContext } from "../app";
 import { NexusError } from "../errors";
 import type { AppState } from "../state";
@@ -15,10 +15,10 @@ const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 const RangeQuery = z.object({ from: Day.optional(), to: Day.optional() });
 const DeleteQuery = z.object({ baseRevision: z.coerce.number().int().min(0) });
 
-function eventId(params: unknown): string {
+function eventId(params: unknown, allowOccurrences = false): string {
   const id = (params as { id?: string }).id ?? "";
   // An ID that cannot exist is the same as one that has gone.
-  if (!EventId.safeParse(id).success) throw new NexusError("NOT_FOUND", "This event no longer exists.");
+  if (!(allowOccurrences ? EventOccurrenceId : EventId).safeParse(id).success) throw new NexusError("NOT_FOUND", "This event no longer exists.");
   return id;
 }
 
@@ -29,7 +29,7 @@ export function calendarRoutes(state: AppState) {
       const service = state.requireService();
       return eventsView(await readEvents(service), service.manifest.timeZone, range);
     });
-    app.get("/api/v1/events/:id", async (request): Promise<EventView> => getEvent(state.requireService(), eventId(request.params)));
+    app.get("/api/v1/events/:id", async (request): Promise<EventView> => getEvent(state.requireService(), eventId(request.params, true)));
     app.post("/api/v1/events", async (request, reply) => {
       const body = parse(CreateEventRequest, request.body);
       return reply.code(201).send(await createEvent(state.requireService(), body));

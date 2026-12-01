@@ -15,11 +15,14 @@ import { priorityLabel, statusLabel } from "../format";
 import { useAddInColumn } from "../issues/AddInColumn";
 import { AssigneeBadge } from "../issues/Assignee";
 import { initialOf } from "../issues/avatar";
-import { STATUSES, boardOrder, columnOf, dragPayload, dropMove, heldIssue, isCurrentPlace, keyboardMove, moveSentence, slotAt, type MoveTarget } from "../issues/board";
+import { STATUSES, columnOf, dragPayload, dropMove, heldIssue, isCurrentPlace, keyboardMove, moveSentence, slotAt, type MoveTarget } from "../issues/board";
+import { BoardFilters } from "../issues/BoardFilters";
 import { DueDateEditor } from "../issues/DueDateEditor";
 import { DueTag, isOverdue, useWorkspaceDay } from "../issues/DueTag";
+import { RenameProject } from "../issues/RenameProject";
 import { dueView, hasPendingChange } from "../issues/proposed";
 import { fieldErrorMessage, useIssueField } from "../issues/useIssueField";
+import { useBoardFilters } from "../issues/useBoardFilters";
 import { moveErrorMessage, useMoveIssue } from "../issues/useMoveIssue";
 import { linkLabel } from "../review/IssuePending";
 import { useOpenChanges } from "../review/review";
@@ -46,6 +49,21 @@ export function BoardPage() {
   const changes = useOpenChanges();
   // What the last move on the board did, or why nothing moved, for the live region.
   const [announce, setAnnounce] = useState("");
+  const field = useIssueField();
+  const changeStatus = (issue: Issue, status: IssueStatus) => {
+    if (status === issue.status) return;
+    field.mutate({ issue, patch: { status } }, {
+      onSuccess: () => setAnnounce(`${issue.key} moved to ${statusLabel[status]}.`),
+      onError: (e) => setAnnounce(fieldErrorMessage(e, issue.key)),
+    });
+  };
+  const selectView = (view: "board" | "backlog") => {
+    setAnnounce("");
+    const next = new URLSearchParams(params);
+    if (view === "board") next.delete("view");
+    else next.set("view", view);
+    setParams(next);
+  };
   const [title, setTitle] = useState("");
   const newIssue = useRef<HTMLInputElement>(null);
   const create = useMutation({
@@ -59,8 +77,10 @@ export function BoardPage() {
     newIssue.current?.focus();
     setParams((p) => { const next = new URLSearchParams(p); next.delete("new"); return next; }, { replace: true });
   }, [wantsNew, project, setParams]);
+  const list = issues.data?.issues ?? [];
+  const filters = useBoardFilters(list, changes);
+  const canReorder = !filters.filtered && filters.sort === "rank";
   if (projects.isSuccess && !project) return <section className="page"><h1>Project not found</h1><Link to="/projects">All projects</Link></section>;
-  const list = [...(issues.data?.issues ?? [])].sort(boardOrder);
   return (
     <section className="page board-page" aria-labelledby="project-h">
       <p className="crumbs"><Link to="/projects">Projects</Link><Icon name="chevron-right" /><strong>{project?.name ?? key}</strong></p>
@@ -69,6 +89,7 @@ export function BoardPage() {
           <span className="proj-tile" aria-hidden="true">{initialOf(project?.name ?? key)}</span>
           {/* The key comes first, so the heading's name stays "NEX Nexus hackathon"; the chip shows after the name. */}
           <h1 id="project-h">{project ? <><span className="key-chip">{project.key}</span> {project.name}</> : key}</h1>
+          {project ? <RenameProject key={project.id} project={project} /> : null}
         </div>
         <form className="board-new" onSubmit={(e) => { e.preventDefault(); create.mutate(); }} aria-label="Create an issue">
           <label>New issue<input ref={newIssue} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Write the judge instructions" required /></label>
@@ -78,20 +99,32 @@ export function BoardPage() {
         {/* The live region sits at the right of the tabs, so a move's sentence never shifts the board. */}
         <div className="board-tabs-row">
           <div className="board-tabs" role="group" aria-label="View">
-            <button type="button" aria-pressed={view === "board"} onClick={() => { setAnnounce(""); setParams({}); }}>Board</button>
-            <button type="button" aria-pressed={view === "backlog"} onClick={() => { setAnnounce(""); setParams({ view: "backlog" }); }}>Backlog</button>
+            <button type="button" aria-pressed={view === "board"} onClick={() => selectView("board")}>Board</button>
+            <button type="button" aria-pressed={view === "backlog"} onClick={() => selectView("backlog")}>Backlog</button>
           </div>
           <p className="board-announce" role="status" aria-live="polite">{announce}</p>
         </div>
       </div>
-      {issues.isSuccess && list.length === 0 ? <p className="muted board-empty">No issues yet.</p> : null}
-      {view === "board" ? <Board issues={list} changes={changes} projectId={project?.id} setAnnounce={setAnnounce} /> : <Backlog projectKey={key} issues={list} changes={changes} />}
+      <BoardFilters filters={filters} />
+      {projects.error ? <ErrorNote error={projects.error} /> : null}
+      {issues.error ? <ErrorNote error={issues.error} /> : null}
+      {issues.isSuccess ? <p className="muted board-empty" aria-live="polite">
+        {filters.filtered ? `${filters.matching.length} of ${list.length} issues shown. ` : ""}
+        {list.length ? <>{filters.open} open · <span className={filters.overdue ? "board-late" : undefined}>{filters.overdue} overdue</span></> : "No issues yet."}
+        {filters.filtered && !filters.matching.length ? " Clear or change the filters to see more issues." : ""}
+      </p> : null}
+      {view === "board"
+        ? <Board key={key} issues={filters.matching} changes={changes} projectId={project?.id} setAnnounce={setAnnounce}
+            canReorder={canReorder} status={filters.status} onMove={changeStatus} busy={field.isPending} />
+        : <Backlog projectKey={key} issues={filters.matching} changes={changes} onMove={changeStatus} busy={field.isPending} />}
     </section>
   );
 }
 
-function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; setAnnounce: (text: string) => void }) {
-  const field = useIssueField();
+function Board({ issues, changes, projectId, setAnnounce, canReorder, status, onMove, busy }: {
+  issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; setAnnounce: (text: string) => void;
+  canReorder: boolean; status: IssueStatus | ""; onMove: (issue: Issue, status: IssueStatus) => void; busy: boolean;
+}) {
   const move = useMoveIssue();
   const day = useWorkspaceDay();
   // The card a keyboard move is waiting to focus, once it shows in its new place.
@@ -110,14 +143,6 @@ function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; c
     }
   }, [issues, focusTarget]);
 
-  /** The status control: a field edit (DEC-015), so an older board still merges; the card keeps its rank. */
-  const changeStatus = (issue: Issue, status: IssueStatus) => {
-    if (status === issue.status) return;
-    field.mutate({ issue, patch: { status } }, {
-      onSuccess: () => setAnnounce(`${issue.key} moved to ${statusLabel[status]}.`),
-      onError: (e) => setAnnounce(fieldErrorMessage(e, issue.key)),
-    });
-  };
   const moveTo = (issue: Issue, target: MoveTarget, by: "keyboard" | "drag") => {
     if (isCurrentPlace(issues, issue, target)) return;
     if (move.isPending) { setAnnounce("Still saving the last move. Try again in a moment."); return; }
@@ -131,7 +156,7 @@ function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; c
   };
   const onKey = (issue: Issue) => (e: KeyboardEvent<HTMLElement>) => {
     const arrow = ARROWS.find((a) => a === e.key);
-    if (!e.altKey || !arrow || e.target !== e.currentTarget) return;
+    if (!canReorder || !e.altKey || !arrow || e.target !== e.currentTarget) return;
     e.preventDefault();
     const result = keyboardMove(issues, issue, arrow);
     if ("edge" in result) setAnnounce(result.edge);
@@ -146,12 +171,13 @@ function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; c
     return slotAt(middles, y);
   };
   const onDragOver = (status: IssueStatus) => (e: DragEvent<HTMLElement>) => {
-    if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+    if (!canReorder || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
     e.preventDefault();
     const slot = slotFor(status, dragging, e.clientY);
     setDrop((d) => (d?.status === status && d.slot === slot ? d : { status, slot }));
   };
   const onDrop = (status: IssueStatus) => (e: DragEvent<HTMLElement>) => {
+    if (!canReorder || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
     e.preventDefault();
     // The card as it was when the drag started: the move sends that revision, so an edit made
     // elsewhere while it was held is refused, not moved over (R7-11). The landing place still
@@ -164,14 +190,16 @@ function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; c
 
   return (
     <>
-      <p className="board-hint">Drag a card to where it should go, or focus a card and press Alt with an arrow key: Up or Down moves it within its column, Left or Right to the end of the next column.</p>
-      <div className="columns">
-        {STATUSES.map((status) => (
+      <p className="board-hint">{canReorder
+        ? "Drag a card to where it should go, or focus a card and press Alt with an arrow key: Up or Down moves it within its column, Left or Right to the end of the next column."
+        : "Reset filters to drag and reorder. You can still change status on each card."}</p>
+      <div className={`columns${status ? " single-column" : ""}`}>
+        {(status ? [status] : STATUSES).map((status) => (
           <Column key={status} status={status} issues={issues} changes={changes} projectId={projectId} day={day}
-            dragging={dragging} drop={drop} cardRefs={cardRefs} busy={field.isPending}
+            dragging={dragging} drop={drop} cardRefs={cardRefs} busy={busy} canReorder={canReorder}
             onDragOver={onDragOver(status)} onDrop={onDrop(status)}
             onDragLeave={() => setDrop((d) => (d?.status === status ? null : d))}
-            onKey={onKey} onMove={changeStatus} onDragStart={setDragging} onDragEnd={() => { setDragging(null); setDrop(null); }}
+            onKey={onKey} onMove={onMove} onDragStart={setDragging} onDragEnd={() => { setDragging(null); setDrop(null); }}
             onAdded={(made) => setAnnounce(`${made.key} added to the end of ${statusLabel[status]}.`)} />
         ))}
       </div>
@@ -179,15 +207,15 @@ function Board({ issues, changes, projectId, setAnnounce }: { issues: Issue[]; c
   );
 }
 
-function Column({ status, issues, changes, projectId, day, dragging, drop, cardRefs, busy, onDragOver, onDrop, onDragLeave, onKey, onMove, onDragStart, onDragEnd, onAdded }: {
+function Column({ status, issues, changes, projectId, day, dragging, drop, cardRefs, busy, canReorder, onDragOver, onDrop, onDragLeave, onKey, onMove, onDragStart, onDragEnd, onAdded }: {
   status: IssueStatus; issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; day: Day;
-  dragging: string | null; drop: Drop | null; cardRefs: RefObject<Map<string, HTMLElement>>; busy: boolean;
+  dragging: string | null; drop: Drop | null; cardRefs: RefObject<Map<string, HTMLElement>>; busy: boolean; canReorder: boolean;
   onDragOver: (e: DragEvent<HTMLElement>) => void; onDrop: (e: DragEvent<HTMLElement>) => void; onDragLeave: () => void;
   onKey: (issue: Issue) => (e: KeyboardEvent<HTMLElement>) => void; onMove: (issue: Issue, status: IssueStatus) => void;
   onDragStart: (key: string) => void; onDragEnd: () => void; onAdded: (issue: IssueView) => void;
 }) {
   const add = useAddInColumn({ projectId, status, onAdded });
-  const column = columnOf(issues, status);
+  const column = issues.filter((issue) => issue.status === status);
   const others = column.filter((i) => i.key !== dragging);
   const here = drop?.status === status;
   const before = here ? others[drop.slot]?.key ?? null : null;
@@ -205,31 +233,32 @@ function Column({ status, issues, changes, projectId, day, dragging, drop, cardR
       <ul className="cards">
         {column.map((issue) => (
           <li key={issue.id} className={[before === issue.key ? "drop-before" : "", afterLast === issue.key ? "drop-after" : ""].join(" ").trim() || undefined}>
-            <Card issue={issue} changes={changes} overdue={isOverdue(dueView(issue, changes).accepted, issue.status, day)} dragging={dragging === issue.key}
+            <Card issue={issue} changes={changes} overdue={isOverdue(dueView(issue, changes).accepted, issue.status, day)} dragging={dragging === issue.key} canReorder={canReorder}
               refCallback={(el) => { if (el) cardRefs.current.set(issue.key, el); else cardRefs.current.delete(issue.key); }}
               onKeyDown={onKey(issue)} onMove={(s) => onMove(issue, s)} busy={busy}
               onDragStart={() => onDragStart(issue.key)} onDragEnd={onDragEnd} />
           </li>
         ))}
       </ul>
-      {column.length === 0 && !add.open ? <p className="col-empty">Drop issues here</p> : null}
+      {column.length === 0 && !add.open ? <p className="col-empty">{canReorder ? "Drop issues here" : "No matching issues"}</p> : null}
       {add.form}
     </section>
   );
 }
 
-function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, dragging, onDragStart, onDragEnd }: {
+function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, dragging, canReorder, onDragStart, onDragEnd }: {
   issue: Issue; changes: ChangeView[]; overdue: boolean; refCallback: (el: HTMLElement | null) => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void; onMove: (s: IssueStatus) => void; busy: boolean;
-  dragging: boolean; onDragStart: () => void; onDragEnd: () => void;
+  dragging: boolean; canReorder: boolean; onDragStart: () => void; onDragEnd: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const due = dueView(issue, changes);
   const pending = hasPendingChange(issue, changes);
   const priority = `${priorityLabel[issue.priority]} priority`;
   const linked = issue.noteLinks.length === 1 ? `Linked to ${linkLabel(issue.noteLinks[0]!)}` : `Linked to ${issue.noteLinks.length} notes`;
+  const completed = issue.checklist?.filter(({ done }) => done).length ?? 0;
   return (
-    <article ref={refCallback} className={`card${dragging ? " dragging" : ""}`} tabIndex={0} draggable data-status={issue.status} data-rank={issue.rank} data-testid={`card-${issue.key}`}
+    <article ref={refCallback} className={`card${dragging ? " dragging" : ""}`} tabIndex={0} draggable={canReorder} data-status={issue.status} data-rank={issue.rank} data-testid={`card-${issue.key}`}
       data-state={pending ? "pending" : undefined}
       aria-label={`${issue.key} ${issue.title}, ${statusLabel[issue.status]}${issue.assignee ? `, assigned to ${issue.assignee}` : ""}`}
       onKeyDown={onKeyDown}
@@ -237,7 +266,14 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
       onDragEnd={onDragEnd}>
       <div className="card-top">
         {/* The key is read with the title, in the link. */}
-        <span className="key" aria-hidden="true">{issue.key}</span>
+        <span className="card-heading">
+          <button type="button" className="icon-btn card-complete" disabled={busy}
+            aria-label={issue.status === "done" ? `Reopen ${issue.key}` : `Complete ${issue.key}`}
+            onClick={() => onMove(issue.status === "done" ? "todo" : "done")}>
+            <StatusIcon status={issue.status} decorative />
+          </button>
+          <span className="key" aria-hidden="true">{issue.key}</span>
+        </span>
         <AssigneeBadge name={issue.assignee} />
       </div>
       <Link className="card-title" to={`/issues/${issue.key}`} draggable={false}><span className="visually-hidden">{issue.key} </span>{issue.title}</Link>
@@ -247,6 +283,11 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
         {pending ? <span className="pending-tag">Pending<span className="visually-hidden"> review</span></span> : null}
         {issue.noteLinks.length ? <span className="card-note" title={linked}><Icon name="link" /><span className="visually-hidden">{linked}</span></span> : null}
       </div>
+      {issue.labels?.length ? <ul className="issue-labels" aria-label="Labels">{issue.labels.map((label) => <li key={label}>{label}</li>)}</ul> : null}
+      {issue.checklist?.length ? <div className="card-progress">
+        <progress aria-label="Checklist completed" max={issue.checklist.length} value={completed} />
+        <span>{completed}/{issue.checklist.length}</span>
+      </div> : null}
       <div className="card-actions">
         <span className="card-status">
           <select value={issue.status} disabled={busy} onChange={(e) => onMove(e.target.value as IssueStatus)} aria-label={`Status of ${issue.key}`}>
@@ -260,7 +301,9 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
   );
 }
 
-function Backlog({ projectKey, issues, changes }: { projectKey: string; issues: Issue[]; changes: ChangeView[] }) {
+function Backlog({ projectKey, issues, changes, onMove, busy }: {
+  projectKey: string; issues: Issue[]; changes: ChangeView[]; onMove: (issue: Issue, status: IssueStatus) => void; busy: boolean;
+}) {
   const day = useWorkspaceDay();
   return (
     <div className="backlog">
@@ -273,7 +316,11 @@ function Backlog({ projectKey, issues, changes }: { projectKey: string; issues: 
             return (
               <tr key={i.id}>
                 <td><Link className="cell-title" to={`/issues/${i.key}`}><span className="key">{i.key}</span> {i.title}</Link></td>
-                <td><span className="cell-st"><StatusIcon status={i.status} decorative /><span className="cell-label">{statusLabel[i.status]}</span></span></td>
+                <td><span className="cell-st card-status" title={statusLabel[i.status]}><StatusIcon status={i.status} decorative />
+                  <select value={i.status} aria-label={`Status of ${i.key}`} disabled={busy} onChange={(e) => onMove(i, e.target.value as IssueStatus)}>
+                    {STATUSES.map((status) => <option key={status} value={status}>{statusLabel[status]}</option>)}
+                  </select>
+                </span></td>
                 <td><span className="cell-st"><PriorityIcon priority={i.priority} decorative /><span className="cell-label">{priorityLabel[i.priority]}</span></span></td>
                 <td><DueTag due={due} overdue={isOverdue(due.accepted, i.status, day)} empty={<span className="muted">None</span>} /></td>
                 <td><AssigneeBadge name={i.assignee} showName /></td>

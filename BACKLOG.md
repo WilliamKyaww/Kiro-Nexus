@@ -50,6 +50,9 @@ pass on `e61a3d4` and run 4:
   the agenda and ordering within a column, plus adding an issue in a
   column, the assignee and activity (DEC-033). Remaining: task 4.4, the
   final design, which is the UI port.
+  The 1 December Temporal adaptation extends this foundation. See its
+  [implementation checklist](.kiro/specs/temporal-inspired/tasks.md) for
+  remaining calendar and workflow follow-ons.
 - [~] **B4 Reminders** (PRD-040 to PRD-044). Owner: Will. Spec:
   `.kiro/specs/reminders/`. Done (by Kiro in run 5): tasks 1 to 5, ordinary
   reminders in the browser and Electron, and (26 November) task 6, event
@@ -88,7 +91,7 @@ pass on `e61a3d4` and run 4:
 ## P2: after the first release (R-J6, R-T4)
 
 - [ ] Sprints, advanced reports, multi-user sync and integrations.
-- [ ] Custom board columns, sub-tasks, attachments and comments.
+- [ ] Custom board columns, child issues, attachments and comments.
 - [ ] More providers beyond the verified routes.
 - [x] A visual graph view of notes and issues. Built early, on 26 November
   (`.kiro/specs/wireframe-features/`, DEC-033).

@@ -1,6 +1,7 @@
 // B4 reminders: settings, the shared calendar event record (read here, written by Hein's
 // slice), and the delivery log (DEC-009). Documented in docs/data-format.md.
 import { z } from "zod";
+import { WeeklyCount } from "./weekly-events";
 
 const SCHEMA_VERSION = 1 as const; // local copy: index.ts re-exports this module
 const IsoInstant = z.iso.datetime({ offset: false });
@@ -64,6 +65,7 @@ export const CalendarEvent = z.object({
   end: Due.optional(),
   /** false turns this event's reminder off. */
   reminder: z.boolean().optional(),
+  repeatCount: WeeklyCount.optional(),
 });
 export const CalendarFile = z.object({ schemaVersion: z.literal(SCHEMA_VERSION), events: z.array(CalendarEvent) }).superRefine((file, ctx) => {
   // An event ID names one event: two rows with one ID would be one reminder key twice (R5-6).

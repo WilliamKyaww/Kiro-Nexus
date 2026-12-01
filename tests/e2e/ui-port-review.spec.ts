@@ -56,7 +56,7 @@ test("M2: at 390 px the backlog fits the screen, and status and priority keep th
   const fits = await page.locator(".backlog").evaluate((el) => el.scrollWidth <= el.clientWidth);
   expect(fits).toBe(true);
   const row = table.getByRole("row").filter({ hasText: "NEX-1" });
-  await expect(row.getByRole("cell").nth(1)).toHaveText("In progress");
+  await expect(row.getByRole("combobox", { name: "Status of NEX-1" })).toHaveValue("in_progress");
   await expect(row.getByRole("cell").nth(2)).toHaveText("High");
   await expect(table.getByRole("columnheader", { name: "Priority" })).toBeInViewport({ ratio: 1 });
   await expect(table.getByRole("columnheader", { name: "Due" })).toBeInViewport({ ratio: 1 });

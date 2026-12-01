@@ -105,6 +105,9 @@ the trash is next read. Entries have no automatic expiry.
 next issue number is the larger of `nextIssueNumber` and one more than the
 highest number already used. A crash between writing `issues.json` and
 writing `projects.json` therefore cannot cause a key to be reused.
+`PATCH /projects/:id` takes `{ name, baseName }` and changes the display
+name. Project ID, key and sequence are stable. A competing rename is a
+conflict. An intervening issue creation does not invalidate the rename.
 
 ## `issues.json`
 
@@ -124,6 +127,13 @@ writing `projects.json` therefore cannot cause a key to be reused.
 | `assignee` | Optional. A person's name, 1 to 80 characters (trimmed), or `null`. Absent and `null` both mean unassigned. Nexus writes it only when someone sets or clears it, and opening a workspace never adds it. Agent Edit cannot change it |
 | `due` | `null`; `{ "date": "YYYY-MM-DD" }` for an all-day date, read in the workspace time zone; or `{ "dateTime": "<UTC ISO>", "timeZone": "<IANA>" }` |
 | `rank` | Orders issues within a board column, described below |
+| `labels` | Optional list of up to 12 distinct labels, case-insensitive, each 1 to 32 characters |
+| `checklist` | Optional ordered list of up to 50 entries, each with a unique UUID `id`, a 1 to 200 character `text` and a boolean `done` |
+
+Missing labels and checklist fields are treated as empty. Both are manual
+issue fields and use `PATCH /issues/:key` with their base values. Saves
+detect a competing edit to the same list. Checklist activity records that it
+changed without retaining the checklist text in the activity log.
 
 ### Ranks
 
@@ -233,12 +243,24 @@ Schemas: `packages/schema/src/reminders.ts`. Spec: `.kiro/specs/reminders/`.
   `{ "dateTime": "<UTC ISO>", "timeZone": "<IANA>" }`. `end` is absent, `null`, or the same
   shape as `start`. For an all-day event it is the last day, inclusive; for a timed event it
   is an instant after the start. Zones must be IANA zones the runtime recognises (R5-4).
-- An all-day event is shown on each day from its start to its end. A timed event is shown on
-  its start day in the workspace zone, with its time there. The form reads and writes times
-  in the event's own zone (DEC-023). The agenda lists an event on each day it covers from
+- An all-day event is shown on each day from its start to its end. Month and Agenda place
+  timed events on their start day. Day and Week show the timed interval across every day it
+  occupies. The form reads and writes times in the event's own zone (DEC-023). The agenda
+  lists an all-day event on each day it covers from
   today, for up to 366 days from the first day it lists it, and marks the later days
   "Continues, day N of M" (R7-15).
 - `notePath` (optional) links a note by its path. The note must exist when the link is saved.
+- `category` (optional) is `meeting`, `focus`, `milestone` or `other`. `location` and
+  `description` are optional plain text of up to 200 and 4,000 characters.
+- `projectId` and `issueId` are optional stable references to records in the same workspace.
+  Scheduling a work block from an issue sets both links. The issue's `due` field is independent.
+- `repeatCount` (optional) is a total of 2 to 52 weekly occurrences including the original.
+  One row stores the series. Each instance after the first has a read-only identifier of the
+  form `<id>.<week offset>`, used by the ranged calendar API and reminders. Edit and delete
+  operate on the root ID and apply to the whole series. The timed series keeps the event's local
+  wall time across changes of offset, using the shared clock-gap rule.
+- Each optional metadata field can be removed with `null` in a patch. Older rows open without
+  adding metadata.
 - `reminder: false` turns off that event's reminder; when it is absent, the reminder is on.
 - Nexus writes `createdAt`, `updatedAt` and `revision`, with keys in the order shown. A
   hand-written row without `revision` counts as revision 0 and gets 1 on its first change in

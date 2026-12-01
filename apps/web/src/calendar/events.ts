@@ -3,9 +3,10 @@
 // React, so that they can be unit-tested. Days are placed in the workspace zone, and a timed
 // event's own time is read in its own zone (DEC-023).
 import {
-  isRealDate, localDateOf, localTimeOf, zonedTimeToUtc, zonedTimeToUtcChecked,
+  EVENT_METADATA_FIELDS, isRealDate, localDateOf, localTimeOf, WeeklyCount, zonedTimeToUtc, zonedTimeToUtcChecked,
   type CreateEventRequest, type Due, type EventPatch, type EventTime, type EventView,
 } from "@nexus/schema";
+import type { EventCategory } from "@nexus/schema";
 import { dueDayLabel } from "../issues/dueEdit";
 
 /**
@@ -13,6 +14,10 @@ import { dueDayLabel } from "../issues/dueEdit";
  * Only a hand-written event can run longer; its last entry says until when it runs.
  */
 export const AGENDA_SPAN_DAYS = 366;
+
+export const eventCategoryLabel: Record<EventCategory, string> = {
+  meeting: "Meeting", focus: "Focus time", milestone: "Milestone", other: "Other",
+};
 
 export function addDays(date: string, n: number): string {
   const [y, m, d] = date.split("-").map(Number);
@@ -95,14 +100,22 @@ export interface EventForm {
   /** Empty for no linked note. */
   notePath: string;
   reminder: boolean;
+  category?: EventCategory;
+  projectId?: string;
+  issueId?: string;
+  location?: string;
+  description?: string;
+  repeatCount?: number;
 }
 
 /** The zone a timed event's times are typed in: its own, or the workspace's for a new one. */
 export const formZone = (e: EventView | null, workspaceTimeZone: string) => (e && "dateTime" in e.start ? e.start.timeZone : workspaceTimeZone);
 
-export function formFor(e: EventView | null, defaults: { date: string }): EventForm {
-  if (!e) return { title: "", allDay: true, date: defaults.date, start: "09:00", end: "", notePath: "", reminder: true };
-  const common = { title: e.title, notePath: e.notePath ?? "", reminder: e.reminder !== false };
+export function formFor(e: EventView | null, defaults: { date: string; start?: string; projectId?: string; issueId?: string; title?: string }): EventForm {
+  if (!e) return { title: defaults.title ?? "", allDay: !defaults.start, date: defaults.date, start: defaults.start ?? "09:00",
+    end: "", notePath: "", reminder: true, projectId: defaults.projectId, issueId: defaults.issueId, category: defaults.issueId ? "focus" : undefined };
+  const common = { title: e.title, notePath: e.notePath ?? "", reminder: e.reminder !== false,
+    category: e.category, projectId: e.projectId, issueId: e.issueId, location: e.location, description: e.description, repeatCount: e.repeatCount };
   if ("date" in e.start) {
     const end = e.end && "date" in e.end && e.end.date !== e.start.date ? e.end.date : "";
     return { ...common, allDay: true, date: e.start.date, start: "09:00", end };
@@ -112,9 +125,9 @@ export function formFor(e: EventView | null, defaults: { date: string }): EventF
   return { ...common, allDay: false, date: localDateOf(e.start.dateTime, zone), start: localTimeOf(e.start.dateTime, zone), end };
 }
 
-export type FormField = "title" | "date" | "start" | "end";
+export type FormField = "title" | "date" | "start" | "end" | "repeatCount";
 export type FormResult =
-  | { ok: true; body: Required<Omit<CreateEventRequest, "end" | "notePath">> & { end: CreateEventRequest["end"]; notePath: string | null }; notices: string[]; endsNextDay: boolean }
+  | { ok: true; body: CreateEventRequest; notices: string[]; endsNextDay: boolean }
   | { ok: false; field: FormField; error: string };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -133,7 +146,17 @@ export function requestFromForm(form: EventForm, zone: string): FormResult {
   if (!title) return { ok: false, field: "title", error: "Give the event a title." };
   if (title.length > 200) return { ok: false, field: "title", error: "Use at most 200 characters for the title." };
   if (!isRealDate(form.date)) return { ok: false, field: "date", error: "Choose a date." };
-  const base = { title, reminder: form.reminder, notePath: form.notePath || null };
+  if (form.repeatCount !== undefined && !WeeklyCount.safeParse(form.repeatCount).success) {
+    return { ok: false, field: "repeatCount", error: "Choose 2 to 52 weekly occurrences." };
+  }
+  const base = { title, reminder: form.reminder, notePath: form.notePath || null,
+    ...(form.category ? { category: form.category } : {}),
+    ...(form.projectId ? { projectId: form.projectId } : {}),
+    ...(form.issueId ? { issueId: form.issueId } : {}),
+    ...(form.location?.trim() ? { location: form.location.trim() } : {}),
+    ...(form.description?.trim() ? { description: form.description.trim() } : {}),
+    ...(form.repeatCount ? { repeatCount: form.repeatCount } : {}),
+  };
   if (form.allDay) {
     if (form.end && !isRealDate(form.end)) return { ok: false, field: "end", error: "Choose a last day, or leave it empty." };
     if (form.end && form.end < form.date) return { ok: false, field: "end", error: "The last day must be on or after the date." };
@@ -194,6 +217,9 @@ export function editFromForm(opened: EventView, form: EventForm, zone: string): 
   if (full.body.title !== opened.title) patch.title = full.body.title;
   if (form.reminder !== was.reminder) patch.reminder = form.reminder;
   if (form.notePath !== was.notePath) patch.notePath = form.notePath || null;
+  for (const field of EVENT_METADATA_FIELDS) {
+    if ((full.body[field] ?? null) !== (opened[field] ?? null)) Object.assign(patch, { [field]: full.body[field] ?? null });
+  }
   const notices: string[] = [];
   let start: EventTime = opened.start;
   let end: EventTime | null = opened.end ?? null;
@@ -256,6 +282,9 @@ export function baseValuesFor(e: EventView, patch: EventPatch): EventPatch {
   if (patch.end !== undefined) out.end = e.end ?? null;
   if (patch.reminder !== undefined) out.reminder = e.reminder !== false;
   if (patch.notePath !== undefined) out.notePath = e.notePath ?? null;
+  for (const field of EVENT_METADATA_FIELDS) {
+    if (patch[field] !== undefined) Object.assign(out, { [field]: e[field] ?? null });
+  }
   return out;
 }
 

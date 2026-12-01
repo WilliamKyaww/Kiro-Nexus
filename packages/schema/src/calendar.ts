@@ -6,7 +6,10 @@
 // strict shape that every row must have before Nexus writes the file (Requirement 4.4), so that
 // Nexus never rewrites a row it cannot read in full.
 import { z } from "zod";
-import { TimeZoneName, type ReminderProblem } from "./reminders";
+import { isTimeZone, TimeZoneName, type ReminderProblem } from "./reminders";
+import { shiftEventDate, WeeklyCount } from "./weekly-events";
+import { localDateOf } from "./time";
+export { seriesEventId, weeklyEventInstances, WeeklyCount } from "./weekly-events";
 
 const SCHEMA_VERSION = 1 as const; // local copy: index.ts re-exports this module
 
@@ -22,6 +25,7 @@ export function isRealDate(value: string): boolean {
 const EventInstant = z.iso.datetime({ offset: false, error: "Expected a UTC time such as 2026-12-02T15:00:00.000Z" });
 const EventDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a date as YYYY-MM-DD").refine(isRealDate, "Not a real date");
 export const EventId = z.string().regex(/^evt_[0-9A-HJKMNP-TV-Z]{26}$/, "Expected an evt_ ID");
+export const EventOccurrenceId = z.string().regex(/^evt_[0-9A-HJKMNP-TV-Z]{26}(?:\.[1-9]\d?)?$/);
 
 /** An all-day start or end: a local date in the workspace zone. An end is the last day, inclusive. */
 export const AllDayTime = z.strictObject({ date: EventDate });
@@ -33,10 +37,34 @@ export type EventTime = z.infer<typeof EventTime>;
 /** A linked note: a workspace-relative path to a `.md` file, with forward slashes. */
 const EventNotePath = z.string().min(1).max(512).regex(/\.md$/i, "A linked note is a .md file");
 const Title = z.string().trim().min(1, "Give the event a title").max(200, "Use at most 200 characters");
+export const EventCategory = z.enum(["meeting", "focus", "milestone", "other"]);
+export type EventCategory = z.infer<typeof EventCategory>;
+const ProjectId = z.string().regex(/^prj_[0-9A-HJKMNP-TV-Z]{26}$/);
+const IssueId = z.string().regex(/^iss_[0-9A-HJKMNP-TV-Z]{26}$/);
+const Location = z.string().trim().min(1).max(200);
+const Description = z.string().trim().min(1).max(4_000);
+export const EVENT_METADATA_FIELDS = ["category", "projectId", "issueId", "location", "description", "repeatCount"] as const;
+const metadataPatch = {
+  category: EventCategory.nullable().optional(),
+  projectId: ProjectId.nullable().optional(),
+  issueId: IssueId.nullable().optional(),
+  location: Location.nullable().optional(),
+  description: Description.nullable().optional(),
+  repeatCount: WeeklyCount.nullable().optional(),
+};
 
 /** An end has the start's shape and does not come before it. */
-function checkSpan(e: { start?: EventTime; end?: EventTime | null }, ctx: z.RefinementCtx): void {
+function checkSpan(e: { start?: EventTime; end?: EventTime | null; repeatCount?: number | null }, ctx: z.RefinementCtx): void {
   const { start, end } = e;
+  if (e.repeatCount) {
+    const spans = [start, end].filter((time): time is EventTime => Boolean(time));
+    const days = 7 * (e.repeatCount - 1);
+    const dates = spans.map((time) => "date" in time ? time.date
+      : isTimeZone(time.timeZone) && Number.isFinite(Date.parse(time.dateTime)) ? localDateOf(time.dateTime, time.timeZone) : "");
+    if (dates.some((date) => isRealDate(date) && !isRealDate(shiftEventDate(date, days)))) {
+      ctx.addIssue({ code: "custom", path: ["repeatCount"], message: "The series ends outside the supported calendar" });
+    }
+  }
   if (!start || !end) return;
   if ("date" in start !== "date" in end) {
     ctx.addIssue({ code: "custom", path: ["end"], message: "The end must be all-day when the start is, and timed when the start is" });
@@ -59,6 +87,12 @@ export const StoredEvent = z.strictObject({
   /** false turns this event's reminder off; absent means on. */
   reminder: z.boolean().optional(),
   notePath: EventNotePath.optional(),
+  category: EventCategory.optional(),
+  projectId: ProjectId.optional(),
+  issueId: IssueId.optional(),
+  location: Location.optional(),
+  description: Description.optional(),
+  repeatCount: WeeklyCount.optional(),
   createdAt: EventInstant.optional(),
   updatedAt: EventInstant.optional(),
   /** Increases on every write by Nexus. A hand-written row without one counts as revision 0. */
@@ -77,6 +111,7 @@ const fields = {
   reminder: z.boolean().optional(),
   /** null or absent: no linked note. */
   notePath: EventNotePath.nullable().optional(),
+  ...metadataPatch,
 };
 
 /** `POST /api/v1/events`. */
@@ -90,6 +125,7 @@ export const EventPatch = z.strictObject({
   end: EventTime.nullable().optional(),
   reminder: z.boolean().optional(),
   notePath: EventNotePath.nullable().optional(),
+  ...metadataPatch,
 });
 export type EventPatch = z.infer<typeof EventPatch>;
 

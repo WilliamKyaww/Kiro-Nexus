@@ -5,9 +5,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type { EventView } from "@nexus/schema";
+import { EventCategory, type EventView, type Issue, type Project } from "@nexus/schema";
 import { ApiError, api, notePathParam } from "../api";
-import { baseValuesFor, describeWhen, editFromForm, endNote, formFor, formZone, noteName, requestFromForm, type EventForm, type FormField } from "./events";
+import { baseValuesFor, describeWhen, editFromForm, endNote, eventCategoryLabel, formFor, formZone, noteName, requestFromForm, type EventForm, type FormField } from "./events";
+import { clockMinutes, minuteClock } from "./timeBlocks";
 import { eventsKey } from "./useEvents";
 import "./calendar.css";
 
@@ -16,6 +17,9 @@ export interface EventDialogProps {
   event: EventView | null;
   /** The day a new event starts on. */
   defaultDate: string;
+  defaultStart?: string;
+  defaultProject?: string;
+  defaultIssue?: Issue;
   timeZone: string;
   /**
    * Called once the dialog has closed, with what happened and the element that opened it. The
@@ -28,14 +32,16 @@ export interface EventDialogResult { saved?: EventView; deleted?: boolean }
 
 const message = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Something went wrong.");
 
-export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDialogProps) {
+export function EventDialog({ event, defaultDate, defaultStart, defaultProject, defaultIssue, timeZone, onClose }: EventDialogProps) {
   const id = useId();
   const client = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
   const confirmNo = useRef<HTMLButtonElement>(null);
-  const [form, setForm] = useState<EventForm>(() => formFor(event, { date: defaultDate }));
+  const [form, setForm] = useState<EventForm>(() => formFor(event, { date: defaultDate, start: defaultStart,
+    projectId: defaultProject, issueId: defaultIssue?.id, title: defaultIssue?.title }));
+  const originalForm = useRef(form);
   /** The stored event the form was filled from: what the user changed is measured against it. */
   const [opened, setOpened] = useState<EventView | null>(event);
   /** The stored event this edit is based on; its revision and the changed fields' values go with the save. */
@@ -43,11 +49,14 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
   const [fieldError, setFieldError] = useState<{ field: FormField; error: string } | null>(null);
   const [conflict, setConflict] = useState<EventView | null>(null);
   const [gone, setGone] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<"delete" | "discard" | null>(null);
   const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[] }>("/notes") });
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
+  const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
   const zone = formZone(opened, timeZone);
   const editing = event !== null;
-  const heading = editing ? "Edit event" : "New event";
+  const series = !!event?.repeatCount;
+  const heading = series ? "Edit weekly series" : editing ? "Edit event" : "New event";
 
   useEffect(() => {
     const d = dialog.current;
@@ -63,12 +72,19 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
     dialog.current?.close();
     onClose(result, opener.current);
   };
+  const cancel = () => {
+    if (confirming) {
+      setConfirming(null);
+      titleInput.current?.focus();
+    } else if (JSON.stringify(originalForm.current) === JSON.stringify(form)) close();
+    else setConfirming("discard");
+  };
   const failed = (e: unknown) => {
     if (e instanceof ApiError && e.code === "REVISION_MISMATCH") {
       const current = (e.details as { current?: EventView } | undefined)?.current;
-      if (current) { setConflict(current); setConfirming(false); return; }
+      if (current) { setConflict(current); setConfirming(null); return; }
     }
-    if (e instanceof ApiError && e.code === "NOT_FOUND") { setGone(true); setConfirming(false); }
+    if (e instanceof ApiError && e.code === "NOT_FOUND") { setGone(true); setConfirming(null); }
   };
   const refresh = async () => {
     void client.invalidateQueries({ queryKey: ["upcoming"] });
@@ -106,7 +122,7 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
       save.mutate({ from, body: { patch: edited.patch, baseValues: baseValuesFor(from, edited.patch) } });
     } else if (created?.ok) save.mutate({ from: null, body: created.body });
   };
-  const onSubmit = (e: FormEvent) => { e.preventDefault(); if (!busy && !gone && !conflict) submit(base); };
+  const onSubmit = (e: FormEvent) => { e.preventDefault(); if (!busy && !gone && !conflict && !confirming) submit(base); };
   const set = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
     setForm((f) => {
       const next = { ...f, [key]: value };
@@ -119,11 +135,20 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
   const invalid = (field: FormField) => (fieldError?.field === field ? { "aria-invalid": true as const, "aria-errormessage": `${id}-error` } : {});
   const noteOptions = notes.data?.notes ?? [];
   const missingNote = form.notePath && notes.data && !noteOptions.includes(form.notePath);
+  const missingProject = form.projectId && !projects.data?.projects.some(({ id }) => id === form.projectId);
+  const startMinute = clockMinutes(form.start);
+  const missingIssue = form.issueId && !issues.data?.issues.some(({ id }) => id === form.issueId);
+  const timesReady = /^([01]\d|2[0-3]):[0-5]\d$/.test(form.start);
 
   return (
     <dialog ref={dialog} className="event-dialog" aria-labelledby={`${id}-h`}
-      onCancel={(e) => { e.preventDefault(); if (!busy) close(); }}>
-      <form className="event-form" onSubmit={onSubmit} noValidate aria-labelledby={`${id}-h`}>
+      onCancel={(e) => { e.preventDefault(); if (!busy) cancel(); }}>
+      <form className="event-form" onSubmit={onSubmit} noValidate aria-labelledby={`${id}-h`}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || (!event.ctrlKey && !event.metaKey)) return;
+          event.preventDefault();
+          if (!busy && !gone && !conflict && !confirming) submit(base);
+        }}>
         <h2 id={`${id}-h`}>{heading}</h2>
         {editing && opened ? <p className="muted event-was">{describeWhen(opened, timeZone)}</p> : null}
         <div className="event-field">
@@ -163,12 +188,69 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
           )}
         </div>
         {!form.allDay ? (
-          <p className="muted event-hint" id={`${id}-zone`}>
-            Times are in {zone}{zone !== timeZone ? `, this event's own zone. The calendar shows it in ${timeZone}` : ""}.
-            {endsLater}
-          </p>
+          <>
+            <div className="row event-duration" role="group" aria-label="Event duration">
+              {[[30, "30 min"], [45, "45 min"], [60, "1 hour"], [90, "1½ hours"], [120, "2 hours"]].map(([minutes, label]) => {
+                const end = timesReady ? minuteClock((startMinute + Number(minutes)) % 1440) : "";
+                return <button key={minutes} type="button" className="btn" disabled={!end} onClick={() => set("end", end)}>{label}</button>;
+              })}
+            </div>
+            <p className="muted event-hint" id={`${id}-zone`}>
+              Times are in {zone}{zone !== timeZone ? `, this event's own zone. The calendar shows it in ${timeZone}` : ""}.
+              {endsLater}
+            </p>
+          </>
         ) : null}
         {result.ok ? result.notices.map((n) => <p key={n} className="notice event-hint" role="status">{n}</p>) : null}
+        <div className="event-row">
+          <div className="event-field">
+            <label htmlFor={`${id}-repeat`}>Repeat</label>
+            <select id={`${id}-repeat`} value={form.repeatCount === undefined ? "once" : "weekly"}
+              onChange={(e) => set("repeatCount", e.target.value === "weekly" ? 4 : undefined)}>
+              <option value="once">Does not repeat</option>
+              <option value="weekly">Every week</option>
+            </select>
+          </div>
+          {form.repeatCount !== undefined ? <div className="event-field">
+            <label htmlFor={`${id}-repeatCount`}>Occurrences</label>
+            <input id={`${id}-repeatCount`} type="number" min={2} max={52} step={1} value={form.repeatCount || ""}
+              onChange={(e) => set("repeatCount", e.target.valueAsNumber || 0)} {...invalid("repeatCount")} />
+          </div> : null}
+        </div>
+        {series ? <p className="muted event-hint">Changes apply to all occurrences in this series.</p> : null}
+        <div className="event-row">
+          <div className="event-field">
+            <label htmlFor={`${id}-category`}>Category</label>
+            <select id={`${id}-category`} value={form.category ?? ""} onChange={(e) => set("category", EventCategory.safeParse(e.target.value).data)}>
+              <option value="">No category</option>
+              {EventCategory.options.map((category) => <option key={category} value={category}>{eventCategoryLabel[category]}</option>)}
+            </select>
+          </div>
+          <div className="event-field">
+            <label htmlFor={`${id}-project`}>Project</label>
+            <select id={`${id}-project`} value={form.projectId ?? ""} onChange={(e) => set("projectId", e.target.value || undefined)}>
+              <option value="">No project</option>
+              {missingProject ? <option value={form.projectId}>{projects.isPending ? "Loading project…" : "Project unavailable"}</option> : null}
+              {projects.data?.projects.map((project) => <option key={project.id} value={project.id}>{project.key} · {project.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="event-field">
+          <label htmlFor={`${id}-issue`}>Linked issue</label>
+          <select id={`${id}-issue`} value={form.issueId ?? ""} onChange={(e) => set("issueId", e.target.value || undefined)}>
+            <option value="">No linked issue</option>
+            {missingIssue ? <option value={form.issueId}>{issues.isPending ? "Loading issue…" : "Issue unavailable"}</option> : null}
+            {issues.data?.issues.map((issue) => <option key={issue.id} value={issue.id}>{issue.key} · {issue.title}</option>)}
+          </select>
+        </div>
+        <div className="event-field">
+          <label htmlFor={`${id}-location`}>Location</label>
+          <input id={`${id}-location`} value={form.location ?? ""} maxLength={200} onChange={(e) => set("location", e.target.value)} />
+        </div>
+        <div className="event-field">
+          <label htmlFor={`${id}-description`}>Description</label>
+          <textarea id={`${id}-description`} value={form.description ?? ""} maxLength={4000} rows={3} onChange={(e) => set("description", e.target.value)} />
+        </div>
         <div className="event-field">
           <label htmlFor={`${id}-note`}>Linked note</label>
           <select id={`${id}-note`} value={form.notePath} onChange={(e) => set("notePath", e.target.value)}>
@@ -193,7 +275,13 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
               {" "}Yours is not saved. Keep mine saves the changes you made here over theirs.
             </p>
             <div className="row">
-              <button type="button" className="btn" onClick={() => { setForm(formFor(conflict, { date: defaultDate })); setOpened(conflict); setBase(conflict); setConflict(null); }}>Use theirs</button>
+              <button type="button" className="btn" onClick={() => {
+                originalForm.current = formFor(conflict, { date: defaultDate });
+                setForm(originalForm.current);
+                setOpened(conflict);
+                setBase(conflict);
+                setConflict(null);
+              }}>Use theirs</button>
               <button type="button" className="btn" onClick={() => { setBase(conflict); setConflict(null); submit(conflict); }}>Keep mine</button>
             </div>
           </div>
@@ -201,19 +289,28 @@ export function EventDialog({ event, defaultDate, timeZone, onClose }: EventDial
         {save.error && !(save.error instanceof ApiError && ["REVISION_MISMATCH", "NOT_FOUND"].includes(save.error.code)) ? <p className="error" role="alert">{message(save.error)}</p> : null}
         {remove.error && !(remove.error instanceof ApiError && ["REVISION_MISMATCH", "NOT_FOUND"].includes(remove.error.code)) ? <p className="error" role="alert">{message(remove.error)}</p> : null}
 
-        {confirming && base ? (
+        {confirming === "delete" && base ? (
           <div className="event-confirm" role="group" aria-labelledby={`${id}-confirm`}>
-            <p id={`${id}-confirm`}>Delete “{base.title}”? This cannot be undone.</p>
+            <p id={`${id}-confirm`}>Delete {series ? "all occurrences of " : ""}“{base.title}”? This cannot be undone.</p>
             <div className="row">
-              <button type="button" className="btn danger" disabled={busy} onClick={() => remove.mutate(base)}>Yes, delete event</button>
-              <button type="button" className="btn" ref={confirmNo} onClick={() => setConfirming(false)}>Don&apos;t delete</button>
+              <button type="button" className="btn danger" disabled={busy} onClick={() => remove.mutate(base)}>{series ? "Yes, delete series" : "Yes, delete event"}</button>
+              <button type="button" className="btn" ref={confirmNo} onClick={cancel}>Don&apos;t delete</button>
+            </div>
+          </div>
+        ) : null}
+        {confirming === "discard" ? (
+          <div className="event-confirm" role="group" aria-labelledby={`${id}-discard`}>
+            <p id={`${id}-discard`}>Discard unsaved event changes?</p>
+            <div className="row">
+              <button type="button" className="btn danger" onClick={() => close()}>Discard changes</button>
+              <button type="button" className="btn" ref={confirmNo} onClick={cancel}>Keep editing</button>
             </div>
           </div>
         ) : null}
         <div className="row event-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy || gone || conflict !== null}>Save event</button>
-          <button type="button" className="btn" onClick={() => close()} disabled={busy}>Cancel</button>
-          {editing ? <button type="button" className="btn danger" disabled={busy || gone || confirming} onClick={() => setConfirming(true)}>Delete event</button> : null}
+          <button type="submit" className="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={busy || gone || conflict !== null || confirming !== null}>Save event</button>
+          <button type="button" className="btn" onClick={cancel} disabled={busy || confirming !== null}>Cancel</button>
+          {editing ? <button type="button" className="btn danger" disabled={busy || gone || confirming !== null} onClick={() => setConfirming("delete")}>{series ? "Delete series" : "Delete event"}</button> : null}
         </div>
       </form>
     </dialog>

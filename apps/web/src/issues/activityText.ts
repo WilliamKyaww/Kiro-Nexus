@@ -41,6 +41,8 @@ function yourChange(e: ActivityEntry): string {
     default: break;
   }
   if (e.field === "description") return "You edited the description";
+  if (e.field === "labels") return "You updated the labels";
+  if (e.field === "checklist") return "You updated the checklist";
   if (e.field === "assignee" && from === null) return `You assigned it to ${valueText("assignee", to)}`;
   if (e.field === "assignee" && to === null) return `You unassigned ${valueText("assignee", from)}`;
   if (e.field === "due" && from === null) return `You set the due date to ${valueText("due", to)}`;

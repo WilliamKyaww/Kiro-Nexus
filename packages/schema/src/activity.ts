@@ -13,7 +13,7 @@ export const ACTIVITY_LIMIT = 5_000;
 
 export const ActivityAction = z.enum(["created", "changed", "linked", "unlinked", "moved"]);
 /** The issue fields a manual change can record. */
-export const ActivityField = z.enum(["title", "description", "status", "priority", "assignee", "due", "noteLinks"]);
+export const ActivityField = z.enum(["title", "description", "status", "priority", "assignee", "due", "noteLinks", "labels", "checklist"]);
 
 /** At most this many lines, and this many characters, on each side of a description's diff. */
 export const DIFF_LINES = 20;

@@ -1078,3 +1078,21 @@ overlapping reference definitions, affected pending reviews and historical
 citations to the source require user resolution. Raw source contents and
 private journals stay inside the workspace. The executable checks are in
 `server/src/workspace/merge.test.ts` and `tests/e2e/note-files.spec.ts`.
+
+## DEC-043: Calendar commitments and issue deadlines share a view
+
+1 December 2026. Codex adapted Temporal's timed grid inside the existing
+Calendar. An issue keeps its accepted due date and can link to one or more
+scheduled work blocks. A work block is an event with optional project and
+issue IDs and uses the event store, its revision check and reminders. A
+project rename updates its display name while its key and ID stay stable.
+
+Weekly recurrence saves one event with a bounded occurrence count. The
+calendar and scheduler use the same time-zone expansion and an occurrence
+identifier derived from the series ID and week offset. The series is the
+unit of editing and deletion. This supports repeat scheduling and concrete
+reminder links without adding stored copies of each occurrence.
+
+Board and Backlog share URL filters and sorting. Rank edits use the full card
+order. Filtered and sorted views still allow direct status updates. Labels and
+checklists are revision-checked manual issue fields. [Inventory and evidence](docs/design/TEMPORAL_FEATURE_INVENTORY.md).

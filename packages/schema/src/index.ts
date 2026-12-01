@@ -11,6 +11,17 @@ export const ProjectKey = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/, "Use 2-10 cap
 export const IssueKey = z.string().regex(/^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]*$/);
 export const IssueStatus = z.enum(["todo", "in_progress", "done"]);
 export const IssuePriority = z.enum(["low", "medium", "high", "urgent"]);
+export const ISSUE_LABEL_LIMIT = 12;
+export const ISSUE_CHECKLIST_LIMIT = 50;
+const label = z.string().trim().min(1).max(32);
+const IssueLabels = z.array(label).max(ISSUE_LABEL_LIMIT).refine(
+  (labels) => new Set(labels.map((value) => value.toLowerCase())).size === labels.length, "Labels must be distinct",
+);
+const IssueCheck = z.strictObject({ id: z.uuid(), text: z.string().trim().min(1).max(200), done: z.boolean() });
+const IssueChecklist = z.array(IssueCheck).max(ISSUE_CHECKLIST_LIMIT).refine(
+  (checks) => new Set(checks.map(({ id }) => id)).size === checks.length, "Checklist item IDs must be distinct",
+);
+export type IssueCheck = z.infer<typeof IssueCheck>;
 export const IsoInstant = z.iso.datetime({ offset: false });
 export const LocalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 
@@ -63,6 +74,8 @@ export const Issue = z.strictObject({
    */
   assignee: z.string().min(1).max(80).nullable().optional(),
   due: Due,
+  labels: IssueLabels.optional(),
+  checklist: IssueChecklist.optional(),
   rank: z.string().min(1),
   noteLinks: z.array(NoteLink).max(50),
   createdAt: IsoInstant,
@@ -110,6 +123,7 @@ export const SaveNoteRequest = z.strictObject({
   baseRevision: z.string().min(1),
 });
 export const CreateProjectRequest = z.strictObject({ key: ProjectKey, name: z.string().min(1).max(120) });
+export const RenameProjectRequest = z.strictObject({ name: z.string().trim().min(1).max(120), baseName: z.string().min(1).max(120) });
 export const CreateIssueRequest = z.strictObject({
   projectId: prefixedId("prj"),
   title: z.string().trim().min(1).max(200),
@@ -127,6 +141,8 @@ export const IssuePatch = z.strictObject({
   priority: IssuePriority.optional(),
   assignee: z.string().trim().min(1).max(80).nullable().optional(),
   due: Due.optional(),
+  labels: IssueLabels.optional(),
+  checklist: IssueChecklist.optional(),
   noteLinks: z.array(NoteLink).max(50).optional(),
 });
 /**

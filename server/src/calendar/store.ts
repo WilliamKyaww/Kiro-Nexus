@@ -11,7 +11,7 @@
 // trims a title, and a hand-written "  Venue access  " must not change because another event
 // was saved (R7-7).
 import {
-  CalendarEvent, StoredEvent, isTimeZone, localDateOf,
+  CalendarEvent, EVENT_METADATA_FIELDS, StoredEvent, isTimeZone, localDateOf, seriesEventId, weeklyEventInstances,
   type CreateEventRequest, type EventPatch, type EventView, type EventsView, type ReminderProblem,
 } from "@nexus/schema";
 import { NexusError } from "../errors";
@@ -117,10 +117,10 @@ export function readStore(raw: string | null): CalendarRead {
 
 /** What the routes return for a read. `from` and `to` (YYYY-MM-DD, inclusive) keep the events that overlap them. */
 export function eventsView(read: CalendarRead, timeZone: string, range?: { from?: string; to?: string }): EventsView {
-  const events = read.events.filter((e) => {
+  const events = (range?.from || range?.to ? read.events.flatMap(weeklyEventInstances) : read.events).filter((e) => {
     if (!range?.from && !range?.to) return true;
     const { first, last } = eventDays(e, timeZone);
-    return (!range.to || first <= range.to) && (!range.from || last >= range.from);
+    return (!range?.to || first <= range.to) && (!range?.from || last >= range.from);
   }).sort(compareEvents);
   return { events, problems: read.problems, writable: read.rows !== null };
 }
@@ -162,7 +162,19 @@ function refuseInvalid(read: CalendarRead): NexusError {
 const write = (rows: StoredRow[]) => `${JSON.stringify({ schemaVersion: 1, events: rows.map((r) => r.raw) }, null, 2)}\n`;
 
 /** The schema's key order, for the rows Nexus creates or changes. */
-const KEYS = ["id", "title", "start", "end", "reminder", "notePath", "createdAt", "updatedAt", "revision"] as const;
+const FIELDS = ["title", "start", "end", "reminder", "notePath", ...EVENT_METADATA_FIELDS] as const;
+const KEYS = ["id", ...FIELDS, "createdAt", "updatedAt", "revision"] as const;
+type Field = (typeof FIELDS)[number];
+const clearedFields = new Set<string>(["notePath", ...EVENT_METADATA_FIELDS]);
+
+function checkLinks(service: WorkspaceService, { projectId, issueId }: EventPatch): void {
+  if (projectId && !service.listProjects().some((project) => project.id === projectId)) {
+    throw new NexusError("VALIDATION", "The linked project does not exist in this workspace.");
+  }
+  if (issueId && !service.listIssues().some((issue) => issue.id === issueId)) {
+    throw new NexusError("VALIDATION", "The linked issue does not exist in this workspace.");
+  }
+}
 
 /** Checks a linked note's path and that the note exists; returns its normalised form. */
 async function checkNote(service: WorkspaceService, notePath: string | null | undefined): Promise<string | null | undefined> {
@@ -184,7 +196,7 @@ function row(from: Record<string, unknown>, changes: Partial<Record<(typeof KEYS
   for (const [k, v] of Object.entries(changes)) {
     if (v === undefined) continue;
     named.add(k);
-    if (k === "notePath" && v === null) delete next.notePath;
+    if (v === null && clearedFields.has(k)) delete next[k];
     else next[k] = v;
   }
   const parsed = StoredEvent.safeParse(next);
@@ -197,9 +209,6 @@ function row(from: Record<string, unknown>, changes: Partial<Record<(typeof KEYS
   return { value: parsed.data, raw };
 }
 
-const FIELDS = ["title", "start", "end", "reminder", "notePath"] as const;
-type Field = (typeof FIELDS)[number];
-
 /** An event time with its instant in one spelling, so that "…43Z" equals "…43.000Z". */
 const sameTime = (t: unknown): unknown => (t && typeof t === "object" && "dateTime" in t && typeof t.dateTime === "string" && !Number.isNaN(Date.parse(t.dateTime))
   ? { ...t, dateTime: new Date(Date.parse(t.dateTime)).toISOString() } : t);
@@ -209,7 +218,7 @@ function meaning(f: Field, value: unknown): unknown {
   if (f === "end") return sameTime(value ?? null);
   if (f === "start") return sameTime(value);
   if (f === "reminder") return value !== false;
-  if (f === "notePath") return value ?? null;
+  if (clearedFields.has(f)) return value ?? null;
   return value;
 }
 
@@ -240,7 +249,8 @@ export async function readEvents(service: WorkspaceService): Promise<CalendarRea
 }
 
 export async function getEvent(service: WorkspaceService, id: string): Promise<EventView> {
-  const found = (await readEvents(service)).events.find((e) => e.id === id);
+  const root = (await readEvents(service)).events.find((e) => e.id === seriesEventId(id));
+  const found = root && (root.id === id ? root : weeklyEventInstances(root).find((event) => event.id === id));
   if (!found) throw new NexusError("NOT_FOUND", "This event no longer exists.");
   return found;
 }
@@ -259,8 +269,9 @@ async function writeOne(service: WorkspaceService, make: (rows: StoredRow[]) => 
 export async function createEvent(service: WorkspaceService, input: CreateEventRequest): Promise<EventView> {
   const notePath = await checkNote(service, input.notePath);
   const created = await writeOne(service, (rows) => {
+    checkLinks(service, input);
     const at = new Date().toISOString();
-    const result = row({}, { id: newId("evt"), title: input.title, start: input.start, end: input.end ?? null, reminder: input.reminder ?? true,
+    const result = row({}, { ...input, id: newId("evt"), end: input.end ?? null, reminder: input.reminder ?? true,
       notePath: notePath ?? null, createdAt: at, updatedAt: at, revision: 1 });
     return { rows: [...rows, result], result };
   });
@@ -289,6 +300,7 @@ export async function updateEvent(service: WorkspaceService, id: string, baseRev
   const notePath = await checkNote(service, patch.notePath);
   const changes: EventPatch = { ...patch, ...(notePath !== undefined ? { notePath } : {}) };
   const updated = await writeOne(service, (rows) => {
+    checkLinks(service, changes);
     const i = target(rows, id, baseRevision);
     const existing = rows[i]!;
     const fields = conflictingFields(existing.value, changes, baseValues);
