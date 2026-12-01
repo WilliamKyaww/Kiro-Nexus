@@ -169,7 +169,7 @@ export function createApp(options: AppOptions): FastifyInstance {
   });
   app.put("/api/v1/notes/content", async (request) => {
     const body = parseBody(SaveNoteRequest, request.body);
-    return state.requireService().saveNote(body.path, body.content, body.baseRevision);
+    return state.requireService().saveNote(body.path, body.content, body.baseRevision, { autosave: body.autosave });
   });
 
   // ---------- Projects and issues ----------

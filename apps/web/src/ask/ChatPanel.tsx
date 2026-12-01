@@ -3,12 +3,25 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { Composer } from "./Composer";
+import { Icon } from "../components/Icon";
 import { api } from "../api";
 import { ConversationSurface } from "../pages/ConversationPage";
 
-export function ChatPanel({ workspaceId }: { workspaceId: string }) {
+/**
+ * The chat beside the page. One instance lives in the shell; only its trigger is drawn into the
+ * side bar or the narrow top bar (`slot`), so resizing across 900 px keeps an open chat, its draft
+ * and focus (nexus-refresh).
+ */
+export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HTMLElement | null }) {
   const [opened, setOpened] = useState(false), [mounted, setMounted] = useState(false), [id, setId] = useState("");
   const dialog = useRef<HTMLDialogElement>(null), trigger = useRef<HTMLButtonElement>(null);
+  // Close the dialog first: while a modal dialog is open the rest of the page is inert, so focus
+  // could not reach the trigger. Then focus it on the next frame, after the browser's own restore.
+  const closeAndReturn = () => {
+    if (dialog.current?.open) dialog.current.close();
+    setOpened(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  };
   const drafts = useRef(new Map<string, string>());
   const navigate = useNavigate();
   const conversations = useQuery({ queryKey: ["conversations", workspaceId], enabled: mounted,
@@ -25,7 +38,7 @@ export function ChatPanel({ workspaceId }: { workspaceId: string }) {
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]:not(.chat-panel)")) {
-        event.preventDefault(); setOpened(false); trigger.current?.focus();
+        event.preventDefault(); closeAndReturn();
       }
     };
     present(); mq.addEventListener("change", present); document.addEventListener("keydown", escape);
@@ -39,10 +52,11 @@ export function ChatPanel({ workspaceId }: { workspaceId: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const close = () => { setOpened(false); trigger.current?.focus(); };
+  const close = () => closeAndReturn();
   const onDraft = (value: string) => drafts.current.set(id, value);
-  return <><button ref={trigger} className="btn" type="button" aria-label="Chat panel" aria-expanded={opened}
-    onClick={() => { setMounted(true); setOpened(!opened); }}>Chat</button>
+  const triggerButton = <button ref={trigger} className="btn chat-dock-btn" type="button" aria-label="Chat panel" aria-expanded={opened}
+    onClick={() => { setMounted(true); setOpened(!opened); }}><Icon name="panel" /><span className="chat-dock-label">Chat beside page</span><kbd className="chat-dock-kbd">Ctrl J</kbd></button>;
+  return <>{slot ? createPortal(triggerButton, slot) : null}
     {mounted && createPortal(<dialog className="chat-panel" ref={dialog} aria-label="Chat panel" onCancel={e => { e.preventDefault(); close(); }}>
       <header className="chat-head"><select aria-label="Conversation" value={id} onChange={e => setId(e.target.value)}>
         <option value="">New chat</option>

@@ -258,7 +258,7 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
   const linked = issue.noteLinks.length === 1 ? `Linked to ${linkLabel(issue.noteLinks[0]!)}` : `Linked to ${issue.noteLinks.length} notes`;
   const completed = issue.checklist?.filter(({ done }) => done).length ?? 0;
   return (
-    <article ref={refCallback} className={`card${dragging ? " dragging" : ""}`} tabIndex={0} draggable={canReorder} data-status={issue.status} data-rank={issue.rank} data-testid={`card-${issue.key}`}
+    <article ref={refCallback} className={`card${dragging ? " dragging" : ""}${overdue ? " is-overdue" : ""}`} tabIndex={0} draggable={canReorder} data-status={issue.status} data-rank={issue.rank} data-testid={`card-${issue.key}`}
       data-state={pending ? "pending" : undefined}
       aria-label={`${issue.key} ${issue.title}, ${statusLabel[issue.status]}${issue.assignee ? `, assigned to ${issue.assignee}` : ""}`}
       onKeyDown={onKeyDown}

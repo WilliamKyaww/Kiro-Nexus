@@ -371,6 +371,13 @@ Added in run 6 (PRD-081, DEC-028). The user chooses Light, Dark or Match system 
 
 ## Layout
 
+> **Amended by DEC-047 (1 December 2026).** On desktop there is no top bar: a full-height,
+> 248 px side bar (60 px as an icon rail, Ctrl+\) holds the brand, workspace, search, New, the
+> chat dock, grouped sections, the lists, Settings, the theme switch and the live status, and the
+> work panel is flush with a hairline. Filters are pills with visually hidden labels. Eight data
+> hues name modules and categories, never actions; personal timetable blocks are hatched. Home is
+> a dashboard. The top bar and drawer below remain for 900 px and narrower.
+
 The shell is a grid of a 236px sidebar and a fluid column under a 52px top bar. The work panel sits 10px in from the right and bottom edges, with a Hairline border and 12px corners, so it reads as a sheet laid on the shell. Views have 28px of padding at the top, 36px at the sides and 44px at the bottom, with the title on the left and its controls on the right.
 
 Each view keeps the width its job needs. Home and conversations are centred at 760px, and Home starts 5vh down. Notifications and Settings are centred at 860px. Notes have a 221px files rail, a centred reading column and an optional 252px details pane. Tabs and document controls stay together above the note. Split aligns Edit and Preview across a hairline. Focus on note hides the desktop section rail while keeping the files and top bar available. An issue has its body beside a 290px properties column with a 40px gap, up to 1120px. Graph uses a bounded canvas with violet note circles, teal issue squares, responsive labels and viewport controls along the lower edge. Its connection panel scrolls independently. The board has three equal columns of at least 250px with 14px gaps, and cards stack 8px apart. The note bar and the issue properties stay pinned while the panel scrolls.

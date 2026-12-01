@@ -356,6 +356,23 @@ export function handleChat(body) {
   return reply({ content: "Fixture reply." });
 }
 
+function streamReply(res, model, content, usage) {
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", "x-nexus-fixture": "1" });
+  const pieces = content.match(/\S+\s*/g) ?? [content];
+  let i = 0;
+  const next = () => {
+    if (i < pieces.length) {
+      res.write(`data: ${JSON.stringify({ object: "chat.completion.chunk", model, choices: [{ index: 0, delta: { content: pieces[i++] } }] })}\n\n`);
+      setTimeout(next, 15);
+      return;
+    }
+    res.write(`data: ${JSON.stringify({ object: "chat.completion.chunk", model, choices: [], usage })}\n\n`);
+    res.write("data: [DONE]\n\n");
+    res.end();
+  };
+  next();
+}
+
 const MODEL_IDS = ["nexus-test-double", "nexus-test-double-structured", "nexus-test-double-none", "nexus-test-double-429", "nexus-test-double-plain", "nexus-test-double-free"];
 
 export function startProviderDouble(port = 0) {
@@ -381,7 +398,13 @@ export function startProviderDouble(port = 0) {
       const model = String(body.model ?? "");
       if (!auth.startsWith("Bearer ") || auth === "Bearer invalid-key" || model.endsWith("-401")) return send(401, { error: { message: "Invalid API key provided.", type: "invalid_request_error" } });
       if (model.endsWith("-429")) return send(429, { error: { message: "Rate limit reached for requests.", type: "rate_limit" } }, { "retry-after": "0" });
-      const respond = () => { const r = handleChat(body); send(r.status, r.body); };
+      const respond = () => {
+        const r = handleChat(body);
+        const message = r.body?.choices?.[0]?.message;
+        // A plain reply asked for as a stream is sent in word-sized chunks, then usage and [DONE].
+        if (body.stream && r.status === 200 && typeof message?.content === "string" && !message.tool_calls) return streamReply(res, model, message.content, r.body.usage);
+        send(r.status, r.body);
+      };
       const isToolProbe = Array.isArray(body.tools) && body.tools.some((t) => t.function?.name === "ping");
       const isProbe = isToolProbe || body.response_format?.json_schema?.name === "probe";
       if (model.endsWith("-echo") && !(isProbe && !isToolProbe)) {

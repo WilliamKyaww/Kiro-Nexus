@@ -121,6 +121,8 @@ export const SaveNoteRequest = z.strictObject({
   path: z.string().min(1).max(512),
   content: z.string().max(2_000_000),
   baseRevision: z.string().min(1),
+  /** An automatic save (nexus-refresh, DEC-048): history keeps at most one per five minutes. */
+  autosave: z.boolean().optional(),
 });
 export const CreateProjectRequest = z.strictObject({ key: ProjectKey, name: z.string().min(1).max(120) });
 export const RenameProjectRequest = z.strictObject({ name: z.string().trim().min(1).max(120), baseName: z.string().min(1).max(120) });
@@ -210,3 +212,4 @@ export * from "./activity";
 export * from "./search";
 export * from "./graph";
 export * from "./files";
+export * from "./timetable";

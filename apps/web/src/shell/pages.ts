@@ -11,17 +11,20 @@ export interface PageEntry {
   needsWorkspace: boolean;
   /** Its icon in the side bar and the search dialog (UI port). */
   icon: IconName;
+  /** The side bar group it sits under (nexus-refresh); none for the first items. */
+  group?: string;
 }
 
 export const sections: PageEntry[] = [
   { to: "/", label: "Home", end: true, needsWorkspace: true, icon: "home" },
   { to: "/chat", label: "Chat", needsWorkspace: true, icon: "chat" },
-  { to: "/notes", label: "Notes", needsWorkspace: true, icon: "note" },
-  { to: "/graph", label: "Graph", needsWorkspace: true, icon: "graph" },
-  { to: "/projects", label: "Projects", needsWorkspace: true, icon: "board" },
-  { to: "/calendar", label: "Calendar", needsWorkspace: true, icon: "calendar" },
-  { to: "/notifications", label: "Notifications", needsWorkspace: true, icon: "bell" },
-  { to: "/keys", label: "Keys", needsWorkspace: false, icon: "key" },
+  { to: "/notes", label: "Notes", needsWorkspace: true, icon: "note", group: "Knowledge" },
+  { to: "/graph", label: "Graph", needsWorkspace: true, icon: "graph", group: "Knowledge" },
+  { to: "/projects", label: "Projects", needsWorkspace: true, icon: "board", group: "Plan" },
+  { to: "/calendar", label: "Calendar", needsWorkspace: true, icon: "calendar", group: "Plan" },
+  { to: "/timetable", label: "Timetable", needsWorkspace: true, icon: "timetable", group: "Plan" },
+  { to: "/notifications", label: "Notifications", needsWorkspace: true, icon: "bell", group: "System" },
+  { to: "/keys", label: "Keys", needsWorkspace: false, icon: "key", group: "System" },
   { to: "/settings", label: "Settings", needsWorkspace: false, icon: "settings" },
 ];
 

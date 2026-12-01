@@ -20,7 +20,8 @@ export async function tempDir(prefix: string): Promise<string> {
 export async function startService(profile: string, workspace?: string, extraArgs: string[] = [], env: Record<string, string> = {}): Promise<Service> {
   const args = [resolve("server/dist/main.mjs"), "--profile", profile, ...extraArgs];
   if (workspace) args.push("--workspace", workspace);
-  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
+  // Autosave starts off here, so the draft and conflict specs keep their meaning; autosave.spec.ts turns it on (DEC-048).
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NEXUS_AUTOSAVE_DEFAULT: "off", ...env } });
   let stderr = "";
   child.stderr!.on("data", (d) => { stderr += d; });
   const port = await new Promise<number>((res, rej) => {

@@ -1160,3 +1160,50 @@ A Chat page follows FreeLLMAPI's Playground: conversations (search, rename, dele
 thread, and a Settings sidebar with the model choice and the same switches as the Keys page. A
 new Chat mode is general chat without workspace access. Ask stays grounded and read-only, and
 Edit still proposes changes for review only.
+
+## DEC-047: A Manuscript-style shell, filter pills and data hues
+
+1 December 2026. Will asked for a cleaner interface, closer to Manuscript, Obsidian and Notion
+for knowledge and Temporal, Linear and Jira for planning, keeping Nexus's iris accent. This
+supersedes the top-bar layout of DEC-034 on desktop:
+
+- No top bar above 900 px. A full-height side bar holds the brand, the workspace switcher,
+  search with its shortcut, New, the chat dock (Ctrl+J), the sections in groups (Knowledge,
+  Plan, System), the Projects and Recent notes lists, Settings, the theme switch and the live
+  status. It collapses to a 60 px icon rail with Ctrl+\, remembered in the browser. The work
+  panel is flush, separated by a hairline.
+- At 900 px and below the earlier top bar and drawer stay, with the chat trigger as an icon.
+- Labelled dropdown filters become pills with visually hidden labels, so names for assistive
+  technology and tests are unchanged. A pill that narrows the view is highlighted. Helper
+  sentences under controls move to accessible descriptions.
+- Eight data hues (iris, sky, teal, green, gold, rose, violet, slate) name modules, categories
+  and personal blocks, in both themes, and are never action colours. "Amber" is not one of them;
+  amber still means only a change awaiting review. Personal timetable blocks use a diagonal
+  hatch, the one patterned surface besides the graph's grid.
+- Home becomes a dashboard after Temporal's: a greeting and clock, the composer, Today's
+  schedule with Done and Now, Due soon, Progress and recent conversations. With no working key
+  it shows how to get a free one.
+
+## DEC-048: Autosave is on by default
+
+1 December 2026. Will chose autosave for the cleaner interface, reversing the explicit-save
+default of the earlier slices. Notes save about 1.5 seconds after typing stops through the same
+revision-checked save; a conflict, a newer file on disk or a failed save stops it until the user
+resolves it. An autosave keeps a history version only when the newest is more than five minutes
+old; Ctrl+S always saves at once and keeps one. With autosave on, an issue's status and priority
+save as soon as they change. Settings → Editing → Save automatically restores manual saving; the
+preference is stored in the profile. The browser test harness starts with autosave off
+(`NEXUS_AUTOSAVE_DEFAULT=off`), so the existing draft and conflict specs keep testing the manual
+path; `refresh.spec.ts` covers autosave.
+
+## DEC-049: A personal weekly timetable in the workspace
+
+1 December 2026. Will asked for a personal weekly timetable with dummy data like his Temporal
+app's. Entries repeat weekly on a weekday between optional term dates, belong to an owner ("me"
+or a person's name, as on issues) and may name a module with a hue. They live in
+`.nexus/timetable.json`, beside notes and issues, so the folder stays the source of truth; a
+file Nexus cannot read in full is reported and never rewritten, and every entry is
+revision-checked. The Timetable page shows Timetable only or Full schedule (calendar events
+too), category and module chips, a person switcher, add from a slot, details with edit and
+delete, and drag to move or resize, snapped to 15 minutes. Both samples ship the same fictional
+week; an empty timetable offers "Add a sample week".

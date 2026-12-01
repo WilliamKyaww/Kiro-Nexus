@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Issue, Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
@@ -14,6 +14,12 @@ export function ProjectsPage() {
   const navigate = useNavigate();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
+  // "New issue" from the command palette: the first project's board opens with its new-issue field.
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const first = projects.data?.projects[0];
+    if (params.get("new") === "issue" && first) navigate(`/projects/${encodeURIComponent(first.key)}?new=issue`, { replace: true });
+  }, [params, projects.data, navigate]);
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
   const create = useMutation({

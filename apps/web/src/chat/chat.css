@@ -99,3 +99,4 @@ body:has(.review-bar) .chat-layout { height: calc(100dvh - var(--topbar-h) - var
   .chat-settings { right: 0; }
   .chat-scroll-area .conversation { padding: 16px 14px 0; }
 }
+.chat-usage { margin: -12px 0 16px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }

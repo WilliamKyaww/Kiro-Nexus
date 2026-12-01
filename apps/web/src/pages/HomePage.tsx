@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { dueLocalDate, localDateOf, type Due, type Issue, type WorkspaceView } from "@nexus/schema";
+import { dueLocalDate, localDateOf, localTimeOf, type Due, type EventsView, type Issue, type TimetableView, type WorkspaceView } from "@nexus/schema";
 import { api, notePathParam } from "../api";
 import { extraHome } from "../homeSlots";
 import { Composer } from "../ask/Composer";
-import { useConversations } from "../ask/ask";
+import { useAskStatus, useConversations } from "../ask/ask";
+import { appliesOn } from "../timetable/layout";
 import { Icon, StatusIcon } from "../components/Icon";
 import { statusLabel } from "../format";
 import { dueView } from "../issues/proposed";
@@ -153,17 +154,117 @@ function DueSoon({ rows, today, ready }: { rows: DueRow[]; today: string | null;
   );
 }
 
+// ---------- The dashboard (nexus-refresh, after Temporal's) ----------
+
+const greeting = (now: Date) => { const h = now.getHours(); return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
+
+function Clock({ now, zone }: { now: Date; zone: string }) {
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone }).format(now);
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: zone }).format(now);
+  return <div className="home-clock" aria-hidden="true"><span className="home-time">{time}</span><span className="home-day">{day}</span></div>;
+}
+
+interface TodayItem { key: string; start: string; end: string; title: string; detail: string; hue: string; href: string }
+
+/** Today's classes, personal blocks and timed events, with what is happening now. */
+function TodayCard({ today, zone, now }: { today: string | null; zone: string | null; now: Date }) {
+  const timetable = useQuery({ queryKey: ["timetable"], queryFn: () => api.get<TimetableView>("/timetable"), retry: false });
+  const events = useQuery({ queryKey: ["events", today, today], enabled: !!today, queryFn: () => api.get<EventsView>(`/calendar/events?from=${today}&to=${today}`), retry: false });
+  if (!today || !zone) return <section className="home-card" aria-labelledby="today-h"><h2 id="today-h">Today's schedule</h2></section>;
+  const modules = new Map((timetable.data?.modules ?? []).map((m) => [m.id, m]));
+  const items: TodayItem[] = [
+    ...(timetable.data?.entries ?? []).filter((e) => e.owner === "me" && appliesOn(e, today)).map((e) => {
+      const m = e.moduleId ? modules.get(e.moduleId) : undefined;
+      return { key: e.id, start: e.start, end: e.end, title: e.title, detail: [m?.code, e.location].filter(Boolean).join(" · "), hue: e.hue ?? m?.hue ?? "iris", href: "/timetable" };
+    }),
+    ...(events.data?.events ?? []).filter((ev) => "dateTime" in ev.start).map((ev) => {
+      const s = localTimeOf((ev.start as { dateTime: string }).dateTime, zone);
+      const e = ev.end && "dateTime" in ev.end ? localTimeOf(ev.end.dateTime, zone) : s;
+      return { key: ev.id, start: s, end: e, title: ev.title, detail: ev.location ?? "Event", hue: "slate", href: `/calendar?view=day&date=${today}` };
+    }),
+  ].sort((a, b) => a.start.localeCompare(b.start));
+  const nowClock = localTimeOf(now, zone);
+  return (
+    <section className="home-card home-today" aria-labelledby="today-h">
+      <div className="home-card-head"><h2 id="today-h">Today's schedule</h2><Link className="link" to="/timetable">Timetable</Link></div>
+      {items.length ? (
+        <ul className="today-list">
+          {items.map((it) => {
+            const state = it.end <= nowClock ? "done" : it.start <= nowClock ? "now" : "next";
+            return (
+              <li key={it.key} className={`today-item hue-${it.hue} is-${state}`}>
+                <Link to={it.href}>
+                  <span className="today-time">{it.start}<small>{it.end}</small></span>
+                  <span className="today-main"><strong>{it.title}</strong>{it.detail ? <small>{it.detail}</small> : null}</span>
+                  {state === "now" ? <span className="today-tag">Now</span> : state === "done" ? <span className="today-done"><Icon name="check" /> Done</span> : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="home-empty">Nothing scheduled today. <Link className="link" to="/timetable">Add a class</Link></p>}
+    </section>
+  );
+}
+
+/** How the workspace's issues stand: done against all, and what is open or overdue. */
+function WeekCard() {
+  const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
+  const all = issues.data?.issues ?? [];
+  const done = all.filter((i) => i.status === "done").length;
+  const doing = all.filter((i) => i.status === "in_progress").length;
+  const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+  return (
+    <section className="home-card home-week" aria-labelledby="week-h">
+      <div className="home-card-head"><h2 id="week-h">Progress</h2><Link className="link" to="/projects">Projects</Link></div>
+      <p className="week-pct"><strong>{pct}%</strong> <span>complete</span></p>
+      <div className="week-bar" role="img" aria-label={`${pct}% of issues done`}><span style={{ width: `${pct}%` }} /></div>
+      <dl className="week-stats">
+        <div><dt>Done</dt><dd>{done}</dd></div>
+        <div><dt>In progress</dt><dd>{doing}</dd></div>
+        <div><dt>To do</dt><dd>{all.length - done - doing}</dd></div>
+      </dl>
+    </section>
+  );
+}
+
+/** With no working key, Home says how to get a free one (D-E1: judges need a free route). */
+function SetUpAi() {
+  const status = useAskStatus();
+  if (!status.data || status.data.available || (status.data.routing?.routes ?? 0) > 0) return null;
+  return (
+    <section className="home-setup" aria-labelledby="setup-h">
+      <Icon name="key" />
+      <div>
+        <h2 id="setup-h">Add a free AI key in a minute</h2>
+        <p>Nexus works fully without AI. To ask questions, get a free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a> or <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">Groq</a>, then add it on the Keys page. Add several and Nexus moves to the next when one is rate limited.</p>
+      </div>
+      <Link className="btn btn-primary" to="/keys">Open Keys</Link>
+    </section>
+  );
+}
+
 export function HomePage() {
   const home = useHomeIssues();
+  const now = useNow(30_000);
   return (
     <section className="page home" aria-labelledby="home-h">
-      <h1 id="home-h">What do you need?</h1>
-      <Lede today={home.today} open={home.open} horizon={home.horizon} dueByHorizon={home.dueByHorizon} />
+      <header className="home-hero">
+        <div>
+          <p className="home-greeting">{greeting(now)}</p>
+          <h1 id="home-h">What do you need?</h1>
+          <Lede today={home.today} open={home.open} horizon={home.horizon} dueByHorizon={home.dueByHorizon} />
+        </div>
+        {home.tz ? <Clock now={now} zone={home.tz} /> : null}
+      </header>
       <Composer />
       <StartActions />
-      <div className="home-grid">
-        <RecentConversations />
-        <DueSoon rows={home.due} today={home.today} ready={home.open !== null} />
+      <SetUpAi />
+      <div className="home-cards">
+        <TodayCard today={home.today} zone={home.tz} now={now} />
+        <div className="home-card"><DueSoon rows={home.due} today={home.today} ready={home.open !== null} /></div>
+        <WeekCard />
+        <div className="home-card"><RecentConversations /></div>
       </div>
       {extraHome.sections.map((Section, i) => <Section key={i} />)}
     </section>

@@ -51,12 +51,12 @@ export function chatHistory(messages: Message[]): ChatMessage[] {
   return kept.flat();
 }
 
-export async function runChat(state: AppState, opts: { question: string; history: ChatMessage[]; route: RouteRef | null | undefined; signal: AbortSignal; onProgress: (activity: string) => void }) {
+export async function runChat(state: AppState, opts: { question: string; history: ChatMessage[]; route: RouteRef | null | undefined; signal: AbortSignal; onProgress: (activity: string) => void; onDelta?: (text: string) => void }) {
   const ctx = aiContext(state);
   opts.onProgress("Asking the model");
   const r = await routeChat(ctx.deps, {
     messages: [{ role: "system", content: SYSTEM }, ...opts.history, { role: "user", content: opts.question }],
-    signal: opts.signal, timeoutMs: 120_000, onRetry: (w) => opts.onProgress(w),
+    signal: opts.signal, timeoutMs: 120_000, onRetry: (w) => opts.onProgress(w), onDelta: opts.onDelta,
   }, { route: opts.route ?? null, purpose: "chat" });
   const fallbacks = r.attempts.filter((a) => a.outcome !== "ok" && a.outcome !== "no_key").map((a) => `${a.provider} · ${a.model}: ${a.outcome.replace("_", " ")}`);
   return {

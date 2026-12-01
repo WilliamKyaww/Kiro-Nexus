@@ -65,7 +65,7 @@ test("at 390 px the switch is reachable and works", async ({ page }) => {
 
 test("at desktop width the switch fits on one line and stays in view at the bottom of a long page", async ({ page }) => {
   // 440, not 700: the ported issue page puts its properties beside the body, so it is shorter and needs a lower window to scroll.
-  await page.setViewportSize({ width: 1360, height: 440 });
+  await page.setViewportSize({ width: 1360, height: 320 }); // no top bar since DEC-047: a lower window still makes the issue page scroll
   await open(page);
   await page.goto(`http://127.0.0.1:${svc!.port}/issues/NEX-1`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
@@ -73,6 +73,7 @@ test("at desktop width the switch fits on one line and stays in view at the bott
   // One line of text is well under two font sizes tall; a wrapped label is over two.
   const ratio = await label.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).fontSize));
   expect(ratio).toBeLessThan(2);
+  await page.mouse.move(700, 200); // over the panel: since DEC-047 the side bar at the left edge scrolls on its own
   await page.mouse.wheel(0, 5000);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect(switchOf(page)).toBeInViewport();

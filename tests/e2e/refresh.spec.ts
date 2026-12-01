@@ -1,0 +1,108 @@
+// nexus-refresh: autosave (DEC-048), the personal timetable (DEC-049) and the redesigned shell
+// (DEC-047), in Edge with a disposable copy of the fictional sample. AI is off throughout.
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
+
+let base: string;
+let svc: Service | null = null;
+test.beforeEach(async () => { base = await tempDir("nexus-refresh-"); });
+test.afterEach(async () => { await svc?.stop(); svc = null; await rm(base, { recursive: true, force: true }); });
+const sections = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+
+test("autosave: a note saves after typing stops, history keeps it, and the switch in Settings turns it off", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"], { NEXUS_AUTOSAVE_DEFAULT: "on" });
+  const api = await apiSession(svc);
+  await api("POST", "/notes", { path: "Auto.md", content: "# Auto\n\nFirst line" });
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Auto.md&edit=1`);
+  const editor = page.getByRole("textbox", { name: "Markdown for Auto.md" });
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("\nSecond line");
+  // No Save pressed: the file catches up on its own.
+  await expect.poll(() => readFile(join(base, "ws", "Auto.md"), "utf8"), { timeout: 8000 }).toContain("Second line");
+  await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+
+  // An issue's status saves as soon as it changes.
+  await page.goto(`http://127.0.0.1:${svc.port}/issues/NEX-1`);
+  await page.locator('select[data-field="status"]').selectOption("done");
+  await expect.poll(async () => (await api("GET", "/issues/NEX-1")).body.status, { timeout: 8000 }).toBe("done");
+
+  // Settings → Editing → Save automatically off: typing stays a draft.
+  await sections(page).getByRole("link", { name: "Settings", exact: true }).click();
+  const toggle = page.getByRole("switch", { name: "Save automatically" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Auto.md&edit=1`);
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("\nThird line");
+  await page.waitForTimeout(2500);
+  expect(await readFile(join(base, "ws", "Auto.md"), "utf8")).not.toContain("Third line");
+  await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+});
+
+test("timetable: the sample week, a class added from a slot, filters, the person switcher and Full schedule", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  await page.goto(await launchUrl(svc));
+  await sections(page).getByRole("link", { name: "Timetable", exact: true }).click();
+  const grid = page.getByRole("grid", { name: "Week timetable" });
+  await expect(grid.getByRole("button", { name: /^Algorithms lecture, Monday 09:15 to 10:45/ })).toBeVisible();
+
+  // Add a class from the Wednesday 14:00 slot.
+  await grid.getByRole("button", { name: "Add at 14:00 on Wednesday" }).click({ position: { x: 10, y: 5 } });
+  const form = page.getByRole("form", { name: "Add to your timetable" });
+  await form.getByLabel("Title").fill("Fictional study group");
+  await form.getByLabel("Type").selectOption("tutorial");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(grid.getByRole("button", { name: /^Fictional study group, Wednesday 14:00 to 15:00/ })).toBeVisible();
+  const stored = JSON.parse(await readFile(join(base, "ws", ".nexus", "timetable.json"), "utf8"));
+  expect(stored.entries.some((e: { title: string; weekday: number; start: string }) => e.title === "Fictional study group" && e.weekday === 3 && e.start === "14:00")).toBe(true);
+
+  // Chips: Wellbeing hides the lectures; module chips narrow to one module.
+  await page.getByRole("group", { name: "Filter" }).getByRole("button", { name: "Wellbeing", exact: true }).click();
+  await expect(grid.getByRole("button", { name: /^Gym, Tuesday/ })).toBeVisible();
+  await expect(grid.getByRole("button", { name: /^Algorithms lecture/ })).toHaveCount(0);
+  await page.getByRole("group", { name: "Filter" }).getByRole("button", { name: "All", exact: true }).click();
+
+  // Hein's week, then edit and delete one of mine through its details.
+  await page.getByLabel("Whose timetable").selectOption("Hein");
+  await expect(grid.getByRole("button", { name: /^Café shift, Wednesday 17:00/ })).toBeVisible();
+  await page.getByLabel("Whose timetable").selectOption("me");
+  await grid.getByRole("button", { name: /^Fictional study group/ }).click();
+  const details = page.getByRole("dialog", { name: "Fictional study group" });
+  await details.getByRole("button", { name: "Delete" }).click();
+  await details.getByRole("button", { name: "Delete" }).click();
+  await expect(grid.getByRole("button", { name: /^Fictional study group/ })).toHaveCount(0);
+
+  // Full schedule adds calendar events beside the timetable.
+  await api("POST", "/events", { title: "Fictional venue visit", start: { dateTime: new Date().toISOString().slice(0, 10) + "T08:00:00.000Z", timeZone: "Europe/London" }, end: null });
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Full schedule" }).click();
+  await expect(page).toHaveURL(/show=full/);
+  await expect(grid.getByText("Fictional venue visit")).toBeVisible();
+});
+
+test("shell: the side bar holds search, New and the theme, collapses to a rail with Ctrl+\\, and Settings stays at the bottom", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+  await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  const side = (await page.locator("#sidebar").boundingBox())!;
+  expect([side.x, side.y, Math.round(side.height)]).toEqual([0, 0, 900]);
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toHaveAttribute("aria-keyshortcuts", "Control+K");
+  await expect(page.getByRole("switch", { name: "Dark mode" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible();
+  const settings = (await sections(page).getByRole("link", { name: "Settings", exact: true }).boundingBox())!;
+  const recent = (await page.getByRole("navigation", { name: "Recent notes" }).boundingBox())!;
+  expect(settings.y).toBeGreaterThan(recent.y + recent.height - 1);
+  await page.keyboard.press("Control+\\");
+  await expect.poll(async () => Math.round((await page.locator("#sidebar").boundingBox())!.width)).toBe(60);
+  await expect(sections(page).getByRole("link", { name: "Notes", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Expand the side bar" }).click();
+  await expect.poll(async () => Math.round((await page.locator("#sidebar").boundingBox())!.width)).toBe(248);
+});

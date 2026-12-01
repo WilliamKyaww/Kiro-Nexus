@@ -38,6 +38,11 @@ export function IssuePage() {
   const client = useQueryClient();
   const issue = useQuery({ queryKey: ["issue", key], queryFn: () => api.get<IssueView>(`/issues/${encodeURIComponent(key)}`) });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
+  // Autosave (DEC-048): with it on, status and priority save the moment they change, as in Linear.
+  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<{ workspace: { workspaceId: string } | null }>("/workspace") });
+  const notesUi = useQuery({ queryKey: ["notes-ui", workspace.data?.workspace?.workspaceId ?? "none"], enabled: !!workspace.data?.workspace,
+    queryFn: () => api.get<{ autosave?: boolean }>("/notes/ui") });
+  const instant = notesUi.data?.autosave === true;
   // The unsaved field values, and the editing base: the issue as it was when the first field
   // was changed. They live in one state object so that a save acknowledgement can update
   // both together.
@@ -118,6 +123,11 @@ export function IssuePage() {
   const value = { title: i.title, description: i.description, status: i.status, priority: i.priority, assignee: i.assignee ?? null, due: i.due, ...form };
   const dirty = form !== null;
   const set = (patch: IssuePatch) => setDraft((d) => ({ values: { ...d?.values, ...patch }, base: d?.base ?? i }));
+  /** A property change: saved at once with autosave on (only that field), otherwise kept for Save issue. */
+  const setProperty = (patch: IssuePatch) => {
+    if (!instant || update.isPending) { set(patch); return; }
+    update.mutate({ baseRevision: i.revision, patch, baseValues: baseValuesFor(patch, i) });
+  };
   const baseValuesFor = (patch: IssuePatch, from: IssueView): IssuePatch =>
     Object.fromEntries(Object.keys(patch).map((f) => [f, ({ ...from, assignee: from.assignee ?? null,
       labels: from.labels ?? [], checklist: from.checklist ?? [] })[f as keyof IssuePatch]])) as IssuePatch;
@@ -203,7 +213,7 @@ export function IssuePage() {
               <label className="prop"><span className="prop-name">Status</span>
                 <span className="prop-value">
                   <StatusIcon status={value.status} decorative />
-                  <select value={value.status} onChange={(e) => set({ status: e.target.value as IssuePatch["status"] })} data-field="status">
+                  <select value={value.status} onChange={(e) => setProperty({ status: e.target.value as IssuePatch["status"] })} data-field="status">
                     {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </span>
@@ -211,7 +221,7 @@ export function IssuePage() {
               <label className="prop"><span className="prop-name">Priority</span>
                 <span className="prop-value">
                   <PriorityIcon priority={value.priority} decorative />
-                  <select value={value.priority} onChange={(e) => set({ priority: e.target.value as IssuePatch["priority"] })} data-field="priority">
+                  <select value={value.priority} onChange={(e) => setProperty({ priority: e.target.value as IssuePatch["priority"] })} data-field="priority">
                     {Object.entries(priorityLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </span>

@@ -5,12 +5,12 @@ import { notePathParam } from "../api";
 import { statusLabel } from "../format";
 import { pages } from "./pages";
 
-export type GroupId = "pages" | "issues" | "notes";
+export type GroupId = "pages" | "actions" | "issues" | "notes";
 
 export interface PaletteOption {
   /** A DOM id, unique in the dialog, for aria-activedescendant. */
   id: string;
-  kind: "page" | "issue" | "note";
+  kind: "page" | "action" | "issue" | "note";
   label: string;
   /** Secondary text: "Go to", the issue's status or the note's path. */
   hint: string;
@@ -19,7 +19,7 @@ export interface PaletteOption {
 
 export interface PaletteGroup {
   id: GroupId;
-  label: "Pages" | "Issues" | "Notes";
+  label: "Pages" | "Actions" | "Issues" | "Notes";
   options: PaletteOption[];
 }
 
@@ -32,6 +32,27 @@ export function matchingPages(query: string, hasWorkspace: boolean): PaletteOpti
     .filter((p) => hasWorkspace || !p.needsWorkspace)
     .filter((p) => !q || p.label.toLowerCase().includes(q))
     .map((p, i) => ({ id: `palette-page-${i}`, kind: "page" as const, label: p.label, hint: "Go to", to: p.to }));
+}
+
+/**
+ * Commands (nexus-refresh): offered once something is typed. `to` is a path, or "action:…" for
+ * one the dialog runs itself.
+ */
+export const ACTIONS: Array<{ label: string; words: string; to: string; needsWorkspace: boolean }> = [
+  { label: "New note", words: "new note create write", to: "/notes?new=note", needsWorkspace: true },
+  { label: "New issue", words: "new issue task card create", to: "/projects?new=issue", needsWorkspace: true },
+  { label: "New event", words: "new event meeting create", to: "/calendar?new=event", needsWorkspace: true },
+  { label: "New chat", words: "new chat conversation ask ai", to: "/chat", needsWorkspace: true },
+  { label: "Add a class to the timetable", words: "add class timetable lecture lab new", to: "/timetable?add=1", needsWorkspace: true },
+  { label: "Switch between light and dark", words: "theme dark light mode switch toggle", to: "action:theme", needsWorkspace: false },
+  { label: "Check all keys", words: "check keys health providers ai test", to: "/keys?check=1", needsWorkspace: false },
+];
+
+export function matchingActions(query: string, hasWorkspace: boolean): PaletteOption[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return ACTIONS.filter((a) => (hasWorkspace || !a.needsWorkspace) && q.split(/\s+/).every((w) => a.words.includes(w) || a.label.toLowerCase().includes(w)))
+    .map((a, i) => ({ id: `palette-action-${i}`, kind: "action" as const, label: a.label, hint: "Run", to: a.to }));
 }
 
 /** The groups to show, without empty ones. Results are left out while nothing is typed. */
@@ -47,6 +68,7 @@ export function paletteGroups(query: string, results: SearchAllView | undefined,
   })) : [];
   const groups: PaletteGroup[] = [
     { id: "pages", label: "Pages", options: matchingPages(query, hasWorkspace) },
+    { id: "actions", label: "Actions", options: matchingActions(query, hasWorkspace) },
     { id: "issues", label: "Issues", options: issues },
     { id: "notes", label: "Notes", options: notes },
   ];
@@ -60,7 +82,7 @@ export function paletteGroups(query: string, results: SearchAllView | undefined,
  * answer, or null while they are an earlier query's, kept on screen as the new search runs.
  */
 export const belongsToText = (option: PaletteOption, text: string, resultsFor: string | null): boolean =>
-  option.kind === "page" || (resultsFor !== null && resultsFor === text.trim());
+  option.kind === "page" || option.kind === "action" || (resultsFor !== null && resultsFor === text.trim());
 
 /** The next active index for the arrow keys, wrapping at both ends; -1 when there is nothing. */
 export function moveActive(current: number, count: number, step: 1 | -1): number {

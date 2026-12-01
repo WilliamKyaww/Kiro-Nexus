@@ -16,9 +16,10 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { ConversationPage } from "./pages/ConversationPage";
 import { KeysPage } from "./keys/KeysPage";
 import { ChatPage } from "./chat/ChatPage";
+import { TimetablePage } from "./timetable/TimetablePage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
-import { setProgress } from "./ask/ask";
+import { setProgress, setStream } from "./ask/ask";
 import { ChatPanel } from "./ask/ChatPanel";
 import { DesktopWebPane } from "./notes/DesktopWebPane";
 import { extraShell } from "./slices";
@@ -84,7 +85,7 @@ function useLiveUpdates(): boolean {
         void client.invalidateQueries({ queryKey: ["projects"] });
         void client.invalidateQueries({ queryKey: ["note"] });
         // Wireframe features (design, "Shared seams"): events, reminders, activity and the graph.
-        for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all"]) void client.invalidateQueries({ queryKey: [key] });
+        for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all", "timetable"]) void client.invalidateQueries({ queryKey: [key] });
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
         void client.invalidateQueries({ queryKey: ["trash"] });
@@ -102,8 +103,10 @@ function useLiveUpdates(): boolean {
     }
     if (event.type === "conversations.changed") void client.invalidateQueries({ queryKey: ["conversations"] });
     if (event.type === "ask.progress" && typeof event.runId === "string") setProgress(event.runId, String(event.activity ?? ""));
+    if (event.type === "ask.delta" && typeof event.runId === "string" && typeof event.text === "string") setStream(event.runId, event.text);
     if (event.type === "ask.done" && typeof event.runId === "string") {
       setProgress(event.runId, null);
+      setTimeout(() => setStream(event.runId as string, null), 1500); // until the saved reply has loaded
       void client.invalidateQueries({ queryKey: ["conversation", event.conversationId] });
       void client.invalidateQueries({ queryKey: ["conversations"] });
     }
@@ -187,13 +190,23 @@ function Shell() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [navOpen, closeNav]);
-  // Wider than the drawer's breakpoint, the side bar is always shown.
+  // Wider than the drawer's breakpoint, the side bar is always shown and holds search, New, the
+  // chat and the theme switch; narrower, a top bar holds them and the side bar is a drawer.
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
   useEffect(() => {
     const mq = window.matchMedia(NARROW);
-    const onChange = () => { if (!mq.matches) setNavOpen(false); };
+    const onChange = () => { setNarrow(mq.matches); if (!mq.matches) setNavOpen(false); };
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+  // The side bar collapses to an icon rail (Ctrl+\), as in Manuscript; the choice is remembered.
+  const [rail, setRail] = useState(() => { try { return localStorage.getItem("nexus.shell.rail") === "1"; } catch { return false; } });
+  const toggleRail = useCallback(() => setRail((r) => { try { localStorage.setItem("nexus.shell.rail", r ? "0" : "1"); } catch { /* blocked */ } return !r; }), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === "\\") { e.preventDefault(); toggleRail(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleRail]);
   // A menu item that moves to another page closes the drawer too. Focus goes back to the menu
   // button only if it is still in the closed drawer: a page that placed it keeps it.
   useEffect(() => {
@@ -214,42 +227,80 @@ function Shell() {
   const main = sections.filter((s) => s.to !== "/settings");
   const foot = sections.filter((s) => s.to === "/settings");
 
+  const showChatDock = !!ws && !location.pathname.startsWith("/c/") && location.pathname !== "/chat";
+  // The chat trigger's place: the side bar, or the top bar on a narrow screen. The ChatPanel itself
+  // is rendered once, below, so its state survives a resize.
+  const [topSlot, setTopSlot] = useState<HTMLElement | null>(null);
+  const [sideSlot, setSideSlot] = useState<HTMLElement | null>(null);
+  const chatDock = showChatDock ? <span className="chat-slot" ref={narrow ? setTopSlot : setSideSlot} /> : null;
+  // The sections in Manuscript-style groups; group labels are not links, so the Sections links
+  // keep their order and names.
+  const groups = main.reduce<Array<{ group: string | undefined; items: PageEntry[] }>>((out, s) => {
+    const last = out[out.length - 1];
+    if (last && last.group === s.group) last.items.push(s); else out.push({ group: s.group, items: [s] });
+    return out;
+  }, []);
+
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <div className={navOpen ? "app nav-open" : "app"}>
-        <header className="topbar">
-          <button
-            type="button" ref={menuButton} className="icon-btn menu-btn" aria-label="Open navigation" aria-controls="sidebar" aria-expanded={navOpen}
-            onClick={() => setNavOpen((o) => !o)}
-          ><Icon name="menu" /></button>
-          <span className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</span>
-          <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
-          <div className="top-actions">
-            {ws && !location.pathname.startsWith("/c/") && location.pathname !== "/chat" && <ChatPanel key={ws.workspaceId} workspaceId={ws.workspaceId} />}
-            <ThemeSwitch />
-            {ws ? <NewMenu /> : null}
-          </div>
-        </header>
+      <div className={`app${navOpen ? " nav-open" : ""}${rail && !narrow ? " rail" : ""}`}>
+        {narrow ? (
+          <header className="topbar">
+            <button
+              type="button" ref={menuButton} className="icon-btn menu-btn" aria-label="Open navigation" aria-controls="sidebar" aria-expanded={navOpen}
+              onClick={() => setNavOpen((o) => !o)}
+            ><Icon name="menu" /></button>
+            <span className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</span>
+            <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
+            <div className="top-actions">
+              {chatDock}
+              <ThemeSwitch />
+              {ws ? <NewMenu /> : null}
+            </div>
+          </header>
+        ) : null}
         <div className="sidebar" id="sidebar" ref={sidebar} onClick={onSidebarClick} onBlur={onSidebarBlur}>
+          {!narrow ? (
+            <div className="sidebar-brand">
+              <span className="brand"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Nexus</span></span>
+              <button type="button" className="icon-btn rail-btn" onClick={toggleRail} aria-label={rail ? "Expand the side bar" : "Collapse the side bar"} title={`${rail ? "Expand" : "Collapse"} the side bar (Ctrl+\\)`}><Icon name="panel-left" /></button>
+            </div>
+          ) : null}
           {/* Only the section links are links here: tests and users find them by name. Settings
               is pinned to the bottom of the side bar, still inside Sections. */}
           <nav aria-label="Sections" className="sidebar-sections">
             <div className="sidebar-top">
               <WorkspaceMenu view={workspace.data} />
+              {!narrow ? (
+                <div className="sidebar-quick">
+                  <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
+                  {ws ? <NewMenu /> : null}
+                </div>
+              ) : null}
+              {!narrow && chatDock ? <div className="sidebar-chat">{chatDock}</div> : null}
               {noWorkspace ? <p className="needs-workspace" id="needs-workspace"><Icon name="lock" />{NEEDS_WORKSPACE}</p> : null}
-              <ul className="nav">
-                {main.map((s) => <li key={s.to}><SectionLink section={s} unavailable={noWorkspace && s.needsWorkspace} onUnavailable={toWorkspace} /></li>)}
-              </ul>
+              {groups.map((g, i) => (
+                <div key={i} className="nav-block">
+                  {g.group ? <p className="nav-group nav-group-label" aria-hidden="true">{g.group}</p> : null}
+                  <ul className="nav">
+                    {g.items.map((s) => <li key={s.to}><SectionLink section={s} unavailable={noWorkspace && s.needsWorkspace} onUnavailable={toWorkspace} /></li>)}
+                  </ul>
+                </div>
+              ))}
             </div>
             <ul className="nav nav-foot">
               {foot.map((s) => <li key={s.to}><SectionLink section={s} unavailable={noWorkspace && s.needsWorkspace} onUnavailable={toWorkspace} /></li>)}
             </ul>
           </nav>
           {ws ? <RailLists /> : null}
-          <p className={connected ? "sidebar-status ok" : "sidebar-status"} role="status">{connected ? "Live updates on" : "Connecting…"}</p>
+          <div className="sidebar-foot">
+            {!narrow ? <ThemeSwitch /> : null}
+            <p className={connected ? "sidebar-status ok" : "sidebar-status"} role="status" title={connected ? "Live updates on" : "Connecting…"}><span className="status-text">{connected ? "Live updates on" : "Connecting…"}</span></p>
+          </div>
         </div>
         {navOpen ? <div className="scrim" aria-hidden="true" onClick={() => closeNav(true)} /> : null}
+        {showChatDock ? <ChatPanel key={ws!.workspaceId} workspaceId={ws!.workspaceId} slot={narrow ? topSlot : sideSlot} /> : null}
         <main id="main" className="panel" tabIndex={-1}>
           {needsWorkspace ? <Navigate to="/workspace" replace /> : (
             <Routes>
@@ -263,6 +314,7 @@ function Shell() {
               <Route path="/projects/:key" element={<BoardPage />} />
               <Route path="/issues/:key" element={<IssuePage />} />
               <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/timetable" element={<TimetablePage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/notifications/open" element={<OpenNotificationPage />} />
               <Route path="/settings" element={<SettingsPage />} />

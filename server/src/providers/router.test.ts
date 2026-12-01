@@ -171,3 +171,17 @@ describe("choosing models from a provider's list", () => {
     expect(chatModelScore("google/gemma-4-31b-it:free")).toBeGreaterThan(chatModelScore("liquid/lfm-3-1.7b:free"));
   });
 });
+
+describe("streaming a plain reply", () => {
+  it("passes the text as it arrives and still returns the whole reply with usage", async () => {
+    const { store, deps } = await fresh();
+    const p = await store.addProvider({ name: "Stream", baseUrl: double.baseUrl, models: [model("nexus-test-double")] });
+    await store.addKey(p.id, KEY);
+    const seen: string[] = [];
+    const r = await routeChat(deps, { ...hello, onDelta: (t) => seen.push(t) });
+    expect(r.message.content).toBe("Fixture reply.");
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(seen.at(-1)).toBe("Fixture reply.");
+    expect(r.usage).toEqual({ tokensIn: 120, tokensOut: 30 });
+  });
+});

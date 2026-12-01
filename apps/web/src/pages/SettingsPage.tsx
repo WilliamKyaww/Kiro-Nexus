@@ -7,6 +7,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { notificationsKey, useNotifications } from "../notifications/notifications";
 import { AppearanceSettings } from "../theme/AppearanceSettings";
+import { Toggle } from "../components/Toggle";
 
 type Cap = "unknown" | "yes" | "no" | "error";
 export interface ProviderView {
@@ -83,8 +84,11 @@ export function SettingsPage() {
         <p className="set-foot"><Link className="link" to="/workspace">{ws ? "Change workspace" : "Open a workspace"}</Link></p>
       </section>
 
+      {ws ? <EditingSettings workspaceId={ws.workspaceId} /> : null}
+
       <section className="set-group" aria-labelledby="settings-ai-h">
         <h2 id="settings-ai-h">AI provider</h2>
+        <p className="set-intro"><strong>Keys and the fallback chain live on the <Link className="link" to="/keys">Keys page</Link>.</strong> This form adds one custom provider with one model and key.</p>
         <p className="set-intro">
           Ask sends short excerpts of the notes and issues it retrieves to the provider you choose, and nothing else.
           Notes and projects work without a provider. Free plans may use what you send for training, so use fictional
@@ -243,5 +247,28 @@ function AddProvider({ templates, onAdded, testAfter }: { templates: ProvidersRe
       <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={add.isPending}>Add provider</button></div>
       {add.error ? <ErrorNote error={add.error} /> : null}
     </form>
+  );
+}
+
+/** Saving (DEC-048): notes save as you type, and issue status and priority as you change them. */
+function EditingSettings({ workspaceId }: { workspaceId: string }) {
+  const client = useQueryClient();
+  const ui = useQuery({ queryKey: ["notes-ui", workspaceId], queryFn: () => api.get<{ live: boolean; bookmarks: string[]; autosave?: boolean }>("/notes/ui") });
+  const change = useMutation({
+    mutationFn: (autosave: boolean) => api.patch<{ live: boolean; bookmarks: string[]; autosave?: boolean }>("/notes/ui", { kind: "autosave", autosave, workspaceId }),
+    onSuccess: (next) => client.setQueryData(["notes-ui", workspaceId], next),
+  });
+  const on = ui.data?.autosave === true;
+  return (
+    <section className="set-group" aria-labelledby="settings-editing-h" id="settings-editing">
+      <h2 id="settings-editing-h">Editing</h2>
+      <div className="set-row">
+        <div>
+          <p className="set-row-title">Save automatically</p>
+          <p className="set-intro">Notes save about 1.5 seconds after you stop typing, and an issue's status and priority save as soon as you change them. Ctrl+S still saves at once. Version history keeps at most one automatic version every five minutes.</p>
+        </div>
+        <Toggle checked={on} label="Save automatically" disabled={!ui.data || change.isPending} onChange={(v) => change.mutate(v)} />
+      </div>
+    </section>
   );
 }

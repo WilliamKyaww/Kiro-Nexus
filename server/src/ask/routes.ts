@@ -320,7 +320,19 @@ async function startChat(state: AppState, service: WorkspaceService, conversatio
   void (async () => {
     let update: Partial<Conversation["messages"][number]>;
     try {
-      const r = await runChat(state, { question, history, route, signal: controller.signal, onProgress: (activity) => state.publish({ type: "ask.progress", runId, conversationId, activity }) });
+      // Streamed text goes out as "ask.delta" at most ten times a second; the saved reply is final.
+      let last = 0;
+      let pendingText: string | null = null;
+      let timer: NodeJS.Timeout | null = null;
+      const flush = () => { timer = null; if (pendingText !== null) { state.publish({ type: "ask.delta", runId, conversationId, text: pendingText }); pendingText = null; last = Date.now(); } };
+      const onDelta = (text: string) => {
+        pendingText = text;
+        if (timer) return;
+        const wait = Math.max(0, 100 - (Date.now() - last));
+        timer = setTimeout(flush, wait);
+      };
+      const r = await runChat(state, { question, history, route, signal: controller.signal, onDelta, onProgress: (activity) => state.publish({ type: "ask.progress", runId, conversationId, activity }) });
+      if (timer) { clearTimeout(timer); flush(); }
       update = { status: "complete", text: r.text, meta: r.meta };
     } catch (e) {
       const err = e instanceof NexusError ? { code: e.code, message: e.message } : describeProviderError(e, ctx);

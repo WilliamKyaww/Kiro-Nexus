@@ -32,7 +32,7 @@ import { NoteEdited } from "../shell/NoteEdited";
 const LiveMarkdownEditor = lazy(() => import("../notes/LiveMarkdownEditor"));
 
 const EMPTY_PATHS: string[] = [];
-interface NotesPreferences { live: boolean; bookmarks: string[] }
+interface NotesPreferences { live: boolean; bookmarks: string[]; autosave?: boolean }
 type PreferenceChange = { kind: "editor"; live: boolean } | { kind: "bookmark"; path: string; checked: boolean };
 
 export function NotesPage() {
@@ -111,7 +111,7 @@ export function NotesPage() {
         showDetails={showDetails} toggleDetails={() => setShowDetails(value => !value)} newNote={newNote}
         focusNote={focusNote} toggleFocus={() => setFocusNote(value => !value)}
         live={pendingEditor?.live ?? preferences.data?.live ?? false} liveBusy={preferencesBusy}
-        changeLive={value => savePreference({ kind: "editor", live: value })} /> : (
+        changeLive={value => savePreference({ kind: "editor", live: value })} autosave={preferences.data?.autosave === true} /> : (
         <section className="note-empty"><NoteTabs key={wsId} workspace={wsId} current={null} notes={paths} onNew={() => newNote()} /><Icon name="note" /><p>Choose a note, or create one.</p></section>
       )}
     </div>
@@ -184,11 +184,13 @@ function NewNoteForm({ folders, showByDefault }: { folders: string[]; showByDefa
  * - A stale base (the file changed) never overwrites: both texts are shown and the
  *   user chooses.
  */
-function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggleDetails, newNote, focusNote, toggleFocus, live, liveBusy, changeLive }: {
+function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggleDetails, newNote, focusNote, toggleFocus, live, liveBusy, changeLive, autosave }: {
   wsId: string; path: string; heading: string | null; allNotes: string[]; folders: string[];
   showDetails: boolean; toggleDetails: () => void; newNote: () => void;
   focusNote: boolean; toggleFocus: () => void;
   live: boolean; liveBusy: boolean; changeLive: (value: boolean) => void;
+  /** Save about 1.5 s after typing stops (DEC-048). */
+  autosave: boolean;
 }) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -220,7 +222,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
   const diskChanged = !!(note.data && stored && note.data.revision !== stored.base && !conflict);
 
   const save = useMutation({
-    mutationFn: (body: { content: string; baseRevision: string }) => api.put<NoteView>("/notes/content", { path, ...body }),
+    mutationFn: (body: { content: string; baseRevision: string; autosave?: boolean }) => api.put<NoteView>("/notes/content", { path, ...body }),
     onSuccess: (saved, submitted) => {
       client.setQueryData(["note", path], saved);
       drafts.acknowledgeSave(wsId, path, submitted.content, saved.revision);
@@ -318,6 +320,16 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+  // Autosave (DEC-048): the draft is saved 1.5 s after typing stops, through the same
+  // revision-checked save. A conflict, a newer file on disk or a failed save stops it until the
+  // user resolves it; Ctrl+S still saves at once and always records a version.
+  const autosaveReady = autosave && dirty && draft !== null && !!base && !conflict && !diskChanged && !save.isPending && !save.isError;
+  useEffect(() => {
+    if (!autosaveReady) return;
+    const t = setTimeout(() => { if (draft !== null && base) save.mutate({ content: draft, baseRevision: base, autosave: true }); }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autosaveReady, draft, base]);
   useEffect(() => {
     // Drafts survive navigation and reloads in this tab, but not closing it.
     const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
@@ -336,7 +348,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
   if (note.error && !deletedOutside) return <section className="note-main note-state"><ErrorNote error={note.error} /></section>;
   if (!note.data) return <section className="note-main note-state" aria-busy="true"><p className="muted">Loading note…</p></section>;
   const n = note.data;
-  const status = save.isPending ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
+  const status = save.isPending ? "Saving…" : dirty ? (autosave && !conflict && !diskChanged ? "Editing…" : "Unsaved changes") : "Saved";
   const words = text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 
   return (

@@ -23,6 +23,8 @@ export interface RoutedCall {
   timeoutMs?: number;
   maxTokens?: number;
   onRetry?: (why: string) => void;
+  /** Stream a plain reply: the text so far. Once text has arrived, a failure is not retried elsewhere. */
+  onDelta?: (textSoFar: string) => void;
 }
 
 /** Headers OpenRouter asks applications to send; harmless elsewhere. */
@@ -97,12 +99,14 @@ export async function routeChat(deps: RouterDeps, call: RoutedCall, opts: { pref
       const secret = store.secret(key.id);
       if (!secret) continue;
       const t0 = Date.now();
+      let streamed = false;
       try {
         const { baseUrl, bearer } = resolveCall(provider, secret);
         if (attempts.length) call.onRetry?.(`Trying ${provider.name} · ${model.id}`);
         const r = await chat({
           baseUrl, model: model.id, key: bearer, messages: call.messages, tools: call.tools, toolChoice: call.toolChoice, responseFormat: call.responseFormat,
           signal: call.signal, timeoutMs: call.timeoutMs, maxTokens: call.maxTokens, headers: appHeaders(provider),
+          onDelta: call.onDelta ? (t) => { streamed = true; call.onDelta!(t); } : undefined,
           // A pinned or only route keeps the adapter's retries; a chain retries by moving on.
           maxRetries: single && keys.length === 1 ? undefined : 0, onRetry: call.onRetry,
         });
@@ -122,6 +126,7 @@ export async function routeChat(deps: RouterDeps, call: RoutedCall, opts: { pref
         const outcome = await settle(deps, provider, model.id, key, err, call, detail);
         attempts.push({ provider: provider.name, model: model.id, key: key.label, outcome, detail, ms });
         await deps.usage?.append({ at: new Date().toISOString(), providerId: provider.id, provider: provider.name, model: model.id, keyId: key.id, outcome, ms, tokensIn: null, tokensOut: null, purpose: opts.purpose ?? need });
+        if (streamed) throw err; // part of a reply was shown: never splice another model's onto it
         if (outcome === "auth" || outcome === "rate_limited") continue; // next key of this provider
         break; // next route
       }

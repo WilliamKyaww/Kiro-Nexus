@@ -11,6 +11,7 @@ import { installNotes, notesRoutes } from "./notes";
 import { installProviders, providerRoutes } from "./providers";
 import { installReview, reviewRoutes } from "./review";
 import { installReminders, reminderRoutes } from "./scheduler";
+import { timetableRoutes } from "./timetable";
 import type { AppState } from "./state";
 
 export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx: RouteContext) => void> {
@@ -18,6 +19,8 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     reviewRoutes(state), notesRoutes(state), providerRoutes(state), askRoutes(state), correctionRoutes(state), reminderRoutes(state), appearanceRoutes(state),
     // Wireframe features run: one plugin per stream (.kiro/specs/wireframe-features/).
     calendarRoutes(state), issueExtrasRoutes(state), graphRoutes(state),
+    // nexus-refresh: the personal weekly timetable (DEC-049).
+    timetableRoutes(state),
   ];
 }
 

@@ -280,7 +280,7 @@ export class WorkspaceService {
    * Save a note if, and only if, the file on disk still has `baseRevision`.
    * A stale save writes nothing and returns the current content (PRD-023).
    */
-  async saveNote(rel: string, content: string, baseRevision: string): Promise<NoteView> {
+  async saveNote(rel: string, content: string, baseRevision: string, opts: { autosave?: boolean } = {}): Promise<NoteView> {
     return this.exclusive(async () => {
       const current = await this.readNoteRaw(rel);
       if (!current) throw new NexusError("NOT_FOUND", `Note not found: ${rel}`);
@@ -293,7 +293,7 @@ export class WorkspaceService {
       if (sha256(bytes) !== current.revision) {
         const before = await readFile(this.notePath(current.rel).abs);
         if (sha256(before) !== current.revision) throw new NexusError("CONFLICT", "The note changed during saving. Compare and try again.");
-        await keepVersion(this, current.rel, before, "save");
+        await keepVersion(this, current.rel, before, "save", opts.autosave ? { minGapMs: 5 * 60_000 } : {});
       }
       await this.writeNoteUnlocked(current.rel, bytes);
       return this.readNote(current.rel);

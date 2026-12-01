@@ -6,6 +6,31 @@ not features.
 
 ## Product behaviour
 
+### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
+
+On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat
+beside the page (Ctrl+J), sections grouped as Knowledge, Plan and System, Projects and Recent
+notes, Settings, the theme switch and live status. Ctrl+\ collapses it to an icon rail. The work
+panel is flush. Board and calendar filters are pills; overdue cards have a red edge.
+
+Home is a dashboard: a greeting and clock, the composer, Today's schedule (timetable and timed
+events, with Done and Now), Due soon, Progress and recent conversations. When AI is off it shows
+how to add a free key.
+
+The Timetable page shows a Monday-to-Sunday week of classes and personal blocks from
+`.nexus/timetable.json`: module hues, hatched personal blocks, category and module chips,
+Timetable only or Full schedule, a person switcher, add from a slot, details with edit and delete,
+and drag to move or resize. Both samples include a fictional week.
+
+Notes save about 1.5 seconds after typing stops, and an issue's status and priority save at
+once; Settings → Editing turns this off. Chat mode streams its reply with a Stop button, and a
+conversation shows its answers and tokens. Typing in Ctrl+K also offers actions.
+
+Checks: `refresh.spec.ts` (autosave, timetable, shell), `keys-page.spec.ts`, the rewritten
+`ui-shell.spec.ts`, `appearance.spec.ts`, `wf-shell.spec.ts`, `c4-ask-proof.spec.ts`;
+`layout.test.ts`, `palette.test.ts`, `router.test.ts`. Screenshots in `.tmp/refresh/shell2/`,
+`tt1/` and `home1/` were looked at in both themes and at 390 px.
+
 ### Keys, fallback routing and the chat playground (verified by Claude Code, 1 December 2026, against the test double)
 
 The Keys page lists providers, each with any number of keys. Switches on providers and keys

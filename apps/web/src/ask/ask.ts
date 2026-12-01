@@ -69,6 +69,17 @@ export function setProgress(runId: string, activity: string | null) {
 export const useProgress = (runId: string | null) =>
   useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => (runId ? progress[runId] ?? null : null));
 
+// Streamed text of a Chat run, fed by "ask.delta" events (nexus-refresh); the saved reply replaces it.
+let streams: Record<string, string> = {};
+const streamListeners = new Set<() => void>();
+export function setStream(runId: string, text: string | null) {
+  streams = { ...streams };
+  if (text === null) delete streams[runId]; else streams[runId] = text;
+  for (const l of streamListeners) l();
+}
+export const useStream = (runId: string | null) =>
+  useSyncExternalStore((l) => { streamListeners.add(l); return () => streamListeners.delete(l); }, () => (runId ? streams[runId] ?? null : null));
+
 /**
  * Edit runs started from this tab whose first change has not been opened yet. The conversation
  * page opens it once when the answer arrives, however quickly the run finishes.

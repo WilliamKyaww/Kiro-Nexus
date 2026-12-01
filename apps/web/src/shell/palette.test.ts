@@ -13,7 +13,7 @@ const results: SearchAllView = {
 
 describe("the pages", () => {
   it("offers every section, Settings and Workspace before any typing", () => {
-    expect(matchingPages("", true).map((p) => p.label)).toEqual(["Home", "Chat", "Notes", "Graph", "Projects", "Calendar", "Notifications", "Keys", "Settings", "Workspace"]);
+    expect(matchingPages("", true).map((p) => p.label)).toEqual(["Home", "Chat", "Notes", "Graph", "Projects", "Calendar", "Timetable", "Notifications", "Keys", "Settings", "Workspace"]);
   });
   it("offers only Keys, Settings and Workspace while no workspace is open", () => {
     expect(matchingPages("", false).map((p) => p.to)).toEqual(["/keys", "/settings", "/workspace"]);
@@ -61,5 +61,16 @@ describe("keys", () => {
     expect(key("k")).toBe(false);
     expect(key("k", { ctrlKey: true, shiftKey: true })).toBe(false);
     expect(key("j", { ctrlKey: true })).toBe(false);
+  });
+});
+
+describe("the actions (nexus-refresh)", () => {
+  it("are offered only once something is typed, by any of their words", async () => {
+    const { matchingActions } = await import("./palette");
+    expect(matchingActions("", true)).toEqual([]);
+    expect(matchingActions("new", true).map((a) => a.label)).toEqual(["New note", "New issue", "New event", "New chat", "Add a class to the timetable"]);
+    expect(matchingActions("dark", true).map((a) => a.to)).toEqual(["action:theme"]);
+    expect(matchingActions("new", false).map((a) => a.label)).toEqual([]);
+    expect(matchingActions("check keys", false).map((a) => a.label)).toEqual(["Check all keys"]);
   });
 });

@@ -6,13 +6,27 @@ import { Icon } from "../components/Icon";
 import { AnswerCard } from "../ask/AnswerCard";
 import { Composer, type ComposerOptions } from "../ask/Composer";
 import { EditCard } from "../ask/EditCard";
-import { cancelRun, editRunsToOpen, useAsk, useConversation, useProgress, type Message } from "../ask/ask";
+import { cancelRun, editRunsToOpen, useAsk, useConversation, useProgress, useStream, type Message } from "../ask/ask";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { changeUrl, useReviewActions } from "../review/review";
 import { ChatReply } from "../chat/ChatBits";
 import { useChatPrefs } from "../chat/chatPrefs";
 
 function Running({ message }: { message: Message }) {
   const activity = useProgress(message.runId);
+  const streamed = useStream(message.runId);
+  if (streamed) {
+    return (
+      <article className="chat-reply is-streaming" aria-label="Answer" aria-busy="true">
+        <div className="chat-reply-body md"><ReactMarkdown remarkPlugins={[remarkGfm]}>{streamed}</ReactMarkdown></div>
+        <div className="running" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" /> <span className="running-text">Writing…</span>
+          <button type="button" className="btn btn-sm" onClick={() => message.runId && void cancelRun(message.runId)}><Icon name="stop" /> Stop</button>
+        </div>
+      </article>
+    );
+  }
   return (
     <div className="running" role="status" aria-live="polite">
       <span className="spinner" aria-hidden="true" /> <span className="running-text">{activity ?? "Working…"}</span>
@@ -90,6 +104,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
       {!inPanel && !inChat && <><p className="crumbs"><Link to="/chat">Chat</Link><Icon name="chevron-right" /><strong>Conversation</strong></p>
       <h1 id="conv-h">{c.title}</h1></>}
       {inChat ? <h1 id="conv-h" className="chat-title">{c.title}</h1> : null}
+      {inChat ? <UsageLine messages={c.messages} /> : null}
       <ol className="transcript">
         {c.messages.map((m, i) => (
           <li key={m.id} className={`turn ${m.role}${m.authority === "edit" ? " edit-turn" : ""}`}>
@@ -127,4 +142,13 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
       {inChat ? null : <p className="convo-hint">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Edit proposes changes that you accept or reject one at a time.</p>}
     </section>
   );
+}
+
+/** "3 answers · 24,180 tokens in · 1,020 out", from the routes that answered (DEC-046). */
+function UsageLine({ messages }: { messages: Message[] }) {
+  const answered = messages.filter((m) => m.role === "assistant" && m.status === "complete");
+  if (!answered.length) return null;
+  const tin = answered.reduce((n, m) => n + (m.meta?.route?.tokensIn ?? 0), 0);
+  const tout = answered.reduce((n, m) => n + (m.meta?.route?.tokensOut ?? 0), 0);
+  return <p className="chat-usage">{answered.length} answer{answered.length === 1 ? "" : "s"}{tin || tout ? ` · ${tin.toLocaleString()} tokens in · ${tout.toLocaleString()} out` : ""}</p>;
 }

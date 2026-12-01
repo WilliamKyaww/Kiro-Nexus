@@ -34,23 +34,23 @@ async function open(page: Page) {
   await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
 }
 
-test("at 1360 px: a sticky 52 px top bar, a 236 px side bar with Settings at the bottom, and the panel as a sheet", async ({ page }) => {
+test("at 1360 px: no top bar, a full-height 248 px side bar with search, New and the switch, Settings at the bottom, and a flush panel", async ({ page }) => {
+  // DEC-047 replaced the 52 px top bar and the floating sheet of DEC-034 on desktop.
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.emulateMedia({ colorScheme: "light" });
   await open(page);
+  await expect(banner(page)).toHaveCount(0);
+  await expect(menuButton(page)).toHaveCount(0);
 
-  // The top bar: the brand, search with its shortcut, the Dark mode switch and New.
-  const top = (await banner(page).boundingBox())!;
-  expect(top.y).toBe(0);
-  expect(top.height).toBe(52);
-  await expect(banner(page)).toContainText("Nexus");
-  const search = banner(page).getByRole("button", { name: "Search", exact: true });
+  // The side bar: brand, search with its shortcut, New, the switch, the sections and Settings.
+  const side = await box(page, "#sidebar");
+  expect([side.x, side.y, Math.round(side.width), Math.round(side.height)]).toEqual([0, 0, 248, 900]);
+  await expect(page.locator("#sidebar")).toContainText("Nexus");
+  const search = page.locator("#sidebar").getByRole("button", { name: "Search", exact: true });
   await expect(search).toHaveAttribute("aria-keyshortcuts", "Control+K");
-  await expect(search).toContainText("Search notes and issues");
   await expect(search.locator("kbd")).toHaveText(["Ctrl", "K"]);
-  await expect(banner(page).getByRole("switch", { name: "Dark mode" })).toBeVisible();
-  await expect(banner(page).getByRole("button", { name: "New", exact: true })).toBeVisible();
-  await expect(menuButton(page)).toBeHidden();
+  await expect(page.locator("#sidebar").getByRole("switch", { name: "Dark mode" })).toBeVisible();
+  await expect(page.locator("#sidebar").getByRole("button", { name: "New", exact: true })).toBeVisible();
   await search.click();
   await expect(page.getByRole("dialog", { name: "Search notes, issues and pages" })).toBeVisible();
   const dialog = (await page.getByRole("dialog", { name: "Search notes, issues and pages" }).boundingBox())!;
@@ -58,12 +58,6 @@ test("at 1360 px: a sticky 52 px top bar, a 236 px side bar with Settings at the
   await page.keyboard.press("Escape");
   await expect(search).toBeFocused();
 
-  // The side bar: the workspace switcher, the sections with the current one raised, the lists,
-  // and Settings pinned to the bottom, all under the top bar.
-  const side = await box(page, "#sidebar");
-  expect(side.x).toBe(0);
-  expect(side.width).toBe(236);
-  expect(side.y).toBe(52);
   await expect(sections(page).getByRole("button", { name: /^Workspace:/ })).toBeVisible();
   const home = sections(page).getByRole("link", { name: "Home", exact: true });
   await expect(home).toHaveAttribute("aria-current", "page");
@@ -71,28 +65,23 @@ test("at 1360 px: a sticky 52 px top bar, a 236 px side bar with Settings at the
   const settings = (await sections(page).getByRole("link", { name: "Settings", exact: true }).boundingBox())!;
   const recent = (await page.getByRole("navigation", { name: "Recent notes" }).boundingBox())!;
   expect(settings.y).toBeGreaterThan(recent.y + recent.height - 1);
-  expect(settings.y + settings.height).toBeGreaterThan(900 - 70); // at the bottom, above the live status
+  expect(settings.y + settings.height).toBeGreaterThan(900 - 110); // near the bottom, above the switch and the live status
 
-  // The panel: a sheet 10 px in from the right and bottom, a hairline border and 12 px corners.
+  // The panel: flush beside the side bar, no corners, filling the height.
   const panel = await box(page, "main#main");
-  const width = await page.evaluate(() => document.documentElement.clientWidth);
-  expect(panel.x).toBe(236);
-  expect(Math.round(panel.x + panel.width)).toBe(width - 10);
-  expect(panel.y).toBe(52);
-  const look = await page.locator("main#main").evaluate((el) => { const s = getComputedStyle(el); return { radius: s.borderTopLeftRadius, border: s.borderTopWidth }; });
-  expect(look).toEqual({ radius: "12px", border: "1px" });
+  expect(panel.x).toBe(248);
+  expect(panel.y).toBe(0);
+  const look = await page.locator("main#main").evaluate((el) => { const s = getComputedStyle(el); return { radius: s.borderTopLeftRadius }; });
+  expect(look).toEqual({ radius: "0px" });
 
-  // The window scrolls, not the panel: the top bar and the side bar stay in view.
+  // The window scrolls, not the panel: the side bar stays in view with Settings.
   await page.goto(`http://127.0.0.1:${svc!.port}/issues/NEX-1`);
-  // 440, not 600: the ported issue page puts its properties beside the body, so it is shorter and needs a lower window to scroll.
-  await page.setViewportSize({ width: 1360, height: 440 });
+  await page.setViewportSize({ width: 1360, height: 320 });
   await expect(page.getByRole("heading", { name: "NEX-1 Build calendar view" })).toBeVisible();
-  await page.mouse.move(700, 400);
+  await page.mouse.move(700, 200);
   await page.mouse.wheel(0, 3000);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  expect((await banner(page).boundingBox())!.y).toBe(0);
-  expect((await box(page, "#sidebar")).y).toBe(52);
-  await expect(sections(page).getByRole("link", { name: "Settings", exact: true })).toBeInViewport();
+  expect((await box(page, "#sidebar")).y).toBe(0);
   expect(await page.locator("main#main").evaluate((el) => getComputedStyle(el).overflowY)).toBe("visible");
 });
 
@@ -193,11 +182,11 @@ for (const [label, viewport] of [["1360 px", { width: 1360, height: 900 }], ["39
     await expect(bar(page).getByText("Pending", { exact: true })).toBeVisible();
     for (const name of ["Previous", "Next", "Reject", "Accept"]) await expect(bar(page).getByRole("button", { name, exact: true })).toBeInViewport();
 
-    // The target sits between the top bar and the review bar.
+    // The target sits between the top (the top bar on a narrow screen) and the review bar.
     await expect.poll(async () => {
       const t = await block.boundingBox();
       const r = await bar(page).boundingBox();
-      return !!t && !!r && t.y >= 52 && t.y + t.height <= r.y;
+      return !!t && !!r && t.y >= (viewport.width > 900 ? 0 : 52) && t.y + t.height <= r.y; // no top bar on desktop since DEC-047
     }).toBe(true);
 
     // Scrolled to the end, the panel still ends above the bar (the Bar Never Covers Rule).

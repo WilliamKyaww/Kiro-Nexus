@@ -1,6 +1,7 @@
 // The Keys page (DEC-045): every free-provider key in one place, the switches that route Nexus's
 // questions, and their health. Providers, Models & routing, and Usage.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { ApiError } from "../api";
 import { Icon } from "../components/Icon";
 import { AddKeyDialog, ImportDialog } from "./KeyDialogs";
@@ -28,6 +29,9 @@ export function KeysPage() {
   const [message, setMessage] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   const notify: Notify = (text, tone = "ok") => setMessage({ text, tone });
   const data = keys.data;
+  // "Check all keys" from the command palette.
+  const [params, setParams] = useSearchParams();
+  const asked = useRef(false);
 
   const providers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -52,6 +56,13 @@ export function KeysPage() {
     setChecking(false);
     await refresh();
   };
+  useEffect(() => {
+    if (params.get("check") !== "1" || asked.current || !data?.providers.length) return;
+    asked.current = true;
+    setParams({}, { replace: true });
+    void checkAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params, data]);
   const doExport = async (format: "env" | "json") => {
     setConfirmExport(null);
     try {

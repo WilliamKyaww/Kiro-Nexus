@@ -7,7 +7,9 @@
   (`13dc154`, DEC-045, DEC-046). Will's 23 keys are imported into `%APPDATA%\Nexus`: 8 were
   healthy on 1 December, and his chain leads with Google `gemini-flash-lite-latest`. **Q1 is
   closed:** `npm run live:check -- --from-profile` gave a live pass (exit 0,
-  `docs/judge-ai-route.md`). Next: the redesign (phase B), the timetable (C), then phase D.
+  `docs/judge-ai-route.md`). Phases B and C are done (DEC-047 to DEC-049): the Manuscript-style
+  shell, filter pills, Home dashboard, autosave, the personal timetable, Chat streaming and
+  palette actions. Remaining phase D items are listed in the checklist.
 
 - **Notes and Graph refinement (1 December 2026).** Codex implemented the
   compact Notes layout, context actions, profile-scoped preferences and

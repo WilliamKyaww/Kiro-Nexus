@@ -1,0 +1,93 @@
+/* The personal weekly timetable (nexus-refresh, DEC-049), after Temporal's: a week grid with
+   class blocks tinted by their module's hue and personal blocks hatched. Data hues name things,
+   never actions (DEC-047). */
+.tt-page { display: flex; flex-direction: column; max-width: none; min-height: calc(100dvh - var(--topbar-h) - 12px); padding: 20px 24px 0; }
+.tt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.tt-nav { display: flex; align-items: center; gap: 6px; }
+.tt-nav h1 { margin: 0 0 0 8px; font-size: 24px; }
+.tt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tt-person select { min-width: 120px; }
+.tt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.tt-chip-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line-2); }
+.fchip { min-height: 28px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 12.5px; font-weight: 550; }
+.fchip:hover:not(:disabled) { border-color: var(--line-2); background: var(--hover); color: var(--ink); }
+.fchip.is-on, .fchip.is-on:hover:not(:disabled) { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.fchip-mod { gap: 6px; }
+.mod-dot { display: inline-block; width: 9px; height: 9px; flex: none; border-radius: 3px; background: var(--hue); }
+.tt-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--accent-line); border-radius: 10px; background: var(--accent-soft); color: var(--ink); }
+.tt-empty > .i { color: var(--accent-ink); }
+.tt-empty p { flex: 1 1 320px; margin: 0; font-size: 13.5px; }
+.tt-daypick { display: none; }
+
+.tt-scroll { flex: 1; min-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 12px 12px 0 0; border-bottom: 0; background: var(--surface); }
+.tt-grid { position: relative; display: grid; grid-template-columns: 56px repeat(7, minmax(110px, 1fr)); grid-template-rows: auto calc(var(--hours) * var(--hour-px)); min-width: 860px; user-select: none; }
+.tt-grid.is-dragging { cursor: grabbing; }
+.tt-corner { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--line); background: var(--surface); }
+.tt-dayhead { position: sticky; top: 0; z-index: 3; display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 62px; padding: 8px 4px 6px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface); }
+.tt-dow { color: var(--ink-3); font-size: 11px; font-weight: 650; letter-spacing: 0.04em; }
+.tt-dom { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 600 17px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.tt-dayhead.is-today .tt-dow { color: var(--accent-ink); }
+.tt-dayhead.is-today .tt-dom { background: var(--accent); color: var(--on-accent); }
+.tt-allday { display: grid; gap: 2px; width: 100%; }
+.tt-allday-chip { overflow: hidden; padding: 1px 6px; border-radius: 5px; background: var(--sunk); color: var(--ink-2); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.tt-hours { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(var(--hours), var(--hour-px)); margin: 0; padding: 0; list-style: none; }
+.tt-hours li { position: relative; top: -7px; padding-right: 8px; color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
+.tt-hours li:first-child { visibility: hidden; }
+.tt-day { position: relative; grid-row: 2; display: grid; grid-template-rows: repeat(var(--hours), var(--hour-px)); border-left: 1px solid var(--line); }
+.tt-day.is-today { background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
+.tt-slot { min-height: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; background-color: transparent; opacity: 1; cursor: cell; }
+.tt-slot:hover:not(:disabled) { background-color: var(--hover); border-color: var(--line); }
+.tt-now { position: absolute; z-index: 2; left: -1px; right: 0; height: 2px; background: var(--bad); pointer-events: none; }
+.tt-now::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+
+.tt-block { position: absolute; z-index: 1; display: grid; align-content: start; gap: 1px; overflow: hidden; padding: 4px 7px; border: 1px solid color-mix(in srgb, var(--hue) 40%, var(--surface)); border-left: 3px solid var(--hue); border-radius: 6px; background: color-mix(in srgb, var(--hue) 13%, var(--surface)); color: var(--ink); font-size: 12px; line-height: 1.3; cursor: grab; touch-action: none; transition: box-shadow 0.12s; }
+.tt-block:hover { box-shadow: var(--lift); }
+.tt-block:focus-visible { outline-offset: 1px; }
+.tt-block.is-selected { box-shadow: 0 0 0 2px var(--hue); }
+.tt-block.is-ghost { z-index: 4; opacity: 0.85; box-shadow: var(--pop); }
+.tt-block.is-personal { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hue) 16%, var(--surface)) 0 6px, color-mix(in srgb, var(--hue) 8%, var(--surface)) 6px 12px); }
+.tt-title { overflow: hidden; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; color: color-mix(in srgb, var(--hue) 55%, var(--ink)); }
+.tt-time, .tt-meta { overflow: hidden; color: var(--ink-2); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.tt-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.tt-event { --hue: var(--ink-3); border-style: dashed; border-left-style: solid; background: var(--surface); cursor: default; }
+
+.tt-details { position: fixed; z-index: 35; right: 24px; bottom: 24px; width: min(340px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--raised); box-shadow: var(--pop); }
+.tt-details header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.tt-details h2 { margin: 2px 0 4px; font-size: 15px; }
+.tt-details p { margin: 0 0 10px; font-size: 12.5px; }
+.tt-details dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; font-size: 13px; }
+.tt-details dt { color: var(--ink-3); }
+.tt-details dd { display: flex; align-items: center; gap: 6px; margin: 0; }
+.tt-notes { white-space: pre-wrap; }
+.tt-details footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.tt-modules { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+.tt-modules li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; }
+.tt-modules .muted { flex: 1 1 160px; }
+.tt-module-add { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.tt-module-add .grow { flex: 1 1 220px; }
+.field { display: grid; gap: 6px; }
+.field-label { font-size: 13px; font-weight: 600; }
+.hue-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.hue-swatch { width: 24px; height: 24px; min-height: 0; padding: 0; border: 2px solid var(--surface); border-radius: 50%; background: var(--hue); box-shadow: 0 0 0 1px var(--line-2); }
+.hue-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.hue-swatch:hover:not(:disabled) { background: var(--hue); border-color: var(--surface); }
+.hue-none { width: auto; padding: 0 8px; border-radius: 12px; background: var(--sunk); color: var(--ink-2); font-size: 11px; }
+.hue-none:hover:not(:disabled) { background: var(--hover); }
+
+@media (max-width: 900px) {
+  .tt-page { padding: 16px 12px 0; }
+  .tt-daypick { display: flex; gap: 4px; margin: 0 0 8px; overflow-x: auto; }
+  .tt-daypick .is-today { border-color: var(--accent); }
+  .tt-grid { grid-template-columns: 48px minmax(0, 1fr); min-width: 0; }
+  .tt-dayhead:not(.is-mobile), .tt-day:not(.is-mobile) { display: none; }
+  .tt-dayhead.is-mobile { grid-column: 2; }
+  .tt-day.is-mobile { grid-column: 2; }
+  .tt-nav h1 { font-size: 19px; }
+}
+
+/* A block under 45 minutes: its title and start on one line. */
+.tt-block.is-short { display: block; padding: 1px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.35; }
+.tt-block.is-short .tt-title, .tt-block.is-short .tt-time { display: inline; }
+.tt-block.is-short .tt-time { margin-left: 5px; }
+.tt-person select { min-width: 0; }

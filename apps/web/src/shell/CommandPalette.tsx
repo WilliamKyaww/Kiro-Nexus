@@ -2,6 +2,7 @@
 // dialog with a combobox and a grouped listbox (WAI-ARIA combobox pattern): focus stays in the
 // field, the arrow keys move the active option, Enter opens it, Escape closes the dialog and
 // returns focus to where it was. Opened by the shell's Search button, Ctrl+K and Cmd+K.
+import { toggleTheme } from "../theme/appearance";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
@@ -62,6 +63,7 @@ export function CommandPalette({ open, hasWorkspace, onClose }: { open: boolean;
   };
 
   const go = (to: string) => {
+    if (to === "action:theme") { dialog.current?.close(); toggleTheme(); return; }
     returnTo.current = null;
     dialog.current?.close();
     // Focus starts at the page's content; a page that focuses something itself (the linked

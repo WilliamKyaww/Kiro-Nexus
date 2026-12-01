@@ -34,9 +34,11 @@ async function readHistory(service: WorkspaceService, path: string) {
 const summary = ({ data: _data, ...fields }: Version) => fields;
 
 /** Call under the workspace writer, before replacing the file. */
-export async function keepVersion(service: WorkspaceService, path: string, bytes: Buffer, reason: Version["reason"]) {
+export async function keepVersion(service: WorkspaceService, path: string, bytes: Buffer, reason: Version["reason"], opts: { minGapMs?: number } = {}) {
   if (bytes.length > byteLimit) throw new NexusError("WRITE_FAILED", "This file exceeds the 16 MiB history limit. Its original is still on disk.");
   const { file, rel, versions } = await readHistory(service, path);
+  // Autosaves (DEC-048) keep a version only when the newest is older than the gap.
+  if (opts.minGapMs && versions[0] && Date.now() - Date.parse(versions[0].at) < opts.minGapMs) return;
   const revision = sha256(bytes);
   const next = [{ revision, at: new Date().toISOString(), reason, bytes: bytes.length, data: bytes.toString("base64") }];
   let total = bytes.length;

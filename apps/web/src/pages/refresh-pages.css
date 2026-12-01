@@ -1,0 +1,119 @@
+/* Page polish for the refresh (nexus-refresh, DEC-047), loaded after every area's stylesheet:
+   Linear- and Temporal-style filter bars, quieter cards with property pills, and less chrome.
+   Labels that tests and assistive technology use stay in the DOM (visually hidden). */
+
+/* ---------- Filter bars: a search field and compact pills ---------- */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.filter-bar .fsearch { position: relative; display: flex; align-items: center; flex: 0 1 240px; min-width: 160px; font-weight: 400; }
+.filter-bar .fsearch > .i { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--ink-3); pointer-events: none; }
+.filter-bar .fsearch input { width: 100%; min-height: 30px; padding-left: 28px; border-color: var(--line-2); border-radius: 8px; font-size: 13px; }
+.fpill { position: relative; display: inline-flex; align-items: center; font-weight: 400; }
+.fpill select { appearance: none; min-height: 30px; height: 30px; padding: 0 26px 0 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 12.5px; font-weight: 550; field-sizing: content; cursor: pointer; }
+.fpill select:hover:not(:disabled) { border-color: var(--line-2); background: var(--hover); color: var(--ink); }
+.fpill.is-set select { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.fpill-chev { position: absolute; right: 8px; width: 13px; height: 13px; color: var(--ink-3); pointer-events: none; }
+.filter-spacer { flex: 1; }
+/* The board's older filter rules gave every label a grid; the pills sit in one row instead. */
+.board-filters.filter-bar label { display: inline-flex; gap: 0; color: inherit; font-size: inherit; }
+.board-filters.filter-bar label:first-child { flex: 0 1 240px; max-width: none; }
+.board-filters.filter-bar select { width: auto; }
+
+/* ---------- Board ---------- */
+.board-page { max-width: none; }
+.board-page .view-head { margin-bottom: 10px; }
+.board-page .crumbs { margin-bottom: 6px; }
+/* The keyboard instructions stay for assistive technology and keyboard users (focus a card). */
+.board-hint { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.board-new label { display: flex; align-items: center; gap: 0; font-weight: 400; }
+.board-new label > input { min-width: 260px; border-color: var(--line-2); }
+.board-new { display: flex; gap: 6px; align-items: center; }
+.board-new label { font-size: 0; }
+.board-new label > input { font-size: 13.5px; }
+.board-empty { font-size: 12.5px; }
+.col { min-height: 420px; padding: 6px; border: 0; border-radius: 10px; background: var(--sunk); }
+.col-head { padding: 4px 4px 8px 8px; }
+.col-head h2 { font-size: 12.5px; font-weight: 650; letter-spacing: 0.01em; }
+.col-count { padding: 0 6px; border-radius: 9px; background: var(--hover); color: var(--ink-2); font-size: 11.5px; font-weight: 600; }
+.cards { gap: 6px; }
+.card { padding: 9px 11px; border-color: var(--line); border-radius: 8px; box-shadow: var(--whisper); }
+.card:hover { box-shadow: var(--rise); border-color: var(--line-2); }
+.card-title { margin-bottom: 6px; font-size: 13.5px; }
+/* Status and due date as quiet pills: always there for keyboard and touch, loud only on hover. */
+.card-actions { margin-top: 6px; padding-top: 0; border-top: 0; }
+.card-status select { height: 24px; min-height: 24px; margin-left: 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--sunk); font-size: 11.5px; }
+.card-due { min-height: 24px; height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--sunk); color: var(--ink-3); font-size: 11.5px; }
+.card:not(:hover):not(:focus-within) .card-due:not([aria-expanded="true"]) { opacity: 0.75; }
+
+/* ---------- Calendar toolbar ---------- */
+.cal-filters label, .calendar-filters label { font-size: 12px; }
+
+/* ---------- Settings: quieter groups ---------- */
+.settings .set-group, .set-view .set-group { border-radius: 12px; }
+
+/* ---------- Home: a dashboard after Temporal's ---------- */
+.page.home { max-width: 1080px; margin: 0 auto; padding-top: 2vh; }
+.home-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 0 0 18px; }
+.home-greeting { margin: 0 0 2px; color: var(--accent-ink); font-size: 13px; font-weight: 650; }
+.home-hero h1 { margin: 0 0 4px; font-size: 30px; }
+.home-hero .lede { margin: 0; }
+.home-clock { display: grid; justify-items: end; line-height: 1.05; }
+.home-time { font: 650 40px/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.home-day { color: var(--ink-3); font-size: 13px; }
+.home .start-actions { margin-top: 12px; }
+.home-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); }
+.home-setup > .i { width: 22px; height: 22px; color: var(--accent-ink); }
+.home-setup > div { flex: 1 1 360px; }
+.home-setup h2 { margin: 0 0 2px; font-size: 14px; }
+.home-setup p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.home-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0 0; }
+.home-card { min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.home-card > section > h2, .home-card h2 { margin: 0 0 8px; font-size: 13.5px; font-weight: 650; }
+.home-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.home-card .rows { margin: 0; }
+.home-today { grid-row: span 2; }
+.today-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.today-item a { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.today-item a:hover { background: var(--hover); }
+.today-time { display: grid; min-width: 44px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.today-time small { color: var(--ink-3); font-weight: 400; }
+.today-main { display: grid; flex: 1; min-width: 0; padding-left: 12px; border-left: 3px solid var(--hue); }
+.today-main strong { overflow: hidden; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.today-main small { color: var(--ink-3); font-size: 12px; }
+.today-item.is-done .today-main strong { color: var(--ink-3); }
+.today-item.is-now a { background: color-mix(in srgb, var(--hue) 10%, var(--surface)); }
+.today-tag { padding: 1px 8px; border-radius: 9px; background: var(--hue); color: var(--surface); font-size: 11px; font-weight: 650; }
+.today-done { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-3); font-size: 11.5px; }
+.today-done .i { width: 12px; height: 12px; }
+.week-pct { margin: 6px 0 8px; }
+.week-pct strong { font: 650 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.week-pct span { color: var(--ink-3); font-size: 13px; }
+.week-bar { height: 8px; overflow: hidden; border-radius: 4px; background: var(--sunk); }
+.week-bar span { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
+.week-stats { display: flex; gap: 22px; margin: 12px 0 0; }
+.week-stats div { display: grid; }
+.week-stats dt { color: var(--ink-3); font-size: 12px; }
+.week-stats dd { margin: 0; font: 650 18px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .home-cards { grid-template-columns: minmax(0, 1fr); }
+  .home-today { grid-row: auto; }
+  .home-clock { display: none; }
+}
+
+.set-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.set-row-title { margin: 0 0 2px; font-weight: 600; }
+.set-row .set-intro { margin: 0; }
+
+/* ---------- Calendar: pills and quieter notes ---------- */
+.cal-filters.filter-bar label { display: inline-flex; gap: 0; color: inherit; font-size: inherit; }
+.cal-filters.filter-bar select { max-width: none; }
+.cal-zone, .cal-foot { color: var(--ink-3); font-size: 12px; }
+.cal-zone { margin: -4px 0 10px; }
+.cal-head h1 { font-size: 22px; }
+
+/* ---------- Issue: the properties as a side card, as in Temporal's task details ---------- */
+@media (min-width: 901px) {
+  .props { top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); }
+}
+.prop-value select:hover:not(:disabled), .prop-value input:hover:not(:disabled) { border-color: var(--line-2); background: var(--surface); }
+/* An overdue card keeps its status in the ring; the edge says it is late, as in Temporal. */
+.card.is-overdue { box-shadow: inset 3px 0 0 var(--bad), var(--whisper); }

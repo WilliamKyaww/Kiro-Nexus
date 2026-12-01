@@ -31,6 +31,11 @@ export interface ChatRequest {
   maxTokens?: number;
   /** Extra headers some providers ask for (OpenRouter's referer and title). */
   headers?: Record<string, string>;
+  /**
+   * Stream the reply (plain text replies only): called with the text so far as it arrives.
+   * A provider that answers without a stream is read as usual.
+   */
+  onDelta?: (textSoFar: string) => void;
   /** Called with a short status line for each retry (for progress display). */
   onRetry?: (why: string) => void;
 }
@@ -54,8 +59,42 @@ function providerMessage(body: unknown, key: string): string {
   return typeof msg === "string" ? sanitiseDiagnostic(msg, { keys: [key], max: 300 }) : "";
 }
 
+/** Read an OpenAI-style server-sent event stream into one reply. */
+async function readStream(res: Response, req: ChatRequest, fixture: boolean): Promise<ChatResult> {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  let model = req.model;
+  let usage: { prompt_tokens?: unknown; completion_tokens?: unknown } | undefined;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      let chunk: { model?: unknown; usage?: typeof usage; choices?: Array<{ delta?: { content?: unknown } }> } | null = null;
+      try { chunk = JSON.parse(data); } catch { continue; }
+      const piece = chunk?.choices?.[0]?.delta?.content;
+      if (typeof piece === "string" && piece) { text += piece; req.onDelta?.(text); }
+      if (chunk?.usage) usage = chunk.usage;
+      if (typeof chunk?.model === "string") model = chunk.model;
+    }
+  }
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  if (!text) throw new ProviderError("bad_response", "The provider's stream ended without a reply.");
+  return { message: { content: text }, fixture, model, usage: { tokensIn: num(usage?.prompt_tokens), tokensOut: num(usage?.completion_tokens) } };
+}
+
 export async function chat(req: ChatRequest): Promise<ChatResult> {
   const maxRetries = req.maxRetries ?? 2;
+  // Streaming applies to plain replies; a provider that refuses the stream option is asked again without it.
+  let stream = !!req.onDelta && !req.tools && !req.responseFormat;
   const timeoutMs = req.timeoutMs ?? 60_000;
   let lastError: ProviderError | null = null;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -77,6 +116,7 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
             ...(req.toolChoice ? { tool_choice: req.toolChoice } : {}),
             ...(req.responseFormat ? { response_format: req.responseFormat } : {}),
             ...(req.maxTokens ? { max_tokens: req.maxTokens } : {}),
+            ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
             temperature: 0,
           }),
           signal: controller.signal,
@@ -87,6 +127,7 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
         throw new ProviderError("network", "Could not reach the provider. Check the address and your connection.");
       }
       const fixture = res.headers.get("x-nexus-fixture") === "1";
+      if (stream && res.ok && (res.headers.get("content-type") ?? "").includes("text/event-stream") && res.body) return await readStream(res, req, fixture);
       const text = await res.text();
       let body: unknown = null;
       try { body = text ? JSON.parse(text) : null; } catch { body = null; }
@@ -97,6 +138,7 @@ export async function chat(req: ChatRequest): Promise<ChatResult> {
         throw new ProviderError("rate_limit", `The provider is rate limiting requests${said ? `: ${said}` : "."}`, 429, Number.isFinite(ra) ? ra * 1000 : null);
       }
       if (res.status >= 500) throw new ProviderError("http", `The provider had an error (${res.status}).`, res.status);
+      if (stream && res.status === 400) { stream = false; attempt--; continue; }
       if (!res.ok) throw new ProviderError("http", `The provider refused the request (${res.status})${said ? `: ${said}` : "."}`, res.status);
       const message = (body as { choices?: Array<{ message?: ChatResult["message"] }> })?.choices?.[0]?.message;
       if (!message) throw new ProviderError("bad_response", "The provider returned a response Nexus could not read.");

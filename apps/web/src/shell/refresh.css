@@ -1,0 +1,112 @@
+/* The refreshed shell (nexus-refresh, DEC-047), after Manuscript: on desktop there is no top
+   bar. A full-height side bar holds the brand, the workspace, search and New, the chat dock, the
+   sections in groups, the lists, and at its foot the theme switch and live status. The work
+   panel is flush, separated by a hairline. The side bar collapses to an icon rail (Ctrl+\).
+   Below 900 px the earlier top bar and drawer stay. Data hues name modules and categories, never
+   actions. Tokens only, no colour literals outside the token blocks. */
+
+/* ---------- Data hues (DEC-047) ---------- */
+:root, [data-theme="light"] {
+  --hue-iris: #4a52cf; --hue-sky: #0b7fb8; --hue-teal: #0f8f80; --hue-green: #2f8a3e;
+  --hue-gold: #a8730c; --hue-rose: #c9356a; --hue-violet: #7552cc; --hue-slate: #5b6475;
+}
+[data-theme="dark"] {
+  --hue-iris: #8f95f7; --hue-sky: #4cb8ee; --hue-teal: #3dbfae; --hue-green: #62c370;
+  --hue-gold: #e2b04f; --hue-rose: #f06b98; --hue-violet: #a98bf0; --hue-slate: #9aa3b5;
+}
+.hue-iris { --hue: var(--hue-iris); } .hue-sky { --hue: var(--hue-sky); } .hue-teal { --hue: var(--hue-teal); } .hue-green { --hue: var(--hue-green); }
+.hue-gold { --hue: var(--hue-gold); } .hue-rose { --hue: var(--hue-rose); } .hue-violet { --hue: var(--hue-violet); } .hue-slate { --hue: var(--hue-slate); }
+
+/* ---------- Desktop shell ---------- */
+@media (min-width: 901px) {
+  :root { --topbar-h: 0px; --sidebar-w: 248px; }
+  .app { grid-template-rows: minmax(100dvh, auto); background: var(--panel); }
+  .app.rail { --sidebar-w: 60px; }
+  /* Rows: the brand, the sections' top, the lists (which take the free height and scroll), the
+     Settings link, then the foot. The Sections navigation spans rows 2 to 4 as a subgrid. */
+  .sidebar {
+    grid-row: 1; top: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; height: 100dvh; padding: 10px 10px 10px;
+    border-right: 1px solid var(--line); background: var(--rail);
+  }
+  .sidebar-brand { grid-row: 1; }
+  .sidebar-sections { grid-row: 2 / span 3; }
+  .sidebar-lists { grid-row: 3; }
+  .sidebar-foot { grid-row: 5; }
+  .sidebar-brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; margin: 0 0 8px; padding: 0 2px 0 6px; }
+  .sidebar-brand .brand { width: auto; gap: 9px; }
+  .rail-btn { color: var(--ink-3); }
+  .sidebar-top { gap: 0; }
+  .workspace-switch { margin-bottom: 8px; padding: 6px 8px; border-color: var(--line); box-shadow: none; background: var(--surface); }
+  .sidebar-quick { display: flex; gap: 6px; margin: 0 0 4px; }
+  .sidebar-quick .search { flex: 1; height: 32px; min-height: 32px; padding: 0 6px 0 9px; border-color: var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+  .sidebar-quick .search .i { width: 15px; height: 15px; }
+  .sidebar-quick .search-text > span { display: none; }
+  .sidebar-quick .keys kbd { padding: 1px 4px; font-size: 10.5px; }
+  .sidebar-quick .new-btn { width: 32px; min-height: 32px; padding: 0; border-radius: 8px; }
+  .sidebar-quick .new-btn .new-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sidebar-chat { margin: 0 0 6px; }
+  .chat-dock-btn { justify-content: flex-start; width: 100%; height: 30px; min-height: 30px; padding: 0 10px; border-color: transparent; background: transparent; color: var(--ink-2); font-weight: 500; }
+  .chat-dock-btn:hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--ink); }
+  .chat-dock-btn[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+  .chat-dock-btn .i { color: var(--ink-3); }
+  .chat-dock-label { flex: 1; text-align: left; }
+  .chat-dock-kbd { padding: 1px 4px; font-size: 10.5px; }
+  .nav-block { margin-top: 2px; }
+  .nav-group-label { margin: 14px 10px 4px; color: var(--ink-3); font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+  .nav a { height: 30px; padding: 0 10px; border-radius: 7px; font-size: 13.5px; }
+  .nav a[aria-current="page"], .nav a.is-within { background: var(--hover); box-shadow: none; color: var(--ink); font-weight: 600; }
+  .nav-foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .sidebar-lists { min-height: 0; overflow-y: auto; margin: 4px -4px 0; padding: 0 4px 6px; }
+  .sidebar-lists .nav-group { margin: 14px 10px 4px; font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+  .sidebar-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 8px 2px 0; border-top: 1px solid var(--line); }
+  .sidebar-foot .theme-switch { height: 28px; padding: 0 7px; border-color: transparent; background: transparent; font-size: 12.5px; }
+  .sidebar-foot .theme-switch:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
+  .sidebar-foot .theme-switch-state { display: none; }
+  .sidebar-status { margin: 0 4px 0 0; font-size: 11.5px; }
+  .panel { grid-row: 1; min-height: 100dvh; margin: 0; padding: 28px 40px 48px; border: 0; border-radius: 0; box-shadow: none; background: var(--panel); }
+  /* The Bar Never Covers Rule still holds: the panel ends above the floating review bar. */
+  body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 20px); min-height: calc(100dvh - var(--review-bar-h, 64px) - 20px); }
+  /* Centred over the flush panel (which has no 10 px right margin any more). */
+  .review-bar { left: calc(50% + var(--sidebar-w) / 2); }
+  .app:has(.note-focus) .sidebar-brand .brand { width: auto; }
+
+  /* The icon rail */
+  .app.rail .sidebar { align-items: stretch; padding: 10px 8px; }
+  .app.rail .sidebar-brand { flex-direction: column; gap: 6px; padding: 0; }
+  .app.rail .brand-name, .app.rail .nav-group-label, .app.rail .sidebar-lists, .app.rail .keys,
+  .app.rail .workspace-switch > .i, .app.rail .chat-dock-kbd, .app.rail .theme-switch-track, .app.rail .badge { display: none; }
+  /* Names stay for assistive technology and the tooltips; only the text is hidden. */
+  .app.rail .nav-text, .app.rail .search-text, .app.rail .ws-text, .app.rail .chat-dock-label, .app.rail .theme-switch-label, .app.rail .status-text {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .app.rail .workspace-switch { justify-content: center; padding: 6px 0; }
+  .app.rail .sidebar-quick { flex-direction: column; }
+  .app.rail .sidebar-quick .search { flex: none; justify-content: center; padding: 0; }
+  .app.rail .sidebar-quick .new-btn { width: 100%; }
+  .app.rail .chat-dock-btn { justify-content: center; padding: 0; }
+  .app.rail .nav a { justify-content: center; padding: 0; }
+  .app.rail .nav-block { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .app.rail .nav-block:first-child { border-top: 0; }
+  .app.rail .sidebar-foot { flex-direction: column; }
+  .app.rail .sidebar-status { margin: 0; }
+}
+
+/* ---------- Page headers on refreshed screens ---------- */
+.page-head h1, .view-head h1 { font-size: 22px; letter-spacing: -0.01em; }
+
+@media (min-width: 901px) {
+  /* The foot keeps the switch's name for assistive technology; the sun or moon and the knob show it. */
+  .sidebar-foot .theme-switch-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sidebar-status { white-space: nowrap; }
+}
+
+/* On narrow screens the chat dock's trigger is an icon in the top bar; its name stays "Chat panel". */
+@media (max-width: 900px) {
+  .topbar .chat-dock-label, .topbar .chat-dock-kbd { display: none; }
+  .topbar .chat-dock-btn { width: 34px; padding: 0; }
+}
+.chat-slot { display: contents; }
+@media (min-width: 901px) {
+  /* The foot stays in view at the side bar's bottom even when its content scrolls (short windows). */
+  .sidebar-foot { position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding-bottom: 10px; background: var(--rail); }
+}

@@ -28,17 +28,36 @@ have run.
 
 ## B · Design system, shell and pages
 
-- [ ] **B1 · Tokens and primitives.**
-- [ ] **B2 · Shell.**
-- [ ] **B3 · Pages.**
-- [ ] **B4 · Autosave.**
+- [x] **B1 · Tokens and primitives.** Data hues (light and dark), `Toggle`, `Popover`, `Modal`,
+  page headers, tabs, filter pills (`components.css`, `shell/refresh.css`, DEC-047).
+- [x] **B2 · Shell.** No desktop top bar; a full-height side bar with grouped sections, search,
+  New, the chat dock and the theme switch; Ctrl+\ icon rail; flush panel. The chat dock is one
+  instance whose trigger is portalled, so it survives a resize. Checks: `refresh.spec.ts`
+  (shell), the rewritten `ui-shell.spec.ts` desktop test, `appearance.spec.ts`, `wf-shell.spec.ts`.
+- [x] **B3 · Pages.** Board filter pills, quiet cards with a red edge when overdue, calendar
+  pills, issue properties as a side card, Settings → Editing. Home becomes a dashboard (D1).
+- [x] **B4 · Autosave.** Notes after 1.5 s, issue status and priority at once, history at most
+  every five minutes, Settings switch, harness default off (DEC-048). Checks: `refresh.spec.ts`
+  (autosave), the draft and conflict specs unchanged.
 
 ## C · Personal timetable
 
-- [ ] **C1 · Schema, store and routes.**
-- [ ] **C2 · Page.**
-- [ ] **C3 · Samples.**
+- [x] **C1 · Schema, store and routes.** `packages/schema/src/timetable.ts`,
+  `server/src/timetable/` with revision checks and a sample route (DEC-049).
+- [x] **C2 · Page.** Week grid, Timetable only or Full schedule, chips, person switcher,
+  add from a slot, details, edit, delete, drag to move or resize. Checks: `layout.test.ts` (4),
+  `refresh.spec.ts` (timetable), screenshots in `.tmp/refresh/tt1/`.
+- [x] **C3 · Samples.** Both samples ship a fictional week (22 entries, 5 modules).
 
 ## D · Further features
 
 Listed in value order in the plan; each becomes a task here when started.
+
+- [x] **D1 · Home dashboard.** Greeting and clock, Today's schedule with Done and Now, Due soon,
+  Progress, conversations, and a free-key card when AI is off.
+- [x] **D3 (part) · Streaming and usage.** Chat mode streams replies (`ask.delta`, Stop); a
+  conversation shows "N answers · X tokens in · Y out". Checks: `router.test.ts` (streaming).
+- [x] **D8 · Palette actions.** New note, issue, event and chat, Add a class, switch theme,
+  Check all keys. Checks: `palette.test.ts`.
+- [ ] D2 issue modal and Waiting; D4 calendar drag and colours; D5 notes extras; D6 archive and
+  undo; D7 graph colours.
