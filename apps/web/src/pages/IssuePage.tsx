@@ -33,8 +33,10 @@ function saveOnEnter(e: KeyboardEvent<HTMLTextAreaElement>) {
   e.currentTarget.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
 }
 
-export function IssuePage() {
-  const { key = "" } = useParams();
+export function IssuePage({ issueKey }: { issueKey?: string } = {}) {
+  // A board's peek (nexus-refresh) passes the key; the /issues/:key route reads it from the URL.
+  const params0 = useParams();
+  const key = issueKey ?? params0.key ?? "";
   const client = useQueryClient();
   const issue = useQuery({ queryKey: ["issue", key], queryFn: () => api.get<IssueView>(`/issues/${encodeURIComponent(key)}`) });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });

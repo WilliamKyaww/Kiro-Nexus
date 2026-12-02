@@ -72,5 +72,9 @@ describe("the actions (nexus-refresh)", () => {
     expect(matchingActions("dark", true).map((a) => a.to)).toEqual(["action:theme"]);
     expect(matchingActions("new", false).map((a) => a.label)).toEqual([]);
     expect(matchingActions("check keys", false).map((a) => a.label)).toEqual(["Check all keys"]);
+    expect(matchingActions("keys", true).map((a) => a.label)).toEqual(["Check all keys"]);
+    expect(matchingActions("today", true).map((a) => a.to)).toEqual(["/notes?daily=1"]);
+    expect(matchingActions("today", false)).toEqual([]);
+    expect(matchingActions("shortcuts", false).map((a) => a.to)).toEqual(["action:shortcuts"]);
   });
 });

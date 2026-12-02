@@ -44,6 +44,10 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, c
       title={format} data-format={format} onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.preventDefault()} onClick={() => run(format)}>{label}</button>)}
     <button className="format-quick" type="button" aria-label="Add note link" title="Add note link" onPointerDown={e => e.stopPropagation()}
       onMouseDown={e => e.preventDefault()} onClick={() => run("Note link")}><Icon name="link" /></button>
+    {/* Ask about the selection in the chat beside the page (nexus-refresh, after Manuscript's "Ask AI"). */}
+    <button className="format-quick format-ask" type="button" aria-label="Ask about the selection" title="Ask about the selection (opens the chat beside the page)"
+      onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.preventDefault()}
+      onClick={() => { const text = selection().trim(); if (text) window.dispatchEvent(new CustomEvent("nexus:chat-draft", { detail: `About this passage:\n\n> ${text.slice(0, 1200).replace(/\n/g, "\n> ")}\n\n` })); }}><Icon name="chat" /></button>
   </>;
   const showGroup = (next: typeof group) => {
     setGroup(next);

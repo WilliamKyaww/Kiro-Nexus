@@ -44,11 +44,22 @@ function labelPosition(text: string, at: Point, r: number, px: number, width: nu
   return { x, y, half: half + margin, size };
 }
 
+/** A note's colour group: its top-level folder, hashed to one of the data hues (nexus-refresh). */
+const FOLDER_HUES = ["iris", "teal", "rose", "sky", "gold", "green", "violet", "slate"];
+export function folderHue(path: string | null | undefined): string | null {
+  if (!path || !path.includes("/")) return null;
+  const folder = path.split("/")[0]!.toLowerCase();
+  let h = 0;
+  for (const ch of folder) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return FOLDER_HUES[h % FOLDER_HUES.length]!;
+}
+
 const NodeMark = memo(function NodeMark({ item, at, px, crowd, state, selected, onEnter, onOpen, onKey, onPointer }: NodeProps) {
   const r = nodeRadius(item) * px * crowd;
   const ring = r + SIZE.ring * px;
   const side = r * 0.9; // a square's half side, so it looks about as big as a circle of radius r
-  const classes = ["graph-node", `is-${item.kind}`, item.unlinked ? "is-unlinked" : null, state ? `is-${state}` : null, selected ? "is-selected" : null].filter(Boolean).join(" ");
+  const hue = item.kind === "note" ? folderHue(item.path) : null;
+  const classes = ["graph-node", `is-${item.kind}`, item.unlinked ? "is-unlinked" : null, state ? `is-${state}` : null, selected ? "is-selected" : null, hue ? `is-foldered hue-${hue}` : null].filter(Boolean).join(" ");
   return (
     <a
       href={item.href}

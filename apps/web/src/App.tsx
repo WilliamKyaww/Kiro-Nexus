@@ -17,6 +17,7 @@ import { ConversationPage } from "./pages/ConversationPage";
 import { KeysPage } from "./keys/KeysPage";
 import { ChatPage } from "./chat/ChatPage";
 import { TimetablePage } from "./timetable/TimetablePage";
+import { ShortcutsSheet } from "./shell/Shortcuts";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { setProgress, setStream } from "./ask/ask";
@@ -327,6 +328,7 @@ function Shell() {
       </div>
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
       <CommandPalette open={paletteOpen} hasWorkspace={!!ws} onClose={() => setPaletteOpen(false)} />
+      <ShortcutsSheet />
     </>
   );
 }

@@ -59,5 +59,16 @@ Listed in value order in the plan; each becomes a task here when started.
   conversation shows "N answers · X tokens in · Y out". Checks: `router.test.ts` (streaming).
 - [x] **D8 · Palette actions.** New note, issue, event and chat, Add a class, switch theme,
   Check all keys. Checks: `palette.test.ts`.
-- [ ] D2 issue modal and Waiting; D4 calendar drag and colours; D5 notes extras; D6 archive and
-  undo; D7 graph colours.
+- [x] **D2 (part) · Issue peek.** A board card's peek opens the issue page in a modal with "Open
+  full page"; saving, review and conflict rules are the issue page's own. Checks:
+  `refresh.spec.ts` (extras), `wf-board.spec.ts`, screenshots in `.tmp/refresh/final1/`.
+- [x] **D3 (part) · Ask about the selection.** The note format bar sends the selected passage to
+  a new chat beside the page. Checks: `refresh.spec.ts` (extras).
+- [x] **D5 (part) · Today's note and shortcuts.** Ctrl+K "Open today's note" (`journal/<date>.md`,
+  created once from a plan template); `?` opens the shortcuts sheet. Checks: `refresh.spec.ts`
+  (extras), `palette.test.ts`.
+- [x] **D7 (part) · Graph folder colours.** Notes take a data hue from their top-level folder.
+  Checks: `refresh.spec.ts` (extras), `wf-graph.spec.ts`, screenshots in `.tmp/refresh/final1/`.
+- [ ] Not started: the Waiting status and a list view (D2); calendar drag, event colours and
+  single-occurrence edits (D4); templates and front matter (D5); archive and undo (D6); node size
+  by degree (D7).

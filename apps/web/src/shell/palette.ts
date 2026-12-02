@@ -46,6 +46,8 @@ export const ACTIONS: Array<{ label: string; words: string; to: string; needsWor
   { label: "Add a class to the timetable", words: "add class timetable lecture lab new", to: "/timetable?add=1", needsWorkspace: true },
   { label: "Switch between light and dark", words: "theme dark light mode switch toggle", to: "action:theme", needsWorkspace: false },
   { label: "Check all keys", words: "check keys health providers ai test", to: "/keys?check=1", needsWorkspace: false },
+  { label: "Open today's note", words: "today daily journal note diary", to: "/notes?daily=1", needsWorkspace: true },
+  { label: "Keyboard shortcuts", words: "keyboard shortcuts help", to: "action:shortcuts", needsWorkspace: false },
 ];
 
 export function matchingActions(query: string, hasWorkspace: boolean): PaletteOption[] {

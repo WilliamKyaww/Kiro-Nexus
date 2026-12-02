@@ -64,6 +64,7 @@ export function CommandPalette({ open, hasWorkspace, onClose }: { open: boolean;
 
   const go = (to: string) => {
     if (to === "action:theme") { dialog.current?.close(); toggleTheme(); return; }
+    if (to === "action:shortcuts") { dialog.current?.close(); window.dispatchEvent(new Event("nexus:shortcuts")); return; }
     returnTo.current = null;
     dialog.current?.close();
     // Focus starts at the page's content; a page that focuses something itself (the linked

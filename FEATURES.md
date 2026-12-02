@@ -26,7 +26,13 @@ Notes save about 1.5 seconds after typing stops, and an issue's status and prior
 once; Settings → Editing turns this off. Chat mode streams its reply with a Stop button, and a
 conversation shows its answers and tokens. Typing in Ctrl+K also offers actions.
 
-Checks: `refresh.spec.ts` (autosave, timetable, shell), `keys-page.spec.ts`, the rewritten
+`?` outside a text field lists the keyboard shortcuts. Ctrl+K → "Open today's note" opens
+`journal/<date>.md` in the workspace zone, creating it from a short plan template the first time.
+A board card's peek button opens the issue in a panel, with "Open full page". "Ask about the
+selection" in a note's format bar opens the chat beside the page with the passage quoted. The
+graph colours notes by their top-level folder.
+
+Checks: `refresh.spec.ts` (autosave, timetable, shell, extras), `keys-page.spec.ts`, the rewritten
 `ui-shell.spec.ts`, `appearance.spec.ts`, `wf-shell.spec.ts`, `c4-ask-proof.spec.ts`;
 `layout.test.ts`, `palette.test.ts`, `router.test.ts`. Screenshots in `.tmp/refresh/shell2/`,
 `tt1/` and `home1/` were looked at in both themes and at 390 px.

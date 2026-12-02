@@ -9,7 +9,9 @@
   closed:** `npm run live:check -- --from-profile` gave a live pass (exit 0,
   `docs/judge-ai-route.md`). Phases B and C are done (DEC-047 to DEC-049): the Manuscript-style
   shell, filter pills, Home dashboard, autosave, the personal timetable, Chat streaming and
-  palette actions. Remaining phase D items are listed in the checklist.
+  palette actions (`1cc70bf`). Then: the issue peek on the board, today's note, the `?`
+  shortcuts sheet, "Ask about the selection" and graph folder colours. Remaining phase D items
+  are listed in the checklist; the Windows package still needs rebuilding from this state.
 
 - **Notes and Graph refinement (1 December 2026).** Codex implemented the
   compact Notes layout, context actions, profile-scoped preferences and

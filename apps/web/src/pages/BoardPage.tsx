@@ -24,6 +24,8 @@ import { dueView, hasPendingChange } from "../issues/proposed";
 import { fieldErrorMessage, useIssueField } from "../issues/useIssueField";
 import { useBoardFilters } from "../issues/useBoardFilters";
 import { moveErrorMessage, useMoveIssue } from "../issues/useMoveIssue";
+import { Modal } from "../components/Modal";
+import { IssuePage } from "./IssuePage";
 import { linkLabel } from "../review/IssuePending";
 import { useOpenChanges } from "../review/review";
 import "../issues/issues.css";
@@ -117,6 +119,7 @@ export function BoardPage() {
         ? <Board key={key} issues={filters.matching} changes={changes} projectId={project?.id} setAnnounce={setAnnounce}
             canReorder={canReorder} status={filters.status} onMove={changeStatus} busy={field.isPending} />
         : <Backlog projectKey={key} issues={filters.matching} changes={changes} onMove={changeStatus} busy={field.isPending} />}
+      <IssuePeek />
     </section>
   );
 }
@@ -274,7 +277,11 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
           </button>
           <span className="key" aria-hidden="true">{issue.key}</span>
         </span>
-        <AssigneeBadge name={issue.assignee} />
+        <span className="card-top-end">
+          <button type="button" className="icon-btn card-peek" aria-label={`Peek at ${issue.key}`} title="Open in a panel"
+            onClick={() => window.dispatchEvent(new CustomEvent("nexus:peek-issue", { detail: issue.key }))}><Icon name="panel" /></button>
+          <AssigneeBadge name={issue.assignee} />
+        </span>
       </div>
       <Link className="card-title" to={`/issues/${issue.key}`} draggable={false}><span className="visually-hidden">{issue.key} </span>{issue.title}</Link>
       <div className="card-meta">
@@ -330,5 +337,25 @@ function Backlog({ projectKey, issues, changes, onMove, busy }: {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * An issue in a panel over the board (nexus-refresh, after Temporal's task details): the same
+ * issue page, so its saving, review and conflict rules are unchanged; "Open full page" leaves.
+ */
+function IssuePeek() {
+  const [key, setKey] = useState<string | null>(null);
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onPeek = (e: Event) => { const k = (e as CustomEvent<string>).detail; if (typeof k === "string") setKey(k); };
+    window.addEventListener("nexus:peek-issue", onPeek);
+    return () => window.removeEventListener("nexus:peek-issue", onPeek);
+  }, []);
+  return (
+    <Modal open={!!key} onClose={() => setKey(null)} title={key ? `Issue ${key}` : "Issue"} wide className="issue-peek"
+      footer={key ? <button type="button" className="btn" onClick={() => { const k = key; setKey(null); navigate(`/issues/${encodeURIComponent(k)}`); }}>Open full page</button> : null}>
+      {key ? <IssuePage issueKey={key} /> : null}
+    </Modal>
   );
 }

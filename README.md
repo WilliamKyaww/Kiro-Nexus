@@ -5,22 +5,27 @@ workspace. It runs in a normal browser and in an Electron desktop window,
 and both are useful with AI switched off. It is Will and Hein's entry in the
 Frankenstein category of Kiroween 2026.
 
-**Status:** a working build before the final visual design. Working now, with AI off:
+**Status:** working with AI on or off. With AI off you get:
 
-- notes with section search, backlinks, `[[` link completion and protection of unsaved
-  text against outside edits;
-- projects with a board (cards ordered within columns), a backlog, assignees and each
-  issue's activity;
-- a calendar with events, a month view and an agenda, and reminders in the browser and as
-  Windows notifications;
-- Ctrl+K search across pages, issues and notes, and a graph of notes and issues;
+- notes that save as you type, with section search, backlinks, `[[` link completion, tabs,
+  version history, Live Markdown and protection of unsaved text against outside edits;
+- projects with a board (filter pills, cards ordered within columns), a backlog, assignees and
+  each issue's activity;
+- a calendar with events, month, week, day and agenda views, and reminders in the browser and
+  as Windows notifications;
+- a personal weekly **timetable** of classes and personal blocks (a fictional week ships with
+  the samples);
+- a **Home dashboard** with today's schedule, what is due and progress;
+- Ctrl+K search and actions, a graph of notes and issues, and `?` for every shortcut;
 - per-change review of every edit, demonstrated with fixed operations (not AI);
 - light and dark themes with three palettes each.
 
-Ask (questions answered with citations) and Edit (proposed changes you accept or reject one
-at a time) work through any OpenAI-compatible provider, but so far have been tested only
-against a local test double, which is a fixture and not AI. No live provider has been
-checked yet. `FEATURES.md` lists what has been verified, and `STATE.md` what comes next.
+With AI on, **Ask** answers questions about your notes and issues with citations, **Edit**
+proposes changes you accept or reject one at a time, and **Chat** talks to the model directly.
+Nexus keeps any number of free-provider keys on its **Keys** page and routes each question
+down a fallback chain, moving on when a key is rate limited or rejected. A live check through
+Google AI Studio passed on 1 December 2026 (`docs/judge-ai-route.md`). `FEATURES.md` lists what
+has been verified, and `STATE.md` what comes next.
 
 ## Requirements
 
@@ -226,19 +231,32 @@ affect `npm run try`. Stop it with Ctrl+C. To start again from a fresh
 sample, delete `.tmp/ask-demo`. A workspace already used for an earlier
 run may hold your own changes, so the steps above assume a fresh copy.
 
-### With a real provider
+### With real providers: the Keys page
 
-Choose the Groq template in Settings, or enter any OpenAI-compatible
-endpoint. Base URLs must use HTTPS; plain HTTP is allowed only for
-`localhost` and `127.0.0.1`. In the browser, the key is held in service
-memory for the session only. The desktop app encrypts the key with Windows
-protection (`safeStorage`), outside the workspace. Free plans may use what
-you send for training, so use the fictional sample until you are happy
-with that. `docs/judge-ai-route.md` describes a scripted live check and
-the routes proposed for judges. Run `npm run build`, then
-`npm run live:check`, and paste the key when asked. The prompt masks the
-key, so it never appears on screen, in shell history or in an
-environment variable. Never type a key into a command line.
+Open **Keys** in the side bar and choose **Add key**: pick a free provider (Google AI Studio,
+Groq, OpenRouter, Cerebras, Mistral, Cohere and more, each with a "Get a key" link), paste the
+key, and Nexus checks it at once. **Import .env** takes a whole `.env` file (lines such as
+`GROQ_KEY=…`), so keys you already keep elsewhere arrive in one step. Any other
+OpenAI-compatible endpoint can be added too; its address must use HTTPS, and plain HTTP is
+allowed only for `localhost` and `127.0.0.1`.
+
+- Each provider and each key has a switch. **Check all** tests every switched-on key. A key can
+  be shown for 30 seconds, copied, renamed or replaced, limited to some models, flagged as not
+  working (a note to yourself) or deleted. **Export** and **Download .env** warn first.
+- **Models & routing** orders the fallback chain (drag, or Alt with the arrow keys) or pins one
+  model. **Usage** shows requests, rate limits, time and tokens per model.
+- Keys are encrypted in your user profile (`%APPDATA%\Nexus`), protected by Windows, never in
+  the workspace or the repository, and they survive a restart in the browser and the desktop app.
+- The **Chat** page lists conversations, and its Settings sidebar chooses Auto or one model and
+  holds the same switches. Every answer says which provider and model answered and how long it
+  took.
+
+Free plans may use what you send for training, so use the fictional sample until you are happy
+with that. To prove the route end to end, run `npm run build`, then
+`npm run live:check -- --from-profile` (your profile's keys and chain), or `npm run live:check`
+and paste one key at the masked prompt. Never type a key into a command line.
+`scripts/import-keys.mjs <path-to-.env>` imports a `.env` into a running Nexus from a terminal,
+printing only names, never values.
 
 Nexus removes keys, fragments of keys and key-shaped strings from provider
 error messages before it shows, logs or saves them.

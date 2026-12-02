@@ -60,6 +60,21 @@ export function NotesPage() {
     && preferenceChange.variables.kind === "editor" ? preferenceChange.variables : null;
   const preferencesBusy = !preferences.data || preferenceChange.isPending;
   const file = params.get("file");
+  // Today's note (nexus-refresh, after Obsidian's daily notes): journal/YYYY-MM-DD.md in the
+  // workspace zone, created from a small plan template the first time.
+  const dailyAsked = useRef(false);
+  useEffect(() => {
+    const zone = workspace.data?.workspace?.timeZone;
+    if (params.get("daily") !== "1" || dailyAsked.current || !zone || !notes.data) return;
+    dailyAsked.current = true;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const target = `journal/${today}.md`;
+    const open = () => setParams({ path: target, edit: "1" }, { replace: true });
+    if (notes.data.notes.includes(target)) { open(); return; }
+    const title = new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+    void api.post("/notes", { path: target, content: `# ${title}\n\n## Plan\n\n- [ ] \n\n## Notes\n\n` })
+      .catch(() => undefined).then(() => { void client.invalidateQueries({ queryKey: ["notes"] }); open(); });
+  }, [params, workspace.data, notes.data, setParams, client]);
   const [showFiles, setShowFiles] = useState(!!file);
   const [showDetails, setShowDetails] = useState(false);
   const [focusNote, setFocusNote] = useState(false);

@@ -22,7 +22,9 @@ export function Modal({ open, onClose, title, children, footer, wide, className 
   }, [open]);
   return (
     <dialog
-      ref={ref} className={`modal${wide ? " modal-wide" : ""}${className ? ` ${className}` : ""}`} aria-label={title}
+      // Named only while open: a closed dialog stays in the page, and its name would otherwise
+      // match label lookups such as "Key" against "Keyboard shortcuts".
+      ref={ref} className={`modal${wide ? " modal-wide" : ""}${className ? ` ${className}` : ""}`} aria-label={open ? title : undefined}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
     >

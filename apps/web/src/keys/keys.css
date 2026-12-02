@@ -18,7 +18,10 @@
 
 .provider-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .provider-row { border-bottom: 1px solid var(--line); }
-.provider-head { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 4px 4px 2px; }
+/* Scoped to the list: Settings' AI summary reuses .provider-head with wrapping. */
+.provider-row .provider-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 4px 4px 4px 2px; }
+.provider-row .provider-head > * { flex-shrink: 0; }
+.provider-row .provider-head > .provider-name { flex: 0 1 auto; min-width: 0; justify-content: flex-start; }
 .provider-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 30px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; }
 .provider-name:hover:not(:disabled) { background: var(--hover); }
 .provider-row.is-off .provider-name { color: var(--ink-3); }
@@ -103,6 +106,8 @@
 @media (max-width: 720px) {
   .provider-body { padding-left: 4px; }
   .provider-host { display: none; }
+  .provider-row .provider-head { gap: 6px; }
+  .provider-row .provider-head > .provider-name { flex: 1 1 auto; }
   .key-time { margin-left: 0; }
   .list-count { margin-left: 0; }
 }

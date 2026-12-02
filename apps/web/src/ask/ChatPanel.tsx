@@ -44,6 +44,21 @@ export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HT
     present(); mq.addEventListener("change", present); document.addEventListener("keydown", escape);
     return () => { mq.removeEventListener("change", present); document.removeEventListener("keydown", escape); d.close(); };
   }, [opened]);
+  // "Ask about the selection" in a note: a new chat opens with the passage quoted.
+  const [draftKey, setDraftKey] = useState(0);
+  useEffect(() => {
+    const onDraft = (e: Event) => {
+      const text = (e as CustomEvent<string>).detail;
+      if (typeof text !== "string") return;
+      drafts.current.set("", text);
+      setId("");
+      setDraftKey((k) => k + 1);
+      setMounted(true);
+      setOpened(true);
+    };
+    window.addEventListener("nexus:chat-draft", onDraft);
+    return () => window.removeEventListener("nexus:chat-draft", onDraft);
+  }, []);
   // Ctrl+J (Cmd+J) opens and closes the chat beside the page, as in Manuscript.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -70,7 +85,7 @@ export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HT
       }}>
         {id ? <ConversationSurface key={id} id={id} inPanel initialQuestion={drafts.current.get(id)} onDraft={onDraft}
           onReview={() => { if (window.matchMedia("(max-width: 900px)").matches) close(); }} /> :
-          <Composer initialQuestion={drafts.current.get("")} onDraft={onDraft} onStarted={setId} />}
+          <Composer key={draftKey} initialQuestion={drafts.current.get("")} onDraft={onDraft} onStarted={setId} />}
       </div>
     </dialog>, document.body)}
   </>;

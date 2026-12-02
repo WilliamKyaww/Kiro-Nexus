@@ -106,3 +106,55 @@ test("shell: the side bar holds search, New and the theme, collapses to a rail w
   await page.getByRole("button", { name: "Expand the side bar" }).click();
   await expect.poll(async () => Math.round((await page.locator("#sidebar").boundingBox())!.width)).toBe(248);
 });
+
+test("extras: ? lists the shortcuts, today's note opens from Ctrl+K, a card opens in a peek, a selection goes to the chat and folders colour the graph", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  await api("POST", "/notes", { path: "Passage.md", content: "# Passage\n\nFictional line about the sample week" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+
+  // "?" outside a text field opens the sheet; Escape closes it.
+  await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
+  await expect(page.getByRole("heading", { name: "Nexus hackathon" })).toBeVisible();
+  await page.locator("body").press("?");
+  const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("region", { name: "Anywhere" })).toContainText("Chat beside the page");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  // A card's peek shows the issue in a panel; "Open full page" leaves for its page.
+  await page.getByRole("button", { name: "Peek at NEX-1" }).click();
+  const peek = page.getByRole("dialog", { name: "Issue NEX-1" });
+  await expect(peek.getByRole("heading", { name: "NEX-1 Build calendar view" })).toBeVisible();
+  await peek.getByRole("button", { name: "Open full page" }).click();
+  await expect(page).toHaveURL(/\/issues\/NEX-1$/);
+  await expect(peek).toBeHidden();
+
+  // Ctrl+K → "Open today's note" creates journal/<today>.md in the workspace zone, once.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search notes, issues and pages" });
+  await palette.getByRole("combobox").fill("today");
+  await palette.getByRole("option", { name: /Open today's note/ }).click();
+  await expect(page.getByRole("tab", { name: `${today}.md` })).toBeVisible();
+  await expect.poll(() => readFile(join(base, "ws", "journal", `${today}.md`), "utf8").catch(() => "")).toContain("## Plan");
+
+  // "Ask about the selection" opens the chat beside the page with the passage quoted.
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Passage.md&edit=1`);
+  const editor = page.getByRole("textbox", { name: "Markdown for Passage.md" });
+  await editor.click();
+  await editor.press("Control+End");
+  await editor.press("Shift+Home");
+  await page.getByRole("group", { name: "Format selection" }).getByRole("button", { name: "Ask about the selection" }).click();
+  const chat = page.getByRole("dialog", { name: "Chat panel" });
+  await expect(chat).toBeVisible();
+  await expect(chat.getByRole("textbox")).toHaveValue(/> Fictional line about the sample week/);
+  await page.keyboard.press("Escape");
+
+  // The graph colours notes by their top-level folder.
+  await page.goto(`http://127.0.0.1:${svc.port}/graph`);
+  await expect(page.locator(".graph-node.is-note.is-foldered")).toHaveCount(2);
+  await expect(page.locator(".graph-node.is-note:not(.is-foldered)")).toHaveCount(1);
+});
