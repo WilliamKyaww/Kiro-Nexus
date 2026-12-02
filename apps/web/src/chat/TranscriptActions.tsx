@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useConversation, type Message } from "../ask/ask";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
+import { ReplayDialog, replaySource } from "./ReplayDialog";
 import { formatMessage, formatTranscript, transcriptFilename } from "./transcript";
 
 export function CopyText({ text, label }: { text: string; label: string }) {
@@ -37,14 +38,29 @@ export function CopyReply({ message }: { message: Message }) {
   return <div className="transcript-copy"><CopyText text={text} label="Copy answer" /></div>;
 }
 
-export function TranscriptActions({ id }: { id: string }) {
-  const conversation = useConversation(id).data;
+export function TranscriptActions({ id, busy }: { id: string; busy: boolean }) {
+  const query = useConversation(id);
+  const conversation = query.data;
   const [selected, setSelected] = useState("");
   const [downloadError, setDownloadError] = useState(false);
+  const [replay, setReplay] = useState<{ action: "edit" | "regenerate"; selectedId: string; revision: string } | null>(null);
+  const replayTrigger = useRef<HTMLButtonElement>(null);
   if (!conversation?.messages.length) return null;
   const choices = conversation.messages.map((message, index) => ({ message, index }))
     .filter(({ message: m }) => m.role === "user" || m.status === "complete");
   const message = choices.find(({ message: m }) => m.id === selected)?.message;
+  const source = message ? replaySource(conversation.messages, message.id) : null;
+  const revision = conversation.revision;
+  function openReplay(action: "edit" | "regenerate", trigger: HTMLButtonElement) {
+    if (!message || !revision) return;
+    replayTrigger.current = trigger;
+    setReplay({ action, selectedId: message.id, revision });
+  }
+  function closeReplay() {
+    setReplay(null);
+    requestAnimationFrame(() => replayTrigger.current?.focus());
+  }
+  const replaying = replay ? replaySource(conversation.messages, replay.selectedId) : null;
   function download() {
     if (!conversation) return;
     let url: string | undefined;
@@ -77,8 +93,23 @@ export function TranscriptActions({ id }: { id: string }) {
           })}
         </select>
         {message ? <CopyText key={message.id} text={formatMessage(message)} label="Copy message" /> : null}
+        {source && revision ? (
+          <>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={(e) => openReplay("regenerate", e.currentTarget)}>Regenerate</button>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={(e) => openReplay("edit", e.currentTarget)}>Edit and resend</button>
+          </>
+        ) : null}
         <button className="btn btn-sm" type="button" onClick={download}>Download Markdown</button>
       </div>
+      {replay && replaying ? (
+        <ReplayDialog id={id} action={replay.action} source={replaying} revision={replay.revision}
+          onClose={closeReplay} reload={async () => {
+            const latest = (await query.refetch()).data;
+            if (!latest?.revision || !replaySource(latest.messages, replay.selectedId)) return false;
+            setReplay({ ...replay, revision: latest.revision });
+            return true;
+          }} />
+      ) : null}
       {downloadError ? <p className="error" role="alert">Nexus could not start the download. Try again.</p> : null}
     </details>
   );

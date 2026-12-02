@@ -36,7 +36,7 @@ export interface Message {
 }
 export interface EditChange { changeId: string; kind: ChangeView["kind"]; summary: string; recordKey: string | null; file: string; state: string; dependsOn: string[] }
 export interface EditOutcome { reviewRunId: string | null; phase: string | null; changes: EditChange[]; failedFiles: Array<{ path: string; error: string | null }> }
-export interface Conversation { id: string; title: string; createdAt: string; updatedAt: string; messages: Message[]; activeRun: string | null }
+export interface Conversation { id: string; title: string; createdAt: string; updatedAt: string; messages: Message[]; activeRun: string | null; revision?: string }
 export interface AskStatus {
   available: boolean; reason: string | null; message: string | null;
   profile: null | { id: string; name: string; model: string; receivingHost: string; fixture: boolean };

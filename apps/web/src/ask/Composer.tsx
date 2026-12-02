@@ -146,7 +146,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
       </div>
       {fieldError ? <p id={fieldId + "-error"} className="error" role="alert">{fieldError}</p>
         : ask.error ? <ErrorNote error={ask.error} /> : null}
-      {conversationId ? <TranscriptActions key={conversationId} id={conversationId} /> : null}
+      {conversationId ? <TranscriptActions key={conversationId} id={conversationId} busy={busy || ask.isPending} /> : null}
     </form>
   );
 }

@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Historical retry and edited resend (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+In **Conversation actions**, select a settled Ask or Chat message, then choose **Regenerate** or **Edit and resend**. Select a model for that answer. The new exchange appends to the thread and uses the history before the selected question. Ask reads current workspace evidence. A stale transcript offers a reload and keeps the edited draft. Edit and corrections retain their existing retry controls.
+
+Twenty-one focused HTTP and router tests and three Edge journeys with the provider double verified the context boundary, original turns, fresh citations, one-run model choice, Auto fallback, usage, Stop, the Markdown download and the correction flow.
+
 ### Conversation copy and Markdown export (verified by Codex (GPT 6.2 Sol), 2 December 2026)
 
 Copy a completed reply or an individual fenced code block from the reply. Open **Conversation actions** to choose a message or download the transcript. The Markdown includes recorded citations, evidence qualifiers, fixture labels and the saved state of Edit outcomes. Copy offers selectable text when clipboard access is denied.
