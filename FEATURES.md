@@ -6,6 +6,19 @@ not features.
 
 ## Product behaviour
 
+### Workspace agent roster (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Agents** to create, edit and delete named profiles in the current workspace.
+Each profile has a persona, Auto or a model from Keys, and a source scope over
+notes, issues and calendar. The roster works with AI off. If a saved model
+becomes unavailable, the editor shows it and offers Auto or another model.
+Profiles survive restart in `.nexus/agents.json`. Revision conflicts and an
+invalid roster file leave saved data intact.
+
+The five API cases in `agents-http.test.ts` and the Edge `agents.spec.ts`
+journey verified these behaviours. Edge captures at desktop width and 390 px
+were inspected. See the [implementation checklist](.kiro/specs/mausbot-inspired/tasks.md).
+
 ### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
 
 On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat

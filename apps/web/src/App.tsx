@@ -17,6 +17,7 @@ import { ConversationPage } from "./pages/ConversationPage";
 import { KeysPage } from "./keys/KeysPage";
 import { ChatPage } from "./chat/ChatPage";
 import { TimetablePage } from "./timetable/TimetablePage";
+import { AgentsPage } from "./agents/AgentsPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { setProgress, setStream } from "./ask/ask";
@@ -307,6 +308,7 @@ function Shell() {
               <Route path="/" element={<HomePage />} />
               <Route path="/workspace" element={<WorkspacePage />} />
               <Route path="/chat" element={<ChatPage />} />
+              <Route path="/agents" element={ws && <AgentsPage key={ws.workspaceId} workspaceId={ws.workspaceId} />} />
               <Route path="/c/:id" element={<ChatPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/graph" element={<GraphPage />} />
