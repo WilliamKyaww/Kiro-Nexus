@@ -5,6 +5,10 @@ import { startProviderDouble, type ProviderDouble } from "../../../tools/provide
 import { client, openSession, startService, type RunningService } from "../../test/harness";
 import { copySampleWorkspace } from "../workspace/service";
 
+// Polls wait up to 15 s: under load (two agents' suites at once) the provider double can take
+// longer than Vitest's one-second default to answer.
+const POLL = { timeout: 15_000, interval: 50 };
+
 const start = "2026-12-02T09:00:00.000Z";
 let base: string;
 let workspace: string;
@@ -71,7 +75,7 @@ it("runs once per due slot, obeys pause, and saves suggestions without staging a
   const before = await readFile(issues);
   expect(await view(path)).toMatchObject({ enabled: false, nextAt: null, last: null });
   expect((await runNow(path)).status).toBe(202);
-  await expect.poll(() => view(path)).toMatchObject({
+  await expect.poll(() => view(path), POLL).toMatchObject({
     enabled: false,
     last: { status: "finished", trigger: "manual", result: { status: "complete", suggestions: [] } },
   });
@@ -79,7 +83,7 @@ it("runs once per due slot, obeys pause, and saves suggestions without staging a
   const enabled = await update(path, null, true, "draft");
   expect(enabled.body.nextAt).toBe("2026-12-02T09:15:00.000Z");
   await setClock("2026-12-02T09:15:00.000Z");
-  await expect.poll(() => view(path)).toMatchObject({
+  await expect.poll(() => view(path), POLL).toMatchObject({
     nextAt: "2026-12-02T09:30:00.000Z",
     last: { status: "finished", trigger: "scheduled", result: { suggestions: [{ statusChange: { after: "done" } }] } },
   });
@@ -100,11 +104,11 @@ it("invalidates an in-flight result when the rule changes and recovers interrupt
   const enabled = await update(path, null, true, "draft");
   let count = fixture.requests.length;
   expect((await runNow(path)).status).toBe(202);
-  await expect.poll(() => fixture.requests.length).toBeGreaterThan(count);
+  await expect.poll(() => fixture.requests.length, POLL).toBeGreaterThan(count);
   expect((await runNow(path)).status).toBe(409);
   const changed = await update(path, enabled.body.revision, true, "report");
   expect(changed.body.last).toMatchObject({ status: "stale" });
-  await expect.poll(async () => (await view(path)).last.status).toBe("stale");
+  await expect.poll(async () => (await view(path)).last.status, POLL).toBe("stale");
 
   // A fresh service with the same clock reopens the workspace and retains that decision.
   await service!.stop();
@@ -113,7 +117,7 @@ it("invalidates an in-flight result when the rule changes and recovers interrupt
   expect((await view(path)).last.status).toBe("stale");
   count = fixture.requests.length;
   expect((await runNow(path)).status).toBe(202);
-  await expect.poll(() => fixture.requests.length).toBeGreaterThan(count);
+  await expect.poll(() => fixture.requests.length, POLL).toBeGreaterThan(count);
   const other = join(base, "Other workspace");
   await mkdir(other);
   expect((await api.post("/workspace/open", { path: other })).status).toBe(200);
@@ -130,19 +134,19 @@ it("invalidates an in-flight result when the rule changes and recovers interrupt
 it("records a quiet check and a provider failure with separate outcomes", async () => {
   const quiet = await agentWithModel("nexus-test-double-agent-quiet");
   expect((await runNow(quiet)).status).toBe(202);
-  await expect.poll(() => view(quiet)).toMatchObject({
+  await expect.poll(() => view(quiet), POLL).toMatchObject({
     last: { status: "finished", result: { findings: [], suggestions: [] } },
   });
   const refused = await agentWithModel("nexus-test-double-none");
   expect((await runNow(refused)).status).toBe(202);
-  await expect.poll(() => view(refused)).toMatchObject({
+  await expect.poll(() => view(refused), POLL).toMatchObject({
     last: { status: "failed", message: expect.stringContaining("supports neither") },
   });
 });
 
 async function latestDraft(path: string) {
   expect((await runNow(path)).status).toBe(202);
-  await expect.poll(() => view(path)).toMatchObject({
+  await expect.poll(() => view(path), POLL).toMatchObject({
     last: { status: "finished", result: { suggestions: [expect.any(Object)] } },
   });
   const latest = (await view(path)).last;

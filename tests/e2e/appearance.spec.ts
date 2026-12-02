@@ -318,6 +318,9 @@ test("Electron: the stored theme is there at the first paint, and the window ope
   const app = await electron.launch({ executablePath: electronPath, args: [resolve("apps/desktop/dist/main.cjs")], env, timeout: 60_000 });
   try {
     const win = await app.firstWindow();
+    // The first window starts on about:blank; under load the app's own page can take longer than
+    // an assertion's ten seconds to arrive, so wait for it before reading what it painted.
+    await win.waitForURL((url) => url.protocol === "http:", { timeout: 60_000 });
     await win.waitForLoadState("domcontentloaded");
     await expect(win.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(win.locator("html")).toHaveAttribute("data-palette", "midnight");
@@ -335,6 +338,7 @@ test("Electron: the stored theme is there at the first paint, and the window ope
   const again = await electron.launch({ executablePath: electronPath, args: [resolve("apps/desktop/dist/main.cjs")], env, timeout: 60_000 });
   try {
     const win = await again.firstWindow();
+    await win.waitForURL((url) => url.protocol === "http:", { timeout: 60_000 }); // past about:blank, as above
     await win.waitForLoadState("domcontentloaded");
     await expect(win.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(win.locator("html")).toHaveAttribute("data-palette", "porcelain");
@@ -366,6 +370,7 @@ test("Electron: a stored preference of null falls back to the default, and the a
   });
   try {
     const win = await app.firstWindow().catch((e: Error) => { throw new Error(`The desktop app did not open a window. ${failures.join(" | ") || e.message}`); });
+    await win.waitForURL((url) => url.protocol === "http:", { timeout: 60_000 }); // past about:blank, as above
     await win.waitForLoadState("domcontentloaded");
     await expect(win.getByRole("switch", { name: "Dark mode" })).toBeVisible();
     // The default is Match system: the page follows the scheme it sees, main the native one.

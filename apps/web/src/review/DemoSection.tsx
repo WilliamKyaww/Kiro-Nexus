@@ -15,11 +15,14 @@ export function DemoSection() {
   const navigate = useNavigate();
   const run = useMutation({
     mutationFn: () => api.post<RunOutcome>("/review/demo"),
-    onSuccess: async (result) => {
-      await client.invalidateQueries();
+    onSuccess: (result) => {
       setReviewUi({ message: describeOutcome(result), feedbackFor: null });
       const first = result.changes.find((c) => c.state === "pending" || c.state === "conflicted" || c.state === "prepared");
       if (first) navigate(changeUrl(first));
+      // The refresh follows the navigation. When it came first and was slow, the review bar had
+      // already appeared and the first change could be accepted (moving on to the next) before
+      // this navigation ran and took the page back to the first one.
+      void client.invalidateQueries();
     },
   });
   return (

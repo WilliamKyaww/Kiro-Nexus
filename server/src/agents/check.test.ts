@@ -6,6 +6,10 @@ import { client, openSession, startService, type RunningService } from "../../te
 import { copySampleWorkspace } from "../workspace/service";
 import { validateFindings } from "./check";
 
+// Polls wait up to 15 s: under load (two agents' suites at once) the provider double can take
+// longer than Vitest's one-second default to answer.
+const POLL = { timeout: 15_000, interval: 50 };
+
 const issueSource = { id: "s1", citation: { kind: "issue", label: "AAA-1 · Fictional task", key: "AAA-1" } as const, excerpt: "Open." };
 const scope = { notes: false, issues: true, calendar: false };
 const profile = { name: "Commitment scout", persona: "Find blockers in fictional tasks.", model: null, scope };
@@ -198,7 +202,7 @@ describe("scoped agent check over HTTP", () => {
       const agent = await configuredAgent(api, suffix, "nexus-test-double-slow");
       const count = fixture.requests.length;
       const check = api.post(agent.path, { baseRevision: agent.revision });
-      await expect.poll(() => fixture.requests.length).toBeGreaterThan(count);
+      await expect.poll(() => fixture.requests.length, POLL).toBeGreaterThan(count);
       const second = join(base, "second workspace");
       await mkdir(second);
       const opened = await api.post("/workspace/open", { path: second });

@@ -7,6 +7,10 @@ import { Appearance, appearanceFromText, DEFAULT_APPEARANCE, effectiveTheme } fr
 import { client, fakeWebDist, openSession, startService, type RunningService } from "../test/harness";
 import { injectAppearance, readAppearance, writeAppearance } from "./appearance";
 
+// Polls wait up to 15 s: under load (two agents' suites at once) the provider double can take
+// longer than Vitest's one-second default to answer.
+const POLL = { timeout: 15_000, interval: 50 };
+
 let dir: string;
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), "nexus-appearance-")); });
 afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
@@ -133,7 +137,7 @@ describe("the appearance routes and the app shell", () => {
       expect(ra.body.appearance).toEqual({ ...both, dark: "graphite", revision: 1 });
       expect(rb.body.appearance).toEqual({ ...both, revision: 2 });
       expect((await b.get("/appearance")).body).toEqual({ appearance: { ...both, revision: 2 } });
-      await expect.poll(() => events.seen.length).toBe(2);
+      await expect.poll(() => events.seen.length, POLL).toBe(2);
       expect(events.seen).toEqual([{ ...both, dark: "graphite", revision: 1 }, { ...both, revision: 2 }]);
     } finally {
       await events.stop();
