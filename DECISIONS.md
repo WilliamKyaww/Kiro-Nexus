@@ -1260,3 +1260,19 @@ Reject. The hand-off opens the selected issue through its existing review URL.
 
 Codex (GPT 6.2 Sol) implemented and verified this path with the local
 provider test double. See the [checklist](.kiro/specs/mausbot-inspired/tasks.md).
+
+## DEC-051: Notes open on live preview, and the new-note form is a dialog
+
+2 December 2026 (Claude Code, Opus 5.5, Will's request of the same day to match Manuscript).
+- **Live preview by default.** The Notes editor opens on live preview: Markdown marks are hidden
+  away from the cursor, dashes show as bullets, and task boxes are checkboxes that edit the
+  Markdown. The choice is stored under a new `livePreview` key in the profile's
+  `notes-ui.json`. The old `live` key was written as `false` whenever any other preference was
+  saved, so it cannot tell "never chose" from "chose off"; it is still written for older builds.
+- **Test default.** `NEXUS_LIVE_DEFAULT=off` keeps the browser tests on the plain editor, as
+  `NEXUS_AUTOSAVE_DEFAULT` does for autosave (DEC-048).
+- **The empty Notes page.** With no note open, the page shows Manuscript's two actions: Create a
+  note (the form, now a dialog) and Go to a note (Ctrl+O, the search palette). The form no
+  longer waits open in the file list.
+- **Tests.** Four browser tests that expected the old form were updated, and one Electron test.
+  The wireframe's "fields show at once" check (M1) now checks the dialog instead.

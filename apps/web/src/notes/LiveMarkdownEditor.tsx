@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { EditorState, Prec, Transaction, type Range } from "@codemirror/state";
-import { EditorView, ViewPlugin, Decoration, keymap, type ViewUpdate, type DecorationSet } from "@codemirror/view";
+import { EditorView, ViewPlugin, Decoration, WidgetType, keymap, type ViewUpdate, type DecorationSet } from "@codemirror/view";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
@@ -13,6 +13,36 @@ import type { NoteView } from "@nexus/schema";
 import { parseWikilinks } from "@nexus/markdown";
 
 const marks = new Set(["HeaderMark", "EmphasisMark", "CodeMark", "StrikethroughMark"]);
+
+// Live preview widgets (nexus-refresh, after Manuscript): away from the cursor a list dash is a
+// bullet, a task box is a checkbox that edits the Markdown, and a rule is a line.
+class BulletWidget extends WidgetType {
+  override eq() { return true; }
+  toDOM() { const s = document.createElement("span"); s.className = "live-bullet"; s.textContent = "•"; s.setAttribute("aria-hidden", "true"); return s; }
+}
+class TaskWidget extends WidgetType {
+  constructor(readonly checked: boolean, readonly at: number) { super(); }
+  override eq(o: TaskWidget) { return o.checked === this.checked && o.at === this.at; }
+  toDOM(view: EditorView) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.className = "live-task";
+    box.checked = this.checked;
+    box.setAttribute("aria-label", this.checked ? "Done: mark as not done" : "Mark as done");
+    box.addEventListener("mousedown", (e) => e.preventDefault());
+    box.addEventListener("click", (e) => {
+      e.preventDefault();
+      view.dispatch({ changes: { from: this.at + 1, to: this.at + 2, insert: this.checked ? " " : "x" }, userEvent: "input.toggle" });
+    });
+    return box;
+  }
+  override ignoreEvent() { return true; }
+}
+class RuleWidget extends WidgetType {
+  override eq() { return true; }
+  toDOM() { const s = document.createElement("span"); s.className = "live-hr"; s.setAttribute("aria-hidden", "true"); return s; }
+}
+
 function presentation(view: EditorView): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   const tree = syntaxTree(view.state);
@@ -20,6 +50,8 @@ function presentation(view: EditorView): DecorationSet {
     from: view.state.doc.lineAt(r.from).from, to: view.state.doc.lineAt(r.to).to,
   })) : [];
   const active = (from: number, to: number) => selected.some(r => r.from <= to && r.to >= from);
+  // The cursor itself on or next to a mark (not just its line): the mark shows as Markdown.
+  const touched = (from: number, to: number) => view.hasFocus && view.state.selection.ranges.some(r => r.from <= to && r.to >= from);
   for (const { from, to } of view.visibleRanges) {
     tree.iterate({ from, to, enter(node) {
       const kind = node.name;
@@ -31,8 +63,38 @@ function presentation(view: EditorView): DecorationSet {
         ranges.push(Decoration.line({ class: "live-heading live-h" + kind.at(-1) }).range(view.state.doc.lineAt(node.from).from));
       } else if (kind === "StrongEmphasis" || kind === "Emphasis") {
         ranges.push(Decoration.mark({ class: kind === "Emphasis" ? "live-em" : "live-strong" }).range(node.from, node.to));
-      } else if (kind === "InlineCode" || kind === "Link") {
-        ranges.push(Decoration.mark({ class: kind === "Link" ? "live-link" : "live-code" }).range(node.from, node.to));
+      } else if (kind === "ListMark") {
+        const text = view.state.sliceDoc(node.from, node.to);
+        const space = view.state.sliceDoc(node.to, node.to + 1) === " " ? 1 : 0;
+        const inTask = node.node.parent?.getChild("Task") != null;
+        if (/^[-*+]$/.test(text) && !touched(node.from, node.to + space)) {
+          ranges.push(inTask ? Decoration.replace({}).range(node.from, node.to + space)
+            : Decoration.replace({ widget: new BulletWidget() }).range(node.from, node.to + space));
+        }
+      } else if (kind === "TaskMarker") {
+        const checked = /x/i.test(view.state.sliceDoc(node.from, node.to));
+        if (!touched(node.from, node.to)) {
+          const space = view.state.sliceDoc(node.to, node.to + 1) === " " ? 1 : 0;
+          ranges.push(Decoration.replace({ widget: new TaskWidget(checked, node.from) }).range(node.from, node.to + space));
+        }
+        if (checked) ranges.push(Decoration.line({ class: "live-task-done" }).range(view.state.doc.lineAt(node.from).from));
+      } else if (kind === "QuoteMark") {
+        ranges.push(Decoration.line({ class: "live-quote" }).range(view.state.doc.lineAt(node.from).from));
+        if (!active(node.from, node.to)) {
+          const space = view.state.sliceDoc(node.to, node.to + 1) === " " ? 1 : 0;
+          ranges.push(Decoration.replace({}).range(node.from, node.to + space));
+        }
+      } else if (kind === "HorizontalRule") {
+        if (!active(node.from, node.to)) ranges.push(Decoration.replace({ widget: new RuleWidget() }).range(node.from, node.to));
+      } else if (kind === "Link") {
+        ranges.push(Decoration.mark({ class: "live-link" }).range(node.from, node.to));
+        // Away from the cursor a link shows its label only: [label](url) reads as label.
+        const close = node.node.getChildren("LinkMark").find((m) => view.state.sliceDoc(m.from, m.to) === "]");
+        if (close && view.state.sliceDoc(node.from, node.from + 1) === "[" && !active(node.from, node.to)) {
+          ranges.push(Decoration.replace({}).range(node.from, node.from + 1), Decoration.replace({}).range(close.from, node.to));
+        }
+      } else if (kind === "InlineCode") {
+        ranges.push(Decoration.mark({ class: "live-code" }).range(node.from, node.to));
       } else if (kind === "Strikethrough") {
         ranges.push(Decoration.mark({ class: "live-strike" }).range(node.from, node.to));
       } else if (kind === "Paragraph") {

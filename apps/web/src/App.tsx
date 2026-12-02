@@ -165,9 +165,14 @@ function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   // Ctrl+K and Cmd+K open search from anywhere, text fields included (Requirement 3.3).
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (isPaletteShortcut(e)) { e.preventDefault(); setPaletteOpen(true); } };
+    // Ctrl+O, Manuscript's "Go to a note", opens the same search (nexus-refresh); so does the
+    // Notes page's empty state, through an event.
+    const goTo = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "o";
+    const onKey = (e: KeyboardEvent) => { if (isPaletteShortcut(e) || goTo(e)) { e.preventDefault(); setPaletteOpen(true); } };
+    const onAsk = () => setPaletteOpen(true);
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener("nexus:palette", onAsk);
+    return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("nexus:palette", onAsk); };
   }, []);
   const toWorkspace = (e: ReactMouseEvent) => { e.preventDefault(); navigate("/workspace", { state: focusFirstField }); };
 

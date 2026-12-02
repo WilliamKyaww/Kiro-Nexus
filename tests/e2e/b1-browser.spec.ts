@@ -36,6 +36,7 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
 
   // Create a note with headings.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
+  await page.getByRole("button", { name: "Create a note" }).click();
   await page.getByRole("textbox", { name: "Title" }).fill("Kickoff");
   await page.getByLabel("Folder (optional)").fill("meetings");
   await page.getByRole("button", { name: "Create note" }).click();

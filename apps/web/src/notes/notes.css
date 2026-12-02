@@ -110,7 +110,7 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .notes .files .tree a[aria-current="page"] .i { color: var(--accent-icon); }
 .notes .files .tree-name, .notes .files .folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* An unsaved draft: a small ink dot. It is not amber, because a draft is not a change awaiting review. */
-.draft-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--ink-2); }
+.draft-dot { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--ink-2); }
 .notes .files .tree a[aria-current="page"] .draft-dot { background: var(--accent-ink); }
 
 /* Opened from the file toolbar or the selected folder. */
@@ -157,7 +157,7 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .split-view .note-source { align-content: start; }
 .split-view .note-source .edit-surface { grid-row: 1; }
 .split-view .note-source .selection-format { grid-row: 2; }
-.doc-col { max-width: 64ch; margin: 0 auto; font-size: 15px; }
+.doc-col { max-width: 74ch; margin: 0 auto; font-size: 15px; }
 .doc-col > :not(.note-doc) { font-size: 14px; }
 .doc-col > :first-child { margin-top: 0; }
 .doc-col > .note-panes { margin-top: 4px; }
@@ -249,7 +249,7 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .link-inspection .link-destination { display: none; }
 .link-inspection:focus-within .link-destination { display: block; position: absolute; inset: 100% auto auto 0; z-index: 2; width: max-content; max-width: min(28ch, 60vw); padding: 4px 6px; pointer-events: none; overflow-wrap: anywhere; color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.4 var(--mono); }
 .live-markdown { min-width: 0; }
-.live-markdown .cm-editor { min-height: 14rem; color: var(--doc-ink); }
+.live-markdown .cm-editor { min-height: 60vh; color: var(--doc-ink); }
 .live-markdown .cm-content { min-width: 0; padding: 0; font: 15px/1.68 var(--font); caret-color: var(--focus); }
 .live-markdown .cm-line { padding: 0; }
 .live-markdown .cm-editor.cm-focused { outline: none; }
@@ -265,8 +265,10 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .live-markdown .live-code { color: var(--ink); background: var(--sunk); font-family: var(--mono); }
 .live-markdown .cm-tooltip { color: var(--ink); background: var(--panel); border-color: var(--line); }
 .wikilink-editor { position: relative; }
-.note-source textarea { display: block; field-sizing: content; width: 100%; min-height: 14rem; padding: 0 1px; border: 0; border-radius: 2px; background: transparent; color: var(--doc-ink); font: 14px/1.68 var(--mono); tab-size: 4; resize: none; caret-color: var(--focus); }
-.note-source textarea:focus { outline: 1px solid var(--accent-line); outline-offset: 4px; }
+/* No box while editing (nexus-refresh, after Manuscript): the text sits on the page, in the
+   document's own type; the caret shows where focus is. */
+.note-source textarea { display: block; field-sizing: content; width: 100%; min-height: 60vh; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--doc-ink); font: 15px/1.72 var(--font); tab-size: 4; resize: none; caret-color: var(--focus); }
+.note-source textarea:focus, .note-source textarea:focus-visible { outline: none; box-shadow: none; }
 .note-context { position: fixed; inset: 0 auto auto 0; width: min(240px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); margin: 0; padding: 5px; overflow-y: auto; border: 1px solid var(--line-2); border-radius: 9px; background: var(--raised); color: var(--ink); box-shadow: var(--pop); }
 .note-context button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 31px; padding: 4px 9px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); font-size: 13px; text-align: start; }
 .note-context button:not(:disabled):is(:hover, :focus-visible) { background: var(--hover); }
@@ -388,3 +390,41 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .note-props-new .field-error { flex-basis: 100%; margin: 0; color: var(--bad); font-size: 12px; }
 .note-props.is-raw pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font-size: 12px; white-space: pre-wrap; }
 .note-props-note { margin: 0; color: var(--ink-3); font-size: 12px; }
+
+/* ---------- Manuscript-style editing (nexus-refresh, 2 December) ---------- */
+/* The pilcrow toggles live preview; its checkbox lies over the icon, invisible but clickable. */
+.note-bar-actions .live-toggle { position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; color: var(--ink-3); cursor: pointer; }
+.note-bar-actions .live-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.note-bar-actions .live-toggle:hover { background: var(--hover); color: var(--ink); }
+.note-bar-actions .live-toggle.is-on { background: var(--accent-soft); color: var(--accent-ink); }
+.note-bar-actions .live-toggle:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* The format bar stays out of the way until the editor is in use. */
+.note-source .selection-format { justify-self: end; padding: 2px; border-color: transparent; background: transparent; opacity: 0; transition: opacity 0.15s; }
+.note-source:focus-within .selection-format, .note-source .selection-format:hover, .note-source .selection-format:focus-within { opacity: 1; }
+.note-source .selection-format select, .note-source .selection-format .format-apply { border-color: transparent; background: transparent; }
+
+/* No note open: two quiet actions in the middle of the page, as Manuscript's. */
+.notes .note-empty { grid-template-rows: auto 1fr; align-content: stretch; justify-items: stretch; min-height: 100dvh; padding: 0; text-align: initial; }
+.note-empty-body { display: grid; align-self: center; margin-bottom: 12vh; align-content: center; justify-items: center; gap: 6px; padding: 40px 24px; text-align: center; }
+.note-empty-body h2 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 650; }
+.note-empty-body > p { margin: 0 0 14px; color: var(--ink-3); font-size: 13.5px; }
+.note-empty-actions { display: grid; gap: 2px; width: min(360px, 100%); }
+.note-empty-actions button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 550; text-align: left; cursor: pointer; }
+.note-empty-actions button:hover { background: var(--hover); }
+.note-empty-actions button .i { color: var(--ink-3); }
+.note-empty-actions .kbd-pair { display: inline-flex; gap: 3px; margin-left: auto; }
+
+/* The new-note dialog. */
+.new-note-dialog .new-note { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
+.new-note-dialog .new-note label { display: grid; gap: 5px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.new-note-dialog .new-note input, .new-note-dialog .new-note select { width: 100%; font-size: 14px; }
+.new-note-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.new-note-dialog .new-note .new-note-actions .btn { flex: none; min-width: 96px; }
+
+/* Live preview widgets (LiveMarkdownEditor). */
+.live-markdown .live-bullet { display: inline-block; width: 1.2em; color: var(--ink-3); font-weight: 700; text-align: center; }
+.live-markdown .live-task { width: 15px; height: 15px; margin: 0 8px 0 1px; vertical-align: -2px; accent-color: var(--accent); cursor: pointer; }
+.live-markdown .live-task-done { color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-3) 60%, transparent); }
+.live-markdown .live-quote { padding-left: 14px !important; border-left: 3px solid var(--accent-line); color: var(--ink-2); }
+.live-markdown .live-hr { display: inline-block; width: 100%; height: 1px; vertical-align: middle; background: var(--line-strong); }
+.live-markdown .cm-content { max-width: none; }

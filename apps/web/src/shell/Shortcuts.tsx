@@ -5,7 +5,7 @@ import { Modal } from "../components/Modal";
 
 const GROUPS: Array<[string, Array<[string, string]>]> = [
   ["Anywhere", [["Ctrl K", "Search pages, notes and issues, or run an action"], ["Ctrl J", "Chat beside the page"], ["Ctrl \\", "Collapse or expand the side bar"], ["?", "This list"]]],
-  ["Notes", [["Ctrl S", "Save now (and keep a version)"], ["[[", "Link to a note or heading"], ["F2", "Rename the selected note"], ["Shift F10", "Actions for the selection or the file"]]],
+  ["Notes", [["Ctrl O", "Go to a note"], ["Ctrl S", "Save now (and keep a version)"], ["[[", "Link to a note or heading"], ["F2", "Rename the selected note"], ["Shift F10", "Actions for the selection or the file"]]],
   ["Board", [["Alt ↑ ↓", "Move a card within its column"], ["Alt ← →", "Move a card to the next column"], ["Ctrl Z", "Undo the last move (for ten seconds)"]]],
   ["Calendar", [["M W D", "Month, week or day"], ["T", "Today"], ["E", "New event"], ["← →", "Previous or next period"]]],
   ["Chat", [["Enter", "Send (Shift Enter for a new line)"], ["Ctrl Enter", "Send from any composer"]]],

@@ -262,6 +262,7 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await page.keyboard.press("Enter"); // New note
     await expect(page).toHaveURL(/\/notes$/);
     await expect(page.getByRole("textbox", { name: "Title" })).toBeFocused();
+    await page.keyboard.press("Escape"); // the new-note form is a dialog (nexus-refresh)
 
     await newButton.click();
     await page.getByRole("menuitem", { name: "New issue" }).click();

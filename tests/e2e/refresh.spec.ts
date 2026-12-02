@@ -313,3 +313,25 @@ test("properties: front matter shows as editable properties above the preview, s
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => file("Bare.md")).toBe("---\nstatus: idea\n---\n\n# Bare\n\nNo properties yet");
 });
+
+test("notes: no note open offers Create and Go to (Ctrl+O); live preview shows bullets and checkboxes that edit the Markdown", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"], { NEXUS_LIVE_DEFAULT: "on" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/notes`);
+  await expect(page.getByRole("heading", { name: "No note is open" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Create a note" })).toHaveCount(0);
+  await page.keyboard.press("Control+o");
+  await expect(page.getByRole("dialog", { name: "Search notes, issues and pages" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Live preview is on by default: dashes are bullets, task boxes are checkboxes.
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=meetings/2026-11-24%20kickoff.md&edit=1`);
+  await expect(page.getByRole("checkbox", { name: "Live Markdown" })).toBeChecked();
+  await expect(page.locator(".live-markdown .live-bullet").first()).toBeVisible();
+  const boxes = page.locator(".live-markdown input.live-task");
+  await expect(boxes).toHaveCount(2);
+  await boxes.first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => readFile(join(base, "ws", "meetings", "2026-11-24 kickoff.md"), "utf8")).toContain("- [x] Hein builds the calendar view");
+});

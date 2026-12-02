@@ -36,9 +36,13 @@ test("M1: on a phone with a note open, the new-note fields wait behind a button 
   await expect(title).toBeVisible();
   await expect(title).toBeFocused();
 
-  // With no note open the fields show at once, and the shell's New note still lands on the title.
+  // With no note open the page says so and offers Create a note, which opens the fields at the
+  // title (nexus-refresh, after Manuscript); the shell's New note still lands on the title.
   await page.goto(`http://127.0.0.1:${svc!.port}/notes`);
-  await expect(page.getByRole("form", { name: "Create a note" }).getByRole("textbox", { name: "Title" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No note is open" })).toBeVisible();
+  await page.getByRole("button", { name: "Create a note" }).click();
+  await expect(page.getByRole("form", { name: "Create a note" }).getByRole("textbox", { name: "Title" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await page.goto(`http://127.0.0.1:${svc!.port}/notes?path=${KICKOFF}`);
   await expect(page.locator(".preview h1")).toBeVisible();
   await page.getByRole("button", { name: "New", exact: true }).click();

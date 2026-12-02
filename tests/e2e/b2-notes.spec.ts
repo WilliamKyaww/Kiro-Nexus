@@ -128,6 +128,8 @@ test("create empty folders at root and nested destinations, then reuse one after
   svc = await startService(profile, ws);
   await visit();
   await expect(page.getByTitle("Survey/North", { exact: true })).toBeVisible();
+  // With no note open, the page offers Create a note, which opens the form (nexus-refresh).
+  await page.getByRole("button", { name: "Create a note" }).click();
   const form = page.getByRole("form", { name: "Create a note" });
   await form.getByLabel("Title").fill("Brief");
   await form.getByLabel("Folder (optional)").fill("Survey/North");

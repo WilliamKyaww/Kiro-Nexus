@@ -9,7 +9,9 @@ import { atomicWrite } from "./workspace/atomic";
 
 const WorkspaceId = z.string().regex(/^wsp_[0-9A-HJKMNP-TV-Z]{26}$/);
 const BookmarkPath = z.string().min(1).max(1024);
-const Preference = z.object({ live: z.boolean(), bookmarks: z.record(WorkspaceId, z.array(BookmarkPath)), autosave: z.boolean().optional() });
+// `live` is kept for older builds; `livePreview` records an explicit choice (nexus-refresh: the
+// default became on, and older files wrote `live: false` without anyone choosing it).
+const Preference = z.object({ live: z.boolean(), livePreview: z.boolean().optional(), bookmarks: z.record(WorkspaceId, z.array(BookmarkPath)), autosave: z.boolean().optional() });
 const Patch = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("editor"), live: z.boolean(), workspaceId: WorkspaceId }),
   z.object({ kind: z.literal("autosave"), autosave: z.boolean(), workspaceId: WorkspaceId }),
@@ -18,6 +20,8 @@ const Patch = z.discriminatedUnion("kind", [
 
 /** Autosave is on unless the profile turned it off (DEC-048); the browser tests start with it off. */
 const autosaveDefault = () => process.env.NEXUS_AUTOSAVE_DEFAULT !== "off";
+/** Live preview is on unless the profile turned it off; the browser tests start with it off. */
+const liveDefault = () => process.env.NEXUS_LIVE_DEFAULT !== "off";
 
 export function notesUiRoutes(app: FastifyInstance, { state, parse }: RouteContext) {
   const file = join(state.profileDir, "notes-ui.json");
@@ -31,7 +35,7 @@ export function notesUiRoutes(app: FastifyInstance, { state, parse }: RouteConte
   app.get("/api/v1/notes/ui", async () => {
     const { workspaceId } = state.requireService().manifest;
     const prefs = await read();
-    return { live: prefs.live, bookmarks: prefs.bookmarks[workspaceId] ?? [], autosave: prefs.autosave ?? autosaveDefault() };
+    return { live: prefs.livePreview ?? liveDefault(), bookmarks: prefs.bookmarks[workspaceId] ?? [], autosave: prefs.autosave ?? autosaveDefault() };
   });
   app.patch("/api/v1/notes/ui", async request => {
     const patch = parse(Patch, request.body);
@@ -41,14 +45,14 @@ export function notesUiRoutes(app: FastifyInstance, { state, parse }: RouteConte
       }
       const prefs = await read();
       const bookmarks = new Set(prefs.bookmarks[patch.workspaceId]);
-      if (patch.kind === "editor") prefs.live = patch.live;
+      if (patch.kind === "editor") { prefs.live = patch.live; prefs.livePreview = patch.live; }
       else if (patch.kind === "autosave") prefs.autosave = patch.autosave;
       else if (patch.checked) bookmarks.add(patch.path);
       else bookmarks.delete(patch.path);
       if (bookmarks.size) prefs.bookmarks[patch.workspaceId] = [...bookmarks];
       else delete prefs.bookmarks[patch.workspaceId];
       await atomicWrite(file, JSON.stringify(prefs));
-      return { live: prefs.live, bookmarks: [...bookmarks], autosave: prefs.autosave ?? autosaveDefault() };
+      return { live: prefs.livePreview ?? liveDefault(), bookmarks: [...bookmarks], autosave: prefs.autosave ?? autosaveDefault() };
     }, { notesUi: true });
   });
 }

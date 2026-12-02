@@ -6,6 +6,7 @@ import { lineInDraft, parseHeadings } from "@nexus/markdown";
 import { ApiError, api, notePathParam } from "../api";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 import { ErrorNote } from "../components/ErrorNote";
+import { Modal } from "../components/Modal";
 import { Icon, StatusIcon } from "../components/Icon";
 import { statusLabel } from "../format";
 import "../notes/notes.css";
@@ -103,6 +104,9 @@ export function NotesPage() {
 
   return (
     <div className={`notes view-flush${path || file ? " has-note" : ""}${path && !file && showDetails ? " has-details" : ""}${path && !file && focusNote ? " note-focus" : ""}`}>
+      {/* Rendered here, not in the keyed file tree: the tree remounts when the workspace loads,
+          which closed a dialog that ?new=note had just opened. */}
+      <NewNoteForm folders={folders} templates={templatePaths(paths)} zone={workspace.data?.workspace?.timeZone ?? null} />
       <aside className="files" aria-label="Notes">
         <h1 className="visually-hidden">Notes</h1>
         <NoteTree key={wsId} paths={paths} files={showFiles ? attachments.data?.files ?? EMPTY_PATHS : EMPTY_PATHS}
@@ -120,8 +124,6 @@ export function NotesPage() {
           </>} aboveTree={<>
             <NoteSearch />
             {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Create one below.</p>}
-            <NewNoteForm showByDefault={!path && !file} folders={folders} templates={templatePaths(paths)}
-              zone={workspace.data?.workspace?.timeZone ?? null} />
           </>} />
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
@@ -136,14 +138,26 @@ export function NotesPage() {
         focusNote={focusNote} toggleFocus={() => setFocusNote(value => !value)}
         live={pendingEditor?.live ?? preferences.data?.live ?? false} liveBusy={preferencesBusy}
         changeLive={value => savePreference({ kind: "editor", live: value })} autosave={preferences.data?.autosave === true} /> : (
-        <section className="note-empty"><NoteTabs key={wsId} workspace={wsId} current={null} notes={paths} onNew={() => newNote()} /><Icon name="note" /><p>Choose a note, or create one.</p></section>
+        <section className="note-empty"><NoteTabs key={wsId} workspace={wsId} current={null} notes={paths} onNew={() => newNote()} />
+          {/* As Manuscript's empty editor: what to do next, as two quiet actions. */}
+          <div className="note-empty-body">
+            <h2>No note is open</h2>
+            <p>Choose one in the file list, or find it by name.</p>
+            <div className="note-empty-actions">
+              <button type="button" onClick={() => newNote()}><Icon name="plus" />Create a note</button>
+              <button type="button" onClick={() => window.dispatchEvent(new Event("nexus:palette"))} aria-keyshortcuts="Control+O">
+                <Icon name="search" />Go to a note<span className="kbd-pair"><kbd>Ctrl</kbd><kbd>O</kbd></span></button>
+            </div>
+          </div>
+        </section>
       )}
     </div>
   );
 }
 
-function NewNoteForm({ folders, showByDefault, templates, zone }: {
-  folders: string[]; showByDefault: boolean;
+/** The new-note form, in a dialog (nexus-refresh, 2 December: Manuscript's empty state opens it). */
+function NewNoteForm({ folders, templates, zone }: {
+  folders: string[];
   /** Notes under templates/ (D5); a new note can start from one. */
   templates: string[];
   /** The workspace zone, for {{date}} and {{time}}. */
@@ -199,8 +213,8 @@ function NewNoteForm({ folders, showByDefault, templates, zone }: {
     create.mutate({ path: `${dir ? dir + "/" : ""}${clean}.md`, title: clean, template: templates.includes(template) ? template : "" });
   };
   return (
-    <form className="new-note" hidden={!open && !showByDefault} onSubmit={submit} aria-label="Create a note">
-      <p className="pane-title">New note</p>
+    <Modal open={open} onClose={() => setOpen(false)} title="New note" className="new-note-dialog">
+    <form className="new-note" onSubmit={submit} aria-label="Create a note">
       <label>Title<input ref={titleField} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meeting notes" required /></label>
       <label>Folder (optional)<input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="meetings" list="known-folders" /></label>
       <datalist id="known-folders">
@@ -211,10 +225,11 @@ function NewNoteForm({ folders, showByDefault, templates, zone }: {
         {templates.map((t) => <option key={t} value={t}>{templateName(t)}</option>)}
         {templates.length === 0 ? <option value="" disabled>Notes in templates/ appear here</option> : null}
       </select></label>
-      <div className="row"><button type="submit" className="btn" disabled={create.isPending}>Create note</button>
-        {!showByDefault && <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>}</div>
+      <div className="row new-note-actions"><button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={create.isPending}>Create note</button></div>
       {create.error ? <ErrorNote error={create.error} /> : null}
     </form>
+    </Modal>
   );
 }
 
@@ -413,6 +428,13 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
             <p className="crumbs note-path" id="note-title"><PathCrumbs path={n.path} /></p>
             <RenameNote workspaceId={wsId} path={path} revision={n.revision} dirty={dirty || save.isPending} />
             <div className="note-bar-actions">
+              {/* Live preview, as Manuscript's pilcrow: a checkbox named Live Markdown laid over the icon. */}
+              {mode !== "preview" ? (
+                <label className={`note-icon live-toggle${live ? " is-on" : ""}`} data-tip="Live preview: hide Markdown marks away from the cursor">
+                  <input type="checkbox" checked={live} disabled={liveBusy} onChange={e => changeLive(e.target.checked)} />
+                  <Icon name="pilcrow" /><span className="visually-hidden">Live Markdown</span>
+                </label>
+              ) : null}
               <div className="seg" role="group" aria-label="View">
                 <button type="button" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}><Icon name="edit" />Edit</button>
                 <button type="button" aria-pressed={mode === "split"} onClick={() => { setMode("split"); setShowSaved(false); }}><Icon name="split" />Split</button>
@@ -499,10 +521,6 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
               </div>
             ) : null}
             {extraNotes.aboveContent.map((Slot, i) => <Slot key={i} path={n.path} />)}
-            {mode !== "preview" && <div className="editor-options">
-              <label className="live-toggle"><input type="checkbox" checked={live} disabled={liveBusy} onChange={e => changeLive(e.target.checked)} />Live Markdown</label>
-              {mode === "split" && <span className="split-preview-label">Preview</span>}
-            </div>}
             <div className="note-panes">
               {mode !== "preview" && (
                 <div className="note-source">
