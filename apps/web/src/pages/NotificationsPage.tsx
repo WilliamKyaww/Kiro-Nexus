@@ -143,7 +143,10 @@ export function NotificationsPage() {
           <h1 id="notifications-h">Notifications</h1>
           {/* One line; the details are in its tip (2 December: fewer helper sentences). */}
           <p className="sub" data-tip="Reminders that come due while Nexus is closed are listed once, under “While you were away”, the next time it opens. A date still awaiting review never triggers one.">
-            Reminders arrive while Nexus is running. <Link className="link" to="/settings#reminders">Reminder settings</Link>
+            Reminders arrive while Nexus is running.
+            {/* The tip is decorative (aria-hidden), so the details stay in the page for screen readers. */}
+            <span className="visually-hidden"> Reminders that come due while Nexus is closed are listed once, under “While you were away”, the next time it opens. A date still awaiting review never triggers one.</span>
+            {" "}<Link className="link" to="/settings#reminders">Reminder settings</Link>
           </p>
         </div>
         <div className="notif-test">
