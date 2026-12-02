@@ -37,7 +37,10 @@
     - Home as Temporal's dashboard (`ccd880e`).
     - The board switcher and menu, and a sticky board header (`aa17687`, `1dda57f`).
     - Polish: Settings' section list, project progress bars, a shorter Notifications intro.
+    - Also: `/` and 1 to 9 keys, quiet scrollbars, and "+N more" on busy month days.
     Details are in FEATURES.md and the nexus-refresh checklist.
+    **Evidence on `03bcb96`:** full Edge suite 187 passed, 4 skipped. The Windows package was
+    rebuilt from it and passed `npm run package:smoke` (9 of 9).
   - **Parallel work:** Codex (GPT 6.2 Astra, then Sol) is on `codex/assistant` in
     `Kiro-Nexus-assistant`: the conversation harness, deep research and artifacts. It owns the
     chat and Ask code for that round, including the "request was not valid" bug. DEC-090 to
