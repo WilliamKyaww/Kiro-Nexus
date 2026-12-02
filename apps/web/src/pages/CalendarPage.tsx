@@ -4,15 +4,17 @@
 // Laid out as the wireframe's calendar (UI port): the month's navigation and title on the left,
 // the legend, the view switch and New event on the right, then the month grid or the agenda.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { dueLocalDate, EventCategory, localDateOf, localTimeOf, seriesEventId, weeklyEventInstances, type ChangeView, type EventView, type Issue, type Project, type ReminderProblem, type WorkspaceView } from "@nexus/schema";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, StatusIcon } from "../components/Icon";
 import { statusLabel } from "../format";
 import { dayTitle, monthOf, monthTitle, monthWeeks, weekTitle } from "../calendar/month";
-import { agendaDays, eventDays, firstDay, lastDay, type IssueEntry } from "../calendar/events";
+import { agendaDays, baseValuesFor, editFromForm, eventDays, firstDay, formFor, lastDay, type IssueEntry } from "../calendar/events";
+import { minuteClock } from "../calendar/timeBlocks";
+import { eventsKey } from "../calendar/useEvents";
 import { EventDialog } from "../calendar/EventDialog";
 import { CalendarFilters } from "../calendar/CalendarFilters";
 import { EventEntry } from "../calendar/EventEntry";
@@ -153,6 +155,30 @@ export function CalendarPage() {
       const anchor = events.data?.events.find(({ id }) => id === seriesEventId(event.id));
       if (anchor) setDialog({ event: anchor });
     },
+  };
+  // Drag to move or resize (nexus-refresh D4): a single timed event within one day, in the
+  // workspace zone. Series and events over several days keep the Edit dialog. The drop goes
+  // through the dialog's own edit rules, with the stored revision and values as its base.
+  const client = useQueryClient();
+  const [moveNote, setMoveNote] = useState("");
+  const canDrag = (e: EventView) => writable && "dateTime" in e.start && e.start.timeZone === tz && !e.repeatCount && seriesEventId(e.id) === e.id
+    && (!e.end || ("dateTime" in e.end && localDateOf(e.end.dateTime, tz) === localDateOf(e.start.dateTime, tz)));
+  const reschedule = async (event: EventView, day: string, start: number, end: number, mode: "move" | "resize") => {
+    const was = formFor(event, { date: day });
+    const next = { ...was, date: day, start: minuteClock(start), end: mode === "resize" || was.end ? minuteClock(end % 1440) : "" };
+    const edit = editFromForm(event, next, tz);
+    if (!edit.ok) { setMoveNote(edit.error); return; }
+    if (Object.keys(edit.patch).length === 0) return;
+    try {
+      await api.patch<EventView>(`/events/${encodeURIComponent(event.id)}`, { baseRevision: event.revision, patch: edit.patch, baseValues: baseValuesFor(event, edit.patch) });
+      setMoveNote(`${mode === "resize" ? "Changed" : "Moved"} ${event.title}: ${dayTitle(day)}, ${next.start}${next.end ? `–${next.end}` : ""}.${edit.notices.length ? ` ${edit.notices.join(" ")}` : ""}`);
+    } catch (err) {
+      setMoveNote(err instanceof ApiError && err.code === "REVISION_MISMATCH"
+        ? `${event.title} changed somewhere else, so it was not moved. The calendar now shows the latest version.`
+        : err instanceof Error ? err.message : "The event could not be moved.");
+    }
+    void client.invalidateQueries({ queryKey: ["upcoming"] });
+    await client.invalidateQueries({ queryKey: eventsKey }).catch(() => undefined);
   };
   // Each event on the days of this month's grid that it covers, however long it is (R7-15).
   const weeks = monthWeeks(month);
@@ -300,7 +326,7 @@ export function CalendarPage() {
         </div>
       ) : timed ? (
         <Timetable dates={dates} selected={date} today={today} now={now} zone={tz} events={filteredEvents}
-          onSelectDate={nav.selectDate} onNew={writable ? newEvent : null}
+          onSelectDate={nav.selectDate} onNew={writable ? newEvent : null} canDrag={canDrag} onReschedule={(e, d, s, en, m) => void reschedule(e, d, s, en, m)}
           eventEntry={(event, day) => <EventItem event={event} day={day} tz={tz} controls={controls} />}
           dayEntries={(day) => (
             <>
@@ -314,6 +340,7 @@ export function CalendarPage() {
         <Agenda events={filteredEvents} byDate={byDate} tz={tz} today={today} changes={changes} editors={editors} controls={controls}
           filtered={filtered} loading={loading} />
       )}
+      {timed ? <p className="cal-move-note" role="status">{moveNote}</p> : null}
       <p className="cal-foot">Due dates set here and on the board are the same date on the same issue.</p>
       {dialog ? (
         <EventDialog key={dialog.event?.id ?? "new"} event={dialog.event} defaultDate={dialog.date ?? newDate} defaultStart={dialog.start}

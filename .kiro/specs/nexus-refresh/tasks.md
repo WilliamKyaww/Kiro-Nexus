@@ -74,5 +74,12 @@ Listed in value order in the plan; each becomes a task here when started.
   `templates/daily.md` shapes today's note. Checks: `templates.test.ts` (3), `refresh.spec.ts`
   (templates), the b2-notes, note-files and ui-port-review specs, screenshots in `.tmp/refresh/tpl1/`.
 - D7's node size by degree was already in place (`nodeRadius` grows with links); nothing to do.
-- [ ] Not started: the Waiting status and a list view (D2); calendar drag, event colours and
-  single-occurrence edits (D4); front matter (D5); archive and undo (D6).
+- [x] **D4 (part) · Calendar drag.** In week and day views a single timed event within one day,
+  in the workspace zone, drags to another day or time and its bottom edge drags to change the
+  end, both snapped to 15 minutes, with a ghost showing where it lands. The drop goes through
+  the Edit dialog's rules (`editFromForm`, base revision and values); a click still opens it;
+  series and events over several days keep the dialog. Checks: `timeBlocks.test.ts` (3),
+  `refresh.spec.ts` (calendar), every calendar and board spec (106 passed), the screenshot
+  `.tmp/refresh/cal2/calendar-drag.png`.
+- [ ] Not started: the Waiting status and a list view (D2); event colours and single-occurrence
+  edits (D4); front matter (D5); archive and undo (D6).

@@ -12,8 +12,8 @@ Frankenstein category of Kiroween 2026.
   against outside edits;
 - projects with a board (filter pills, cards ordered within columns), a backlog, assignees and
   each issue's activity;
-- a calendar with events, month, week, day and agenda views, and reminders in the browser and
-  as Windows notifications;
+- a calendar with events, month, week, day and agenda views, drag to move or resize timed
+  events, and reminders in the browser and as Windows notifications;
 - a personal weekly **timetable** of classes and personal blocks (a fictional week ships with
   the samples);
 - a **Home dashboard** with today's schedule, what is due and progress;

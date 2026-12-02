@@ -32,9 +32,12 @@ A board card's peek button opens the issue in a panel, with "Open full page". "A
 selection" in a note's format bar opens the chat beside the page with the passage quoted. The
 graph colours notes by their top-level folder. Notes in `templates/` start new notes from the
 New note form, with `{{title}}`, `{{date}}`, `{{time}}` and `{{weekday}}` filled in the workspace
-zone, and `templates/daily.md` shapes today's note.
+zone, and `templates/daily.md` shapes today's note. In the calendar's week and day views, a
+single timed event drags to another day or time and its bottom edge drags to change the end
+(15-minute steps, saved with the Edit dialog's rules); series keep the dialog.
 
-Checks: `refresh.spec.ts` (autosave, timetable, shell, extras, templates), `templates.test.ts`,
+Checks: `refresh.spec.ts` (autosave, timetable, shell, extras, templates, calendar),
+`templates.test.ts`, `timeBlocks.test.ts`,
 `keys-page.spec.ts`, the rewritten
 `ui-shell.spec.ts`, `appearance.spec.ts`, `wf-shell.spec.ts`, `c4-ask-proof.spec.ts`;
 `layout.test.ts`, `palette.test.ts`, `router.test.ts`. Screenshots in `.tmp/refresh/shell2/`,

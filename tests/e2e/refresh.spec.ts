@@ -183,3 +183,51 @@ test("templates: a note in templates/ starts a new note with its placeholders fi
   await expect.poll(() => readFile(join(base, "ws", "journal", `${today}.md`), "utf8").catch(() => ""))
     .toMatch(/^# .+\n\n## Top three\n\n1\. \n\n\{\{unknown\}\}\n$/);
 });
+
+test("calendar: a timed event drags to another day and time, its end drags longer, a click still opens it, and a series stays put", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  const made = await api("POST", "/events", { title: "Fictional design review", reminder: false,
+    start: { dateTime: "2026-12-09T10:00:00.000Z", timeZone: "Europe/London" }, end: { dateTime: "2026-12-09T11:00:00.000Z", timeZone: "Europe/London" } });
+  const id = made.body.id as string;
+  await api("POST", "/events", { title: "Fictional weekly stand-up", reminder: false, repeatCount: 3,
+    start: { dateTime: "2026-12-08T09:00:00.000Z", timeZone: "Europe/London" }, end: { dateTime: "2026-12-08T09:15:00.000Z", timeZone: "Europe/London" } });
+  const stored = async () => ((await api("GET", "/calendar/events")).body.events as Array<{ id: string; start: { dateTime: string }; end: { dateTime: string } }>).find((e) => e.id === id)!;
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/calendar?view=week&date=2026-12-09`);
+
+  const block = page.locator(`[data-drag-event="${id}"]`);
+  await expect(block).toBeVisible();
+  await expect(page.locator(".timetable-block", { hasText: "Fictional weekly stand-up" }).first()).not.toHaveAttribute("data-drag-event", /.+/);
+  const wed = (await page.locator('[data-timetable-date="2026-12-09"]').boundingBox())!;
+  const hour = wed.height / 10; // 08:00 to 18:00 shown
+  const box = (await block.boundingBox())!;
+
+  // Wednesday 10:00–11:00 → Thursday 11:30–12:30.
+  await page.mouse.move(box.x + box.width / 2, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + wed.width, box.y + 8 + hour * 1.5, { steps: 8 });
+  await expect(page.locator(".timetable-ghost")).toHaveText("11:30–12:30");
+  const shots = process.env.NEXUS_REFINEMENT_SHOTS;
+  if (shots) await page.screenshot({ path: join(shots, "calendar-drag.png") });
+  await page.mouse.up();
+  await expect.poll(async () => (await stored()).start.dateTime).toBe("2026-12-10T11:30:00.000Z");
+  expect((await stored()).end.dateTime).toBe("2026-12-10T12:30:00.000Z");
+  await expect(page.getByRole("status").filter({ hasText: "Moved Fictional design review" })).toContainText("11:30–12:30");
+  // The drop did not open the details or a new event.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Its bottom edge: 12:30 → 13:00.
+  const moved = (await block.boundingBox())!;
+  await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height - 2 + hour / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await stored()).end.dateTime).toBe("2026-12-10T13:00:00.000Z");
+  expect((await stored()).start.dateTime).toBe("2026-12-10T11:30:00.000Z");
+
+  // A click without movement still opens the details.
+  await block.getByRole("button", { name: /Fictional design review/ }).click();
+  await expect(block.getByRole("button", { name: /Fictional design review/ })).toHaveAttribute("aria-expanded", "true");
+});

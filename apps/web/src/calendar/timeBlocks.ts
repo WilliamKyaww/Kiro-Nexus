@@ -6,6 +6,21 @@ export const minuteClock = (minutes: number): string =>
 
 interface Block { event: EventView; start: number; end: number; lane: number; lanes: number }
 
+/** Minutes snapped to the nearest quarter hour. */
+export const snapQuarter = (minutes: number): number => Math.round(minutes / 15) * 15;
+
+/**
+ * Where a dragged block lands (nexus-refresh D4): a move keeps its length and stays within
+ * [from, to); a resize moves only the end, at least 15 minutes after the start. Minutes are
+ * from midnight; `delta` is the pointer's travel in minutes.
+ */
+export function draggedSpan(mode: "move" | "resize", span: { start: number; end: number }, delta: number, from = 0, to = 1440): { start: number; end: number } {
+  if (mode === "resize") return { start: span.start, end: Math.min(to, Math.max(span.start + 15, snapQuarter(span.end + delta))) };
+  const length = span.end - span.start;
+  const start = Math.max(from, Math.min(to - length, snapQuarter(span.start + delta)));
+  return { start, end: start + length };
+}
+
 /** Clip ongoing events to a day, then assign the minimum number of lanes in each overlap group. */
 export function timedBlocks(events: EventView[], day: string, zone: string): Block[] {
   const intervals = events.flatMap((event) => {
