@@ -24,7 +24,11 @@
     (9 of 9). The README walkthrough covers the redesign.
   - **Merged with Codex's work:** at Will's request on 2 December, `codex/mausbot` (the
     MausBot-inspired agents below, DEC-070 and DEC-071) was merged into `main` with a normal
-    merge. Checks on the merge: typecheck, build, 660 unit tests and the secret scan passed.
+    merge (`3b951da`). Checks on the merge: typecheck, build, 660 unit tests and the secret
+    scan passed. The full Edge suite gave 178 passed, 4 skipped and 3 failed:
+    - Two shell tests still listed the navigation without the new Agents entry. Their
+      expectations were updated, and both pass.
+    - One Electron theme test failed under load, then passed alone three times.
   - **Next:** Will records the demo.
 
 - **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). The workspace agent roster is verified. Typecheck, build, all 635 Vitest tests, the Edge roster journey and the secret scan passed. A read-only scoped check is verified through the provider double. All 639 Vitest tests and both Edge Agents journeys passed. Markdown memory and skill selection are verified across restart. All 640 Vitest tests passed on the two-worker rerun. Opt-in scheduled check-ins, action rules and persisted drafts are verified. All 643 Vitest tests and four Edge Agents journeys passed. Teaching from a pasted exchange or written steps is verified. All 644 Vitest tests and the Edge teaching journey passed. The review hand-off is verified (DEC-071). All six tasks are complete. Final checks passed with 647 Vitest tests, six Edge Agents journeys, typecheck, build and the secret scan. AI verification used the local provider double.

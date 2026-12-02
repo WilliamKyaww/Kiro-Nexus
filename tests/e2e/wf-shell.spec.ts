@@ -118,7 +118,7 @@ test.describe("search from anywhere", () => {
     await expect(combobox(page)).toHaveAttribute("aria-expanded", "true");
     await expect(combobox(page)).toHaveAttribute("aria-controls", "palette-list");
     await expect(palette(page).getByRole("group", { name: "Pages" }).getByRole("option"))
-      .toHaveText([/^Home/, /^Chat/, /^Notes/, /^Graph/, /^Projects/, /^Calendar/, /^Timetable/, /^Notifications/, /^Keys/, /^Settings/, /^Workspace/]);
+      .toHaveText([/^Home/, /^Chat/, /^Agents/, /^Notes/, /^Graph/, /^Projects/, /^Calendar/, /^Timetable/, /^Notifications/, /^Keys/, /^Settings/, /^Workspace/]);
     await expect(activeOption(page)).toContainText("Home");
     await page.keyboard.press("ArrowDown");
     await expect(activeOption(page)).toContainText("Chat");
@@ -207,7 +207,7 @@ test.describe("recent notes and note times", () => {
     await expect(page).toHaveURL(/path=plans%2Fretro\.md/);
     await expect(recent.getByRole("link", { name: "Fictional retrospective" })).toHaveAttribute("aria-current", "page");
     // The section links are still the only links in "Sections".
-    await expect(sections(page).getByRole("link")).toHaveText(["Home", "Chat", "Notes", "Graph", "Projects", "Calendar", "Timetable", "Notifications", "Keys", "Settings"]);
+    await expect(sections(page).getByRole("link")).toHaveText(["Home", "Chat", "Agents", "Notes", "Graph", "Projects", "Calendar", "Timetable", "Notifications", "Keys", "Settings"]);
   });
 
   test("a note says when it was edited, exactly on hover and for assistive technology, next to Saved", async ({ page }) => {
