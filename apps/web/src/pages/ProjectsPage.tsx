@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Issue, Project } from "@nexus/schema";
@@ -22,6 +22,13 @@ export function ProjectsPage() {
   }, [params, projects.data, navigate]);
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
+  // "New project…" from a board's menus: the form's first field, ready to type.
+  const keyField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (params.get("new") !== "project" || !projects.isSuccess) return;
+    keyField.current?.scrollIntoView({ block: "center" });
+    keyField.current?.focus();
+  }, [params, projects.isSuccess]);
   const create = useMutation({
     mutationFn: () => api.post<Project>("/projects", { key: key.trim().toUpperCase(), name: name.trim() }),
     onSuccess: (p) => { void client.invalidateQueries({ queryKey: ["projects"] }); navigate(`/projects/${p.key}`); },
@@ -63,7 +70,7 @@ export function ProjectsPage() {
       <section className="set-group projects-new" aria-labelledby="projects-new-h">
         <form className="set-form" onSubmit={submit} aria-label="Create a project">
           <h2 id="projects-new-h">New project</h2>
-          <label>Key<input value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
+          <label>Key<input ref={keyField} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nexus hackathon" required /></label>
           <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={create.isPending}>Create project</button></div>
           {create.error ? <ErrorNote error={create.error} /> : null}

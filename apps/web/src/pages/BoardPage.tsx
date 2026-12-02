@@ -25,6 +25,7 @@ import { fieldErrorMessage, useIssueField } from "../issues/useIssueField";
 import { useBoardFilters } from "../issues/useBoardFilters";
 import { moveErrorMessage, useMoveIssue } from "../issues/useMoveIssue";
 import { Modal } from "../components/Modal";
+import { MenuButton } from "../shell/Menu";
 import { IssuePage } from "./IssuePage";
 import { linkLabel } from "../review/IssuePending";
 import { useOpenChanges } from "../review/review";
@@ -92,6 +93,28 @@ export function BoardPage() {
           {/* The key comes first, so the heading's name stays "NEX Nexus hackathon"; the chip shows after the name. */}
           <h1 id="project-h">{project ? <><span className="key-chip">{project.key}</span> {project.name}</> : key}</h1>
           {project ? <RenameProject key={project.id} project={project} /> : null}
+          {/* Temporal's board switcher and board menu (Will, 2 December): every board here is a project. */}
+          {project ? (
+            <>
+              <MenuButton className="icon-btn board-switch" ariaLabel="Switch board" label={<Icon name="chevron-down" />}
+                items={[
+                  ...(projects.data?.projects ?? []).map((p) => ({
+                    key: p.id, label: <span className="board-switch-item">{p.id === project.id ? <Icon name="check" /> : <span className="board-switch-gap" />}{p.name}</span>,
+                    detail: p.key, onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}`),
+                  })),
+                  { key: "sep", separator: true },
+                  { key: "new", label: <span className="board-switch-item"><Icon name="plus" />New project…</span>, onSelect: () => navigate("/projects?new=project") },
+                ]} />
+              <MenuButton className="icon-btn board-more" ariaLabel="Board actions" label={<Icon name="more" />}
+                items={[
+                  { key: "rename", label: "Rename project…", onSelect: () => document.querySelector<HTMLButtonElement>('.board-page [aria-label="Rename project"]')?.click() },
+                  { key: "view", label: view === "board" ? "Show as a list (Backlog)" : "Show as a board", onSelect: () => selectView(view === "board" ? "backlog" : "board") },
+                  { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(project.id)}`) },
+                  { key: "sep", separator: true },
+                  { key: "new", label: "New project…", onSelect: () => navigate("/projects?new=project") },
+                ]} />
+            </>
+          ) : null}
         </div>
         <form className="board-new" onSubmit={(e) => { e.preventDefault(); create.mutate(); }} aria-label="Create an issue">
           <label>New issue<input ref={newIssue} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Write the judge instructions" required /></label>

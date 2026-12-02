@@ -381,3 +381,30 @@ test("home: Temporal's dashboard greets for the hour, ticks off today's tasks, a
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
 });
+
+test("board: Switch board lists every project and offers New project; Board actions rename and open the calendar", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  await api("POST", "/projects", { key: "FIC", name: "Fictional side project" });
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
+  await page.getByRole("button", { name: "Switch board" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([/Nexus hackathon/, /Fictional side project/, /New project/]);
+  await menu.getByRole("menuitem", { name: /Fictional side project/ }).click();
+  await expect(page).toHaveURL(/\/projects\/FIC$/);
+  await expect(page.getByRole("heading", { name: "FIC Fictional side project" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Board actions" }).click();
+  await page.getByRole("menuitem", { name: "Rename project…" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Board actions" }).click();
+  await page.getByRole("menuitem", { name: "Show on the calendar" }).click();
+  await expect(page).toHaveURL(/\/calendar\?project=prj_/);
+
+  await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
+  await page.getByRole("button", { name: "Switch board" }).click();
+  await page.getByRole("menuitem", { name: /New project/ }).click();
+  await expect(page.getByRole("form", { name: "Create a project" }).getByLabel("Key")).toBeFocused();
+});

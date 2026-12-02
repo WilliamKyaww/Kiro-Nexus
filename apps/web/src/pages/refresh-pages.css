@@ -235,3 +235,9 @@
 .overview-block { position: absolute; overflow: hidden; padding: 2px 4px; border-left: 3px solid var(--hue); border-radius: 4px; background: color-mix(in srgb, var(--hue) 26%, var(--surface)); color: var(--ink); font-size: 10.5px; line-height: 1.2; text-decoration: none; }
 .overview-block.is-personal { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hue) 26%, var(--surface)) 0 5px, color-mix(in srgb, var(--hue) 12%, var(--surface)) 5px 10px); }
 .overview-block span { display: block; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---------- Board switcher and board menu (Temporal, 2 December) ---------- */
+.board-switch-item { display: inline-flex; align-items: center; gap: 8px; }
+.board-switch-item .i { width: 15px; height: 15px; color: var(--accent-ink); }
+.board-switch-gap { display: inline-block; width: 15px; }
+.board-page .title-row .board-switch, .board-page .title-row .board-more { color: var(--ink-3); }
