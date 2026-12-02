@@ -36,6 +36,11 @@ try {
   check("runs from the unzipped copy", info.exe === exe && info.appPath === join(base, "Nexus-win32-x64", "resources", "app"), `${info.exe}, app ${info.appPath}`);
   check("name and version", info.name === "Nexus" && info.version === pkg.version, `${info.name} ${info.version}, Electron ${info.electron}`);
 
+  if (process.argv.includes("--agent-receipts")) {
+    const { checkAgentReceipts } = await import("./agent-receipt-smoke.mjs");
+    await checkAgentReceipts(app, base, check);
+  }
+
   const win = await app.firstWindow();
   await win.getByRole("heading", { name: "Workspace", level: 1 }).waitFor({ timeout: 30_000 });
   check("service started and the Workspace page loaded", true, new URL(win.url()).origin);

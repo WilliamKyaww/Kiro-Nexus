@@ -1377,3 +1377,28 @@ deleting notes. Be able to archive too, see archive notes somewhere and check re
     restored.
   - Both use the trash's record format and its restore rules. Both are refused while a change
     to the note awaits review.
+
+## DEC-092: Use profile-owned SQLite for agent execution
+
+2 December 2026 (Codex, T00). Adopt the built-in `node:sqlite` module for
+`<profile>/agent-runtime.sqlite`, beginning at `PRAGMA user_version = 1`.
+Use short transactions, unique logical keys, full synchronous commits and
+one process owning the database through SQLite's exclusive lock. Keep schema
+creation explicit. Reopening must refuse missing, read-only, corrupt or
+unsupported storage. A store failure makes agent execution unavailable and
+leaves ordinary workspace opening available.
+
+The same synthetic fixture ran in standalone Node 24.14.0 (SQLite 3.51.2)
+and the utility process of the unzipped Electron 45.4.1 Windows package
+(Node 24.22.3, SQLite 3.54.1). In each runtime one initial transaction wrote
+`receipt-1` and `claim-1`. A duplicate inserted zero rows. A second process
+received `SQLITE_BUSY` while the owner waited at the post-commit barrier.
+After a hard kill, a fresh process found exactly those two rows and two
+retries inserted zero rows. Missing storage remained absent. Read-only and
+corrupt database bytes were preserved. The existing fictional workspace
+opened and returned its Markdown after the corrupt store was refused.
+
+`npm run package:smoke -- --agent-receipts` reproduced both probes and the
+nine ordinary package smoke checks. The fixture is built into the smoke
+test's temporary directory. The release archive contains the normal app.
+[Task evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-0--storage-and-compatibility) · [SQLite locking mode](https://sqlite.org/pragma.html#pragma_locking_mode)
