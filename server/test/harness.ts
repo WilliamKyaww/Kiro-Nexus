@@ -1,6 +1,7 @@
 // Test harness: run the built service as a real child process with an isolated profile.
 import { spawn, type ChildProcess } from "node:child_process";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -29,7 +30,11 @@ export async function startService(opts: { profile: string; workspace?: string; 
   if (opts.port) args.push("--port", String(opts.port));
   if (opts.webDist) args.push("--web-dist", opts.webDist);
   // The key vault uses a local key file in tests (fast); vault.test.ts covers Windows protection.
-  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NEXUS_VAULT_PROTECTION: "file", ...opts.env } });
+  // The harness gives each service its control secret, as the desktop app does, rather than
+  // reading it from service.json: a second service on one profile does not take that record over
+  // while the first still answers (2 December).
+  const controlSecret = randomBytes(32).toString("hex");
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NEXUS_VAULT_PROTECTION: "file", NEXUS_CONTROL_SECRET: controlSecret, ...opts.env } });
   let stderr = "";
   child.stderr!.on("data", (d) => { stderr += d; });
   const exited = new Promise<number | null>((r) => child.once("exit", (code) => r(code)));
@@ -46,7 +51,7 @@ export async function startService(opts: { profile: string; workspace?: string; 
     setTimeout(() => resolveReady({ error: `timeout: ${stderr}` }), 20_000);
   });
   if ("error" in ready) throw new Error(`service did not start: ${ready.error}`);
-  const serviceFile = JSON.parse(await readFile(join(opts.profile, "service.json"), "utf8"));
+  const serviceFile = { controlSecret };
   const svc: RunningService = {
     port: ready.port,
     pid: ready.pid,

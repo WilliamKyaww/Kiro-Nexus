@@ -137,3 +137,13 @@
    arrow buttons, beside Recent notes). It still scrolls with the wheel, keys and touch. */
 .sidebar, .sidebar-lists { scrollbar-width: none; }
 .sidebar::-webkit-scrollbar, .sidebar-lists::-webkit-scrollbar { display: none; }
+
+/* A scrolling box is the containing block of what is positioned inside it (the visually hidden
+   labels above all), so those scroll and clip with it instead of stretching the page below the
+   app: the dark band under a long conversation (Will, 2 December). */
+.chat-scroll-area, .chat-scroll, .side-scroll, .conv-list, .notes .files .tree, .note-search-results,
+.sidebar-lists, .tt-scroll, .graph-side, .bin-list, .fb-list, .model-menu, .modal-body, .timetable-grid { position: relative; }
+
+/* Recent notes keeps its heading in place while its list scrolls (Will, 2 December). */
+.sidebar-lists .nav-group { position: sticky; top: 0; z-index: 1; margin-top: 0; padding-top: 10px; padding-bottom: 4px; background: var(--rail); }
+@media (max-width: 900px) { .sidebar-lists .nav-group { background: var(--shell); } }

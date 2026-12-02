@@ -94,6 +94,14 @@
       `gemini-flash-lite-latest`) asked before reading anything.
     - After Allow it read the week's schedule (2026-11-30 to 2026-12-06) and the projects, and
       answered both correctly.
+  - **Follow-up fixes (2 December, late afternoon).**
+    - Hidden labels inside a scrolling area no longer stretch the page below the app.
+    - Recent notes keeps its heading in place while its list scrolls.
+    - A second Nexus on one profile no longer takes over or removes the first one's
+      `service.json` (DEC-058).
+
+    **Evidence:** full Edge suite 196 passed, 4 skipped, none failed; 682 unit tests; typecheck
+    clean; the page height measured equal to the app's on 14 pages.
   - **Next:** Will records the demo. A real Windows installer waits for Will's approval of a
     new dependency.
 

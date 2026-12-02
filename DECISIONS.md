@@ -1405,3 +1405,15 @@ saturation etc. No borders please").
 - **Focus.** Keyboard focus keeps its ring, and the control-line token keeps its 3:1 contrast.
   - Fields no longer draw that edge at rest, so a field is found by its fill. This is a
     deliberate trade-off against WCAG 1.4.11's boundary guidance, at Will's request.
+
+## DEC-058: The first Nexus on a profile keeps service.json
+
+2 December 2026 (Claude Code, Opus 5.5). Found when Will opened the desktop app beside the browser
+Nexus that Start Nexus.bat had started on the same profile.
+- **What went wrong.** The desktop app's service replaced `service.json` and removed it on
+  closing. The browser service was left running and holding the workspace, and neither Start
+  Nexus.bat nor `npm run stop` could find it.
+- **The rule.** A service writes `service.json` only when no other Nexus recorded there is alive
+  and answering. It removes the file only when the file is its own, as before.
+- **Tests and the desktop app.** The test harness, like the desktop app, now gives each service
+  its control secret through `NEXUS_CONTROL_SECRET` instead of reading it back from the file.

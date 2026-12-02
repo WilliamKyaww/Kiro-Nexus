@@ -21,9 +21,16 @@ not features.
   and time in the workspace's zone. Ask's "Not enough evidence" offers Try in Chat.
 - **Stop Nexus.bat** stops the Nexus that Start Nexus.bat started. The "open in another Nexus"
   message names it.
+- **No band below the page.** Hidden labels inside a scrolling area no longer stretch the page
+  below the app (the dark band under a long conversation). Every page was measured: the page
+  height equals the app's.
+- **Recent notes** keeps its heading in place while its list scrolls.
+- **One stop record per profile (DEC-058).** A second Nexus on the same profile, such as the
+  desktop app beside a browser one, leaves the first one's `service.json` alone. Stop Nexus.bat
+  can always stop the first.
 
 Checks:
-- `npm test` 681 passed, with `scheduleTools.test.ts` (2) new.
+- `npm test` 682 passed, with `scheduleTools.test.ts` (2) and `service-record.test.ts` new.
 - The `keys-page.spec.ts` chat journey now asks for the schedule and the projects.
 - Screenshots in `.tmp/refresh/batch3/` and `.tmp/refresh/batch4/`.
 - The full Edge suite (STATE.md).

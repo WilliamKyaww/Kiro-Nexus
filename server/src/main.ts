@@ -7,7 +7,7 @@ import { copySampleWorkspace } from "./workspace/service";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app";
-import { resolveProfileDir, removeServiceFile, writeServiceFile, readRecent } from "./profile";
+import { resolveProfileDir, readServiceFile, removeServiceFile, writeServiceFile, readRecent } from "./profile";
 import { SessionManager } from "./security/session";
 import { AppState } from "./state";
 import { extraPlugins, extraStartup } from "./plugins";
@@ -67,7 +67,20 @@ try {
 const address = app.server.address();
 const port = typeof address === "object" && address ? address.port : requestedPort;
 state.port = port;
-await writeServiceFile(profileDir, { pid: process.pid, port, instanceId, controlSecret: sessions.controlSecret, startedAt: new Date().toISOString() });
+// service.json is how the launcher and Stop Nexus.bat find and stop this profile's Nexus. A second
+// Nexus on the same profile (the desktop app beside a browser one) must not take it over: on
+// closing it would remove the record, and the first would be left running with no way to stop it
+// (2 December). So the record is written only when no other Nexus on this profile still answers.
+async function otherServiceAnswers(): Promise<{ pid: number } | null> {
+  const holder = await readServiceFile(profileDir);
+  if (!holder || holder.instanceId === instanceId) return null;
+  try { process.kill(holder.pid, 0); } catch { return null; }
+  const res = await fetch(`http://127.0.0.1:${holder.port}/`, { signal: AbortSignal.timeout(1500) }).catch(() => null);
+  return res ? { pid: holder.pid } : null;
+}
+const other = await otherServiceAnswers();
+if (other) log(`service: another Nexus on this profile (pid ${other.pid}) keeps service.json`);
+else await writeServiceFile(profileDir, { pid: process.pid, port, instanceId, controlSecret: sessions.controlSecret, startedAt: new Date().toISOString() });
 log(`service: listening on 127.0.0.1:${port}, profile ${profileDir}`);
 
 const startupWorkspace = arg("workspace") ?? (await readRecent(profileDir))[0]?.path;
