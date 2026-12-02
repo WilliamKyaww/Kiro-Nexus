@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { AGENT_CONTEXT_LIMIT, type AgentContextView, type AgentProfile } from "@nexus/schema";
 import { api, notePathParam } from "../api";
 import { errorMessage } from "./AgentDialogs";
+import { TeachAgentSkill } from "./TeachAgentSkill";
 
 export function AgentContextPanel({ agent, query, onClose }: { agent: AgentProfile; query: string; onClose: () => void }) {
   const base = "/agents/" + encodeURIComponent(agent.id) + "/context";
@@ -28,7 +29,7 @@ export function AgentContextPanel({ agent, query, onClose }: { agent: AgentProfi
       {context.data && !context.isError && (
         <>
           <MemoryEditor key={context.data.memory?.revision ?? "new"} current={context.data.memory} path={base + "/memory?" + query} refresh={() => context.refetch()} />
-          <SkillLibrary key={context.data.selectionRevision ?? "new"} context={context.data} path={base + "/skills?" + query} refresh={() => context.refetch()} />
+          <SkillLibrary key={context.data.selectionRevision ?? "new"} context={context.data} path={base + "/skills?" + query} draftPath={base + "/teach?" + query} refresh={() => context.refetch()} />
         </>
       )}
     </section>
@@ -77,14 +78,15 @@ function MemoryEditor({ current, path, refresh }: {
   );
 }
 
-function SkillLibrary({ context, path, refresh }: {
+function SkillLibrary({ context, path, draftPath, refresh }: {
   context: AgentContextView;
   path: string;
+  draftPath: string;
   refresh: () => Promise<unknown>;
 }) {
   const [view, setView] = useState(context);
   const [paths, setPaths] = useState(() => new Set(context.skills.filter(({ selected }) => selected).map(({ path }) => path)));
-  const [adding, setAdding] = useState(false);
+  const [editor, setEditor] = useState<"write" | "teach" | null>(null);
   const [name, setName] = useState("");
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,7 +114,7 @@ function SkillLibrary({ context, path, refresh }: {
       await api.post(path, { name, content });
       setName("");
       setContent("");
-      setAdding(false);
+      setEditor(null);
       await refresh();
       setMessage({ error: false, text: "Skill created. Select it to use it in this agent." });
     } catch (error) {
@@ -143,10 +145,12 @@ function SkillLibrary({ context, path, refresh }: {
         </fieldset>
         <div className="agents-actions">
           {context.skills.length > 0 && <button type="submit" className="btn btn-primary" disabled={busy}>Save skills</button>}
-          <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>New skill</button>
+          <button type="button" className="btn" aria-expanded={editor === "write"} onClick={() => setEditor(editor === "write" ? null : "write")}>New skill</button>
+          <button type="button" className="btn" aria-expanded={editor === "teach"} onClick={() => setEditor(editor === "teach" ? null : "teach")}>Teach a task</button>
         </div>
       </form>
-      {adding && (
+      {editor === "teach" && <TeachAgentSkill draftPath={draftPath} savePath={path} refresh={refresh} />}
+      {editor === "write" && (
         <form className="agents-form agents-new-skill" aria-label="New skill" onSubmit={create}>
           <label className="agents-field"><span>Skill name</span><input className="input" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
           <label className="agents-field"><span>Skill Markdown</span><textarea className="input" rows={5} required maxLength={AGENT_CONTEXT_LIMIT} value={content} onChange={(event) => setContent(event.target.value)} /></label>

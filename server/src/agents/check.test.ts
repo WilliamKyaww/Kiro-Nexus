@@ -171,6 +171,28 @@ describe("scoped agent check over HTTP", () => {
     });
   });
 
+  it("drafts a skill from the user's excerpt and leaves workspace files alone on success or failure", async () => {
+    await workspaceTest(async ({ api, suffix }) => {
+      const source = "Fictional work: compare the launch note with the issue.";
+      const valid = await configuredAgent(api, suffix, "nexus-test-double-structured");
+      const context = "/agents/" + valid.id + "/context";
+      expect((await api.post(context + "/teach" + suffix, { source: " " })).status).toBe(400);
+      const drafted = await api.post(context + "/teach" + suffix, { source });
+      expect(drafted.body).toMatchObject({
+        markdown: expect.stringContaining(source),
+        model: { id: "nexus-test-double-structured", fixture: true },
+      });
+      expect(scopedBody()).toEqual({ source });
+      expect(fixture.requests.at(-1)?.body.tools).toBeUndefined();
+      expect((await api.get(context + suffix)).body.skills).toEqual([]);
+
+      const invalid = await configuredAgent(api, suffix, "nexus-test-double-plain");
+      const failed = await api.post("/agents/" + invalid.id + "/context/teach" + suffix, { source });
+      expect(failed.body.error.details.reason).toBe("invalid-draft");
+      expect((await api.get(context + suffix)).body.skills).toEqual([]);
+    });
+  });
+
   it("discards an in-flight result after switching workspaces", async () => {
     await workspaceTest(async ({ api, base, suffix }) => {
       const agent = await configuredAgent(api, suffix, "nexus-test-double-slow");

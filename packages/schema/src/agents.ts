@@ -107,6 +107,12 @@ export const SaveAgentSkills = z.strictObject({
   paths: z.array(AgentSkillPath).max(6).refine((paths) => new Set(paths).size === paths.length),
 });
 
+export const TeachAgentSkillRequest = z.strictObject({ source: z.string().trim().min(1).max(AGENT_CONTEXT_LIMIT) });
+export interface AgentSkillDraft {
+  markdown: string;
+  model: { provider: string; id: string; fixture: boolean };
+}
+
 export interface AgentContextView {
   memory: { path: string; content: string; revision: string } | null;
   selectionRevision: string | null;

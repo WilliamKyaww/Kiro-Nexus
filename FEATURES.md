@@ -57,6 +57,17 @@ Clock-driven tests verified a single run per slot, pause, restart, workspace
 switching and stale results after a rule change. Edge verified a draft run,
 an unchanged issue file and the settings at 390 px.
 
+### Teach a task (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Context → Teach a task** and paste a completed exchange or written
+steps. The agent's model returns editable Markdown. Name and save a reviewed
+draft to put it in the skill library. Generated drafts and discarded drafts
+stay out of the workspace files. A new skill starts unselected.
+
+The provider-double tests verified the submitted excerpt, successful drafting
+and a failed response. Edge verified discard, editing the draft, the exact
+saved Markdown and reopening the skill in Notes.
+
 ### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
 
 On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat

@@ -9,6 +9,7 @@ import { effectiveAcceptedIssues } from "../scheduler/reminders";
 import type { AppState } from "../state";
 import type { WorkspaceService } from "../workspace/service";
 import { isAgentContext, type CheckContext } from "./context";
+import { ensureAgentModel } from "./model";
 
 const NOTE_LIMIT = 6;
 const ISSUE_LIMIT = 12;
@@ -189,26 +190,11 @@ function validateDrafts(content: string | null, evidence: Evidence[], redact: (t
   return { findings: citedFindings(decoded.findings, offered, redact), suggestions };
 }
 
-function ensureCheckModel(ctx: AiContext, agent: AgentProfile): void {
-  if (agent.model) {
-    const selection = agent.model;
-    const provider = ctx.store.providers().find(({ id }) => id === selection.providerId);
-    const model = provider?.models.find(({ id }) => id === selection.modelId);
-    if (!provider?.enabled || !model?.enabled || !ctx.store.keysFor(provider.id).some((key) =>
-      key.enabled && ctx.store.secret(key.id) && (!key.modelScope || key.modelScope.includes(selection.modelId)),
-    )) {
-      throw new NexusError("VALIDATION", "This agent's model is unavailable. Edit the agent and choose Auto or another model.", { reason: "no-route" });
-    }
-  } else if (!ctx.store.candidates("structured").length) {
-    throw new NexusError("VALIDATION", "No model is available for checks. Set up or test a model in Keys.", { reason: "no-route" });
-  }
-}
-
 export async function requestCheck(ctx: AiContext, agent: AgentProfile, evidence: Evidence[], context: CheckContext, signal: AbortSignal, rule: AgentCheckRule): Promise<AgentCheck> {
   if (!evidence.length) {
     return { status: "empty", reason: Object.values(agent.scope).some(Boolean) ? "no-evidence" : "no-sources" };
   }
-  ensureCheckModel(ctx, agent);
+  ensureAgentModel(ctx, agent);
   const draft = rule === "draft";
   const instruction = draft
     ? INSTRUCTIONS + " Include zero to four draft suggestions with citations. Use a statusChange only for a supported change to a cited issue with clear evidence. Use null for all other suggestions. No action will be taken without the user."

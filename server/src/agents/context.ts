@@ -1,11 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import {
   AgentId, AgentRevision, type AgentContextView, type AgentProfile,
-  CreateAgentSkill, SaveAgentMemory, SaveAgentSkills, AgentSkillPath, AGENT_CONTEXT_FOLDER,
+  CreateAgentSkill, SaveAgentMemory, SaveAgentSkills, TeachAgentSkillRequest, AgentSkillPath, AGENT_CONTEXT_FOLDER,
 } from "@nexus/schema";
 import { z } from "zod";
 import { parseBody } from "../app";
 import { NexusError } from "../errors";
+import { aiContext } from "../providers";
+import { draftAgentSkill } from "./teach";
 import { engineFor } from "../review";
 import type { AppState } from "../state";
 import { newId, type WorkspaceService } from "../workspace/service";
@@ -109,6 +111,24 @@ export function registerAgentContextRoutes(app: FastifyInstance, state: AppState
       ? await service.createNote(path, fields.content)
       : await service.saveNote(path, fields.content, fields.baseRevision);
     return { path: saved.path, content: saved.content, revision: saved.revision };
+  });
+
+  app.post(root + "/teach", async (request, reply) => {
+    const { source } = parseBody(TeachAgentSkillRequest, request.body);
+    const { service, agent } = await target(request.query, request.params);
+    const controller = new AbortController();
+    const disconnected = () => { if (!reply.raw.writableEnded) controller.abort(); };
+    reply.raw.once("close", disconnected);
+    try {
+      const draft = await draftAgentSkill(aiContext(state), agent, source, controller.signal);
+      const current = await target(request.query, request.params);
+      if (current.service !== service || current.agent.revision !== agent.revision) {
+        throw new NexusError("CONFLICT", "The agent or workspace changed. Draft the skill again.");
+      }
+      return draft;
+    } finally {
+      reply.raw.removeListener("close", disconnected);
+    }
   });
 
   app.post(root + "/skills", async (request, reply) => {
