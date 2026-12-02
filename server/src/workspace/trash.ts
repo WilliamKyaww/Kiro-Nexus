@@ -99,7 +99,10 @@ export async function readTrashUnlocked(root: string, bin: Bin = "trash", now = 
 }
 
 export function trashNote(service: WorkspaceService, engine: ReviewEngine, workspaceId: string, path: string, revision: string, bin: Bin = "trash") {
-  return service.exclusive(async () => {
+  return service.exclusive(() => trashNoteUnlocked(service, engine, workspaceId, path, revision, bin));
+}
+
+export async function trashNoteUnlocked(service: WorkspaceService, engine: ReviewEngine, workspaceId: string, path: string, revision: string, bin: Bin = "trash") {
     if (workspaceId !== service.manifest.workspaceId) throw new NexusError("CONFLICT", "The workspace changed.");
     const src = await checkedNotePath(service.root, path);
     if (!(await info(src.abs))?.isFile()) throw new NexusError("NOT_FOUND", "The note is missing.");
@@ -124,7 +127,6 @@ export function trashNote(service: WorkspaceService, engine: ReviewEngine, works
     await rename(src.abs, join(dir, entry.id + ".md"));
     service.events.emit("change", { type: "file.changed", path: src.rel, source: "nexus", revision: null });
     return entry;
-  });
 }
 
 export function restoreNote(service: WorkspaceService, workspaceId: string, id: string, bin: Bin = "trash") {

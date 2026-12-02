@@ -27,6 +27,11 @@ not features.
 - Capabilities lists a workspace agent's installed skills and tools. Select a skill to read its Markdown or change its selection. Select a tool group to inspect individual operations, their effects and the required scope.
 - The Edge provider double verified that disabling Draft issue refused the next dispatch while Read issues remained available. Keyboard access, the 390 px detail view, both themes and AI-off settings were checked. [T04 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-2--capabilities-and-external-skills)
 
+### External Markdown skills (verified by Codex, 2 December 2026)
+
+- Capabilities previews a GitHub skill at its verified commit and installs the reviewed Markdown disabled. A user can enable it per agent, preview a revision update and uninstall it. Locally edited files remain available in Notes.
+- The synthetic repository and provider doubles verified exact installed bytes, selected excerpts, update recovery and installed-library access during a failed discovery request. [External Markdown skills](docs/agent-skills.md)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

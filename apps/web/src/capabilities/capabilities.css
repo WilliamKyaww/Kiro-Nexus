@@ -22,6 +22,15 @@
 .cap-operations li { padding-block: 12px; border-block-end: 1px solid var(--line); }
 .cap-operations p { margin: 4px 0 0; }
 .cap-back { display: none; }
+.cap-discovery { display: grid; gap: 20px; max-width: 58rem; }
+.cap-discovery section { min-width: 0; }
+.cap-discovery .cap-agent { max-width: 24rem; }
+.cap-git-form { display: grid; gap: 8px; max-width: 32rem; }
+.cap-git-form label { display: grid; gap: 4px; }
+.cap-git-form .btn { justify-self: start; }
+.cap-external { margin-block: 18px; padding-block-start: 14px; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
+.cap-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 12px; }
+.cap-diff h4 { margin-block: 0 4px; }
 @media (max-width: 700px) {
   .cap-layout { display: block; }
   .cap-list { border-inline-end: 0; padding-inline-end: 0; }

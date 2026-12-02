@@ -1439,3 +1439,13 @@ are versioned per agent and narrow the source groups already granted in its
 profile. Nexus rechecks them when it offers and dispatches operations. A grant
 change invalidates an outstanding local approval's settings revision. The hub
 keeps installed details and permission controls usable while AI is off.
+
+## DEC-096: Import external skills as reviewed Markdown
+
+2 December 2026 (Codex, T05). Resolve GitHub refs and directory entries through
+the public Git API, verify the blob and record its immutable commit and SHA-256.
+Only the supported UTF-8 `SKILL.md` subset enters the installed library. An
+import starts disabled and a skill never changes tool permissions. Stage the
+manifest before changing Markdown. Recovery commits a matching payload or keeps
+the previous entry. Uninstall detaches every selection and moves unchanged
+Markdown to Recently deleted. It preserves locally edited copies. [Format and recovery](docs/agent-skills.md)

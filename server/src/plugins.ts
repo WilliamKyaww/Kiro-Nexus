@@ -18,6 +18,7 @@ import { timetableRoutes } from "./timetable";
 import { projectLifecycleRoutes } from "./projects/lifecycle";
 import { folderRoutes } from "./workspace/folders";
 import { previewRoutes } from "./ask/preview";
+import { recoverSkillInstalls, skillRoutes } from "./skills/routes";
 import type { AppState } from "./state";
 
 export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx: RouteContext) => void> {
@@ -30,6 +31,7 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     agentRoutes(state),
     agentRuntimeRoutes(state),
     capabilityRoutes(state),
+    skillRoutes(state),
     // Archive, restore and delete a board (DEC-052).
     projectLifecycleRoutes(state),
     folderRoutes(),
@@ -44,6 +46,7 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
 export async function extraStartup(state: AppState): Promise<void> {
   installReview(state);
   installNotes(state);
+  recoverSkillInstalls(state);
   await installProviders(state);
   installAgentRuntime(state);
   state.onOpen.push(async (service) => { await settleInterruptedRuns(service); });

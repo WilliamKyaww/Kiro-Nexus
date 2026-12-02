@@ -193,7 +193,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
           </select>
         </label> : null}
         <p id={fieldId + "-mode"}>
-          {agentMode ? agentNotice ?? (scope.length ? `Read-only access to ${scope.join(", ").toLowerCase()}. Excerpts go to ${receiving?.host ?? (agent?.model ? "the agent’s selected provider" : "the enabled model routes")}. Drafts need your decision.` : "No workspace sources selected.")
+          {agentMode ? agentNotice ?? (scope.length ? `Read-only access to ${scope.join(", ").toLowerCase()}. Excerpts and selected skills go to ${receiving?.host ?? (agent?.model ? "the agent’s selected provider" : "the enabled model routes")}. Drafts need your decision.` : "No workspace sources selected. Enabled skills go to the agent’s model.")
             : editing
             ? "Edit proposes changes to your notes and issues. Nexus writes them for you to review one at a time, and keeps only what you accept."
             : chatting ? "Chat talks to the model directly. It does not read your notes or issues."
