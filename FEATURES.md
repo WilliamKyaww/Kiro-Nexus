@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### First-send admission (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Home, Chat and the dock validate a first question before saving its conversation. Ask and Edit explain the three-character minimum and retain the draft. Chat accepts a one-character message. A first send writes the prompt and pending reply together. Retrying after a lost response opens the already accepted turn. A provider refusal after acceptance appears in that turn.
+
+Ten Ask and Edit HTTP tests and four Edge journeys passed with the local provider double. They covered the original blank-file regression, concurrent and repeated submission, an admission write fault, a workspace switch, an unavailable route and a provider refusal.
+
 ### Workspace agent roster (verified by Codex (GPT 6.2 Sol), 2 December 2026)
 
 Open **Agents** to create, edit and delete named profiles in the current workspace.

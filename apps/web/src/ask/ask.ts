@@ -1,8 +1,9 @@
 // Ask state shared by Home and the conversation page.
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
+import { ulid } from "ulid";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ChangeView } from "@nexus/schema";
-import { api } from "../api";
+import { ApiError, api } from "../api";
 
 export interface Citation {
   handle: string;
@@ -89,12 +90,29 @@ export const editRunsToOpen = new Set<string>();
 /** Ask a question in an existing conversation, or a new one. Resolves to the conversation ID. */
 export function useAsk() {
   const client = useQueryClient();
+  const submission = useRef<{ fingerprint: string; id: string } | null>(null);
   return useMutation({
-    mutationFn: async ({ question, conversationId, mode = "ask", route = null }: { question: string; conversationId?: string; mode?: AskMode; route?: RouteChoice | null }) => {
-      const id = conversationId ?? (await api.post<{ id: string }>("/conversations", {})).id;
-      const started = await api.post<{ runId: string }>(`/conversations/${encodeURIComponent(id)}/ask`, { question, mode, ...(route ? { route } : {}) });
+    mutationFn: async ({ question, conversationId, workspaceId, mode = "ask", route = null }: { question: string; conversationId?: string; workspaceId?: string; mode?: AskMode; route?: RouteChoice | null }) => {
+      const body = { question, mode, ...(route ? { route } : {}) };
+      let started: { runId: string; conversationId: string };
+      if (conversationId) {
+        started = await api.post(`/conversations/${encodeURIComponent(conversationId)}/ask`, body);
+      } else {
+        if (!workspaceId) throw new ApiError(409, "NO_WORKSPACE", "Open a workspace before sending a message.");
+        const fingerprint = JSON.stringify([workspaceId, body]);
+        const selected = submission.current?.fingerprint === fingerprint ? submission.current : { fingerprint, id: ulid() };
+        submission.current = selected;
+        try {
+          started = await api.post("/conversations/start", { ...body, workspaceId, submitId: selected.id });
+        } catch (error) {
+          // An uncertain delivery keeps the ID so retry can recover the accepted conversation.
+          if (error instanceof ApiError && error.status < 500) submission.current = null;
+          throw error;
+        }
+        submission.current = null;
+      }
       if (mode === "edit") editRunsToOpen.add(started.runId);
-      return id;
+      return started.conversationId;
     },
     onSuccess: (id) => {
       void client.invalidateQueries({ queryKey: ["conversation", id] });
@@ -104,6 +122,7 @@ export function useAsk() {
     // question stays in the composer, so it can be sent once that answer arrives.
     onError: (_error, { conversationId }) => {
       if (conversationId) void client.invalidateQueries({ queryKey: ["conversation", conversationId] });
+      else void client.invalidateQueries({ queryKey: ["conversations"] });
     },
   });
 }

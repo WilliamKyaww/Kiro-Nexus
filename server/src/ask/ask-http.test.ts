@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { ulid } from "ulid";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startProviderDouble, type ProviderDouble } from "../../../tools/provider-double/server.mjs";
 import { client, openSession, startService, type RunningService } from "../../test/harness";
@@ -66,6 +67,82 @@ async function waitForAnswer(api: ReturnType<typeof client>, conversationId: str
 }
 
 describe("Ask over HTTP", () => {
+  it("validates first sends before writing and safely replays a simultaneous or lost response", async () => {
+    const { api } = await setup();
+    const { workspaceId } = (await api.get("/workspace")).body.workspace;
+    const files = () => readdir(join(ws, ".nexus", "conversations")).catch(() => [] as string[]);
+    const before = await files();
+    const requests = double.requests.length;
+
+    for (const question of ["   ", " a ", " ab ", "x".repeat(8001)]) {
+      const rejected = await api.post("/conversations/start", { question, workspaceId, submitId: ulid() });
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error.details).toEqual(expect.arrayContaining([expect.objectContaining({ path: "question" })]));
+    }
+    expect((await api.post("/conversations/start", { question: "ab", workspaceId, submitId: ulid(), mode: "edit" })).status).toBe(400);
+    expect((await api.post("/conversations/start", {
+      question: "Fictional first question", workspaceId, submitId: ulid(), route: { providerId: "missing", modelId: "missing" },
+    })).status).toBe(400);
+    expect((await api.get("/conversations")).body.conversations).toEqual([]);
+    expect(await files()).toEqual(before);
+    expect(double.requests).toHaveLength(requests);
+
+    const first = { question: " a ", workspaceId, submitId: ulid(), mode: "chat" };
+    const sends = await Promise.all([api.post("/conversations/start", first), api.post("/conversations/start", first)]);
+    expect(sends.map(({ status }) => status)).toEqual([202, 202]);
+    expect(sends[1].body).toEqual(sends[0].body);
+    const { conversationId } = sends[0].body;
+    const accepted = await waitForAnswer(api, conversationId, 1);
+    expect(accepted.messages).toHaveLength(2);
+    expect(accepted.messages[0]).toMatchObject({ text: "a", authority: "chat" });
+    expect(accepted.messages[1]).toMatchObject({ status: "complete" });
+    expect(await files()).toEqual([`${conversationId}.json`]);
+    expect((await api.post("/conversations/start", { ...first, question: "a" })).body).toEqual(sends[0].body);
+    expect((await api.post("/conversations/start", { ...first, question: "b" })).status).toBe(409);
+    expect(double.requests).toHaveLength(requests + 1);
+
+    for (const question of [" abc ", "x".repeat(8000)]) {
+      const response = await api.post("/conversations/start", { question, workspaceId, submitId: ulid() });
+      expect(response.status).toBe(202);
+      const c = await waitForAnswer(api, response.body.conversationId, 1);
+      expect(c.messages[0].text).toBe(question.trim());
+    }
+  });
+
+  it("leaves no file on a first-write fault, then stores a provider refusal after acceptance", async () => {
+    const { api, profileId } = await setup("nexus-test-double", { NEXUS_FAULT_THROW: "ask:before-first-save" });
+    const { workspaceId } = (await api.get("/workspace")).body.workspace;
+    const body = { question: "Fictional first question", workspaceId, submitId: ulid() };
+    const before = double.requests.length;
+    const denied = await api.post("/conversations/start", body);
+    expect(denied).toMatchObject({ status: 500, body: { error: { code: "WRITE_FAILED" } } });
+    expect((await api.get("/conversations")).body.conversations).toEqual([]);
+    expect(double.requests).toHaveLength(before);
+
+    await api.put(`/providers/${profileId}/session-key`, { key: "invalid-key" });
+    const accepted = await api.post("/conversations/start", body);
+    expect(accepted.status).toBe(202);
+    const { conversationId } = accepted.body;
+    const c = await waitForAnswer(api, conversationId, 1);
+    expect(c.messages[0].text).toBe(body.question);
+    expect(c.messages[1]).toMatchObject({ status: "failed", error: { code: "PROVIDER_AUTH" } });
+    expect(await readdir(join(ws, ".nexus", "conversations"))).toEqual([`${conversationId}.json`]);
+  });
+
+  it("keeps both workspaces untouched when first-send admission races a switch", async () => {
+    const { api } = await setup("nexus-test-double", { NEXUS_FAULT_DELAY: "ask:before-first-admission:700" });
+    const { workspaceId } = (await api.get("/workspace")).body.workspace;
+    const other = await copySampleWorkspace(join(process.cwd(), "samples", "meeting-workspace"), join(base, "other"));
+    const before = double.requests.length;
+    const inFlight = api.post("/conversations/start", { question: "Fictional question in the old workspace", workspaceId, submitId: ulid() });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect((await api.post("/workspace/open", { path: other })).status).toBe(200);
+    expect(await inFlight).toMatchObject({ status: 409, body: { error: { details: { reason: "workspace-changed" } } } });
+    expect((await api.get("/conversations")).body.conversations).toEqual([]);
+    expect(await readdir(join(ws, ".nexus", "conversations")).catch(() => [])).toEqual([]);
+    expect(double.requests).toHaveLength(before);
+  });
+
   it("answers, stores only the conversation, and pins the model", async () => {
     const { api } = await setup();
     const before = await hashes(ws, /^\.nexus\/(conversations|state)/);

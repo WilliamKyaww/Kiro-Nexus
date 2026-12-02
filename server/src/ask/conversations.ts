@@ -1,7 +1,11 @@
 // Conversations: .nexus/conversations/<id>.json (schema v1), written through WorkspaceService.
 // They hold questions, validated answers and run metadata; never keys.
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
 import { z } from "zod";
-import { NexusError } from "../errors";
+import { isNodeError, NexusError } from "../errors";
+import { faultPoint } from "../faults";
+import { atomicWrite } from "../workspace/atomic";
 import { newId, type WorkspaceService } from "../workspace/service";
 
 const Item = z.object({ text: z.string(), sources: z.array(z.string()), unsupported: z.boolean().optional(), qualifier: z.string().optional() });
@@ -114,6 +118,31 @@ export class ConversationStore {
     const c: Conversation = { schemaVersion: 1, id: newId("cnv"), title: title.slice(0, 120) || "New conversation", createdAt: at, updatedAt: at, messages: [] };
     await this.save(c);
     return c;
+  }
+
+  async createFirst(id: string, append: (c: Conversation) => void, verifyWorkspace: () => void): Promise<void> {
+    if (!/^cnv_[0-9A-HJKMNP-TV-Z]{26}$/.test(id)) throw new NexusError("VALIDATION", "Invalid conversation ID.");
+    const at = new Date().toISOString();
+    const c: Conversation = { schemaVersion: 1, id, title: "New conversation", createdAt: at, updatedAt: at, messages: [] };
+    append(c);
+    const bytes = JSON.stringify(Conversation.parse(c), null, 2) + "\n";
+    const file = join(this.service.conversationsDir(), `${id}.json`);
+
+    await this.service.exclusive(async () => {
+      try {
+        await lstat(file);
+        throw new NexusError("CONFLICT", "That submission ID is already in use.");
+      } catch (error) {
+        if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+      }
+      verifyWorkspace();
+      try {
+        faultPoint("ask:before-first-save");
+        await atomicWrite(file, bytes);
+      } catch {
+        throw new NexusError("WRITE_FAILED", "Nexus could not save the conversation. Try sending again.");
+      }
+    });
   }
 
   async remove(id: string): Promise<void> {
