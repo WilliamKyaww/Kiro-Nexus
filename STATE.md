@@ -1,6 +1,6 @@
 # State
 
-- **Assistant harness (2 December 2026, `codex/assistant`).** Codex (GPT 6.2 Astra) completed the [public inventory](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md) and [implementation plan](.kiro/specs/assistant-harness/tasks.md) on the merged agents and redesign baseline. Codex (GPT 6.2 Sol) verified first-send admission with 10 HTTP tests and four Edge journeys. Transcript copy and Markdown export passed two unit tests and two Edge journeys. Historical retry and edited resend passed 21 focused tests and three Edge journeys. Suggested follow-ups passed three unit tests and eight Edge journeys. The Thursday cut is verified on product revision `48357e2` with 670 Vitest passes, 187 Edge/Electron passes, four opt-in captures skipped and a separate Electron smoke check in both themes. The checklist holds the Friday demo sequence. Full branching is the first post-cut task.
+- **Assistant harness (2 December 2026, `codex/assistant`).** Codex (GPT 6.2 Astra) completed the [public inventory](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md) and [implementation plan](.kiro/specs/assistant-harness/tasks.md) on the merged agents and redesign baseline. Codex (GPT 6.2 Sol) verified first-send admission with 10 HTTP tests and four Edge journeys. Transcript copy and Markdown export passed two unit tests and two Edge journeys. Historical retry and edited resend passed 21 focused tests and three Edge journeys. Suggested follow-ups passed three unit tests and eight Edge journeys. The Thursday cut is verified on product revision `48357e2` with 670 Vitest passes, 187 Edge/Electron passes, four opt-in captures skipped and a separate Electron smoke check in both themes. The checklist holds the Friday demo sequence. Full branching is the first post-cut task. Merged into `main` on 2 December (`878fe56`).
 
 - **Nexus refresh (1 to 2 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's
   key management and Playground, a Manuscript- and Temporal-style redesign with autosave, a
@@ -18,9 +18,9 @@
     - Note properties (`0dc0cd7`, DEC-050).
     - A desktop-only fix: a duplicate React key had added a "Chat beside page" button on
       every page visit (`67b74ba`).
-  - **Not started:** the Waiting status, archive and restore, and single-occurrence event
-    edits with colours. On 2 December Will chose demo readiness over these
-    data-format changes.
+  - **Not started:** the Waiting status, issue archive, and single-occurrence event edits
+    with colours. On 2 December Will chose demo readiness over these data-format changes.
+    Board archive, restore and delete followed later that day at Will's request (below).
   - **Evidence on `67b74ba`:** full Edge suite 175 passed, 4 skipped; 643 unit tests; secret
     scan clean. The Windows package was rebuilt from it and passed `npm run package:smoke`
     (9 of 9). The README walkthrough covers the redesign.
@@ -43,11 +43,26 @@
     Details are in FEATURES.md and the nexus-refresh checklist.
     **Evidence on `03bcb96`:** full Edge suite 187 passed, 4 skipped. The Windows package was
     rebuilt from it and passed `npm run package:smoke` (9 of 9).
-  - **Parallel work:** Codex (GPT 6.2 Astra, then Sol) is on `codex/assistant` in
-    `Kiro-Nexus-assistant`: the conversation harness, deep research and artifacts. It owns the
-    chat and Ask code for that round, including the "request was not valid" bug. DEC-090 to
-    DEC-109 are reserved for it.
-  - **Next:** Will records the demo, and merges `codex/assistant` when Codex is done.
+  - **Codex's assistant work merged (2 December).** At Will's request, `codex/assistant` was
+    merged into `main` with a normal merge (`878fe56`). That branch holds Codex's work (GPT 6.2
+    Astra, then Sol): first-send admission, transcript copy and export, retry and edited
+    resend, and follow-ups (DEC-090, DEC-091). The DECISIONS.md and FEATURES.md conflicts
+    kept both sides. Codex's evidence under `.tmp/` was copied across. Then, also at Will's
+    request:
+    - A short message such as "hi" is a valid Ask. Only a blank or over-long message is
+      refused (`77f85e6`).
+    - Four causes of flaky tests were removed (`7365a21`):
+      - the review demo opened the first change only after its refresh, which raced the
+        review bar;
+      - four service tests polled with the 5-second default, which ran out under load;
+      - the warm graph build is now timed as the best of three;
+      - three Electron appearance tests now wait for the window to load first.
+    - Boards can be archived, restored and deleted (`d42f9f7`, DEC-052).
+    **Evidence on `d42f9f7`:** full Edge suite 194 passed, 4 skipped, none failed or flaky;
+    675 unit tests; secret scan clean. The Windows package was rebuilt from it and passed
+    `npm run package:smoke` (9 of 9).
+  - **Next:** Will records the demo. Both Codex branches are merged, so their worktrees
+    (`Kiro-Nexus-mausbot`, `Kiro-Nexus-assistant`) can be removed when Will chooses.
 
 - **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). The workspace agent roster is verified. Typecheck, build, all 635 Vitest tests, the Edge roster journey and the secret scan passed. A read-only scoped check is verified through the provider double. All 639 Vitest tests and both Edge Agents journeys passed. Markdown memory and skill selection are verified across restart. All 640 Vitest tests passed on the two-worker rerun. Opt-in scheduled check-ins, action rules and persisted drafts are verified. All 643 Vitest tests and four Edge Agents journeys passed. Teaching from a pasted exchange or written steps is verified. All 644 Vitest tests and the Edge teaching journey passed. The review hand-off is verified (DEC-071). All six tasks are complete. Final checks passed with 647 Vitest tests, six Edge Agents journeys, typecheck, build and the secret scan. AI verification used the local provider double.
 
