@@ -181,4 +181,12 @@ test("Chat: drafts a note that only the user's click creates, and reads the work
   await card.getByRole("button", { name: "Allow and ask again" }).click();
   await expect(page.getByRole("article", { name: "Answer" }).last()).toContainText("Fixture reply from your notes:");
   await expect(page.getByRole("status").filter({ hasText: "Chat can read this workspace" })).toBeVisible();
+
+  // Once allowed, the schedule and the projects too: Monday to Sunday of the workspace's week.
+  await page.getByRole("textbox").first().fill("What does my schedule look like this week?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("article", { name: "Answer" }).last()).toContainText(/Fixture schedule from \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}:/);
+  await page.getByRole("textbox").first().fill("What are my projects?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("article", { name: "Answer" }).last()).toContainText("Fixture projects: NEX.");
 });

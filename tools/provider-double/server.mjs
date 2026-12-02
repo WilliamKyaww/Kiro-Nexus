@@ -376,11 +376,24 @@ function chatStep(body) {
   const called = messages.filter((m) => m.role === "assistant").flatMap((m) => m.tool_calls ?? []).map((c) => c.function?.name);
   const n = called.length + 1;
   if (!results.length) {
+    // Schedule and projects (once allowed): this week, Monday to Sunday, from the date Nexus gives.
+    if (names.has("query_schedule") && /\b(schedule|week|calendar|timetable)\b/.test(question)) {
+      const today = /Today is \w+ (\d{4}-\d{2}-\d{2})/.exec(contentText(messages.find((m) => m.role === "system")))?.[1] ?? "2026-12-02";
+      const d = new Date(today + "T12:00:00Z");
+      const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000);
+      const sunday = new Date(monday.getTime() + 6 * 86_400_000);
+      return { tool_calls: [toolCall("query_schedule", { from: monday.toISOString().slice(0, 10), to: sunday.toISOString().slice(0, 10) }, n)] };
+    }
+    if (names.has("list_projects") && /\bprojects?\b/.test(question)) return { tool_calls: [toolCall("list_projects", {}, n)] };
     if (/\b(note|file|markdown)\b/.test(question)) return { tool_calls: [toolCall("propose_note", { path: "Fixture note.md", content: "# Fixture note\n\nDrafted by the test double.", summary: "A fixture note." }, n)] };
     if (names.has("request_workspace_access")) return { tool_calls: [toolCall("request_workspace_access", { reason: "To read your notes about this." }, n)] };
     if (names.has("search_notes")) return { tool_calls: [toolCall("search_notes", { query: question.replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/).slice(-3).join(" ") || "kickoff", limit: 3 }, n)] };
   }
   const found = results.flatMap((r) => r.results ?? []).map((r) => r.path).filter(Boolean);
+  const week = results.find((r) => Array.isArray(r.timetable));
+  if (week) return { content: "Fixture schedule from " + week.from + " to " + week.to + ": " + week.events.length + " events, " + week.timetable.length + " timetable blocks and " + week.issuesDue.length + " issues due." };
+  const listed = results.find((r) => Array.isArray(r.projects));
+  if (listed) return { content: "Fixture projects: " + listed.projects.map((p) => p.key).join(", ") + "." };
   if (called.includes("search_notes")) return { content: found.length ? "Fixture reply from your notes: " + found[0] + "." : "Fixture reply: nothing in your notes matched." };
   if (called.includes("propose_note")) return { content: "Here is a draft note for you to create." };
   return { content: "Fixture reply." };

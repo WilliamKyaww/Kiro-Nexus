@@ -51,7 +51,7 @@ export async function acquireLock(root: string, info: LockInfo): Promise<{ taken
       const existing = await readLock(path);
       if (existing?.instanceId === info.instanceId) return { takenOverFrom: null };
       if (existing && isProcessAlive(existing.pid)) {
-        throw new NexusError("LOCKED", `This workspace is open in another Nexus instance (pid ${existing.pid}${existing.port ? `, port ${existing.port}` : ""}). Close it there, or delete .nexus/lock if that process is not Nexus.`, { holder: existing });
+        throw new NexusError("LOCKED", `This workspace is open in another Nexus instance (pid ${existing.pid}${existing.port ? `, port ${existing.port}` : ""}). Close it there (for one started with Start Nexus.bat, run Stop Nexus.bat), or delete .nexus/lock if that process is not Nexus.`, { holder: existing });
       }
       takenOverFrom = existing ?? { pid: -1, instanceId: "unreadable", port: null, startedAt: "" };
       await unlink(path).catch((err) => { if (!isNodeError(err) || err.code !== "ENOENT") throw err; });

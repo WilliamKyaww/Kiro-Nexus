@@ -1357,6 +1357,14 @@ base vault").
   frame sandboxed with no permissions: no scripts, forms or access to Nexus. The page's own
   security policy applies, so inline styles and outside images do not load.
 - **Edit mode is unchanged.** It still proposes reviewed changes to existing notes and issues.
+- **Projects and the schedule (added later on 2 December).** Once allowed, Chat also has
+  `list_projects`, and `query_schedule` for at most 31 days. The schedule tool returns calendar
+  events with repeats expanded, the weekly timetable on those days, and issues due then. Chat's
+  instructions give today's date, weekday and time in the workspace's zone.
+  - Ask still cites only notes and issues. Its "Not enough evidence" card offers Try in Chat,
+    which asks the same question in Chat.
+  - Adding events and timetable entries as Ask citations would touch its evidence checks, which
+    was judged too risky two days before submission.
 
 ## DEC-056: Issues and notes can be deleted; notes can be archived
 
@@ -1377,3 +1385,23 @@ deleting notes. Be able to archive too, see archive notes somewhere and check re
     restored.
   - Both use the trash's record format and its restore rules. Both are refused while a change
     to the note awaits review.
+
+## DEC-057: No borders: surfaces are told apart by fill
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "Remove all white borders across the
+whole app. The container sections … should be differentiated by colour contrast, brightness,
+saturation etc. No borders please").
+- **Line tokens.** `--line`, `--line-strong`, `--line-2` and `--line-3` are transparent, so no
+  outline is drawn from them. `apps/web/src/borderless.css` holds the rules and loads after every
+  other stylesheet.
+- **Fills.** Containers and controls use fills one step apart: `--fill-1`, `--fill-2` and
+  `--fill-3`, mixed from the ink into the panel, and `--lift` for items on a filled container.
+  - Cards are lifted on their columns.
+  - Lists are separate tiles.
+  - Fields, secondary buttons, chips and toggles are filled.
+  - Popups are raised and shadowed.
+- **Grid lines remain.** The calendar, the timetable, tables and indent guides keep faint lines in
+  `--grid`, an ink tint rather than a light edge.
+- **Focus.** Keyboard focus keeps its ring, and the control-line token keeps its 3:1 contrast.
+  - Fields no longer draw that edge at rest, so a field is found by its fill. This is a
+    deliberate trade-off against WCAG 1.4.11's boundary guidance, at Will's request.

@@ -583,9 +583,8 @@ body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 2
 .chat-scroll .conversation { max-width: 100%; padding: 0; }
 @media (min-width: 901px) {
   body:has(.chat-panel[open]) .panel { margin-right: calc(min(390px, 42vw) + 16px); }
-  body:has(.chat-panel[open]) .notes { grid-template-columns: minmax(0, 1fr); }
-  body:has(.chat-panel[open]) .notes > :is(.files, .note-side, .file-viewer) { grid-column: 1; grid-row: auto; }
-  body:has(.chat-panel[open], .desktop-web) .notes > .files { position: static; height: auto; max-height: 12rem; overflow: auto; border-bottom: 1px solid var(--line); }
+  /* The notes' file list keeps its place and size beside an open chat; the note itself narrows
+     (Will, 2 December). */
 }
 @media (max-width: 900px) {
   .chat-panel { inset: 6px; width: calc(100vw - 12px); max-width: none; height: calc(100dvh - 12px); }

@@ -128,3 +128,12 @@
 .chat-pick select { width: 100%; min-height: 30px; padding: 0 26px 0 8px; border-color: transparent; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; appearance: none; text-overflow: ellipsis; }
 .chat-pick select:hover { background: var(--hover); }
 .chat-pick-chev { position: absolute; top: 50%; right: 8px; width: 14px; height: 14px; color: var(--ink-3); pointer-events: none; transform: translateY(-50%); }
+
+/* The Nexus logo (assets/brand/nexus-logo-source.png, cropped), in place of the drawn mark. */
+.brand-logo { display: block; flex: none; width: 26px; height: 26px; border-radius: 7px; }
+.topbar .brand-logo { width: 24px; height: 24px; }
+
+/* No scroll bar of its own in the side bar (Will, 2 December: the second scroll bar, with its
+   arrow buttons, beside Recent notes). It still scrolls with the wheel, keys and touch. */
+.sidebar, .sidebar-lists { scrollbar-width: none; }
+.sidebar::-webkit-scrollbar, .sidebar-lists::-webkit-scrollbar { display: none; }

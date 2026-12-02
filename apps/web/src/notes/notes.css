@@ -190,7 +190,7 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .preview hr { margin: 28px 0; border: 0; border-top: 1px solid var(--line); }
 .preview img { max-width: 100%; height: auto; border-radius: 8px; }
 .preview table { display: block; max-width: 100%; margin: 0 0 14px; overflow-x: auto; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
-.preview :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.preview :is(th, td) { padding: 6px 12px; border: 1px solid var(--grid); text-align: left; vertical-align: top; }
 .preview th { background: var(--sunk); color: var(--ink); font-weight: 600; }
 
 /* Checklists: the wireframe's drawn boxes, iris when checked, amber when the check awaits review. */
@@ -477,3 +477,7 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .bin-main { display: grid; flex: 1; min-width: 0; }
 .bin-path { overflow: hidden; color: var(--ink); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .bin-main small { color: var(--ink-3); font-size: 12px; }
+
+/* Seven tools fit the 221 px file list (Archive and Recently deleted joined it, 2 December). */
+.files-toolbar { gap: 1px; }
+.files-toolbar .note-icon { width: 27px; }

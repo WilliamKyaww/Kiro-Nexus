@@ -123,3 +123,8 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; border-top-color: var(--line-2); }
 }
+
+/* Try in Chat under "Not enough evidence" (DEC-055). */
+.insufficient > p { margin: 0; }
+.try-in-chat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.try-in-chat .muted { font-size: 12.5px; }

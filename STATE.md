@@ -77,7 +77,25 @@
 
     Details are in FEATURES.md.
     **Evidence on `12f2550`:** full Edge suite 196 passed, 4 skipped, none failed; 679 unit tests; typecheck and the secret scan clean. The Windows package was rebuilt from it and passed `npm run package:smoke` (9 of 9). Live check on Will's profile: Chat with Auto (Google `gemini-flash-lite-latest`) answered "create a one-paragraph Markdown note on what Nexus is" by calling `propose_note` (`what-is-nexus.md`); nothing was written, and the test conversation was deleted. Start Nexus.bat stopped the running service and started the new build.
-  - **Next:** Will records the demo.
+  - **Will's third round (2 December, afternoon).** At Will's request:
+    - no borders (DEC-057);
+    - his logo as the favicon, side-bar mark and window icon;
+    - the notes file list kept beside an open chat;
+    - no side-bar scroll bar;
+    - Chat reads projects and the schedule once allowed, and Ask offers Try in Chat (DEC-055);
+    - Stop Nexus.bat.
+
+    Codex works in parallel in `Kiro-Nexus-agentic-platform-expansion`
+    (`feature/agentic-platform-expansion`); Claude Code leaves it alone.
+    **Evidence (this commit):** full Edge suite 196 passed, 4 skipped, none failed; 681 unit tests;
+    typecheck clean.
+    - Live check with Will's keys on a temporary copy of the fictional "making of Nexus" sample,
+      on a temporary profile that was then deleted. Chat with Auto (Google
+      `gemini-flash-lite-latest`) asked before reading anything.
+    - After Allow it read the week's schedule (2026-11-30 to 2026-12-06) and the projects, and
+      answered both correctly.
+  - **Next:** Will records the demo. A real Windows installer waits for Will's approval of a
+    new dependency.
 
 - **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). The workspace agent roster is verified. Typecheck, build, all 635 Vitest tests, the Edge roster journey and the secret scan passed. A read-only scoped check is verified through the provider double. All 639 Vitest tests and both Edge Agents journeys passed. Markdown memory and skill selection are verified across restart. All 640 Vitest tests passed on the two-worker rerun. Opt-in scheduled check-ins, action rules and persisted drafts are verified. All 643 Vitest tests and four Edge Agents journeys passed. Teaching from a pasted exchange or written steps is verified. All 644 Vitest tests and the Edge teaching journey passed. The review hand-off is verified (DEC-071). All six tasks are complete. Final checks passed with 647 Vitest tests, six Edge Agents journeys, typecheck, build and the secret scan. AI verification used the local provider double.
 

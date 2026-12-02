@@ -6,6 +6,28 @@ not features.
 
 ## Product behaviour
 
+### Will's third 2 December round (verified by Claude Code, 2 December 2026)
+
+- **No borders (DEC-057).** Containers, fields, buttons, chips and popups are told apart by fill,
+  not outlines. Only grids (calendar, timetable, tables, indent guides) keep faint lines.
+- **Logo.** Will's Nexus logo, cropped from `assets/brand/nexus-logo-source.png`, is the favicon,
+  the side bar's mark and the desktop window's icon.
+- **Notes beside the chat.** The notes file list keeps its place and size while the chat beside
+  the page is open; the note narrows instead. The file toolbar's seven tools fit its width.
+- **Side bar.** It has no scroll bar of its own, so the arrow buttons beside Recent notes are gone.
+- **Chat reads projects and the schedule (DEC-055).** Once allowed, `list_projects` and
+  `query_schedule` (events with repeats, the timetable on those days, issues due) answer "what
+  are my projects" and "what does my schedule look like this week". Chat is told today's date
+  and time in the workspace's zone. Ask's "Not enough evidence" offers Try in Chat.
+- **Stop Nexus.bat** stops the Nexus that Start Nexus.bat started. The "open in another Nexus"
+  message names it.
+
+Checks:
+- `npm test` 681 passed, with `scheduleTools.test.ts` (2) new.
+- The `keys-page.spec.ts` chat journey now asks for the schedule and the projects.
+- Screenshots in `.tmp/refresh/batch3/` and `.tmp/refresh/batch4/`.
+- The full Edge suite (STATE.md).
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

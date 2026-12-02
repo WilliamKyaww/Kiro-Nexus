@@ -119,7 +119,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
               </div>
             ) : null}
             {m.role === "assistant" && m.status === "running" ? <Running message={m} /> : null}
-            {m.role === "assistant" && m.status === "complete" ? (m.authority === "chat" || (!m.answer && m.text) ? <ChatReply message={m} /> : <AnswerCard message={m} conversationId={c.id} />) : null}
+            {m.role === "assistant" && m.status === "complete" ? (m.authority === "chat" || (!m.answer && m.text) ? <ChatReply message={m} /> : <AnswerCard message={m} conversationId={c.id} question={userTurn(i)?.text ?? null} latest={i === c.messages.length - 1} />) : null}
             {m.role === "assistant" && m.status === "complete" && m.chatTools ? <ChatToolCards message={m} conversation={c} question={userTurn(i)?.text ?? null} latest={i === c.messages.length - 1} /> : null}
             {m.role === "assistant" && (m.status === "failed" || m.status === "cancelled") ? (
               <div className={m.status === "failed" ? "error" : "notice"} role={m.status === "failed" ? "alert" : "note"}>

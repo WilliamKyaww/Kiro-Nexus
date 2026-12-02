@@ -127,6 +127,15 @@ Listed in value order in the plan; each becomes a task here when started.
     running Nexus first.
 
   Checks are in FEATURES.md and STATE.md.
+- [x] **Will's third round (2 December, afternoon).**
+  - No borders (DEC-057).
+  - The Nexus logo is the favicon, side-bar mark and window icon.
+  - The notes file list keeps its size beside the chat.
+  - The side bar has no scroll bar of its own.
+  - Chat reads projects and the schedule once allowed, and Ask offers Try in Chat (DEC-055).
+  - Stop Nexus.bat.
+
+  Checks are in FEATURES.md and STATE.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

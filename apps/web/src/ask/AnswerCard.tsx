@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Icon } from "../components/Icon";
 import { exactTime } from "../shell/time";
 import { citationHref, type AnswerItem, type Message } from "./ask";
+import { TryInChat } from "../chat/TryInChat";
 
 /** "today, 14:05", or "24 Nov, 14:05" on another day, in the browser's zone. */
 function answeredAt(iso: string, now: Date = new Date()): string {
@@ -57,7 +58,7 @@ function Section({ title, items, message, conversationId, kind }: { title: strin
  * the panel like a note (DESIGN.md: the AI gets no look of its own): the mode tag and who
  * answered first, each section with its small marker, and what Nexus consulted at the foot.
  */
-export function AnswerCard({ message, conversationId }: { message: Message; conversationId: string }) {
+export function AnswerCard({ message, conversationId, question = null, latest = false }: { message: Message; conversationId: string; question?: string | null; latest?: boolean }) {
   const a = message.answer;
   if (!a) return null;
   const meta = message.meta;
@@ -72,7 +73,10 @@ export function AnswerCard({ message, conversationId }: { message: Message; conv
       </p>
       {meta?.fixture ? <p className="fixture-banner"><span className="fixture-mark" aria-hidden="true" />Answer from the local test double: a fixed, rule-based fixture, not AI.</p> : null}
       {a.insufficientEvidence ? (
-        <p className="insufficient" role="note"><strong>Not enough evidence.</strong> {a.insufficientReason ?? "The workspace does not contain enough to answer this."}</p>
+        <div className="insufficient" role="note"><p><strong>Not enough evidence.</strong> {a.insufficientReason ?? "The workspace does not contain enough to answer this."}</p>
+          {/* Ask cites notes and issues only. Chat, once allowed, also reads projects, the calendar and the timetable (DEC-055). */}
+          {question && latest && message.authority !== "edit" ? <TryInChat conversationId={conversationId} question={question} /> : null}
+        </div>
       ) : null}
       <Section title="Recorded facts" items={a.facts} message={message} conversationId={conversationId} kind="facts" />
       <Section title="Not confirmed by the evidence" items={a.unconfirmed ?? []} message={message} conversationId={conversationId} kind="unconfirmed" />

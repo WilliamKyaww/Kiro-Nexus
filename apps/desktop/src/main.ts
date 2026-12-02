@@ -145,6 +145,8 @@ async function createWindow(): Promise<void> {
     width: 1280,
     height: 860,
     title: "Nexus",
+    // The Nexus logo (assets/brand), for the window and its taskbar button.
+    icon: join(__dirname, "..", "assets", "icon.png"),
     show: false,
     backgroundColor: windowBackground(),
     webPreferences: {

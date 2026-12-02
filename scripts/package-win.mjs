@@ -40,6 +40,7 @@ await rename(join(folder, "LICENSE"), join(folder, "LICENSE.electron.txt"));
 const noMaps = (src) => !src.endsWith(".map");
 const copyInto = (rel, filter = noMaps) => cp(join(root, rel), join(app, rel), { recursive: true, filter });
 await copyInto("apps/desktop/dist");
+await copyInto("apps/desktop/assets", () => true);
 await copyInto("server/dist");
 await copyInto("apps/web/dist");
 await copyInto("samples/meeting-workspace", () => true);

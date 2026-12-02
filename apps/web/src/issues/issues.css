@@ -132,8 +132,8 @@
 /* Positioned for the same reason as the columns: the table scrolls here, not the page. */
 .backlog { position: relative; overflow-x: auto; }
 .backlog .table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.backlog th { padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
-.backlog td { padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.backlog th { padding: 8px 10px; border-bottom: 1px solid var(--grid); color: var(--ink-3); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
+.backlog td { padding: 9px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
 .backlog td:first-child { min-width: 14rem; white-space: normal; }
 .backlog tbody tr:hover td { background: var(--sunk); }
 .cell-title { color: var(--ink); font-weight: 550; text-decoration: none; }

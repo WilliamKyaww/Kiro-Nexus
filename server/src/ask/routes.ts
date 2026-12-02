@@ -482,7 +482,7 @@ async function startChat(state: AppState, service: WorkspaceService, conversatio
         const wait = Math.max(0, 100 - (Date.now() - last));
         timer = setTimeout(flush, wait);
       };
-      const r = await runChat(state, { question, history, route, workspace, signal: controller.signal, onDelta, onProgress: (activity) => state.publish({ type: "ask.progress", runId, conversationId, activity }) });
+      const r = await runChat(state, { question, history, route, workspace, service, signal: controller.signal, onDelta, onProgress: (activity) => state.publish({ type: "ask.progress", runId, conversationId, activity }) });
       if (timer) { clearTimeout(timer); flush(); }
       update = { status: "complete", text: r.text, meta: r.meta, chatTools: r.tools };
     } catch (e) {

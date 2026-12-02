@@ -1,0 +1,100 @@
+/* ---------- No borders (Will, 2 December; DEC-057) ----------
+   Surfaces are told apart by their fill, never by an outline. The line tokens are transparent, so
+   every border drawn from them disappears at once. Lines stay only where they draw a grid (the
+   calendar, the timetable, tables, indent guides), as a faint ink tint (--grid), not a light edge.
+   Loaded last, after every area's stylesheet. */
+
+:root {
+  --grid: color-mix(in srgb, var(--ink) 9%, transparent);
+  --grid-strong: color-mix(in srgb, var(--ink) 20%, transparent);
+  /* Fills, from the page's own panel: a container, a control or nested item, and its hover. */
+  --fill-1: color-mix(in srgb, var(--ink) 3.5%, var(--panel));
+  --fill-2: color-mix(in srgb, var(--ink) 6.5%, var(--panel));
+  --fill-3: color-mix(in srgb, var(--ink) 10%, var(--panel));
+  /* An item that sits on a filled container: white in the light themes, lifted in the dark. */
+  --lift: var(--surface);
+}
+:root[data-theme="dark"] {
+  --fill-1: color-mix(in srgb, var(--ink) 4%, var(--panel));
+  --fill-2: color-mix(in srgb, var(--ink) 7.5%, var(--panel));
+  --fill-3: color-mix(in srgb, var(--ink) 11.5%, var(--panel));
+  --lift: color-mix(in srgb, var(--ink) 9%, var(--panel));
+}
+html, html[data-theme], html[data-theme][data-palette] {
+  --line: transparent !important;
+  --line-strong: transparent !important;
+  --line-2: transparent !important;
+  --line-3: transparent !important;
+  --modal-edge: transparent !important;
+}
+
+/* Things the line tokens drew that are not outlines. */
+.prio i { background: var(--grid-strong); }
+.pv-nav { background: var(--grid-strong); }
+.menu-separator, .note-context hr { background: var(--grid); border: 0; height: 1px; }
+.activity-list::before { background: var(--grid-strong); }
+.live-markdown .live-hr { background: var(--grid-strong); }
+.notes .files .tree details > ul { background-image: linear-gradient(var(--grid), var(--grid)); }
+.card-title:hover, .cell-title:hover { text-decoration-color: var(--grid-strong); }
+.broken-link { text-decoration-color: var(--grid-strong); }
+.note-edited time { text-decoration-color: var(--grid-strong); }
+.kdot-off { box-shadow: inset 0 0 0 1.5px var(--grid-strong); }
+.graph-page { --graph-edge: color-mix(in srgb, var(--teal) 32%, var(--grid-strong)); }
+
+/* Controls: filled, no edge; keyboard focus keeps its ring. */
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"])), select, textarea {
+  border-color: transparent; background: var(--fill-2);
+}
+/* Hover and focus stay at element weight, so a field's own class (a borderless title, a pill)
+   still decides how it looks. */
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])):where(:hover), select:where(:hover), textarea:where(:hover) { background: var(--fill-3); }
+input:where(:not([type="checkbox"], [type="radio"])):where(:focus), select:where(:focus), textarea:where(:focus) { border-color: transparent; background: var(--fill-2); }
+/* Secondary buttons only: primary and danger buttons keep their colour. */
+:where(.btn, a.button):not(.btn-primary, .btn-danger, .btn-ghost), :where(button:not([class])) { border-color: transparent; background: var(--fill-2); }
+:where(.btn, a.button):not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled), :where(button:not([class])):hover:not(:disabled) { border-color: transparent; background: var(--fill-3); }
+.btn-primary, .btn-primary:hover:not(:disabled), .btn-danger { border-color: transparent; }
+.btn-ghost { background: transparent; }
+.btn-ghost:hover:not(:disabled) { background: var(--fill-2); }
+.icon-btn-line { border-color: transparent; background: var(--fill-2); }
+.icon-btn-line:hover:not(:disabled) { border-color: transparent; background: var(--fill-3); }
+.toggle { border-color: transparent; background: var(--fill-3); }
+.toggle:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--ink) 16%, var(--panel)); }
+.chip, .fchip, .fpill select, .count-pill, .key-chip, .cap, .state-tag, .mention, kbd { border-color: transparent; background: var(--fill-2); }
+.fchip:hover:not(:disabled), .fpill select:hover { border-color: transparent; background: var(--fill-3); }
+.fchip.is-on, .fchip.is-on:hover:not(:disabled) { border-color: transparent; background: var(--accent-soft); }
+.seg, .segmented { border-color: transparent; background: var(--fill-2); box-shadow: none; }
+.theme-switch, .workspace-switch, .sidebar-quick .search { border-color: transparent; }
+
+/* Containers: a fill one step off the page, and items on them one step further. */
+.rows-boxed { display: grid; gap: 4px; overflow: visible; border-radius: 0; background: none; }
+.rows-boxed > li { overflow: hidden; border-radius: 11px; background: var(--fill-1); }
+.rows-boxed > li > .row { border-bottom: 0; }
+.rows-boxed a.row:hover, .rows-boxed button.row:hover { background: var(--fill-2); }
+.project-rows li.project-row { border-bottom: 0; }
+.home-card, .answer, .stat, .edit-card, .launch, .props, .graph-body, .graph-list-items, .add-provider, .catalogue li, .chain-row, .key-row, .side-key, .ni-props, .folder-browser, .appearance .palette-group, .appearance .mode-choice { border-color: transparent; background: var(--fill-1); }
+.palette-card:hover { background: var(--fill-2); }
+.col { border-color: transparent; background: var(--fill-1); }
+.col.drop { background: var(--accent-soft); }
+.card { border-color: transparent; background: var(--lift); box-shadow: none; }
+.card:hover { box-shadow: 0 2px 10px -4px rgb(0 0 0 / 0.25); }
+.composer { border-color: transparent; background: var(--fill-1); }
+.composer:focus-within { border-color: transparent; box-shadow: 0 0 0 2px var(--accent-soft); }
+.msg-user .question { border-color: transparent; background: var(--fill-2); }
+.insufficient { border-color: transparent; }
+.draft-note { border-color: transparent; background: var(--fill-1); }
+.draft-note-head, .draft-note-foot { border-color: transparent; background: var(--fill-2); }
+.permission-card, .access-chip { border-color: transparent; }
+.html-artifact-frame { border-color: transparent; }
+.chat-panel { border-color: transparent; background: var(--fill-1); box-shadow: var(--pop); }
+.chat-head { border-bottom-color: transparent; }
+.desktop-web { border-color: transparent; background: var(--fill-1); box-shadow: var(--pop); }
+.panel { border-color: transparent; }
+
+/* Floating things: raised and shadowed, never outlined. */
+.menu, .popover, .note-context, .cal-popover, .command-palette, .selection-float, .selection-format, .link-suggest, .undo-toast, .hover-tip { border-color: transparent; }
+dialog:modal:not(.chat-panel):not(.command-palette) { border-color: transparent; }
+.modal-foot { border-top-color: transparent; }
+.hover-tip, [data-theme="dark"] .hover-tip { border-color: transparent; }
+
+/* Grids keep faint lines; their outer frames go. */
+.month, .tt-scroll, .timetable { border-color: transparent; }

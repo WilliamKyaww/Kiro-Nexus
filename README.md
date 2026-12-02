@@ -39,10 +39,12 @@ has been verified, and `STATE.md` what comes next.
 **One click (Windows):** double-click `Start Nexus.bat` in the repository folder.
 
 - It checks for Node.js, installs the dependencies the first time, builds Nexus and opens
-  it in your browser.
+  it in your browser. A Nexus already running for your profile is stopped first, so the new
+  build takes over.
 - On the first run, the Workspace page lets you choose a folder or copy the fictional
   sample.
-- To stop Nexus, press Ctrl+C in its window, or close the window.
+- To stop Nexus, press Ctrl+C in its window, or close the window. If it has no window, or to
+  free the workspace for the desktop app, double-click `Stop Nexus.bat`.
 
 From a terminal instead:
 

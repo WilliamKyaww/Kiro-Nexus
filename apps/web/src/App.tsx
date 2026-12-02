@@ -37,6 +37,8 @@ import { WorkspaceMenu } from "./shell/WorkspaceMenu";
 import { isPaletteShortcut } from "./shell/palette";
 import { NEEDS_WORKSPACE, focusFirstField, opensWithoutWorkspace, sections, type PageEntry } from "./shell/pages";
 import { Icon } from "./components/Icon";
+// Last of all the stylesheets, after every page's own: no borders anywhere (DEC-057).
+import "./borderless.css";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: (count, error) => count < 1 && !(error as { status?: number }).status, refetchOnWindowFocus: false } },
@@ -64,7 +66,7 @@ function LaunchScreen({ reason }: { reason: "fresh" | "expired" | "ended" }) {
   }[reason];
   return (
     <main className="launch" id="main">
-      <p className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</p>
+      <p className="brand"><img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" />Nexus</p>
       <h1>Open Nexus from its launcher</h1>
       <p>{message}</p>
       <p>To start a new session, run <code>npm run open</code> in the Nexus folder, or restart the desktop app.</p>
@@ -272,7 +274,7 @@ function Shell() {
               type="button" ref={menuButton} className="icon-btn menu-btn" aria-label="Open navigation" aria-controls="sidebar" aria-expanded={navOpen}
               onClick={() => setNavOpen((o) => !o)}
             ><Icon name="menu" /></button>
-            <span className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</span>
+            <span className="brand"><img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" />Nexus</span>
             <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
             <div className="top-actions">
               <ThemeSwitch />
@@ -283,7 +285,7 @@ function Shell() {
         <div className="sidebar" id="sidebar" ref={sidebar} onClick={onSidebarClick} onBlur={onSidebarBlur}>
           {!narrow ? (
             <div className="sidebar-brand">
-              <span className="brand"><span className="brand-mark" aria-hidden="true" /><span className="brand-name">Nexus</span></span>
+              <span className="brand"><img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" /><span className="brand-name">Nexus</span></span>
               <button type="button" className="icon-btn rail-btn" onClick={toggleRail} aria-label={rail ? "Expand the side bar" : "Collapse the side bar"} title={`${rail ? "Expand" : "Collapse"} the side bar (Ctrl+\\)`}><Icon name="panel-left" /></button>
             </div>
           ) : null}
