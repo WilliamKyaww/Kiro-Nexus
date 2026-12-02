@@ -31,3 +31,4 @@
 | Which development hooks run and how can I check them? | [Development tooling](tooling.md) |
 | Which React hooks handle dates, board filtering and updates? | [Frontend hooks](frontend-hooks.md) |
 | Which Temporal behaviours fit Nexus, and where is the work tracked? | [Temporal feature inventory](design/TEMPORAL_FEATURE_INVENTORY.md) and [implementation checklist](../.kiro/specs/temporal-inspired/tasks.md) |
+| Which personal-agent behaviours fit Nexus, and where is the work tracked? | [MausBot feature inventory](design/MAUSBOT_FEATURE_INVENTORY.md) and [implementation checklist](../.kiro/specs/mausbot-inspired/tasks.md) |

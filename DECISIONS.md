@@ -1221,3 +1221,42 @@ block as properties above the preview: simple values and lists edit in place and
 draft, saving through the normal revision-checked path; YAML that Nexus would lose on rewriting
 (comments, maps, block scalars, anchors, tags, repeated keys) stays read-only, as written.
 Decision IDs DEC-070 to DEC-089 are reserved for Codex's parallel `codex/mausbot` branch.
+
+## DEC-070: Named workspace agents draft before review
+
+2 December 2026. Will authorised a public product study and one verified
+implementation task at a time on `codex/mausbot`. Codex (GPT 6.2 Sol)
+implements this increment. Kiro's prior implementation and Claude Code's
+Nexus refresh are separate contributions.
+
+A workspace agent has a saved role, model choice and allowed sources.
+Build the roster first, then scoped checks, editable Markdown context,
+local schedules, teaching and the hand-off to Nexus review. Store new
+feature data in separate files. Use the existing Keys router for inference.
+Scheduled scans can only report or draft, and run while the workspace is
+open. A user starts review explicitly because Nexus's existing journal
+writes the tentative change when review begins. The journal retains the
+user's decision over each proposed change.
+
+The public reference evidence, including the shared Grok Bot computer
+and local MausBot executor, is in the
+[MausBot feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md).
+The [implementation checklist](.kiro/specs/mausbot-inspired/tasks.md)
+records the hand-off dependency and verification.
+
+## DEC-071: Check-in suggestions enter the journal by explicit choice
+
+2 December 2026. The check-in runner saves observations and draft suggestions
+in the agent schedule record. The first reviewable operation is an issue
+status change. Suggestions about other fields, notes or calendar items
+remain advisory. This keeps their source evidence visible and uses the
+existing journal's verified status-change and reversal path.
+
+Open for review selects one draft. The journal checks the current scope,
+rule and selection under the workspace lock before staging it. The existing
+issue revision and value checks still apply. A stable operation ID makes
+repeat requests idempotent, and the existing Review bar owns Accept and
+Reject. The hand-off opens the selected issue through its existing review URL.
+
+Codex (GPT 6.2 Sol) implemented and verified this path with the local
+provider test double. See the [checklist](.kiro/specs/mausbot-inspired/tasks.md).

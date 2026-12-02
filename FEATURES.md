@@ -6,6 +6,80 @@ not features.
 
 ## Product behaviour
 
+### Workspace agent roster (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Agents** to create, edit and delete named profiles in the current workspace.
+Each profile has a persona, Auto or a model from Keys, and a source scope over
+notes, issues and calendar. The roster works with AI off. If a saved model
+becomes unavailable, the editor shows it and offers Auto or another model.
+Profiles survive restart in `.nexus/agents.json`. Revision conflicts and an
+invalid roster file leave saved data intact.
+
+The five API cases in `agents-http.test.ts` and the Edge `agents.spec.ts`
+journey verified these behaviours. Edge captures at desktop width and 390 px
+were inspected. See the [implementation checklist](.kiro/specs/mausbot-inspired/tasks.md).
+
+### Scoped agent checks (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Check** on an agent and choose **Run check** to send bounded excerpts
+from its selected workspace sources to the chosen model. Results link to the
+actual notes, issues or calendar events. Nexus validates citation IDs against
+the supplied sources. It skips notes awaiting review and uses accepted issue
+values. A check does not change the workspace records. No matching evidence,
+no available model and a rejected response have distinct outcomes.
+
+The four `check.test.ts` cases exercised the provider double, including scoped
+input, invalid citations and a workspace switch in flight. The Edge
+`agent-check.spec.ts` journey opened the cited issue at 390 px.
+
+### Workspace agent memory and skills (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Context** on an agent to save its memory as Markdown, create a skill
+and choose skills for that agent. Each document opens in Notes. Skill
+selection survives restart. If a selected file is removed, the library shows
+the missing path and the next check skips it.
+
+The next check receives bounded excerpts from the agent's memory and selected
+skills. The provider-double test verified that it received no unselected
+skills or memory from another agent. The Edge `agent-context.spec.ts`
+journey verified the Markdown on disk, restart and a second memory save.
+
+### Scheduled agent check-ins (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Check → Scheduled check-ins** to choose a frequency and a read-and-report
+or draft rule. Enable or pause the schedule, or run a check-in immediately.
+Check-ins run while the workspace is open. The most recent result remains
+visible after a restart. A missed interval advances to the next future slot.
+Findings and draft suggestions link to their sources. Draft mode can hold an
+issue status suggestion for review without changing the issue or review queue.
+
+Clock-driven tests verified a single run per slot, pause, restart, workspace
+switching and stale results after a rule change. Edge verified a draft run,
+an unchanged issue file and the settings at 390 px.
+
+### Teach a task (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Context → Teach a task** and paste a completed exchange or written
+steps. The agent's model returns editable Markdown. Name and save a reviewed
+draft to put it in the skill library. Generated drafts and discarded drafts
+stay out of the workspace files. A new skill starts unselected.
+
+The provider-double tests verified the submitted excerpt, successful drafting
+and a failed response. Edge verified discard, editing the draft, the exact
+saved Markdown and reopening the skill in Notes.
+
+### Review an agent check-in suggestion (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+A draft check-in can suggest an issue status change. **Open for review**
+stages that one change in the journal and opens the issue with the pending
+marker. **Accept** keeps the status. **Reject** restores the previous value.
+A repeated request cannot stage another copy. A changed issue, an outdated
+draft or a suggestion outside the agent's current scope is refused.
+
+The provider-double integration cases verified the journal and unchanged issue
+file before the user action. The Edge `agent-review.spec.ts` journey verified
+Reject and Accept on two successive drafts.
+
 ### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
 
 On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat

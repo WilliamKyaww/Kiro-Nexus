@@ -2,6 +2,7 @@
 import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "./app";
 import { appearanceRoutes } from "./appearance";
+import { agentRoutes, installAgentSchedules } from "./agents";
 import { correctionRoutes } from "./ask/correction";
 import { askRoutes, settleInterruptedRuns } from "./ask/routes";
 import { calendarRoutes } from "./calendar";
@@ -21,6 +22,7 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     calendarRoutes(state), issueExtrasRoutes(state), graphRoutes(state),
     // nexus-refresh: the personal weekly timetable (DEC-049).
     timetableRoutes(state),
+    agentRoutes(state),
   ];
 }
 
@@ -34,4 +36,5 @@ export async function extraStartup(state: AppState): Promise<void> {
   await installProviders(state);
   state.onOpen.push(async (service) => { await settleInterruptedRuns(service); });
   installReminders(state);
+  installAgentSchedules(state);
 }
