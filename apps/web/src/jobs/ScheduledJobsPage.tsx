@@ -88,7 +88,7 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
   const roster = useQuery({ queryKey: ["agent-roster", workspaceId, workspaceRoot], queryFn: () => api.get<{ agents: AgentProfile[] }>(`/agents?workspaceId=${encodeURIComponent(workspaceId)}`) });
   const agents = roster.data?.agents ?? [];
   const [editor, setEditor] = useState<{ defaults: WriteAgentJob; id?: string } | null>(null);
-  const [history, setHistory] = useState<string | null>(null);
+  const [history, setHistory] = useState<string | null>(params.get("job"));
   const [removing, setRemoving] = useState<string | null>(null);
   const manualRequests = useRef(new Map<string, string>());
   const refresh = () => client.invalidateQueries({ queryKey: key });

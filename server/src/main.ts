@@ -13,6 +13,7 @@ import { AppState } from "./state";
 import { extraPlugins, extraStartup } from "./plugins";
 import { handleParentMessage } from "./providers";
 import { setNativeStatus } from "./scheduler";
+import { notificationsFor } from "./notifications/agent-routes";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -93,12 +94,18 @@ const parentPort = (process as unknown as { parentPort?: { on: (e: string, cb: (
 parentPort?.on("message", (m) => {
   const data = m.data as { type?: string; available?: unknown; reason?: unknown };
   if (data?.type === "shutdown") void shutdown(0);
-  else if (data?.type === "native-notifications") setNativeStatus(state, { available: data.available === true, reason: typeof data.reason === "string" ? data.reason.slice(0, 200) : null });
+  else if (data?.type === "native-notifications") {
+    const native = { available: data.available === true, reason: typeof data.reason === "string" ? data.reason.slice(0, 200) : null };
+    setNativeStatus(state, native);
+    notificationsFor(state).setNative(native);
+  }
+  else if (data?.type === "agent-notification-ack") void notificationsFor(state).acknowledge(m.data).catch(() => undefined);
   else handleParentMessage(state, m.data);
 });
 // B4: every delivered reminder also goes to Electron main, which shows the native notification.
 // It is the same delivery record the browser shows; main only adds a surface.
 if (parentPort) {
+  notificationsFor(state).connect(notice => parentPort.postMessage({ type: "agent-notification", notice }));
   state.bus.on("event", (e: { type: string; delivery?: unknown; native?: unknown }) => {
     if (e.type === "notification") parentPort.postMessage({ type: "notification", delivery: e.delivery, native: e.native !== false });
   });

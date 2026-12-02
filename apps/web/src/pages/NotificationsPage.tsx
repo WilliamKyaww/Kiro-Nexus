@@ -10,6 +10,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon, type IconName } from "../components/Icon";
 import { notificationsKey, openPath, targetPath, upcomingPath, useNotifications, useUpcoming, when } from "../notifications/notifications";
 import { describeDue } from "../issues/dueEdit";
+import { AgentNotifications, OpenAgentNotification } from "../notifications/AgentNotifications";
 import "../notifications/notifications.css";
 
 /** The delivery log is damaged (R5-5): say which file, what Nexus did not do, and the two ways out. */
@@ -160,6 +161,7 @@ export function NotificationsPage() {
       {test.error && !damaged ? <ErrorNote error={test.error} /> : null}
       {view.error && !damaged ? <ErrorNote error={view.error} /> : null}
       {v?.problems?.length ? <Problems problems={v.problems} /> : null}
+      <AgentNotifications />
       {v?.away.length ? (
         <section className="notif-group away" aria-labelledby="away-h">
           <h2 id="away-h" className="group-h">While you were away</h2>
@@ -182,6 +184,11 @@ export function NotificationsPage() {
  * belongs to the open workspace and still exists, then opens its item (B4 requirement 4.3 to 4.5).
  */
 export function OpenNotificationPage() {
+  const [params] = useSearchParams();
+  return params.has("agent") ? <OpenAgentNotification key={params.toString()} /> : <OpenReminderNotification />;
+}
+
+function OpenReminderNotification() {
   const [params] = useSearchParams();
   const id = params.get("id") ?? "";
   const ws = params.get("ws");

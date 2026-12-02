@@ -1,5 +1,6 @@
+import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { localDateOf, localTimeOf, type AgentApproval, type EventTime } from "@nexus/schema";
 import { api, notePathParam } from "../api";
 import { DraftNote } from "../chat/ChatToolCards";
@@ -18,6 +19,14 @@ function eventTime(time: EventTime) {
 export function AgentApprovalCard({ approval, conversationId, actionable }: { approval: AgentApproval; conversationId: string; actionable: boolean }) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("approval") === approval.id) {
+      card.current?.scrollIntoView({ block: "center" });
+      card.current?.focus({ preventScroll: true });
+    }
+  }, [location.search, approval.id]);
   const draft = approval.draft;
   const issue = draft.kind === "issue.create" || draft.kind === "issue.status";
   const navigateToReview = (item: AgentApproval) => {
@@ -35,7 +44,7 @@ export function AgentApprovalCard({ approval, conversationId, actionable }: { ap
   const pending = approval.state === "pending" && actionable;
   const eventHref = draft.kind === "event.create" && approval.reference ? `/calendar?month=${encodeURIComponent(("date" in draft.event.start ? draft.event.start.date : localDateOf(draft.event.start.dateTime, draft.zone)).slice(0, 7))}&event=${encodeURIComponent(approval.reference)}` : null;
 
-  return <section className={draft.kind === "note.create" && pending ? "agent-approval" : "edit-card agent-approval"} aria-label={heading}>
+  return <section className={draft.kind === "note.create" && pending ? "agent-approval" : "edit-card agent-approval"} aria-label={heading} id={approval.id} ref={card} tabIndex={-1}>
     {draft.kind === "note.create" && pending ? null : <h3>{heading}</h3>}
     {draft.kind === "issue.create" ? <dl><dt>Project</dt><dd>{draft.projectKey} · {draft.projectName}</dd><dt>Title</dt><dd>{draft.title}</dd>
       <dt>Priority</dt><dd>{draft.priority}</dd>{draft.description ? <><dt>Description</dt><dd>{draft.description}</dd></> : null}</dl> : null}

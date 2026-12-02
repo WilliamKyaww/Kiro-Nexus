@@ -2,6 +2,8 @@ import { AgentJob, JobSlotStatus, type AgentJob as Definition, type JobHistoryEn
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { NexusError } from "../errors";
+import { AgentDeliveryStore } from "../notifications/agent-delivery";
+import { clock } from "../scheduler";
 import { newId, type WorkspaceService } from "../workspace/service";
 
 export const JOBS_FILE = "conversation-scheduled-prompts.json";
@@ -60,6 +62,8 @@ export class AgentJobStore {
         .run(id, this.binding, job.id, job.revision, key, trigger, intendedAt, missed ? "missed" : "queued", requestId, missed ? "Nexus was unavailable at the scheduled time." : null);
       if (trigger === "scheduled") this.db.prepare("UPDATE job_activations SET nextAt = ?, enabled = ? WHERE binding = ? AND jobId = ? AND revision = ? AND nextAt = ?")
         .run(nextAt, Number(nextAt !== null), this.binding, job.id, job.revision, intendedAt);
+      if (!existing && missed) new AgentDeliveryStore(this.db, this.binding).record(id, { kind: "missed", title: "Scheduled job missed", detail: job.name,
+        createdAt: clock.now().toISOString(), target: { type: "job", jobId: job.id, slotId: id } });
       this.db.exec("COMMIT");
       return id;
     } catch (error) {
@@ -69,8 +73,24 @@ export class AgentJobStore {
   }
 
   settle(id: string, status: JobHistoryEntry["status"], detail: string | null) {
-    this.db.prepare("UPDATE job_slots SET status = ?, detail = ? WHERE binding = ? AND id = ? AND status IN ('queued','running')")
-      .run(status, detail, this.binding, id);
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const slot = this.slot(id);
+      const updated = this.db.prepare("UPDATE job_slots SET status = ?, detail = ? WHERE binding = ? AND id = ? AND status IN ('queued','running')")
+        .run(status, detail, this.binding, id);
+      if (updated.changes && slot && (status === "succeeded" || status === "failed" || status === "interrupted")) {
+        const kind = status !== "succeeded" ? "failure" : slot.runId ? "brief" : "reminder";
+        const target = slot.runId && slot.conversationId ? { type: "run" as const, runId: slot.runId, conversationId: slot.conversationId }
+          : { type: "job" as const, jobId: slot.jobId, slotId: slot.id };
+        new AgentDeliveryStore(this.db, this.binding).record(slot.id, { kind, target, createdAt: clock.now().toISOString(),
+          title: kind === "brief" ? "Morning brief is ready" : kind === "reminder" ? "Personal reminder" : "Agent job needs attention",
+          detail: detail ?? (kind === "brief" ? "Open the run for the brief and its sources." : "Open the job for its outcome.") });
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   slot(id: string) { return this.rows("s.id = ?", [id], 1)[0] ?? null; }

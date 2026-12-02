@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { AgentDraft, AgentToolReceipt, ApprovalStatus, type AgentApproval, type AgentRunStatus, type AgentRunSummary, type StartAgentRun } from "@nexus/schema";
 import { AgentJobStore, jobTables } from "../agent-jobs/store";
 import { isNodeError, NexusError } from "../errors";
+import { AgentDeliveryStore, agentDeliveryTables } from "../notifications/agent-delivery";
 import { newId, type WorkspaceService } from "../workspace/service";
 
 export type Run = AgentRunSummary & {
@@ -88,15 +89,16 @@ export class AgentRunStore {
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA synchronous = FULL");
       this.transaction(() => {
         const version = this.db.prepare("PRAGMA user_version").get()?.user_version;
-        if (!init && version !== 1 && version !== 2 && version !== 3 && version !== 4) throw new Error("Unsupported execution schema.");
+        if (!init && version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) throw new Error("Unsupported execution schema.");
         if (this.db.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") throw new Error("Damaged execution store.");
-        if (init) this.db.exec(schema + toolReceipts + approvals + jobTables);
-        else if (version === 1 || version === 2 || version === 3) {
+        if (init) this.db.exec(schema + toolReceipts + approvals + jobTables + agentDeliveryTables);
+        else if (version === 1 || version === 2 || version === 3 || version === 4) {
           const backup = `${file}.v${version}.bak`;
           if (!regularFile(backup)) copyFileSync(file, backup, constants.COPYFILE_EXCL);
           if (version === 1) this.db.exec(toolReceipts);
           if (version < 3) this.db.exec(approvals);
-          this.db.exec(jobTables);
+          if (version < 4) this.db.exec(jobTables);
+          this.db.exec(agentDeliveryTables);
         }
         this.db.prepare("SELECT runId FROM runs LIMIT 0");
         this.db.prepare("SELECT runId FROM steps LIMIT 0");
@@ -104,6 +106,7 @@ export class AgentRunStore {
         this.db.prepare("SELECT receipt FROM tool_receipts LIMIT 0");
         this.db.prepare("SELECT id FROM approvals LIMIT 0");
         this.db.prepare("SELECT id FROM job_slots LIMIT 0");
+        this.db.prepare("SELECT id FROM agent_notifications LIMIT 0");
       }, "EXCLUSIVE");
     } catch (error) {
       this.db.close();
@@ -114,6 +117,7 @@ export class AgentRunStore {
   close() { this.db.close(); }
 
   jobs(binding: string) { return new AgentJobStore(this.db, binding); }
+  notifications(binding: string) { return new AgentDeliveryStore(this.db, binding); }
 
   private transaction<T>(write: () => T, mode: "IMMEDIATE" | "EXCLUSIVE" = "IMMEDIATE"): T {
     this.db.exec(`BEGIN ${mode}`);
@@ -185,6 +189,12 @@ export class AgentRunStore {
       const at = new Date().toISOString();
       const updated = this.db.prepare("UPDATE runs SET status = ?, question = NULL, updatedAt = ? WHERE runId = ? AND status IN ('queued','running')").run(status, at, run.runId);
       if (updated.changes) this.db.prepare("UPDATE steps SET status = ?, finishedAt = ? WHERE runId = ? AND status = 'running'").run(status, at, run.runId);
+      if (updated.changes && (status === "succeeded" || status === "failed")) {
+        for (const approval of this.approvalsFor(run.runId).filter(item => item.state === "pending")) {
+          this.notifications(run.binding).record(approval.id, { kind: "approval", title: "Agent draft needs a decision", detail: "Open the conversation to review the draft.", createdAt: at,
+            target: { type: "run", runId: run.runId, conversationId: run.conversationId, approvalId: approval.id } });
+        }
+      }
       const saved = this.byId(run.binding, run.runId);
       if (!saved) throw new NexusError("NOT_FOUND", "This agent run no longer exists.");
       return saved;

@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { appearanceFromText, effectiveTheme, type Appearance } from "@nexus/schema";
+import { AgentNotificationId, appearanceFromText, effectiveTheme, NativeAgentNotification, type Appearance } from "@nexus/schema";
 import { installWebPane } from "./web-pane";
 import { webUrl } from "./web-network";
 
@@ -20,6 +20,7 @@ let service: UtilityProcess | null = null;
 let servicePort: number | null = null;
 let mainWindow: BrowserWindow | null = null;
 let quitting = false;
+let pendingAgentNotification: { id: string; workspaceId: string } | null = null;
 
 function startService(): Promise<number> {
   return new Promise((resolveStart, reject) => {
@@ -33,8 +34,9 @@ function startService(): Promise<number> {
     service = child;
     child.stderr?.on("data", (d: Buffer) => process.stderr.write(`[service] ${d}`));
     child.on("message", (m: unknown) => {
-      const msg = m as { type?: string; delivery?: NativeDelivery; native?: boolean };
+      const msg = m as { type?: string; delivery?: NativeDelivery; native?: boolean; notice?: unknown };
       if (msg?.type === "notification" && msg.delivery) showNativeNotification(msg.delivery, msg.native !== false);
+      if (msg?.type === "agent-notification") showAgentNotification(child, msg.notice);
     });
     createInterface({ input: child.stdout! }).on("line", (line) => {
       try {
@@ -89,16 +91,58 @@ function nativeStatus(): { available: boolean; reason: string | null } {
 
 const validDelivery = (d: NativeDelivery) => /^dlv_[0-9A-HJKMNP-TV-Z]{26}$/.test(d.id) && /^wsp_[0-9A-HJKMNP-TV-Z]{26}$/.test(d.workspaceId);
 const reminderPath = (d: NativeDelivery) => `/notifications/open?id=${encodeURIComponent(d.id)}&ws=${encodeURIComponent(d.workspaceId)}`;
+const agentNotificationPath = (id: string, workspaceId: string) => `/notifications/open?agent=${encodeURIComponent(id)}&ws=${encodeURIComponent(workspaceId)}`;
 const shown = new Map<string, NativeDelivery>();
+const agentShown = new Map<string, { workspaceId: string; result: "delivered" | "failed" | "unavailable" }>();
 
 /** A click (real, or simulated by a test) focuses the window and opens the reminder's item. */
 function openReminder(id: string): void {
   const d = shown.get(id);
-  if (!d || !mainWindow) return;
+  const agent = agentShown.get(id);
+  if (!d && agent) { openAgentNotification(id, agent.workspaceId); return; }
+  if ((!d && !agent) || !mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
-  mainWindow.webContents.send("nexus:navigate", reminderPath(d));
+  if (d) mainWindow.webContents.send("nexus:navigate", reminderPath(d));
+}
+
+function openAgentNotification(id: string, workspaceId: string) {
+  if (!mainWindow) { pendingAgentNotification = { id, workspaceId }; return; }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  mainWindow.webContents.send("nexus:navigate", agentNotificationPath(id, workspaceId));
+}
+
+function showAgentNotification(child: UtilityProcess, input: unknown) {
+  const parsed = NativeAgentNotification.safeParse(input);
+  if (!parsed.success || child !== service) return;
+  const notice = parsed.data;
+  const acknowledge = (result: "delivered" | "failed" | "unavailable") => {
+    if (agentShown.size >= 250) agentShown.delete(agentShown.keys().next().value!);
+    agentShown.set(notice.id, { workspaceId: notice.workspaceId, result });
+    child.postMessage({ type: "agent-notification-ack", id: notice.id, attemptId: notice.attemptId, result });
+  };
+  if (agentShown.get(notice.id)?.result === "delivered") { acknowledge("delivered"); return; }
+  if (!nativeStatus().available) { acknowledge("unavailable"); return; }
+  if (notifyLog && process.env.NEXUS_E2E_AGENT_NATIVE === "unknown") return;
+  if (notifyLog && process.env.NEXUS_E2E_AGENT_NATIVE === "failed") { acknowledge("failed"); return; }
+  if (notifyLog) {
+    try {
+      appendFileSync(notifyLog, JSON.stringify({ id: notice.id, title: notice.title, body: notice.body, at: new Date().toISOString() }) + "\n");
+      acknowledge("delivered");
+    } catch { acknowledge("failed"); }
+    return;
+  }
+  try {
+    const notification = new Notification({ id: notice.id, title: notice.title, body: notice.body,
+      toastXml: process.platform === "win32" ? `<toast launch="${notice.id}:${notice.workspaceId}"><visual><binding template="ToastGeneric"><text>Nexus</text><text>Open Nexus to see this notification.</text></binding></visual></toast>` : undefined });
+    notification.once("show", () => acknowledge("delivered"));
+    notification.once("failed", () => acknowledge("failed"));
+    notification.on("click", () => openReminder(notice.id));
+    notification.show();
+  } catch { acknowledge("failed"); }
 }
 
 function showNativeNotification(d: NativeDelivery, enabled: boolean): void {
@@ -168,7 +212,15 @@ async function createWindow(): Promise<void> {
   wc.session.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === "notifications"));
   mainWindow.once("ready-to-show", () => mainWindow?.show());
   mainWindow.on("closed", () => { mainWindow = null; });
-  await mainWindow.loadURL(await launchUrl(port));
+  const entry = new URL(await launchUrl(port));
+  if (pendingAgentNotification) {
+    const notice = pendingAgentNotification;
+    const target = new URL(agentNotificationPath(notice.id, notice.workspaceId), origin);
+    entry.pathname = target.pathname;
+    entry.search = target.search;
+    pendingAgentNotification = null;
+  }
+  await mainWindow.loadURL(entry.toString());
 }
 
 ipcMain.on("nexus:app-info", (event) => { event.returnValue = fromAppOrigin(event) ? { version: app.getVersion(), platform: process.platform } : null; });
@@ -196,7 +248,16 @@ if (!singleInstance) {
   app.quit();
 } else {
   app.on("second-instance", () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
-  app.whenReady().then(createWindow).catch((e: Error) => {
+  app.whenReady().then(() => {
+    if (process.platform === "win32") Notification.handleActivation(details => {
+      if (details.type !== "click") return;
+      const [id, workspaceId, ...extra] = details.arguments.split(":");
+      if (!extra.length && AgentNotificationId.safeParse(id).success && workspaceId && /^wsp_[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(workspaceId)) {
+        openAgentNotification(id!, workspaceId);
+      }
+    });
+    return createWindow();
+  }).catch((e: Error) => {
     dialog.showErrorBox("Nexus could not start", e.message);
     app.quit();
   });

@@ -1462,3 +1462,13 @@ A reminder completes deterministically with its text. Recurrence follows the
 selected zone, advances through a spring gap and fires once in an autumn fold.
 Nexus records one missed slot on reopen or outside the two-minute grace window
 and advances to the next future occurrence.
+
+## DEC-098: Track agent delivery separately from execution
+
+2 December 2026 (Codex, T07). Schema version 5 stores a notification and
+desktop outbox entry in the same transaction as a settled job or approval
+notification. The renderer reads that receipt and checks the active workspace
+before opening its target. Desktop acknowledgements cite the attempt ID. An
+unconfirmed send becomes outcome unknown and needs an explicit resend.
+The execution receipt stays authoritative. Quiet hours defer desktop delivery.
+Native previews carry generic text. [Electron notification API](https://www.electronjs.org/docs/latest/api/notification)

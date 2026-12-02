@@ -1,7 +1,7 @@
-import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, cp, mkdir, readFile, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { expect, test } from "@playwright/test";
+import { _electron as electron, expect, test } from "@playwright/test";
 import type { WriteAgentJob } from "@nexus/schema";
 import { ulid } from "ulid";
 import { startProviderDouble, type ProviderDouble } from "../../tools/provider-double/server.mjs";
@@ -173,4 +173,101 @@ test("editing replaces the next slot, and pausing or deleting cancels waiting wo
   expect((await history(job.id))[0].status).toBe("cancelled");
   expect((await api("DELETE", `/agent-jobs/${job.id}?${query}&revision=${paused.body.job.revision}`)).status).toBe(200);
   expect(await history(job.id)).toHaveLength(1);
+});
+
+test("an offline desktop leaves one readable local receipt across restart", async ({ page }) => {
+  const { api, create, history, workspaceId } = await setup();
+  const { job } = await create(reminder);
+  await clock("2026-12-02T08:01:00Z");
+  await expect.poll(async () => (await history(job.id))[0]?.status).toBe("succeeded");
+  const notices = (await api("GET", "/agent-notifications")).body.notifications;
+  expect(notices).toMatchObject([{ kind: "reminder", delivery: "offline", target: { jobId: job.id } }]);
+  await service!.stop();
+  service = null;
+  const reopened = await connect("2026-12-02T08:02:00Z");
+  const address = new URL(await launchUrl(service!));
+  address.pathname = "/notifications";
+  await page.goto(address.toString());
+  const notice = page.getByTestId("agent-notification");
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toContainText("Desktop offline");
+  await notice.getByRole("link", { name: "Personal reminder" }).click();
+  await expect(page).toHaveURL(new RegExp(`/scheduled-jobs\\?job=${job.id}`));
+  await expect(page.getByText("Count the paper lanterns.")).toBeVisible();
+  expect((await reopened.api("GET", "/agent-notifications")).body.notifications[0].readAt).toBeTruthy();
+  const other = join(root, "other");
+  await mkdir(other);
+  expect((await reopened.api("POST", "/workspace/open", { path: other })).status).toBe(200);
+  expect((await reopened.api("GET", `/agent-notifications/${notices[0].id}`)).status).toBe(404);
+  await page.goto(`${address.origin}/notifications/open?agent=${notices[0].id}&ws=${workspaceId}`);
+  await expect(page.getByRole("heading", { name: "Notification from another workspace" })).toBeVisible();
+});
+
+test("desktop notifications share one receipt, honour quiet hours and open the correct brief", async () => {
+  root = await tempDir("nexus-job-native-");
+  profile = join(root, "profile");
+  workspace = join(root, "workspace");
+  const log = join(root, "native.jsonl");
+  await cp(resolve("samples/meeting-workspace"), workspace, { recursive: true });
+  const env: NodeJS.ProcessEnv = { ...process.env, NEXUS_PROFILE_DIR: profile, NEXUS_WORKSPACE: workspace, NEXUS_TEST_CLOCK: initial,
+    NEXUS_E2E_NOTIFY_LOG: log, NEXUS_VAULT_PROTECTION: "file" };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const electronPath = (await import("electron")).default as unknown as string;
+  for (const mode of ["quiet", "failed", "unknown", "denied", "reopen"] as const) {
+    const app = await electron.launch({ executablePath: electronPath, args: [resolve("apps/desktop/dist/main.cjs")], env: {
+      ...env, ...(mode === "failed" || mode === "unknown" ? { NEXUS_E2E_AGENT_NATIVE: mode } : {}),
+      ...(mode === "denied" ? { NEXUS_NATIVE_NOTIFICATIONS: "denied" } : {}),
+      ...(mode === "reopen" ? { NEXUS_TEST_CLOCK: "2026-12-02T08:15:00Z" } : {}),
+    }, timeout: 45_000 });
+    try {
+      const win = await app.firstWindow();
+      await expect(win.getByRole("heading", { name: "What do you need?" })).toBeVisible();
+      const info = JSON.parse(await readFile(join(profile, "service.json"), "utf8"));
+      const api = await apiSession({ port: info.port, profile } as Service);
+      const { workspaceId } = (await api("GET", "/workspace")).body.workspace;
+      const query = new URLSearchParams({ workspaceId, workspaceRoot: workspace });
+      const updateClock = async (now: string) => {
+        const result = await fetch(`http://127.0.0.1:${info.port}/api/v1/control/clock`, { method: "POST",
+          headers: { authorization: `Bearer ${info.controlSecret}`, "content-type": "application/json" }, body: JSON.stringify({ now }) });
+        expect(result.ok).toBe(true);
+      };
+      const notices = async () => (await api("GET", "/agent-notifications")).body.notifications;
+      if (mode === "reopen") {
+        expect((await notices()).filter((notice: { delivery: string }) => notice.delivery === "delivered")).toHaveLength(1);
+        expect((await readFile(log, "utf8")).trim().split("\n")).toHaveLength(1);
+        continue;
+      }
+      if (mode === "quiet") await api("PUT", "/agent-notifications/settings", { desktop: true, summaryOnly: true, quietFrom: "07:00", quietTo: "08:03" });
+      else await api("PUT", "/agent-notifications/settings", { desktop: true, summaryOnly: true, quietFrom: null, quietTo: null });
+      const agent = mode === "quiet" ? await addAgent(api, workspaceId) : null;
+      const at = mode === "quiet" ? "08:01" : mode === "failed" ? "08:04" : mode === "unknown" ? "08:06" : "08:08";
+      const input = { ...reminder, time: at, ...(agent ? { kind: "morning_brief", agentId: agent.id, name: "Fictional brief" } : {}) };
+      const { body: created } = await api("POST", `/agent-jobs?${query}`, input);
+      await updateClock(`2026-12-02T${at}:00Z`);
+      const history = async () => (await api("GET", `/agent-jobs/${created.job.id}/runs?${query}`)).body.entries;
+      await expect.poll(async () => (await history())[0]?.status).toBe("succeeded");
+      if (mode === "quiet") {
+        await expect.poll(async () => (await notices())[0]?.delivery).toBe("quiet");
+        expect(await readFile(log, "utf8").catch(() => "")).toBe("");
+        await updateClock("2026-12-02T08:03:00Z");
+        await expect.poll(async () => (await notices())[0]?.delivery).toBe("delivered");
+        const [{ id, target }] = await notices();
+        expect(JSON.parse((await readFile(log, "utf8")).trim())).toMatchObject({ id, body: "Open Nexus to see this notification." });
+        await win.getByRole("link", { name: /^Notifications/ }).click();
+        await expect(win.getByTestId("agent-notification")).toHaveCount(1);
+        await app.evaluate(({ app: desktop }, id) => { (desktop as unknown as NodeJS.EventEmitter).emit("nexus:test-notification-click", id); }, id);
+        await expect(win).toHaveURL(new RegExp(`/c/${target.conversationId}$`));
+        expect((await notices())[0].readAt).toBeTruthy();
+      } else {
+        const expected = mode === "failed" ? "failed" : mode === "unknown" ? "sending" : "unavailable";
+        await expect.poll(async () => (await notices())[0]?.delivery).toBe(expected);
+        if (mode === "unknown") {
+          await updateClock("2026-12-02T08:07:00Z");
+          await expect.poll(async () => (await notices())[0]?.delivery).toBe("outcome_unknown");
+          expect((await api("POST", `/deliveries/${(await notices())[0].id}/retry`, {})).status).toBe(409);
+        }
+        expect((await history())[0].status).toBe("succeeded");
+      }
+    } finally { await app.close(); }
+  }
 });

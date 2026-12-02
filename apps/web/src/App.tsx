@@ -24,6 +24,7 @@ import { CapabilitiesPage } from "./capabilities/CapabilitiesPage";
 import { ScheduledJobsPage } from "./jobs/ScheduledJobsPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
+import { useAgentNotifications } from "./notifications/AgentNotifications";
 import { setProgress, setStream } from "./ask/ask";
 import { ChatPanel } from "./ask/ChatPanel";
 import { ChatSlotContext } from "./ask/chatSlot";
@@ -131,7 +132,9 @@ function useLiveUpdates(): boolean {
     if (event.type === "agent.job.updated") {
       void client.invalidateQueries({ queryKey: ["agent-jobs"] });
       void client.invalidateQueries({ queryKey: ["job-history", event.jobId] });
+      void client.invalidateQueries({ queryKey: ["agent-notifications"] });
     }
+    if (event.type === "agent.notifications.updated" || event.type === "agent.run.updated") void client.invalidateQueries({ queryKey: ["agent-notifications"] });
     if (event.type.startsWith("review.")) void client.invalidateQueries({ queryKey: ["agent-run"] });
     for (const fn of extraShell.eventHandlers) fn(event, client);
   }, setConnected), [client]);
@@ -141,7 +144,8 @@ function useLiveUpdates(): boolean {
 /** How many delivered reminders the Notifications list has not shown yet (B4). */
 function UnseenBadge() {
   const view = useNotifications();
-  const n = view.data?.unseen ?? 0;
+  const agent = useAgentNotifications();
+  const n = (view.data?.unseen ?? 0) + (agent.data?.unseen ?? 0);
   // The words around the number are for assistive technology: "Notifications, 2 new".
   return n > 0 ? <span className="badge"><span className="visually-hidden">, </span>{n}<span className="visually-hidden"> new</span></span> : null;
 }

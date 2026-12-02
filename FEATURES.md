@@ -37,6 +37,11 @@ not features.
 - **Scheduled jobs** previews one-off, daily and weekly work in its selected zone. Personal reminders run with AI off. Morning briefs use the selected agent's scoped read tools and open their saved conversation.
 - The frozen-clock journeys verified recurrence across clock changes, missed slots, edits and independent manual runs. A copied workspace with the same manifest starts paused. Existing Agent check-ins display their current state on the page and keep their existing controls. [T06 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-3--jobs-and-a-unified-notification-feed)
 
+### Agent notifications (verified by Codex, 2 December 2026)
+
+- Notifications shows job results and local decisions alongside ordinary reminders. A receipt opens its job or conversation and shows desktop delivery separately.
+- An isolated Electron notification double verified quiet hours, one receipt across surfaces and restart, click-through, denial and unacknowledged delivery. Browser tests checked the offline status and a different workspace. [T07 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-3--jobs-and-a-unified-notification-feed)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**
