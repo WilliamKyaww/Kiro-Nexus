@@ -76,12 +76,12 @@ export class KeyVault {
   private readonly unreadable = new Map<string, string>();
   private writing: Promise<void> = Promise.resolve();
 
-  private constructor(private readonly dir: string, private readonly preferred: VaultProtection) {}
+  private constructor(private readonly dir: string, private readonly preferred: VaultProtection, private readonly requireOsProtection: boolean) {}
 
-  static async open(profileDir: string, opts: { protection?: VaultProtection; log?: (line: string) => void } = {}): Promise<KeyVault> {
+  static async open(profileDir: string, opts: { protection?: VaultProtection; log?: (line: string) => void; requireOsProtection?: boolean } = {}): Promise<KeyVault> {
     const env = process.env.NEXUS_VAULT_PROTECTION;
     const preferred: VaultProtection = opts.protection ?? (env === "file" ? "file" : process.platform === "win32" ? "windows" : "file");
-    const vault = new KeyVault(profileDir, preferred);
+    const vault = new KeyVault(profileDir, preferred, opts.requireOsProtection === true);
     let file: VaultFile | null = null;
     try { file = JSON.parse(await readFile(vault.vaultPath, "utf8")) as VaultFile; } catch { file = null; }
     if (file?.version === 1 && file.keys && typeof file.keys === "object" && Object.keys(file.keys).length) {
@@ -109,6 +109,7 @@ export class KeyVault {
     let file: MasterFile | null = null;
     try { file = JSON.parse(await readFile(this.masterPath, "utf8")) as MasterFile; } catch { file = null; }
     if (file?.version === 1 && typeof file.key === "string") {
+      if (this.requireOsProtection && file.protection !== "windows") throw new Error("OS-protected vault storage is unavailable.");
       const raw = Buffer.from(file.key, "base64");
       this.master = file.protection === "windows" ? await dpapi("unprotect", raw) : raw;
       this.protectionUsed = file.protection;
@@ -122,6 +123,7 @@ export class KeyVault {
     if (protection === "windows") {
       try { stored = await dpapi("protect", master); } catch { protection = "file"; stored = master; }
     }
+    if (this.requireOsProtection && protection !== "windows") throw new Error("OS-protected vault storage is unavailable.");
     await mkdir(this.dir, { recursive: true });
     await atomicWrite(this.masterPath, JSON.stringify({ version: 1, protection, key: stored.toString("base64") } satisfies MasterFile) + "\n");
     this.master = master;

@@ -33,4 +33,5 @@
 | Which Temporal behaviours fit Nexus, and where is the work tracked? | [Temporal feature inventory](design/TEMPORAL_FEATURE_INVENTORY.md) and [implementation checklist](../.kiro/specs/temporal-inspired/tasks.md) |
 | Which personal-agent behaviours fit Nexus, and where is the work tracked? | [MausBot feature inventory](design/MAUSBOT_FEATURE_INVENTORY.md) and [implementation checklist](../.kiro/specs/mausbot-inspired/tasks.md) |
 | What external skills can Nexus import and how do updates recover? | [External Markdown skills](agent-skills.md) |
+| How do I connect, pair or disconnect the Telegram pilot? | [Telegram setup](telegram-pilot.md) |
 | Which desktop assistant behaviours fit Nexus and what can ship on Thursday? | [Assistant app inventory](design/ASSISTANT_APPS_FEATURE_INVENTORY.md), [requirements](../.kiro/specs/assistant-harness/requirements.md), [design and dependency register](../.kiro/specs/assistant-harness/design.md) and [delivery checklist](../.kiro/specs/assistant-harness/tasks.md) |

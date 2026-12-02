@@ -230,3 +230,4 @@ export * from "./skill-installs";
 export * from "./agent-jobs";
 export * from "./agent-notifications";
 export * from "./artifacts";
+export * from "./connections";

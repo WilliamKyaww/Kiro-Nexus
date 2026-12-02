@@ -23,6 +23,7 @@ export const sections: PageEntry[] = [
   { to: "/capabilities", label: "Capabilities", needsWorkspace: true, icon: "shield", group: "Agent tools" },
   { to: "/scheduled-jobs", label: "Scheduled jobs", needsWorkspace: true, icon: "calendar", group: "Agent tools" },
   { to: "/artefacts", label: "Artefacts", aliases: ["artifacts"], needsWorkspace: true, icon: "note", group: "Agent tools" },
+  { to: "/messaging", label: "Messaging", needsWorkspace: true, icon: "chat", group: "Agent tools" },
   { to: "/notes", label: "Notes", needsWorkspace: true, icon: "note", group: "Knowledge" },
   { to: "/graph", label: "Graph", needsWorkspace: true, icon: "graph", group: "Knowledge" },
   { to: "/projects", label: "Projects", needsWorkspace: true, icon: "board", group: "Plan" },

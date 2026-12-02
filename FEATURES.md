@@ -47,6 +47,11 @@ not features.
 - A morning brief publishes its Markdown and sources to **Artefacts**. The report links back to the run and scheduled job. The downloaded bytes match the recorded digest.
 - The library previews PDF and CSV references in place, opens HTTPS links on request and shows when an original file has changed or disappeared. Edge journeys verified two interrupted publications, source bytes and removal of a reference. [T08 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-4--artefacts-and-reusable-outputs)
 
+### Private Telegram connection and pairing (verified with the Bot API double, 2 December 2026)
+
+- **Messaging** verifies the bot identity, reports gateway conflicts and pairs one private Telegram chat after local confirmation. Capabilities links to the same connection. Pause and Disconnect stop polling.
+- Synthetic tests verified Windows credential protection, session-only fallback, restart, expired links and rejection of a copied workspace. [T09 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-5--telegram-as-the-first-remote-interface)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

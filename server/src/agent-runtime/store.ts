@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { AgentDraft, AgentToolReceipt, ApprovalStatus, type AgentApproval, type AgentRunStatus, type AgentRunSummary, type StartAgentRun } from "@nexus/schema";
 import { AgentJobStore, jobTables } from "../agent-jobs/store";
+import { connectionTables, ConnectionsStore } from "../connections/store";
 import { isNodeError, NexusError } from "../errors";
 import { AgentDeliveryStore, agentDeliveryTables } from "../notifications/agent-delivery";
 import { newId, type WorkspaceService } from "../workspace/service";
@@ -89,16 +90,17 @@ export class AgentRunStore {
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA synchronous = FULL");
       this.transaction(() => {
         const version = this.db.prepare("PRAGMA user_version").get()?.user_version;
-        if (!init && version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) throw new Error("Unsupported execution schema.");
+        if (!init && (typeof version !== "number" || version < 1 || version > 6)) throw new Error("Unsupported execution schema.");
         if (this.db.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") throw new Error("Damaged execution store.");
-        if (init) this.db.exec(schema + toolReceipts + approvals + jobTables + agentDeliveryTables);
-        else if (version === 1 || version === 2 || version === 3 || version === 4) {
+        if (init) this.db.exec(schema + toolReceipts + approvals + jobTables + agentDeliveryTables + connectionTables);
+        else if (typeof version === "number" && version < 6) {
           const backup = `${file}.v${version}.bak`;
           if (!regularFile(backup)) copyFileSync(file, backup, constants.COPYFILE_EXCL);
           if (version === 1) this.db.exec(toolReceipts);
           if (version < 3) this.db.exec(approvals);
           if (version < 4) this.db.exec(jobTables);
-          this.db.exec(agentDeliveryTables);
+          if (version < 5) this.db.exec(agentDeliveryTables);
+          this.db.exec(connectionTables);
         }
         this.db.prepare("SELECT runId FROM runs LIMIT 0");
         this.db.prepare("SELECT runId FROM steps LIMIT 0");
@@ -107,6 +109,7 @@ export class AgentRunStore {
         this.db.prepare("SELECT id FROM approvals LIMIT 0");
         this.db.prepare("SELECT id FROM job_slots LIMIT 0");
         this.db.prepare("SELECT id FROM agent_notifications LIMIT 0");
+        this.db.prepare("SELECT id FROM connections LIMIT 0");
       }, "EXCLUSIVE");
     } catch (error) {
       this.db.close();
@@ -118,6 +121,7 @@ export class AgentRunStore {
 
   jobs(binding: string) { return new AgentJobStore(this.db, binding); }
   notifications(binding: string) { return new AgentDeliveryStore(this.db, binding); }
+  connections(binding: string) { return new ConnectionsStore(this.db, binding); }
 
   private transaction<T>(write: () => T, mode: "IMMEDIATE" | "EXCLUSIVE" = "IMMEDIATE"): T {
     this.db.exec(`BEGIN ${mode}`);

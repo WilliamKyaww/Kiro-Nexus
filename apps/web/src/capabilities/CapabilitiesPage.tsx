@@ -7,6 +7,7 @@ import { api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
+import { useTelegramConnection } from "../messaging/MessagingPage";
 import { InstalledExternalSkill, SkillDiscovery, type InstalledSkillView } from "./SkillDiscovery";
 import "./capabilities.css";
 
@@ -60,7 +61,7 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
   const rosterQuery = new URLSearchParams({ workspaceId }).toString();
   const roster = useQuery({ queryKey: ["agent-roster", workspaceId, workspaceRoot], queryFn: () => api.get<{ agents: AgentProfile[] }>(`/agents?${rosterQuery}`), retry: false });
   const [chosen, choose] = useState("");
-  const [tab, setTab] = useState<"Skills" | "Tools">("Skills");
+  const [tab, setTab] = useState<"Skills" | "Tools" | "Connectors">("Skills");
   const [discover, setDiscover] = useState(false);
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -75,6 +76,7 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
   const context = useQuery({ queryKey: ["agent-context", rosterQuery, agentId], queryFn: () => api.get<AgentContextView>(`${contextPath}?${rosterQuery}`), enabled: !!active && tab === "Skills", retry: false });
   const tools = useQuery({ queryKey: ["capabilities", workspaceId, workspaceRoot, agentId], queryFn: () => api.get<CapabilityView>(`/capabilities?${workspaceQuery}&agentId=${agentId}`), enabled: !!active && tab === "Tools", retry: false });
   const external = useQuery({ queryKey: ["skill-installs", workspaceId, workspaceRoot], queryFn: () => api.get<{ installed: InstalledSkillView[] }>(`/skill-installs?${workspaceQuery}`), enabled: !!active && tab === "Skills", retry: false });
+  const telegram = useTelegramConnection(workspaceId, workspaceRoot, tab === "Connectors");
   useEffect(() => { if (selected) detail.current?.focus(); }, [selected]);
   const needle = search.trim().toLocaleLowerCase("en-GB");
   const matches = (value: string) => value.toLocaleLowerCase("en-GB").includes(needle);
@@ -103,13 +105,16 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
     {roster.isSuccess && !agents.length ? <p>Create a workspace agent to manage capabilities. <Link to="/agents">Open Agents</Link></p> : null}
     {active ? <>
       <div className="cap-toolbar">
-        <div className="seg" role="group" aria-label="Capability type">{(["Skills", "Tools"] as const).map(kind => <button type="button" key={kind} aria-pressed={tab === kind} onClick={() => { setTab(kind); setSearch(""); setSelected(null); setDiscover(false); }}>{kind}</button>)}</div>
-        {!discover ? <label className="cap-search"><Icon name="search" /><input type="search" className="input" aria-label={`Search ${tab.toLowerCase()}`} placeholder={`Search ${tab.toLowerCase()}`} value={search} onChange={event => setSearch(event.target.value)} /></label> : null}
+        <div className="seg" role="group" aria-label="Capability type">{(["Skills", "Tools", "Connectors"] as const).map(kind => <button type="button" key={kind} aria-pressed={tab === kind} onClick={() => { setTab(kind); setSearch(""); setSelected(null); setDiscover(false); }}>{kind}</button>)}</div>
+        {!discover && tab !== "Connectors" ? <label className="cap-search"><Icon name="search" /><input type="search" className="input" aria-label={`Search ${tab.toLowerCase()}`} placeholder={`Search ${tab.toLowerCase()}`} value={search} onChange={event => setSearch(event.target.value)} /></label> : null}
         {tab === "Skills" ? <button type="button" className="btn" onClick={() => { setDiscover(value => !value); setSelected(null); }}>
           {discover ? "Installed skills" : "Discover skills"}</button> : null}
       </div>
       {notice ? <p role="status" className="muted">{notice}</p> : null}
-      {discover ? <SkillDiscovery query={workspaceQuery} onSaved={onSaved} /> : <div className={`cap-layout${selected ? " has-detail" : ""}`}>
+      {tab === "Connectors" ? <section className="cap-external" aria-label="Telegram connector"><h2>Telegram</h2>
+        {telegram.error ? <ErrorNote error={telegram.error} /> : <p>{telegram.data?.connection ? `@${telegram.data.connection.username} · ${telegram.data.connection.peer ? "Private chat paired" : "Awaiting pairing"}` : "Connect a personal bot in Messaging."}</p>}
+        <Link className="btn" to="/messaging">Open Messaging</Link></section>
+      : discover ? <SkillDiscovery query={workspaceQuery} onSaved={onSaved} /> : <div className={`cap-layout${selected ? " has-detail" : ""}`}>
         <section className="cap-list" aria-label={tab === "Skills" ? "Installed skills" : "Tool groups"}>
           {(tab === "Skills" ? context : tools).isPending ? <p role="status">Loading {tab.toLowerCase()}…</p> : null}
           {(tab === "Skills" ? context : tools).isError ? <><ErrorNote error={(tab === "Skills" ? context : tools).error} /><button type="button" className="btn" onClick={() => void (tab === "Skills" ? context : tools).refetch()}>Retry</button></> : null}

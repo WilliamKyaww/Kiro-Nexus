@@ -23,6 +23,7 @@ import { AgentsPage } from "./agents/AgentsPage";
 import { CapabilitiesPage } from "./capabilities/CapabilitiesPage";
 import { ScheduledJobsPage } from "./jobs/ScheduledJobsPage";
 import { ArtifactsPage } from "./artifacts/ArtifactsPage";
+import { MessagingPage } from "./messaging/MessagingPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { useAgentNotifications } from "./notifications/AgentNotifications";
@@ -140,6 +141,7 @@ function useLiveUpdates(): boolean {
       void client.invalidateQueries({ queryKey: ["agent-notifications"] });
     }
     if (event.type === "agent.notifications.updated" || event.type === "agent.run.updated") void client.invalidateQueries({ queryKey: ["agent-notifications"] });
+    if (event.type === "telegram.connection.updated") void client.invalidateQueries({ queryKey: ["telegram-connection"] });
     if (event.type.startsWith("review.")) void client.invalidateQueries({ queryKey: ["agent-run"] });
     for (const fn of extraShell.eventHandlers) fn(event, client);
   }, setConnected), [client]);
@@ -362,6 +364,7 @@ function Shell() {
               <Route path="/capabilities" element={ws && <CapabilitiesPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
               <Route path="/scheduled-jobs" element={ws && <ScheduledJobsPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} timeZone={ws.timeZone} />} />
               <Route path="/artefacts" element={ws && <ArtifactsPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
+              <Route path="/messaging" element={ws && <MessagingPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
               <Route path="/c/:id" element={<ChatPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/graph" element={<GraphPage />} />

@@ -1482,3 +1482,12 @@ to finish a missing morning brief without another provider call. Workspace
 file references keep the original path and observed digest. The authenticated
 reader rechecks those bytes before preview or download. HTTPS links open on
 the user's click. The agent library and assistant F14 share the same format.
+
+## DEC-100: Pair Telegram through a profile-bound private connection
+
+2 December 2026 (Codex, T09). Schema version 6 holds bot identity, cursor,
+pairing and peer binding in the execution profile. Reuse the vault primitive
+inside a service-only namespace and persist a bot credential only with OS
+protection. A short-lived nonce and a local confirmation bind one numeric
+private sender. A workspace copy requires a fresh connection. Polling
+persists the inbound disposition and cursor in one transaction. [Setup](docs/telegram-pilot.md)
