@@ -186,6 +186,12 @@ When a heading text repeats, the copies get de-duplicated slugs such as
   cell) resolve by file name, case-insensitively, preferring the shallowest path. A known
   issue key such as `NEX-1` in text renders as a link to that issue. A key inside a link,
   URL, autolink, email address or code is not a mention (R7-14).
+- Two folder conventions (nexus-refresh); both hold ordinary notes:
+  - `templates/`: each note there can start a new note. `{{title}}`, `{{date}}`
+    (YYYY-MM-DD), `{{time}}` (HH:mm) and `{{weekday}}` are filled in the workspace zone, and
+    other `{{…}}` text is kept as written. A template without a `# ` heading gets the title as one.
+  - `journal/YYYY-MM-DD.md`: today's note, created on first use from `templates/daily.md` if
+    that exists, otherwise from a short plan.
 
 ## Drafts and saving (actual behaviour)
 

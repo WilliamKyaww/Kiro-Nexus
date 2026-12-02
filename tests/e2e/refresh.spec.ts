@@ -158,3 +158,28 @@ test("extras: ? lists the shortcuts, today's note opens from Ctrl+K, a card open
   await expect(page.locator(".graph-node.is-note.is-foldered")).toHaveCount(2);
   await expect(page.locator(".graph-node.is-note:not(.is-foldered)")).toHaveCount(1);
 });
+
+test("templates: a note in templates/ starts a new note with its placeholders filled, and templates/daily.md shapes today's note", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  await api("POST", "/notes", { path: "templates/Retro.md", content: "# {{title}}\n\nHeld on {{weekday}}, {{date}}.\n\n## Went well\n\n- \n" });
+  await api("POST", "/notes", { path: "templates/daily.md", content: "## Top three\n\n1. \n\n{{unknown}}\n" });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  await page.goto(await launchUrl(svc));
+
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?new=note`);
+  const form = page.getByRole("form", { name: "Create a note" });
+  await form.getByRole("textbox", { name: "Title" }).fill("Sprint retro");
+  await form.getByLabel("Template").selectOption({ label: "Retro" });
+  await form.getByRole("button", { name: "Create note" }).click();
+  await expect(page.getByRole("tab", { name: "Sprint retro.md" })).toBeVisible();
+  const made = await readFile(join(base, "ws", "Sprint retro.md"), "utf8");
+  expect(made).toMatch(/^# Sprint retro\n\nHeld on \w+day, \d{4}-\d{2}-\d{2}\.\n\n## Went well/);
+  expect(made).toContain(`, ${today}.`);
+
+  // Today's note follows templates/daily.md: a heading is added, unknown placeholders stay.
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?daily=1`);
+  await expect(page.getByRole("tab", { name: `${today}.md` })).toBeVisible();
+  await expect.poll(() => readFile(join(base, "ws", "journal", `${today}.md`), "utf8").catch(() => ""))
+    .toMatch(/^# .+\n\n## Top three\n\n1\. \n\n\{\{unknown\}\}\n$/);
+});

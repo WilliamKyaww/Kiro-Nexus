@@ -11,7 +11,9 @@
   shell, filter pills, Home dashboard, autosave, the personal timetable, Chat streaming and
   palette actions (`1cc70bf`). Then: the issue peek on the board, today's note, the `?`
   shortcuts sheet, "Ask about the selection" and graph folder colours. Remaining phase D items
-  are listed in the checklist; the Windows package still needs rebuilding from this state.
+  are listed in the checklist (`1cf8c60`). The Windows package was rebuilt from `1cf8c60` on
+  2 December and passed `npm run package:smoke` (9 of 9). Codex works in parallel on
+  `codex/mausbot` in a separate worktree (decisions DEC-070 to DEC-089 are reserved for it).
 
 - **Notes and Graph refinement (1 December 2026).** Codex implemented the
   compact Notes layout, context actions, profile-scoped preferences and

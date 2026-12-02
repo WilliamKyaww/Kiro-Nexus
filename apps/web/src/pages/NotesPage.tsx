@@ -24,6 +24,7 @@ import { RenameNote } from "../notes/RenameNote";
 import { MoveNote } from "../notes/MoveNote";
 import { TrashList, TrashNote } from "../notes/Trash";
 import { drafts } from "../notes/drafts";
+import { dailyTemplate, fillTemplate, templateName, templatePaths, templateValues } from "../notes/templates";
 import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
 import { BackToConversation } from "../ask/BackToConversation";
@@ -72,7 +73,12 @@ export function NotesPage() {
     const open = () => setParams({ path: target, edit: "1" }, { replace: true });
     if (notes.data.notes.includes(target)) { open(); return; }
     const title = new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
-    void api.post("/notes", { path: target, content: `# ${title}\n\n## Plan\n\n- [ ] \n\n## Notes\n\n` })
+    // templates/daily.md, when the workspace has one, replaces the built-in plan (D5).
+    const fromTemplate = dailyTemplate(notes.data.notes);
+    const content = fromTemplate
+      ? api.get<NoteView>(`/notes/content?path=${encodeURIComponent(fromTemplate)}`).then((t) => fillTemplate(t.content, templateValues(title, zone)))
+      : Promise.resolve(`# ${title}\n\n## Plan\n\n- [ ] \n\n## Notes\n\n`);
+    void content.then((text) => api.post("/notes", { path: target, content: text }))
       .catch(() => undefined).then(() => { void client.invalidateQueries({ queryKey: ["notes"] }); open(); });
   }, [params, workspace.data, notes.data, setParams, client]);
   const [showFiles, setShowFiles] = useState(!!file);
@@ -112,7 +118,8 @@ export function NotesPage() {
           </>} aboveTree={<>
             <NoteSearch />
             {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Create one below.</p>}
-            <NewNoteForm showByDefault={!path && !file} folders={folders} />
+            <NewNoteForm showByDefault={!path && !file} folders={folders} templates={templatePaths(paths)}
+              zone={workspace.data?.workspace?.timeZone ?? null} />
           </>} />
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
@@ -133,11 +140,18 @@ export function NotesPage() {
   );
 }
 
-function NewNoteForm({ folders, showByDefault }: { folders: string[]; showByDefault: boolean }) {
+function NewNoteForm({ folders, showByDefault, templates, zone }: {
+  folders: string[]; showByDefault: boolean;
+  /** Notes under templates/ (D5); a new note can start from one. */
+  templates: string[];
+  /** The workspace zone, for {{date}} and {{time}}. */
+  zone: string | null;
+}) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [title, setTitle] = useState("");
   const [folder, setFolder] = useState("");
+  const [template, setTemplate] = useState("");
   // The shell's New note opens /notes?new=note: focus the title, then drop the flag so that a
   // reload or Back does not take focus again (wireframe features, Requirement 13.1).
   const [params, setParams] = useSearchParams();
@@ -159,11 +173,18 @@ function NewNoteForm({ folders, showByDefault }: { folders: string[]; showByDefa
     if (open && focusTitle.current) { focusTitle.current = false; titleField.current?.focus(); }
   }, [open]);
   const create = useMutation({
-    mutationFn: (input: { path: string; content: string }) => api.post<NoteView>("/notes", input),
+    mutationFn: async (input: { path: string; title: string; template: string }) => {
+      const content = input.template
+        ? fillTemplate((await api.get<NoteView>(`/notes/content?path=${encodeURIComponent(input.template)}`)).content,
+          templateValues(input.title, zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone))
+        : `# ${input.title}\n\n`;
+      return api.post<NoteView>("/notes", { path: input.path, content });
+    },
     onSuccess: (note) => {
       void client.invalidateQueries({ queryKey: ["notes"] });
       setTitle("");
       setFolder("");
+      setTemplate("");
       setOpen(false);
       navigate(notePathParam(note.path) + "&edit=1");
     },
@@ -173,7 +194,7 @@ function NewNoteForm({ folders, showByDefault }: { folders: string[]; showByDefa
     const clean = title.trim();
     if (!clean) return;
     const dir = folder.trim().replace(/^[/\\]+|[/\\]+$/g, "");
-    create.mutate({ path: `${dir ? dir + "/" : ""}${clean}.md`, content: `# ${clean}\n\n` });
+    create.mutate({ path: `${dir ? dir + "/" : ""}${clean}.md`, title: clean, template: templates.includes(template) ? template : "" });
   };
   return (
     <form className="new-note" hidden={!open && !showByDefault} onSubmit={submit} aria-label="Create a note">
@@ -183,6 +204,11 @@ function NewNoteForm({ folders, showByDefault }: { folders: string[]; showByDefa
       <datalist id="known-folders">
         {folders.map((f) => <option key={f} value={f} />)}
       </datalist>
+      <label>Template<select value={template} onChange={(e) => setTemplate(e.target.value)}>
+        <option value="">Blank note</option>
+        {templates.map((t) => <option key={t} value={t}>{templateName(t)}</option>)}
+        {templates.length === 0 ? <option value="" disabled>Notes in templates/ appear here</option> : null}
+      </select></label>
       <div className="row"><button type="submit" className="btn" disabled={create.isPending}>Create note</button>
         {!showByDefault && <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>}</div>
       {create.error ? <ErrorNote error={create.error} /> : null}

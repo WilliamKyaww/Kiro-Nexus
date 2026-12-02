@@ -69,6 +69,10 @@ Listed in value order in the plan; each becomes a task here when started.
   (extras), `palette.test.ts`.
 - [x] **D7 (part) · Graph folder colours.** Notes take a data hue from their top-level folder.
   Checks: `refresh.spec.ts` (extras), `wf-graph.spec.ts`, screenshots in `.tmp/refresh/final1/`.
+- [x] **D5 (part) · Templates.** Notes in `templates/` start new notes from the New note form,
+  with `{{title}}`, `{{date}}`, `{{time}}` and `{{weekday}}` filled in the workspace zone;
+  `templates/daily.md` shapes today's note. Checks: `templates.test.ts` (3), `refresh.spec.ts`
+  (templates), the b2-notes, note-files and ui-port-review specs, screenshots in `.tmp/refresh/tpl1/`.
+- D7's node size by degree was already in place (`nodeRadius` grows with links); nothing to do.
 - [ ] Not started: the Waiting status and a list view (D2); calendar drag, event colours and
-  single-occurrence edits (D4); templates and front matter (D5); archive and undo (D6); node size
-  by degree (D7).
+  single-occurrence edits (D4); front matter (D5); archive and undo (D6).
