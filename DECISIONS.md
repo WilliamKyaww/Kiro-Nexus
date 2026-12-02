@@ -1260,3 +1260,11 @@ Reject. The hand-off opens the selected issue through its existing review URL.
 
 Codex (GPT 6.2 Sol) implemented and verified this path with the local
 provider test double. See the [checklist](.kiro/specs/mausbot-inspired/tasks.md).
+
+## DEC-090 · Keep the Keys router and the existing conversation loop
+
+**2 December 2026 · Assistant harness planning · Codex (GPT 6.2 Astra).** Every model step, including future research synthesis and clarification, uses the existing routeChat/routerLlm path. The router already owns key rotation, capability checks, cooldowns, model fallback and usage accounting. The Ask coordinator supplies validated tools and bounded execution, and Chat already streams. LangGraph.js would add checkpoints, LangChain.js an agent loop, and the Vercel AI SDK typed calls and streaming. Each would still require a Nexus adapter and regression tests for every routing outcome. None removes enough Thursday work to justify adoption. Reassess if persistent multi-stage jobs outgrow the existing coordinator. [Options and sources](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md#infrastructure-choices)
+
+## DEC-091 · Retain local retrieval and require a fetched source for web evidence
+
+**2 December 2026 · Assistant harness planning · Codex (GPT 6.2 Astra).** Keep MiniSearch note sections and accepted-value issue queries for the vault. Benchmark representative missed questions and obtain consent for any vault egress before testing remote embeddings. Web discovery is a future, opt-in capability. A candidate search URL becomes citable only after the service safely fetches a public page and finds the quoted text in that run's saved evidence. Tavily Basic is the first candidate for a bounded trial with Will's approval. Thursday requires no new search key or package. [Search services](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md#search-services-for-a-future-research-mode) · [Retrieval contract](.kiro/specs/assistant-harness/design.md#web-retrieval-and-citations)

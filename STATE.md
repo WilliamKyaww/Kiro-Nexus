@@ -1,5 +1,7 @@
 # State
 
+- **Assistant harness (2 December 2026, `codex/assistant`).** Codex (GPT 6.2 Astra) completed the [public inventory](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md) and [implementation plan](.kiro/specs/assistant-harness/tasks.md) on the merged agents and redesign baseline. Codex (GPT 6.2 Sol) starts with first-send admission after Will switches models. Thursday is the verification cut and Friday is for the demo.
+
 - **Nexus refresh (1 to 2 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's
   key management and Playground, a Manuscript- and Temporal-style redesign with autosave, a
   personal timetable and the remaining features. The
