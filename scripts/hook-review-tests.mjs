@@ -52,10 +52,10 @@ const logDir = join(root, ".tmp", "hooks");
 mkdirSync(logDir, { recursive: true });
 const log = (line) => appendFileSync(join(logDir, "review-tests.log"), line + "\n");
 
-// While vitest.config.ts is deleted in the working tree (STATE.md, human action 7), Vitest finds
-// no tests and every run looked like a failure. Use the temporary copy the full suite uses, and
-// say plainly when neither exists rather than reporting a false FAIL.
-const config = ["vitest.config.ts", ".tmp/vitest.config.ts"].find(path => existsSync(join(root, path)));
+// The unit-test configuration is config/vitest.config.ts (DEC-053). Older checkouts had it at the
+// root, or only the temporary copy in .tmp; use whichever exists, and say plainly when none does
+// rather than reporting a false FAIL.
+const config = ["config/vitest.config.ts", "vitest.config.ts", ".tmp/vitest.config.ts"].find(path => existsSync(join(root, path)));
 if (!config) {
   log(`${new Date().toISOString()} SKIP trigger=${trigger} file=${file} tests="no vitest.config.ts or .tmp/vitest.config.ts (STATE.md human action 7)"`);
   console.log("Review/reversal tests: SKIP (no Vitest configuration; see STATE.md human action 7)");

@@ -1299,3 +1299,15 @@ A board is a project.
 - **Revisions.** Both act on the revision the user saw.
 - **Scope.** The calendar and search still show an archived board's issues; its project filter
   narrows them.
+
+## DEC-053: The unit-test configuration lives in config/
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "Commit the vitest bit").
+The root `vitest.config.ts` had been missing from the working tree since 24 November, and every
+run since used the temporary copy in `.tmp/`. Will chose to commit the deletion. Committing it
+on its own would have left a fresh clone with no configuration, so `npm test` would have found
+the Playwright specs and lost the `@nexus/schema` aliases.
+- The same configuration is now tracked as `config/vitest.config.ts`.
+- `npm test` and `npm run test:review` pass `--config config/vitest.config.ts`.
+- The review-test hook looks there first.
+- `.tmp/vitest.config.ts` is no longer needed.
