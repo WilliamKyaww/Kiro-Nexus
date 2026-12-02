@@ -56,6 +56,7 @@
 
 .agents-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -167,6 +168,26 @@
 
 .agents-findings a {
   text-decoration: underline;
+}
+
+.agents-context-part {
+  margin-block-start: 1rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.agents-skill-options > div {
+  justify-content: space-between;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.agents-skill-options a {
+  text-decoration: underline;
+}
+
+.agents-new-skill {
+  margin-block-start: 1rem;
 }
 
 @media (max-width: 520px) {

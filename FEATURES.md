@@ -32,6 +32,18 @@ The four `check.test.ts` cases exercised the provider double, including scoped
 input, invalid citations and a workspace switch in flight. The Edge
 `agent-check.spec.ts` journey opened the cited issue at 390 px.
 
+### Workspace agent memory and skills (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Context** on an agent to save its memory as Markdown, create a skill
+and choose skills for that agent. Each document opens in Notes. Skill
+selection survives restart. If a selected file is removed, the library shows
+the missing path and the next check skips it.
+
+The next check receives bounded excerpts from the agent's memory and selected
+skills. The provider-double test verified that it received no unselected
+skills or memory from another agent. The Edge `agent-context.spec.ts`
+journey verified the Markdown on disk, restart and a second memory save.
+
 ### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
 
 On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat

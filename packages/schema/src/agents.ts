@@ -47,3 +47,23 @@ export type AgentCheck =
     findings: Array<{ text: string; citations: AgentCitation[] }>;
     model: { provider: string; id: string; fixture: boolean };
   };
+
+export const AGENT_CONTEXT_FOLDER = "Agent context";
+export const AGENT_CONTEXT_LIMIT = 12_000;
+
+export const AgentSkillPath = z.string().regex(/^Agent context\/Skills\/[^<>:"/\\|?*\u0000-\u001f]{1,80}\.md$/);
+export const SaveAgentMemory = z.strictObject({ baseRevision: z.string().min(1).nullable(), content: z.string().max(AGENT_CONTEXT_LIMIT) });
+export const CreateAgentSkill = z.strictObject({
+  name: z.string().trim().min(1).max(80).regex(/^[^<>:"/\\|?*\u0000-\u001f]+$/).refine((name) => !name.startsWith(".") && !name.endsWith(".")),
+  content: z.string().max(AGENT_CONTEXT_LIMIT).refine((text) => text.trim().length > 0),
+});
+export const SaveAgentSkills = z.strictObject({
+  baseRevision: AgentRevision.nullable(),
+  paths: z.array(AgentSkillPath).max(6).refine((paths) => new Set(paths).size === paths.length),
+});
+
+export interface AgentContextView {
+  memory: { path: string; content: string; revision: string } | null;
+  selectionRevision: string | null;
+  skills: Array<{ path: string; available: boolean; selected: boolean }>;
+}

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startProviderDouble, type ProviderDouble } from "../../../tools/provider-double/server.mjs";
@@ -114,6 +114,60 @@ describe("scoped agent check over HTTP", () => {
       const invented = await configuredAgent(api, suffix, "nexus-test-double-agent-invalid");
       const invalid = await api.post(invented.path, { baseRevision: invented.revision });
       expect(invalid.body.error.details.reason).toBe("invalid-findings");
+    });
+  });
+
+  it("uses only selected Markdown context, bounds excerpts and retains a conflicted memory file", async () => {
+    await workspaceTest(async ({ api, workspace, suffix }) => {
+      const agent = await configuredAgent(api, suffix, "nexus-test-double-structured");
+      const other = await api.post("/agents" + suffix, { ...profile, name: "Other scout" });
+      expect(other.status).toBe(201);
+      const entry = "/agents/" + agent.id;
+      const context = entry + "/context";
+      const patched = await api.patch(entry + suffix, {
+        ...agent.fields, baseRevision: agent.revision, scope: { ...scope, notes: true },
+      });
+      expect(patched.status).toBe(200);
+      const revision = patched.body.revision;
+      expect((await api.get(context + suffix)).body).toEqual({ memory: null, selectionRevision: null, skills: [] });
+      const memory = await api.put(context + "/memory" + suffix, { baseRevision: null, content: "# My memory\n\nMEMORY_FOR_THIS_AGENT" });
+      expect(memory.status).toBe(200);
+      expect((await api.put("/agents/" + other.body.id + "/context/memory" + suffix, {
+        baseRevision: null, content: "# Other memory\n\nMEMORY_FOR_OTHER_AGENT",
+      })).status).toBe(200);
+
+      const chosen = await api.post(context + "/skills" + suffix, {
+        name: "Weekly brief", content: "CHOSEN_SKILL\n" + "a".repeat(1500) + "PAST_EXCERPT_LIMIT",
+      });
+      expect(chosen.status).toBe(201);
+      expect((await api.post(context + "/skills" + suffix, {
+        name: "Other procedure", content: "# Other procedure\n\nUNSELECTED_SKILL",
+      })).status).toBe(201);
+      const selected = await api.put(context + "/skills" + suffix, { paths: [chosen.body.path], baseRevision: null });
+      expect(selected.status).toBe(200);
+      expect((await api.put(context + "/skills" + suffix, { paths: [], baseRevision: null })).status).toBe(409);
+
+      const result = await api.post(agent.path, { baseRevision: revision });
+      expect(result.body.status).toBe("complete");
+      const body = JSON.stringify(scopedBody());
+      expect(body).toContain("MEMORY_FOR_THIS_AGENT");
+      expect(body).toContain("CHOSEN_SKILL");
+      expect(body).not.toContain("MEMORY_FOR_OTHER_AGENT");
+      expect(body).not.toContain("UNSELECTED_SKILL");
+      expect(body).not.toContain("PAST_EXCERPT_LIMIT");
+      expect(scopedBody().evidence.every((source: { label: string }) => !source.label.startsWith("Agent context/"))).toBe(true);
+
+      const memoryFile = join(workspace, memory.body.path);
+      await writeFile(memoryFile, "# Updated elsewhere");
+      const stale = await api.put(context + "/memory" + suffix, { baseRevision: memory.body.revision, content: "Old draft" });
+      expect(stale.body.error.code).toBe("REVISION_MISMATCH");
+      expect(await readFile(memoryFile, "utf8")).toBe("# Updated elsewhere");
+
+      await unlink(join(workspace, chosen.body.path));
+      const afterRemoval = await api.get(context + suffix);
+      expect(afterRemoval.body.skills).toContainEqual({ path: chosen.body.path, available: false, selected: true });
+      expect((await api.post(agent.path, { baseRevision: revision })).status).toBe(200);
+      expect(scopedBody().context.skills).toEqual([]);
     });
   });
 

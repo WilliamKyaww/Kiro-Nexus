@@ -20,7 +20,7 @@ Store output when follow-on tasks add history. Use separate new data files for r
 
 ## Markdown memory and skills
 
-Use normal workspace note paths so the user can inspect and edit the files outside the Agents page. Put newly written agent documents under an explicit workspace folder chosen for this feature. Store only their paths in agent metadata. Reuse the existing revision-checked note routes. Load only selected context; read it within fixed size bounds through existing path checks. Treat context files as user data and exclude those files from automatic note discovery so disabling a skill actually removes it from ordinary check-ins. Missing or empty files cannot rewrite the user's selection. Teaching creates a draft in the page and saves a new note on explicit confirmation.
+Use normal workspace note paths so the user can inspect and edit the files outside the Agents page. Store each agent's memory in `Agent context/Memory/<agent-id>.md` and reusable procedures in `Agent context/Skills/`. The separate `.nexus/agent-context.json` stores the revision-checked skill selection for each agent. A check receives up to 2,400 characters of memory and 1,200 characters from each of up to six selected skills. Reuse the existing revision-checked note routes. Load only selected context; read it within fixed size bounds through existing path checks. Treat context files as user data and exclude those files from automatic note discovery so disabling a skill actually removes it from ordinary check-ins. Missing or empty files cannot rewrite the user's selection. Teaching creates a draft in the page and saves a new note on explicit confirmation.
 
 ## Schedule and review
 

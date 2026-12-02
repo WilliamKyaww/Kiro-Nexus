@@ -38,7 +38,7 @@ export function AgentCheckPanel({ agent, query, onClose }: { agent: AgentProfile
         <button type="button" className="btn" onClick={onClose}>Close check</button>
       </div>
       {sources.length
-        ? <p className="sub">Running sends excerpts from {new Intl.ListFormat("en-GB").format(sources)} to the selected model.</p>
+        ? <p className="sub">Running sends excerpts from {new Intl.ListFormat("en-GB").format(sources)} and saved agent context to the selected model.</p>
         : <p className="sub">Choose workspace sources in the agent’s settings before running a check.</p>}
       <button type="button" className="btn btn-primary" disabled={running || !sources.length} onClick={() => void run()}>Run check</button>
       {result?.status === "running" && <p role="status">Checking workspace sources…</p>}

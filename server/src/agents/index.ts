@@ -7,6 +7,7 @@ import { aiContext } from "../providers";
 import type { AppState } from "../state";
 import { newId, type WorkspaceService } from "../workspace/service";
 import { checkEvidence, requestCheck } from "./check";
+import { readCheckContext, registerAgentContextRoutes } from "./context";
 
 const FILE = "agents.json";
 const DATA_PATH = ".nexus/agents.json";
@@ -95,6 +96,16 @@ export function agentRoutes(state: AppState) {
   });
 
   return (app: FastifyInstance): void => {
+    registerAgentContextRoutes(app, state, async (query, params) => {
+      const { workspaceId } = parseBody(WorkspaceQuery, query);
+      const { id } = parseBody(Target, params);
+      const service = openWorkspace(state, workspaceId);
+      const agent = (await readAgentProfiles(service)).find((profile) => profile.id === id);
+      assertCurrentWorkspace(state, service);
+      if (!agent) throw new NexusError("NOT_FOUND", "This agent no longer exists. Reload the roster.");
+      return { service, agent };
+    });
+
     app.get("/api/v1/agents", async (request) => {
       const { workspaceId } = parseBody(WorkspaceQuery, request.query);
       const service = openWorkspace(state, workspaceId);
@@ -143,12 +154,14 @@ export function agentRoutes(state: AppState) {
       const disconnect = () => { if (!reply.raw.writableEnded) controller.abort(); };
       reply.raw.once("close", disconnect);
       try {
-        const { agent, evidence } = await service.exclusive(async () => {
+        const { agent, evidence, context } = await service.exclusive(async () => {
           const agent = await currentAgent(state, service, id, baseRevision);
-          return { agent, evidence: await checkEvidence(state, service, agent) };
+          const evidence = await checkEvidence(state, service, agent);
+          const context = evidence.length ? await readCheckContext(state, service, agent) : { memory: null, skills: [] };
+          return { agent, evidence, context };
         });
         await currentAgent(state, service, id, baseRevision);
-        const result = await requestCheck(aiContext(state), agent, evidence, controller.signal);
+        const result = await requestCheck(aiContext(state), agent, evidence, context, controller.signal);
         await currentAgent(state, service, id, baseRevision);
         return result;
       } catch (error) {

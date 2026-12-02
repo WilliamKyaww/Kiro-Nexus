@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import { useKeys } from "../keys/keys";
 import { AgentEditor, DeleteAgentDialog, SOURCE_LABEL, modelLabel, errorMessage } from "./AgentDialogs";
 import { AgentCheckPanel } from "./AgentCheckPanel";
+import { AgentContextPanel } from "./AgentContextPanel";
 import "./agents.css";
 
 export function AgentsPage({ workspaceId }: { workspaceId: string }) {
@@ -16,7 +17,9 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
   const keys = useKeys();
   const [editing, setEditing] = useState<AgentProfile | "new" | null>(null);
   const [deleting, setDeleting] = useState<AgentProfile | null>(null);
-  const [checking, setChecking] = useState<string | null>(null);
+  const [panel, setPanel] = useState<{ id: string; kind: "check" | "context" } | null>(null);
+  const togglePanel = (id: string, kind: "check" | "context") =>
+    setPanel((open) => open?.id === id && open.kind === kind ? null : { id, kind });
 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey });
@@ -60,11 +63,13 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                   </dl>
                 </div>
                 <div className="agents-actions">
-                  <button type="button" className="btn" aria-label={"Check " + agent.name} aria-expanded={checking === agent.id} onClick={() => setChecking(checking === agent.id ? null : agent.id)}>Check</button>
+                  <button type="button" className="btn" aria-label={"Check " + agent.name} aria-expanded={panel?.id === agent.id && panel.kind === "check"} onClick={() => togglePanel(agent.id, "check")}>Check</button>
+                  <button type="button" className="btn" aria-label={"Context for " + agent.name} aria-expanded={panel?.id === agent.id && panel.kind === "context"} onClick={() => togglePanel(agent.id, "context")}>Context</button>
                   <button type="button" className="btn" aria-label={"Edit " + agent.name} onClick={() => setEditing(agent)}>Edit</button>
                   <button type="button" className="btn" aria-label={"Delete " + agent.name} onClick={() => setDeleting(agent)}>Delete</button>
                 </div>
-                {checking === agent.id && <AgentCheckPanel key={agent.revision} agent={agent} query={query} onClose={() => setChecking(null)} />}
+                {panel?.id === agent.id && panel.kind === "check" && <AgentCheckPanel key={agent.revision} agent={agent} query={query} onClose={() => setPanel(null)} />}
+                {panel?.id === agent.id && panel.kind === "context" && <AgentContextPanel agent={agent} query={query} onClose={() => setPanel(null)} />}
               </li>
             );
           })}
