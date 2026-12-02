@@ -11,6 +11,7 @@ import { statusLabel } from "../format";
 import { dueView } from "../issues/proposed";
 import { useOpenChanges } from "../review/review";
 import { exactTime, relativeTime, useNow } from "../shell/time";
+import { greeting, HeroSummary, NextClassCard, ShortcutsButton, ThisWeekCard, TodayTasksCard, UpcomingCard, WeekOverview } from "./HomeDashboard";
 
 const SAMPLE_NOTE = "meetings/2026-11-24 kickoff.md";
 /** The lede counts open issues due within this many days of today (UI port, stream E). */
@@ -68,7 +69,7 @@ function Lede({ today, open, horizon, dueByHorizon }: { today: string | null; op
   const counts = open === null || !horizon ? null
     : open.length === 0 ? "no open issues"
       : `${plural(open.length, "open issue", "open issues")}, ${dueByHorizon === 0 ? "none" : dueByHorizon} due by ${dayMonth(horizon)}`;
-  return <p className="lede">{longDate(today)}{counts ? ` · ${counts}` : ""}</p>;
+  return <p className="lede">{counts ? counts[0]!.toUpperCase() + counts.slice(1) : " "}</p>;
 }
 
 /** With AI off, Home still offers a real next step. */
@@ -156,8 +157,6 @@ function DueSoon({ rows, today, ready }: { rows: DueRow[]; today: string | null;
 
 // ---------- The dashboard (nexus-refresh, after Temporal's) ----------
 
-// After midnight, "Hello": "Good night" is a farewell in British English.
-const greeting = (now: Date) => { const h = now.getHours(); return h < 5 ? "Hello" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
 function Clock({ now, zone }: { now: Date; zone: string }) {
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone }).format(now);
@@ -208,27 +207,6 @@ function TodayCard({ today, zone, now }: { today: string | null; zone: string | 
   );
 }
 
-/** How the workspace's issues stand: done against all, and what is open or overdue. */
-function WeekCard() {
-  const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
-  const all = issues.data?.issues ?? [];
-  const done = all.filter((i) => i.status === "done").length;
-  const doing = all.filter((i) => i.status === "in_progress").length;
-  const pct = all.length ? Math.round((done / all.length) * 100) : 0;
-  return (
-    <section className="home-card home-week" aria-labelledby="week-h">
-      <div className="home-card-head"><h2 id="week-h">Progress</h2><Link className="link" to="/projects">Projects</Link></div>
-      <p className="week-pct"><strong>{pct}%</strong> <span>complete</span></p>
-      <div className="week-bar" role="img" aria-label={`${pct}% of issues done`}><span style={{ width: `${pct}%` }} /></div>
-      <dl className="week-stats">
-        <div><dt>Done</dt><dd>{done}</dd></div>
-        <div><dt>In progress</dt><dd>{doing}</dd></div>
-        <div><dt>To do</dt><dd>{all.length - done - doing}</dd></div>
-      </dl>
-    </section>
-  );
-}
-
 /** With no working key, Home says how to get a free one (D-E1: judges need a free route). */
 function SetUpAi() {
   const status = useAskStatus();
@@ -248,25 +226,42 @@ function SetUpAi() {
 export function HomePage() {
   const home = useHomeIssues();
   const now = useNow(30_000);
+  const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
+  const all = issues.data?.issues ?? [];
+  const ready = !!home.today && !!home.tz;
   return (
     <section className="page home" aria-labelledby="home-h">
+      {/* Temporal's hero (Will, 2 December): the date, a greeting for the hour and the day so far. */}
       <header className="home-hero">
         <div>
+          {home.today ? <p className="home-date">{longDate(home.today)}</p> : null}
           <p className="home-greeting">{greeting(now)}</p>
-          <h1 id="home-h">What do you need?</h1>
-          <Lede today={home.today} open={home.open} horizon={home.horizon} dueByHorizon={home.dueByHorizon} />
+          {ready ? <HeroSummary today={home.today!} tz={home.tz!} now={now} issues={all} /> : null}
         </div>
-        {home.tz ? <Clock now={now} zone={home.tz} /> : null}
+        <div className="home-hero-side">
+          <ShortcutsButton />
+          {home.tz ? <Clock now={now} zone={home.tz} /> : null}
+        </div>
       </header>
+      <div className="home-ask-head">
+        <h1 id="home-h">What do you need?</h1>
+        <Lede today={home.today} open={home.open} horizon={home.horizon} dueByHorizon={home.dueByHorizon} />
+      </div>
       <Composer />
       <StartActions />
       <SetUpAi />
-      <div className="home-cards">
-        <TodayCard today={home.today} zone={home.tz} now={now} />
-        <div className="home-card"><DueSoon rows={home.due} today={home.today} ready={home.open !== null} /></div>
-        <WeekCard />
-        <div className="home-card"><RecentConversations /></div>
-      </div>
+      {ready ? (
+        <div className="home-grid">
+          <NextClassCard today={home.today!} tz={home.tz!} now={now} />
+          <TodayCard today={home.today} zone={home.tz} now={now} />
+          <TodayTasksCard today={home.today!} tz={home.tz!} issues={all} />
+          <UpcomingCard today={home.today!} tz={home.tz!} now={now} issues={all} />
+          <ThisWeekCard today={home.today!} tz={home.tz!} issues={all} />
+          <WeekOverview today={home.today!} />
+          <div className="home-card home-recent"><RecentConversations /></div>
+          <div className="home-card home-due"><DueSoon rows={home.due} today={home.today} ready={home.open !== null} /></div>
+        </div>
+      ) : null}
       {extraHome.sections.map((Section, i) => <Section key={i} />)}
     </section>
   );

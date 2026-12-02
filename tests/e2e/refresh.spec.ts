@@ -356,3 +356,28 @@ test("timetable: Fit week shows the whole range without scrolling, remembers the
   await page.getByRole("button", { name: "Fit week" }).click();
   await expect.poll(overflow).toBeGreaterThan(40);
 });
+
+test("home: Temporal's dashboard greets for the hour, ticks off today's tasks, adds one, and opens the shortcuts", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const projects = (await api("GET", "/projects")).body.projects as Array<{ id: string; key: string }>;
+  await api("POST", "/issues", { projectId: projects[0]!.id, title: "Fictional reading for today", due: { date: today } });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+  await expect(page.locator(".home-greeting")).toHaveText(/^(Working late|Early start|Good morning|Good afternoon|Good evening|Winding down)$/);
+  await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
+  const tasks = page.getByRole("region", { name: "Today's tasks" });
+  await expect(tasks).toContainText("Fictional reading for today");
+  const key = (await api("GET", "/issues")).body.issues.find((i: { title: string }) => i.title === "Fictional reading for today").key as string;
+  await tasks.getByRole("button", { name: `Mark ${key} done` }).click();
+  await expect.poll(async () => (await api("GET", `/issues/${key}`)).body.status).toBe("done");
+  await expect(tasks).not.toContainText("Fictional reading for today");
+
+  await tasks.getByRole("textbox", { name: "New task for today" }).fill("Fictional errand");
+  await tasks.getByRole("textbox", { name: "New task for today" }).press("Enter");
+  await expect(tasks).toContainText("Fictional errand");
+
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+});
