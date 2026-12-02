@@ -444,3 +444,43 @@ test("calendar: a busy day in the month shows how many more it holds, and opens 
   await expect(page).toHaveURL(/view=day/);
   await expect(page).toHaveURL(/date=2026-12-16/);
 });
+
+test("boards: archive hides a board and its issues from the side bar, switcher and Home; restore brings it back; delete needs its key", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  await api("POST", "/projects", { key: "FIC", name: "Fictional side project" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+  const rail = page.getByRole("navigation", { name: "Projects" });
+  await expect(rail.getByRole("link", { name: /Nexus hackathon/ })).toBeVisible();
+
+  // Archive NEX from its board menu.
+  await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
+  await page.getByRole("button", { name: "Board actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive board…" }).click();
+  await page.getByRole("dialog", { name: "Archive NEX" }).getByRole("button", { name: "Archive board" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await expect(rail.getByRole("link", { name: /Nexus hackathon/ })).toHaveCount(0);
+  const archived = page.getByRole("region", { name: "Archived" });
+  await expect(archived).toContainText("Nexus hackathon");
+  expect((await api("GET", "/issues/NEX-1")).status).toBe(200); // its issues are kept
+  await page.goto(`http://127.0.0.1:${svc.port}/`);
+  await expect(page.getByRole("region", { name: "Due soon" })).not.toContainText("NEX-1");
+
+  // Restore it from Projects.
+  await page.goto(`http://127.0.0.1:${svc.port}/projects`);
+  await page.getByRole("button", { name: "Restore NEX" }).click();
+  await expect(rail.getByRole("link", { name: /Nexus hackathon/ })).toBeVisible();
+
+  // Delete FIC: the button waits for its key.
+  await page.goto(`http://127.0.0.1:${svc.port}/projects/FIC`);
+  await page.getByRole("button", { name: "Board actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete board…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete FIC" });
+  const remove = dialog.getByRole("button", { name: "Delete board" });
+  await expect(remove).toBeDisabled();
+  await dialog.getByRole("textbox").fill("fic");
+  await remove.click();
+  await expect(page).toHaveURL(/\/projects$/);
+  expect(((await api("GET", "/projects")).body.projects as Array<{ key: string }>).map((p) => p.key)).toEqual(["NEX"]);
+});

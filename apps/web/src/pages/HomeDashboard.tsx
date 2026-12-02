@@ -104,7 +104,7 @@ export function TodayTasksCard({ today, tz, issues }: { today: string; tz: strin
   const field = useIssueField();
   const client = useQueryClient();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
-  const project = projects.data?.projects[0];
+  const project = projects.data?.projects.find((p) => !p.archivedAt);
   const [title, setTitle] = useState("");
   const add = useMutation({
     mutationFn: (t: string) => api.post<Issue>("/issues", { projectId: project!.id, title: t, due: { date: today } }),

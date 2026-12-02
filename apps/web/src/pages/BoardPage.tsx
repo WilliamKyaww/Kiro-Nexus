@@ -26,6 +26,7 @@ import { useBoardFilters } from "../issues/useBoardFilters";
 import { moveErrorMessage, useMoveIssue } from "../issues/useMoveIssue";
 import { Modal } from "../components/Modal";
 import { MenuButton } from "../shell/Menu";
+import { ArchiveBoardDialog, DeleteBoardDialog, useBoardLifecycle } from "../issues/BoardLifecycle";
 import { IssuePage } from "./IssuePage";
 import { linkLabel } from "../review/IssuePending";
 import { useOpenChanges } from "../review/review";
@@ -83,6 +84,9 @@ export function BoardPage() {
   const list = issues.data?.issues ?? [];
   const filters = useBoardFilters(list, changes);
   const canReorder = !filters.filtered && filters.sort === "rank";
+  // Archive, restore and delete (DEC-052).
+  const [boardDialog, setBoardDialog] = useState<"archive" | "delete" | null>(null);
+  const { archive } = useBoardLifecycle();
   if (projects.isSuccess && !project) return <section className="page"><h1>Project not found</h1><Link to="/projects">All projects</Link></section>;
   return (
     <section className="page board-page" aria-labelledby="project-h">
@@ -100,20 +104,26 @@ export function BoardPage() {
             <>
               <MenuButton className="icon-btn board-switch" ariaLabel="Switch board" label={<Icon name="chevron-down" />}
                 items={[
-                  ...(projects.data?.projects ?? []).map((p) => ({
+                  ...(projects.data?.projects ?? []).filter((p) => !p.archivedAt || p.id === project.id).map((p) => ({
                     key: p.id, label: <span className="board-switch-item">{p.id === project.id ? <Icon name="check" /> : <span className="board-switch-gap" />}{p.name}</span>,
                     detail: p.key, onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}`),
                   })),
                   { key: "sep", separator: true },
                   { key: "new", label: <span className="board-switch-item"><Icon name="plus" />New project…</span>, onSelect: () => navigate("/projects?new=project") },
+                  ...((projects.data?.projects ?? []).some((p) => p.archivedAt)
+                    ? [{ key: "archived", label: <span className="board-switch-item"><span className="board-switch-gap" />Archived boards…</span>, onSelect: () => navigate("/projects#archived") }] : []),
                 ]} />
               <MenuButton className="icon-btn board-more" ariaLabel="Board actions" label={<Icon name="more" />}
                 items={[
                   { key: "rename", label: "Rename project…", onSelect: () => document.querySelector<HTMLButtonElement>('.board-page [aria-label="Rename project"]')?.click() },
                   { key: "view", label: view === "board" ? "Show as a list (Backlog)" : "Show as a board", onSelect: () => selectView(view === "board" ? "backlog" : "board") },
                   { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(project.id)}`) },
-                  { key: "sep", separator: true },
                   { key: "new", label: "New project…", onSelect: () => navigate("/projects?new=project") },
+                  { key: "sep", separator: true },
+                  project.archivedAt
+                    ? { key: "restore", label: "Restore board", onSelect: () => archive.mutate({ project, archived: false }) }
+                    : { key: "archive", label: "Archive board…", onSelect: () => setBoardDialog("archive") },
+                  { key: "delete", label: <span className="menu-danger">Delete board…</span>, onSelect: () => setBoardDialog("delete") },
                 ]} />
             </>
           ) : null}
@@ -134,6 +144,10 @@ export function BoardPage() {
       </div>
       <BoardFilters filters={filters} />
       </div>
+      {project?.archivedAt ? (
+        <p className="notice board-archived" role="note">This board is archived: it is not in the side bar or the switcher, and Home leaves its issues out.{" "}
+          <button type="button" className="link-button" disabled={archive.isPending} onClick={() => archive.mutate({ project, archived: false })}>Restore board</button></p>
+      ) : null}
       {projects.error ? <ErrorNote error={projects.error} /> : null}
       {issues.error ? <ErrorNote error={issues.error} /> : null}
       {issues.isSuccess ? <p className="muted board-empty" aria-live="polite">
@@ -146,6 +160,10 @@ export function BoardPage() {
             canReorder={canReorder} status={filters.status} onMove={changeStatus} busy={field.isPending} />
         : <Backlog projectKey={key} issues={filters.matching} changes={changes} onMove={changeStatus} busy={field.isPending} />}
       <IssuePeek />
+      {project ? <>
+        <ArchiveBoardDialog project={project} issues={list.length} open={boardDialog === "archive"} onClose={() => setBoardDialog(null)} onArchived={() => navigate("/projects")} />
+        <DeleteBoardDialog project={project} issues={list.length} open={boardDialog === "delete"} onClose={() => setBoardDialog(null)} onDeleted={() => navigate("/projects")} />
+      </> : null}
     </section>
   );
 }

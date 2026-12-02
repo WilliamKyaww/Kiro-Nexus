@@ -53,6 +53,8 @@ export const Project = z.strictObject({
   createdAt: IsoInstant,
   updatedAt: IsoInstant,
   revision: z.number().int().positive(),
+  /** When the board was archived (DEC-052); absent while it is active. */
+  archivedAt: IsoInstant.optional(),
 });
 
 export const ProjectsFile = z.strictObject({
@@ -126,6 +128,10 @@ export const SaveNoteRequest = z.strictObject({
 });
 export const CreateProjectRequest = z.strictObject({ key: ProjectKey, name: z.string().min(1).max(120) });
 export const RenameProjectRequest = z.strictObject({ name: z.string().trim().min(1).max(120), baseName: z.string().min(1).max(120) });
+/** Archive or restore a board (DEC-052), against the revision the user saw. */
+export const ArchiveProjectRequest = z.strictObject({ archived: z.boolean(), baseRevision: z.number().int().positive() });
+/** Delete a board and its issues (DEC-052): the user types the board's key to confirm. */
+export const DeleteProjectRequest = z.strictObject({ baseRevision: z.number().int().positive(), confirmKey: z.string().max(10) });
 export const CreateIssueRequest = z.strictObject({
   projectId: prefixedId("prj"),
   title: z.string().trim().min(1).max(200),

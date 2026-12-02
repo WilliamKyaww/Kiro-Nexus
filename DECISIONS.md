@@ -1284,3 +1284,18 @@ provider test double. See the [checklist](.kiro/specs/mausbot-inspired/tasks.md)
 ## DEC-091 · Retain local retrieval and require a fetched source for web evidence
 
 **2 December 2026 · Assistant harness planning · Codex (GPT 6.2 Astra).** Keep MiniSearch note sections and accepted-value issue queries for the vault. Benchmark representative missed questions and obtain consent for any vault egress before testing remote embeddings. Web discovery is a future, opt-in capability. A candidate search URL becomes citable only after the service safely fetches a public page and finds the quoted text in that run's saved evidence. Tavily Basic is the first candidate for a bounded trial with Will's approval. Thursday requires no new search key or package. [Search services](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md#search-services-for-a-future-research-mode) · [Retrieval contract](.kiro/specs/assistant-harness/design.md#web-retrieval-and-citations)
+
+## DEC-052: Boards can be archived, restored and deleted
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "archive and delete boards").
+A board is a project.
+- **Archive.** It records `archivedAt` on the project and keeps every issue. An archived board
+  leaves the side bar, the board switcher, Home's counts and cards, and the choice of board for
+  a new issue. It stays reachable from Projects → Archived, which restores it, and from its own
+  URL, which shows a "This board is archived" notice with Restore.
+- **Delete.** You type the board's key. It removes the board and its issues, issues first,
+  then the project. It is refused while a change on those issues awaits review, so the review
+  journal never points at a record that has gone; archive is the way to keep them.
+- **Revisions.** Both act on the revision the user saw.
+- **Scope.** The calendar and search still show an archived board's issues; its project filter
+  narrows them.

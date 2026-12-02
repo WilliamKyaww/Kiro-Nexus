@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Issue, Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { useBoardLifecycle } from "../issues/BoardLifecycle";
 import { Icon } from "../components/Icon";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -17,7 +18,7 @@ export function ProjectsPage() {
   // "New issue" from the command palette: the first project's board opens with its new-issue field.
   const [params] = useSearchParams();
   useEffect(() => {
-    const first = projects.data?.projects[0];
+    const first = projects.data?.projects.find((p) => !p.archivedAt);
     if (params.get("new") === "issue" && first) navigate(`/projects/${encodeURIComponent(first.key)}?new=issue`, { replace: true });
   }, [params, projects.data, navigate]);
   const [key, setKey] = useState("");
@@ -34,7 +35,11 @@ export function ProjectsPage() {
     onSuccess: (p) => { void client.invalidateQueries({ queryKey: ["projects"] }); navigate(`/projects/${p.key}`); },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
-  const list = projects.data?.projects ?? [];
+  // Archived boards are listed apart, with Restore (DEC-052).
+  const all = projects.data?.projects ?? [];
+  const list = all.filter((p) => !p.archivedAt);
+  const archivedList = all.filter((p) => p.archivedAt);
+  const { archive } = useBoardLifecycle();
   const counts = (projectId: string) => {
     if (!issues.data) return null;
     const mine = issues.data.issues.filter((i) => i.projectId === projectId);
@@ -73,7 +78,28 @@ export function ProjectsPage() {
           ))}
         </ul>
       ) : null}
-      {projects.isSuccess && list.length === 0 ? <div className="empty-state"><p>No projects yet.</p></div> : null}
+      {projects.isSuccess && list.length === 0 ? <div className="empty-state"><p>{archivedList.length ? "Every project is archived." : "No projects yet."}</p></div> : null}
+      {archivedList.length ? (
+        <section className="set-group projects-archived" id="archived" aria-labelledby="projects-archived-h">
+          <h2 id="projects-archived-h">Archived</h2>
+          <ul className="rows-boxed project-rows">
+            {archivedList.map((p) => (
+              <li key={p.id} className="project-archived">
+                <Link className="row" to={`/projects/${p.key}`}>
+                  <span className="proj-tile" aria-hidden="true">{p.key.charAt(0)}</span>
+                  <span className="row-main">
+                    <strong><span className="key-chip">{p.key}</span> {p.name}</strong>
+                    {counts(p.id) ? <small>{counts(p.id)}</small> : null}
+                  </span>
+                </Link>
+                <button type="button" className="btn btn-sm" disabled={archive.isPending} aria-label={`Restore ${p.key}`}
+                  onClick={() => archive.mutate({ project: p, archived: false })}>Restore</button>
+              </li>
+            ))}
+          </ul>
+          {archive.error ? <ErrorNote error={archive.error} /> : null}
+        </section>
+      ) : null}
       <section className="set-group projects-new" aria-labelledby="projects-new-h">
         <form className="set-form" onSubmit={submit} aria-label="Create a project">
           <h2 id="projects-new-h">New project</h2>

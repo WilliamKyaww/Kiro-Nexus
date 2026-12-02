@@ -602,6 +602,43 @@ export class WorkspaceService {
   }
 
   /**
+   * Archive or restore a board (DEC-052). An archived board keeps its issues; it is only out of
+   * the way. The revision is the one the user saw, so a change made elsewhere is not overwritten.
+   */
+  async setProjectArchived(id: string, archived: boolean, baseRevision: number): Promise<Project> {
+    return this.exclusive(async () => {
+      const current = this.projects.projects.find((project) => project.id === id);
+      if (!current) throw new NexusError("NOT_FOUND", "Project not found.");
+      if (!!current.archivedAt === archived) return current;
+      if (current.revision !== baseRevision) throw new NexusError("REVISION_MISMATCH", "The board changed elsewhere. Reopen it to see the latest version.");
+      const t = now();
+      const { archivedAt: _was, ...rest } = current;
+      const updated: Project = { ...rest, ...(archived ? { archivedAt: t } : {}), updatedAt: t, revision: current.revision + 1 };
+      const projects = this.projects.projects.map((project) => project.id === id ? updated : project);
+      await this.writeCollectionUnlocked("projects", ProjectsFile, { ...this.projects, projects });
+      return updated;
+    });
+  }
+
+  /**
+   * Delete a board and its issues (DEC-052). The caller has checked that no change on its issues
+   * awaits review. The issues go first: a crash between the two writes leaves an empty board,
+   * never issues whose board is gone.
+   */
+  async deleteProject(id: string, baseRevision: number, confirmKey: string): Promise<{ key: string; issues: number }> {
+    return this.exclusive(async () => {
+      const current = this.projects.projects.find((project) => project.id === id);
+      if (!current) throw new NexusError("NOT_FOUND", "Project not found.");
+      if (confirmKey !== current.key) throw new NexusError("VALIDATION", `Type ${current.key} to delete this board.`);
+      if (current.revision !== baseRevision) throw new NexusError("REVISION_MISMATCH", "The board changed elsewhere. Reopen it to see the latest version.");
+      const removed = this.issues.issues.filter((issue) => issue.projectId === id).length;
+      if (removed) await this.writeCollectionUnlocked("issues", IssuesFile, { ...this.issues, issues: this.issues.issues.filter((issue) => issue.projectId !== id) });
+      await this.writeCollectionUnlocked("projects", ProjectsFile, { ...this.projects, projects: this.projects.projects.filter((project) => project.id !== id) });
+      return { key: current.key, issues: removed };
+    });
+  }
+
+  /**
    * Advance each project's counter past the given issues' numbers (a proposal's new issues),
    * so that no later issue can be given one of their keys. Callers must hold `exclusive`.
    */

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { dueLocalDate, localDateOf, localTimeOf, type Due, type EventsView, type Issue, type TimetableView, type WorkspaceView } from "@nexus/schema";
+import { dueLocalDate, localDateOf, localTimeOf, type Due, type EventsView, type Issue, type Project, type TimetableView, type WorkspaceView } from "@nexus/schema";
 import { api, notePathParam } from "../api";
 import { extraHome } from "../homeSlots";
 import { Composer } from "../ask/Composer";
@@ -32,6 +32,12 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 interface DueRow { issue: Issue; date: string; proposed: string | null; was: string | null }
 
+/** Boards that are archived (DEC-052): Home leaves their issues out. */
+function useArchivedProjects(): ReadonlySet<string> {
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
+  return new Set((projects.data?.projects ?? []).filter((p) => p.archivedAt).map((p) => p.id));
+}
+
 /**
  * Open issues with their accepted due dates, and any date awaiting review (architecture 7.7). An
  * issue whose creation still awaits review is not counted yet; in Due soon its date is pending.
@@ -39,6 +45,7 @@ interface DueRow { issue: Issue; date: string; proposed: string | null; was: str
 function useHomeIssues() {
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
+  const archived = useArchivedProjects();
   const changes = useOpenChanges();
   const now = useNow(60_000);
   const tz = workspace.data?.workspace?.timeZone ?? null;
@@ -46,7 +53,7 @@ function useHomeIssues() {
   if (!tz || !today || !issues.data) return { today, tz, open: null, due: [] as DueRow[], horizon: today ? addDays(today, HORIZON_DAYS) : null, dueByHorizon: 0 };
   const local = (due: Due) => dueLocalDate(due, tz);
   const proposedNew = new Set(changes.filter((c) => c.kind === "record.create" && (c.state === "pending" || c.state === "conflicted")).map((c) => c.recordKey));
-  const open = issues.data.issues.filter((i) => i.status !== "done");
+  const open = issues.data.issues.filter((i) => i.status !== "done" && !archived.has(i.projectId));
   const horizon = addDays(today, HORIZON_DAYS);
   const rows: DueRow[] = [];
   let dueByHorizon = 0;
@@ -227,7 +234,8 @@ export function HomePage() {
   const home = useHomeIssues();
   const now = useNow(30_000);
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
-  const all = issues.data?.issues ?? [];
+  const archived = useArchivedProjects();
+  const all = (issues.data?.issues ?? []).filter((i) => !archived.has(i.projectId));
   const ready = !!home.today && !!home.tz;
   return (
     <section className="page home" aria-labelledby="home-h">

@@ -13,6 +13,7 @@ import { installProviders, providerRoutes } from "./providers";
 import { installReview, reviewRoutes } from "./review";
 import { installReminders, reminderRoutes } from "./scheduler";
 import { timetableRoutes } from "./timetable";
+import { projectLifecycleRoutes } from "./projects/lifecycle";
 import type { AppState } from "./state";
 
 export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx: RouteContext) => void> {
@@ -23,6 +24,8 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     // nexus-refresh: the personal weekly timetable (DEC-049).
     timetableRoutes(state),
     agentRoutes(state),
+    // Archive, restore and delete a board (DEC-052).
+    projectLifecycleRoutes(state),
   ];
 }
 

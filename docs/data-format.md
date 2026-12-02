@@ -109,6 +109,19 @@ writing `projects.json` therefore cannot cause a key to be reused.
 name. Project ID, key and sequence are stable. A competing rename is a
 conflict. An intervening issue creation does not invalidate the rename.
 
+- **Archive (DEC-052).** A project may carry `archivedAt` (UTC ISO). While it does, the board is
+  archived: out of the side bar, the board switcher, Home and the choice of board for a new issue,
+  with its issues kept. `POST /projects/:id/archive` takes `{ archived, baseRevision }`. Restoring
+  removes the field. A stale revision is a conflict.
+- **Delete (DEC-052).** `POST /projects/:id/delete` takes `{ baseRevision, confirmKey }`, where
+  `confirmKey` must be the project's key. It is refused while any change on the project's issues
+  awaits review.
+  - It removes the project's issues from `issues.json` first, then the project from
+    `projects.json`, so a crash between the two leaves an empty board, never orphaned issues.
+  - Activity entries, calendar links and note mentions of the deleted issues stay as written
+    (links show as unavailable).
+  - A later project may reuse the key.
+
 ## `issues.json`
 
 ```json

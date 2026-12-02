@@ -274,3 +274,15 @@
 .issue-checklist input[type="checkbox"] { accent-color: var(--accent); }
 .issue-checklist .link-button { opacity: 0; }
 .issue-checklist li:hover .link-button, .issue-checklist li:focus-within .link-button { opacity: 1; }
+
+/* ---------- Archive, restore and delete a board (DEC-052) ---------- */
+.menu-danger { color: var(--bad); }
+.delete-board { display: grid; gap: 12px; }
+.delete-board p { margin: 0; color: var(--ink-2); }
+.delete-board label { display: grid; gap: 6px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.delete-board input { font-family: var(--mono); letter-spacing: 0.04em; }
+.delete-board-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.projects-archived h2 { color: var(--ink-3); }
+.project-rows li.project-archived { display: flex; align-items: center; gap: 10px; }
+.project-rows li.project-archived > .row { flex: 1; min-width: 0; opacity: 0.75; }
+.board-archived { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; }

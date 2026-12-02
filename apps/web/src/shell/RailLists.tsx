@@ -17,7 +17,8 @@ export function RailLists() {
   const recent = useQuery({ queryKey: ["recent-notes"], queryFn: () => api.get<RecentNotesView>(`/notes/recent?limit=${RECENT_LIMIT}`) });
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   const openNote = location.pathname === "/notes" ? new URLSearchParams(location.search).get("path") : null;
-  const projectList = projects.data?.projects ?? [];
+  // Archived boards leave the side bar (DEC-052); Projects lists them under Archived.
+  const projectList = (projects.data?.projects ?? []).filter((p) => !p.archivedAt);
   const noteList = recent.data?.notes ?? [];
 
   return (

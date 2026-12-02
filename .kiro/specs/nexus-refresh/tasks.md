@@ -112,5 +112,5 @@ Listed in value order in the plan; each becomes a task here when started.
   The Ask composer's "request was not valid" bug went to Codex's `codex/assistant` round,
   which owns the chat code.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
-  list view (D2); event colours and single-occurrence edits (D4); archive, delete, and undo for
-  deletes and other edits (D6), including archiving or deleting a board.
+  list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
+  other edits (D6). Archiving and deleting a board are done (DEC-052).

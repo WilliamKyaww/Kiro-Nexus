@@ -9,8 +9,11 @@ import { MenuButton } from "./Menu";
 import { Icon } from "../components/Icon";
 
 /** Where New issue goes: the first project's board, or Projects to create one first. */
-export const newIssuePath = (projects: Pick<Project, "key">[] | undefined) =>
-  projects?.length ? `/projects/${encodeURIComponent(projects[0]!.key)}?new=issue` : "/projects";
+export const newIssuePath = (all: Pick<Project, "key" | "archivedAt">[] | undefined) => {
+  // The first board that is not archived (DEC-052).
+  const projects = all?.filter((p) => !p.archivedAt);
+  return projects?.length ? `/projects/${encodeURIComponent(projects[0]!.key)}?new=issue` : "/projects";
+};
 
 export function NewMenu() {
   const navigate = useNavigate();

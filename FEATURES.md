@@ -6,6 +6,17 @@ not features.
 
 ## Product behaviour
 
+### Archive, restore and delete a board (verified by Claude Code, 2 December 2026)
+
+In a board's **Board actions** menu:
+- **Archive board…** takes it out of the side bar, the switcher and Home, keeping its issues.
+  **Projects → Archived** restores it, as does the notice on the board itself.
+- **Delete board…** asks for the board's key, then deletes it and its issues. It is refused
+  while a change on those issues awaits review (DEC-052).
+
+Checks: `server/src/projects/lifecycle.test.ts` (2: revisions, the typed key, the review
+guard, the files on disk) and the `refresh.spec.ts` journey "boards: archive" (run twice).
+
 ### The 2 December UI round (verified by Claude Code, 2 December 2026)
 
 **Look.** Brighter, more saturated palettes and data hues (every accent keeps white text at
