@@ -86,6 +86,8 @@ export function BoardPage() {
   if (projects.isSuccess && !project) return <section className="page"><h1>Project not found</h1><Link to="/projects">All projects</Link></section>;
   return (
     <section className="page board-page" aria-labelledby="project-h">
+      {/* The crumbs, title, tabs and filters stay in place while the board scrolls (2 December). */}
+      <div className="board-top">
       <p className="crumbs"><Link to="/projects">Projects</Link><Icon name="chevron-right" /><strong>{project?.name ?? key}</strong></p>
       <div className="view-head">
         <div className="title-row">
@@ -131,6 +133,7 @@ export function BoardPage() {
         </div>
       </div>
       <BoardFilters filters={filters} />
+      </div>
       {projects.error ? <ErrorNote error={projects.error} /> : null}
       {issues.error ? <ErrorNote error={issues.error} /> : null}
       {issues.isSuccess ? <p className="muted board-empty" aria-live="polite">
