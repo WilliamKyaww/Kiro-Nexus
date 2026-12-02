@@ -25,6 +25,8 @@ import { MoveNote } from "../notes/MoveNote";
 import { TrashList, TrashNote } from "../notes/Trash";
 import { drafts } from "../notes/drafts";
 import { dailyTemplate, fillTemplate, templateName, templatePaths, templateValues } from "../notes/templates";
+import { maskFrontMatter, readFrontMatter } from "../notes/frontMatter";
+import { NoteProperties } from "../notes/Properties";
 import { WikilinkEditor } from "../notes/WikilinkEditor";
 import { revealAboveBar } from "../review/reveal";
 import { BackToConversation } from "../ask/BackToConversation";
@@ -247,6 +249,8 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
   const lineParam = /^\d{1,6}$/.test(params.get("line") ?? "") ? Number(params.get("line")) : null;
   const linkParam = params.get("link");
   const [showSaved, setShowSaved] = useState(false);
+  // The "Add a property" form above the preview (D5), for a note with or without properties.
+  const [addingProperty, setAddingProperty] = useState(false);
   const [mode, setMode] = useState<"preview" | "edit" | "split">(
     (params.get("edit") === "1" || stored !== null) && !heading && !changeParam && lineParam === null ? "edit" : "preview",
   );
@@ -508,11 +512,19 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
                   <p id="save-help" className="visually-hidden">Ctrl+S saves. Type [[ to link a note, then # for one of its headings.</p>
                 </div>
               )}
-              {mode !== "edit" && (
-                <div ref={previewRef} className="note-doc">
-                  <MarkdownPreview content={showSaved ? n.content : text} notes={allNotes} issueKeys={issueKeys} issueStatus={issueStatus} targetSlug={targetSlug} pending={draft === null || showSaved ? pendingBlocks : []} path={n.path} targetLine={passageLine} />
-                </div>
-              )}
+              {mode !== "edit" && (() => {
+                // Properties show above the preview, and their lines are blank in it, so every
+                // other line keeps its number for highlights and linked passages (D5).
+                const shown = showSaved ? n.content : text;
+                const fm = readFrontMatter(shown);
+                return (
+                  <div ref={previewRef} className="note-doc">
+                    {fm || addingProperty ? <NoteProperties fm={fm} text={text} onChange={setText} readOnly={showSaved}
+                      adding={addingProperty} onAdding={setAddingProperty} /> : null}
+                    <MarkdownPreview content={fm ? maskFrontMatter(shown, fm) : shown} notes={allNotes} issueKeys={issueKeys} issueStatus={issueStatus} targetSlug={targetSlug} pending={draft === null || showSaved ? pendingBlocks : []} path={n.path} targetLine={passageLine} />
+                  </div>
+                );
+              })()}
             </div>
             {save.error && !(save.error instanceof ApiError && save.error.code === "REVISION_MISMATCH") ? <ErrorNote error={save.error} /> : null}
           </div>
@@ -524,6 +536,8 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
         <section className="details-group">
           <h2>File</h2>
           <div className="file-actions">
+            <button type="button" className="link-button" disabled={showSaved}
+              onClick={() => { if (mode === "edit") setMode("split"); setAddingProperty(true); }}>Add a property</button>
             <NoteHistory workspaceId={wsId} path={path} disabled={dirty || save.isPending || openChanges.length > 0} />
             <MergeNote workspaceId={wsId} path={path} notes={allNotes} disabled={dirty || save.isPending || openChanges.length > 0} />
             <button className="link-button" disabled={duplicate.isPending} onClick={() => duplicate.mutate(n.revision)}>Duplicate saved note</button>

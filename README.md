@@ -8,8 +8,8 @@ Frankenstein category of Kiroween 2026.
 **Status:** working with AI on or off. With AI off you get:
 
 - notes that save as you type, with section search, backlinks, `[[` link completion, tabs,
-  version history, Live Markdown, templates, a daily note and protection of unsaved text
-  against outside edits;
+  version history, Live Markdown, templates, a daily note, editable properties (front matter)
+  and protection of unsaved text against outside edits;
 - projects with a board (filter pills, cards ordered within columns), a backlog, assignees and
   each issue's activity;
 - a calendar with events, month, week, day and agenda views, drag to move or resize timed

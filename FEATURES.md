@@ -35,10 +35,12 @@ New note form, with `{{title}}`, `{{date}}`, `{{time}}` and `{{weekday}}` filled
 zone, and `templates/daily.md` shapes today's note. In the calendar's week and day views, a
 single timed event drags to another day or time and its bottom edge drags to change the end
 (15-minute steps, saved with the Edit dialog's rules); series keep the dialog. After a board
-move, a toast offers Undo for ten seconds, and Ctrl+Z does the same outside text fields.
+move, a toast offers Undo for ten seconds, and Ctrl+Z does the same outside text fields. A
+note's front matter shows as properties above its preview, edited in place (YAML Nexus does not
+edit stays read-only), and a YAML comment is no longer taken for a note's title.
 
-Checks: `refresh.spec.ts` (autosave, timetable, shell, extras, templates, calendar, board undo),
-`templates.test.ts`, `timeBlocks.test.ts`,
+Checks: `refresh.spec.ts` (autosave, timetable, shell, extras, templates, calendar, board undo,
+properties), `templates.test.ts`, `timeBlocks.test.ts`, `frontMatter.test.ts`,
 `keys-page.spec.ts`, the rewritten
 `ui-shell.spec.ts`, `appearance.spec.ts`, `wf-shell.spec.ts`, `c4-ask-proof.spec.ts`;
 `layout.test.ts`, `palette.test.ts`, `router.test.ts`. Screenshots in `.tmp/refresh/shell2/`,

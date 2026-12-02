@@ -370,3 +370,21 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 @media (prefers-reduced-motion: reduce) {
   .preview .flash:is(.line-target, .heading-target) { outline: 2px solid var(--accent); outline-offset: 3px; }
 }
+
+/* ---------- Note properties above the preview (nexus-refresh D5) ---------- */
+.note-props { display: grid; gap: 4px; margin: 0 0 18px; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.note-props dl { display: grid; gap: 2px; margin: 0; }
+.note-prop { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr); align-items: center; gap: 10px; min-height: 30px; }
+.note-prop dt { overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.note-prop dd { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0; }
+.note-prop input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; }
+.note-prop input:hover:not([readonly]) { background: var(--hover); }
+.note-prop input:focus-visible, .note-prop input:focus { border-color: var(--accent-line); background: var(--surface); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.note-prop-remove { width: 24px; height: 24px; opacity: 0; }
+.note-prop:hover .note-prop-remove, .note-prop:focus-within .note-prop-remove { opacity: 1; }
+.note-props-add { display: inline-flex; justify-self: start; align-items: center; gap: 4px; color: var(--ink-3); font-size: 12.5px; }
+.note-props-new { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.note-props-new input { height: 30px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
+.note-props-new .field-error { flex-basis: 100%; margin: 0; color: var(--bad); font-size: 12px; }
+.note-props.is-raw pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font-size: 12px; white-space: pre-wrap; }
+.note-props-note { margin: 0; color: var(--ink-3); font-size: 12px; }

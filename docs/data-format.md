@@ -192,6 +192,16 @@ When a heading text repeats, the copies get de-duplicated slugs such as
     other `{{…}}` text is kept as written. A template without a `# ` heading gets the title as one.
   - `journal/YYYY-MM-DD.md`: today's note, created on first use from `templates/daily.md` if
     that exists, otherwise from a short plan.
+- Properties (front matter, nexus-refresh D5): a note may start with a `---` line, YAML lines and
+  a closing `---` or `...` line within 200 lines. It counts only when its lines look like YAML
+  (at least one `key:` line; otherwise list items, indented lines or comments), so a note that
+  starts with a horizontal rule is unaffected. These lines are never headings, titles or links
+  to sections.
+  - Nexus edits `key: value`, quoted values and lists (`[a, b]` or `- item` lines). Saving a
+    change rewrites the block in that shape: lists as `- item` lines, and values quoted only
+    when YAML would read them differently.
+  - Comments, maps, block scalars, anchors, tags and repeated keys are shown as written and
+    are not edited; change them in Markdown.
 
 ## Drafts and saving (actual behaviour)
 

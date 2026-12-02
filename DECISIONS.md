@@ -1207,3 +1207,17 @@ revision-checked. The Timetable page shows Timetable only or Full schedule (cale
 too), category and module chips, a person switcher, add from a slot, details with edit and
 delete, and drag to move or resize, snapped to 15 minutes. Both samples ship the same fictional
 week; an empty timetable offers "Add a sample week".
+
+## DEC-050: Front matter is note properties, never headings
+
+2 December 2026 (Claude Code, Opus 5.5, under Will's 1 December request for the remaining
+Manuscript and Obsidian features). A note may start with a YAML front matter block. The shared
+Markdown package decides what counts (`frontMatterEnd`): a `---` first line closed by `---` or
+`...` within 200 lines, with YAML-shaped lines between, including at least one `key:` line, so
+a note that merely starts with a horizontal rule keeps its headings. Its lines are never
+headings, so the service's titles, sections, heading links and review targets ignore them; before
+this, a YAML comment such as `# draft` could become a note's title. The Notes page shows the
+block as properties above the preview: simple values and lists edit in place and become the
+draft, saving through the normal revision-checked path; YAML that Nexus would lose on rewriting
+(comments, maps, block scalars, anchors, tags, repeated keys) stays read-only, as written.
+Decision IDs DEC-070 to DEC-089 are reserved for Codex's parallel `codex/mausbot` branch.

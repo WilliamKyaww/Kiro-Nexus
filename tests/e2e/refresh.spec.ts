@@ -259,3 +259,57 @@ test("board undo: a move offers Undo, which moves the card back, and Ctrl+Z does
   await expect.poll(status).toBe("in_progress");
   await expect(card).toBeFocused();
 });
+
+test("properties: front matter shows as editable properties above the preview, saves as YAML, and odd YAML stays read-only", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  await api("POST", "/notes", { path: "Props.md", content: "---\nstatus: draft\ntags: [sample, fictional]\n---\n# Props\n\nFictional body line" });
+  await api("POST", "/notes", { path: "Raw.md", content: "---\n# a comment\nstatus: draft\n---\n# Raw\n" });
+  await api("POST", "/notes", { path: "Bare.md", content: "# Bare\n\nNo properties yet" });
+  const file = (name: string) => readFile(join(base, "ws", name), "utf8");
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Props.md`);
+  const props = page.getByRole("region", { name: "Properties" });
+  await expect(props.getByRole("textbox", { name: "Property status" })).toHaveValue("draft");
+  await expect(props.getByRole("textbox", { name: "Property tags" })).toHaveValue("sample, fictional");
+  // The block is not drawn as a rule and a heading.
+  await expect(page.getByRole("heading", { name: "Props", level: 1 })).toBeVisible();
+  await expect(page.locator(".note-doc h2")).toHaveCount(0);
+  await expect(page.locator(".note-doc hr")).toHaveCount(0);
+  if (process.env.NEXUS_REFINEMENT_SHOTS) await page.screenshot({ path: join(process.env.NEXUS_REFINEMENT_SHOTS, "note-properties.png") });
+
+  await props.getByRole("textbox", { name: "Property status" }).fill("done");
+  await props.getByRole("textbox", { name: "Property status" }).press("Enter");
+  await props.getByRole("button", { name: "Add property" }).click();
+  await props.getByRole("textbox", { name: "Property name" }).fill("owner");
+  await props.getByRole("textbox", { name: "Property value" }).fill("Hein: design");
+  await props.getByRole("button", { name: "Add", exact: true }).click();
+  await props.getByRole("button", { name: "Remove property tags" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => file("Props.md")).toBe("---\nstatus: done\nowner: \"Hein: design\"\n---\n# Props\n\nFictional body line");
+
+  // YAML that Nexus does not edit (here, a comment) is shown as written, with nothing to edit.
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Raw.md`);
+  const raw = page.getByRole("region", { name: "Properties" });
+  await expect(raw).toContainText("Edit them in Markdown");
+  await expect(raw).toContainText("# a comment");
+  await expect(raw.getByRole("textbox")).toHaveCount(0);
+  // Its YAML comment is not taken for the note's title.
+  const recent = page.getByRole("navigation", { name: "Recent notes" });
+  await expect(recent.getByRole("link", { name: "Raw", exact: true })).toBeVisible();
+  await expect(recent).not.toContainText("a comment");
+
+  // A note without properties gets one from its details.
+  await page.goto(`http://127.0.0.1:${svc.port}/notes?path=Bare.md`);
+  await expect(page.getByRole("region", { name: "Properties" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Note details" }).click();
+  await page.getByRole("complementary", { name: "About this note" }).getByRole("button", { name: "Add a property" }).click();
+  const added = page.getByRole("region", { name: "Properties" });
+  await added.getByRole("textbox", { name: "Property name" }).fill("status");
+  await added.getByRole("textbox", { name: "Property value" }).fill("idea");
+  await added.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => file("Bare.md")).toBe("---\nstatus: idea\n---\n\n# Bare\n\nNo properties yet");
+});

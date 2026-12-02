@@ -29,13 +29,35 @@ export function plainHeadingText(raw: string): string {
     .trim();
 }
 
-/** ATX headings outside fenced code blocks. Setext headings are not supported (documented in data-format.md). */
+/**
+ * The closing line of a front matter block (nexus-refresh D5): a `---` first line, closed by a
+ * `---` or `...` line within the next 200, with YAML-shaped lines between (at least one
+ * `key:`, and otherwise only list items, indented lines or comments). -1 when the note has
+ * none, so a note that merely starts with a horizontal rule keeps its headings. Its lines are
+ * properties, not Markdown, so a YAML comment there is never a heading.
+ */
+export function frontMatterEnd(lines: readonly string[]): number {
+  if (lines[0]?.trimEnd() !== "---") return -1;
+  for (let i = 1; i < lines.length && i <= 200; i++) {
+    const line = lines[i]!.trimEnd();
+    if (line !== "---" && line !== "...") continue;
+    const body = lines.slice(1, i).filter((l) => l.trim());
+    const key = (l: string) => /^[^\s:#-][^:]*:(?:\s|$)/.test(l);
+    const yaml = body.every((l) => key(l) || /^\s/.test(l) || /^-(?:\s|$)/.test(l) || /^#/.test(l));
+    return body.length === 0 || (yaml && body.some(key)) ? i : -1;
+  }
+  return -1;
+}
+
+/** ATX headings outside fenced code blocks and front matter. Setext headings are not supported (documented in data-format.md). */
 export function parseHeadings(markdown: string): Heading[] {
   const slugger = new GithubSlugger();
   const headings: Heading[] = [];
   const lines = markdown.split(/\r?\n/);
+  const properties = frontMatterEnd(lines);
   let fence: { char: string; length: number } | null = null;
   lines.forEach((line, index) => {
+    if (index <= properties) return;
     const fenceMatch = line.match(fenceOpen);
     if (fenceMatch) {
       const marker = fenceMatch[1] ?? "";

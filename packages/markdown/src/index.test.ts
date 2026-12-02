@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHeadings, parseWikilinks, resolveHeading } from "./index";
+import { frontMatterEnd, parseHeadings, parseWikilinks, resolveHeading } from "./index";
 
 describe("parseHeadings", () => {
   it("returns slugs, depths and zero-based lines, de-duplicating repeats", () => {
@@ -19,6 +19,15 @@ describe("parseHeadings", () => {
 
   it("requires a space after the hashes", () => {
     expect(parseHeadings("#hashtag\n# Heading")).toHaveLength(1);
+  });
+
+  it("skips front matter, so a YAML comment is not a heading, and keeps line numbers", () => {
+    expect(parseHeadings("---\n# a comment\nstatus: draft\n---\n# Title\n## Part").map((h) => [h.text, h.line]))
+      .toEqual([["Title", 4], ["Part", 5]]);
+    // A note that starts with a horizontal rule keeps its headings.
+    expect(parseHeadings("---\n# Title\n\nText\n---\n## Part").map((h) => h.text)).toEqual(["Title", "Part"]);
+    expect(frontMatterEnd(["---", "tags:", "  - a", "- b", "...", "# T"])).toBe(4);
+    expect(frontMatterEnd(["# T", "---", "a: b", "---"])).toBe(-1);
   });
 });
 

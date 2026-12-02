@@ -86,5 +86,12 @@ Listed in value order in the plan; each becomes a task here when started.
   place the card left (base revision checked), so the activity log records both. Checks:
   `refresh.spec.ts` (board undo), every board spec (66 passed), the screenshot
   `.tmp/refresh/cal2/board-undo.png`.
+- [x] **D5 (part) · Properties.** Front matter shows as properties above a note's preview;
+  values edit in place, properties are added (also from the note's details) and removed, and a
+  change becomes the draft. YAML that Nexus does not edit stays read-only as written. The
+  shared heading parser now skips front matter, so a YAML comment is no longer a note's title.
+  Checks: `frontMatter.test.ts` (6), `packages/markdown` `index.test.ts` (front matter case),
+  `refresh.spec.ts` (properties), the notes, links, search, graph and Ask/Edit specs (66
+  passed), the screenshot `.tmp/refresh/cal2/note-properties.png`.
 - [ ] Not started: the Waiting status and a list view (D2); event colours and single-occurrence
-  edits (D4); front matter (D5); archive, and undo for deletes and other edits (D6).
+  edits (D4); archive, and undo for deletes and other edits (D6).
