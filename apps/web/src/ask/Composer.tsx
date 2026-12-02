@@ -72,7 +72,6 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
     const q = question.trim();
     if (!canSend || busy || sending.current || ask.isPending) return;
     const message = !q ? "Enter a message."
-      : !chatting && q.length < 3 ? "Ask at least three characters."
       : q.length > 8000 ? "Use 8,000 characters or fewer." : null;
     setFieldError(message);
     field.current?.focus();

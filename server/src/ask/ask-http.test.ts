@@ -74,12 +74,12 @@ describe("Ask over HTTP", () => {
     const before = await files();
     const requests = double.requests.length;
 
-    for (const question of ["   ", " a ", " ab ", "x".repeat(8001)]) {
+    // Only blank or overlong text is refused; a short Ask such as "hi" is valid (2 December).
+    for (const question of ["   ", "x".repeat(8001)]) {
       const rejected = await api.post("/conversations/start", { question, workspaceId, submitId: ulid() });
       expect(rejected.status).toBe(400);
       expect(rejected.body.error.details).toEqual(expect.arrayContaining([expect.objectContaining({ path: "question" })]));
     }
-    expect((await api.post("/conversations/start", { question: "ab", workspaceId, submitId: ulid(), mode: "edit" })).status).toBe(400);
     expect((await api.post("/conversations/start", {
       question: "Fictional first question", workspaceId, submitId: ulid(), route: { providerId: "missing", modelId: "missing" },
     })).status).toBe(400);
@@ -101,7 +101,7 @@ describe("Ask over HTTP", () => {
     expect((await api.post("/conversations/start", { ...first, question: "b" })).status).toBe(409);
     expect(double.requests).toHaveLength(requests + 1);
 
-    for (const question of [" abc ", "x".repeat(8000)]) {
+    for (const question of [" hi ", " abc ", "x".repeat(8000)]) {
       const response = await api.post("/conversations/start", { question, workspaceId, submitId: ulid() });
       expect(response.status).toBe(202);
       const c = await waitForAnswer(api, response.body.conversationId, 1);

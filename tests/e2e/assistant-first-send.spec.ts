@@ -39,19 +39,23 @@ test.describe("first-send admission", () => {
     if (base) await rm(base, { recursive: true, force: true });
   });
 
-  test("a rejected first Ask keeps the draft and leaves no conversation file", async ({ page }) => {
+  test("a blank first message is refused without a conversation file, and a short Ask such as hi is answered", async ({ page }) => {
     const composer = page.getByRole("form", { name: "Ask about your notes and projects" });
     const question = composer.getByRole("textbox");
     const send = composer.getByRole("button", { name: "Send", exact: true });
-    const before = await files();
-    await question.fill("  hi  ");
-    await send.click();
-    const alert = composer.getByRole("alert");
-    await expect(alert).toBeVisible();
-    expect.soft(await alert.textContent()).toContain("Ask at least three characters.");
+    let before = await files();
+    // A blank message cannot be sent at all.
+    await question.fill("   ");
+    await expect(send).toBeDisabled();
     expect.soft(await files()).toEqual(before);
-    expect.soft(await question.inputValue()).toBe("  hi  ");
-    await expect.soft(question).toBeFocused({ timeout: 1000 });
+
+    // Two letters are a valid Ask (Will, 2 December): it is answered, not refused.
+    await question.fill("hi");
+    await send.click();
+    await expect(page.getByRole("article", { name: "Answer" }).last()).toBeVisible();
+    await page.goto(new URL("/", page.url()).toString());
+    await expect(composer.getByRole("textbox")).toBeVisible();
+    before = await files();
 
     await question.fill(QUESTION);
     await send.click();

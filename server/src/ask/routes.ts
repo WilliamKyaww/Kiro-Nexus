@@ -27,15 +27,15 @@ const sendFields = {
   mode: z.enum(["ask", "edit", "chat"]).default("ask"),
   route: RouteChoice,
 };
-const longEnough = (b: { mode: string; question: string }) => b.mode === "chat" || b.question.length >= 3;
-const shortQuestion = { message: "Ask at least three characters.", path: ["question"] };
-const AskRequest = z.strictObject(sendFields).refine(longEnough, shortQuestion);
+// Any message with text is valid in every mode (Will, 2 December: "hi" in Ask was refused with
+// "The request was not valid."); Ask searches the workspace for whatever it is given.
+const AskRequest = z.strictObject(sendFields);
 const SubmitId = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
 const FirstSend = z.strictObject({
   ...sendFields,
   workspaceId: z.string().min(1).max(100),
   submitId: SubmitId,
-}).refine(longEnough, shortQuestion);
+});
 
 type StartedRun = { runId: string; conversationId: string };
 type RunOptions = {
