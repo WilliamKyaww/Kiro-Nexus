@@ -91,3 +91,18 @@
 .tt-block.is-short .tt-title, .tt-block.is-short .tt-time { display: inline; }
 .tt-block.is-short .tt-time { margin-left: 5px; }
 .tt-person select { min-width: 0; }
+
+/* ---------- The header stays, the grid scrolls; Fit week (nexus-refresh, 2 December) ---------- */
+@media (min-width: 901px) {
+  .tt-page { height: 100dvh; min-height: 0; }
+  body:has(.review-bar) .tt-page { height: calc(100dvh - var(--review-bar-h, 64px) - 20px); }
+  .tt-scroll { min-height: 0; }
+}
+.tt-scroll.is-fit { overflow-y: hidden; }
+.tt-actions .btn.is-on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+/* Small hours: one line per block, title and time. */
+.tt-grid.is-compact .tt-block { gap: 0; padding: 1px 6px; font-size: 11px; line-height: 1.25; }
+.tt-grid.is-compact .tt-meta { display: none; }
+.tt-grid.is-compact .tt-hours li { top: -6px; font-size: 10px; }
+.tt-grid.is-compact .tt-dayhead { min-height: 0; padding: 4px 4px 3px; }
+.tt-grid.is-compact .tt-dom { width: 24px; height: 24px; font-size: 14px; }

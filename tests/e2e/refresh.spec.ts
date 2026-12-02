@@ -335,3 +335,24 @@ test("notes: no note open offers Create and Go to (Ctrl+O); live preview shows b
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => readFile(join(base, "ws", "meetings", "2026-11-24 kickoff.md"), "utf8")).toContain("- [x] Hein builds the calendar view");
 });
+
+test("timetable: Fit week shows the whole range without scrolling, remembers the choice, and the header stays", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  await page.setViewportSize({ width: 1360, height: 700 });
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/timetable`);
+  const grid = page.locator(".tt-scroll");
+  const overflow = () => grid.evaluate((el) => el.scrollHeight - el.clientHeight);
+  await expect(page.getByRole("gridcell").first()).toBeVisible();
+  expect(await overflow()).toBeGreaterThan(40); // the usual grid scrolls
+  const fit = page.getByRole("button", { name: "Fit week" });
+  await fit.click();
+  await expect(fit).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(overflow).toBeLessThanOrEqual(1);
+  // The page itself does not scroll: the week's title stays on screen.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Fit week" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Fit week" }).click();
+  await expect.poll(overflow).toBeGreaterThan(40);
+});

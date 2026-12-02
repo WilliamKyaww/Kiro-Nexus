@@ -63,11 +63,29 @@ export function TimetablePage() {
   let first = 7, last = 22;
   for (const e of shown) { first = Math.min(first, Math.floor(clockMinutes(e.start) / 60)); last = Math.max(last, Math.ceil(clockMinutes(e.end) / 60)); }
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
-  const top = (m: number) => ((m - first * 60) / 60) * HOUR_PX;
+  // Fit week (Will, 2 December): the whole range on screen at once, or the usual scrolling grid.
+  const [fit, setFit] = useState(() => { try { return localStorage.getItem("nexus.timetable.fit") === "1"; } catch { return false; } });
+  const [fitPx, setFitPx] = useState(HOUR_PX);
+  const hourPx = fit ? fitPx : HOUR_PX;
+  const toggleFit = () => setFit((on) => { try { localStorage.setItem("nexus.timetable.fit", on ? "0" : "1"); } catch { /* private mode */ } return !on; });
+  const top = (m: number) => ((m - first * 60) / 60) * hourPx;
 
   // Scroll to 08:00 on open.
   const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (scroller.current) scroller.current.scrollTop = Math.max(0, (8 - first) * HOUR_PX - 8); }, [first, data.isSuccess]);
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = fit ? 0 : Math.max(0, (8 - first) * HOUR_PX - 8); }, [first, data.isSuccess, fit]);
+  // In fit mode an hour is the height left below the day headings, shared by the hours shown.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!fit || !box) return;
+    const measure = () => {
+      const head = grid.current?.querySelector<HTMLElement>(".tt-dayhead")?.offsetHeight ?? 62;
+      setFitPx(Math.max(14, Math.floor((box.clientHeight - head - 2) / Math.max(1, hours.length))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [fit, hours.length, full]);
 
   // Drag to move (whole block) or resize (bottom edge), snapped to 15 minutes.
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -81,7 +99,7 @@ export function TimetablePage() {
     setDrag({ id: entry.id, mode, startY: e.clientY, startX: e.clientX, day: entry.weekday, start, end, colWidth: col?.offsetWidth ?? 120, moved: false });
   };
   const preview = (d: Drag, x: number, y: number) => {
-    const dm = snap(((y - d.startY) / HOUR_PX) * 60);
+    const dm = snap(((y - d.startY) / hourPx) * 60);
     if (d.mode === "resize") return { day: d.day, start: d.start, end: Math.max(d.start + 15, snap(d.end + dm)) };
     const dd = Math.round((x - d.startX) / d.colWidth);
     const length = d.end - d.start;
@@ -153,6 +171,8 @@ export function TimetablePage() {
             </select>
             <Icon name="chevron-down" className="fpill-chev" />
           </label>
+          <button type="button" className={`btn${fit ? " is-on" : ""}`} aria-pressed={fit} onClick={toggleFit}
+            data-tip={fit ? "Back to the scrolling view" : "The whole week on screen, without scrolling"}><Icon name="fit" />Fit week</button>
           <button type="button" className="btn" onClick={() => setModulesOpen(true)}>Modules</button>
           <button type="button" className="btn btn-primary" onClick={() => setDialog({ entry: null, weekday: dates.includes(today) ? ((dates.indexOf(today) + 1)) : 1, start: "09:00" })}><Icon name="plus" /> Add class</button>
         </div>
@@ -185,8 +205,8 @@ export function TimetablePage() {
         {dates.map((d, i) => <button key={d} type="button" className={`btn btn-sm${d === today ? " is-today" : ""}`} aria-pressed={i === mobileDay} onClick={() => setMobileDay(i)}>{WEEKDAYS[i]!.slice(0, 3)} {Number(d.slice(-2))}</button>)}
       </div>
 
-      <div className="tt-scroll" ref={scroller}>
-        <div className={`tt-grid${drag ? " is-dragging" : ""}`} ref={grid} style={{ "--hours": hours.length, "--hour-px": `${HOUR_PX}px` } as CSSProperties}
+      <div className={`tt-scroll${fit ? " is-fit" : ""}`} ref={scroller}>
+        <div className={`tt-grid${drag ? " is-dragging" : ""}${fit && hourPx < 34 ? " is-compact" : ""}`} ref={grid} style={{ "--hours": hours.length, "--hour-px": `${hourPx}px` } as CSSProperties}
           onPointerMove={onPointerMove} onPointerUp={(e) => void onPointerUp(e)} role="grid" aria-label="Week timetable">
           <div className="tt-corner" />
           {dates.map((d, i) => (
@@ -209,7 +229,7 @@ export function TimetablePage() {
               <div key={d} className={`tt-day${d === today ? " is-today" : ""}${i === mobileDay ? " is-mobile" : ""}`} role="gridcell" aria-label={`${WEEKDAYS[i]} ${Number(d.slice(-2))}`}>
                 {hours.map((h) => (
                   <button key={h} type="button" className="tt-slot" tabIndex={-1} aria-label={`Add at ${clock(h * 60)} on ${WEEKDAYS[i]}`}
-                    onClick={(e) => { const half = (e.nativeEvent.offsetY > HOUR_PX / 2) ? 30 : 0; setDialog({ entry: null, weekday, start: clock(h * 60 + half) }); }} />
+                    onClick={(e) => { const half = (e.nativeEvent.offsetY > hourPx / 2) ? 30 : 0; setDialog({ entry: null, weekday, start: clock(h * 60 + half) }); }} />
                 ))}
                 {d === today && nowMin >= first * 60 && nowMin < last * 60 ? <div className="tt-now" style={{ top: top(nowMin) }} role="img" aria-label={`Now ${clock(nowMin)}`} /> : null}
                 {evBlocks.map(({ item: ev, start, end, lane, lanes: n }) => (
