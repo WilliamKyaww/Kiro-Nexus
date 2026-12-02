@@ -93,5 +93,13 @@ Listed in value order in the plan; each becomes a task here when started.
   Checks: `frontMatter.test.ts` (6), `packages/markdown` `index.test.ts` (front matter case),
   `refresh.spec.ts` (properties), the notes, links, search, graph and Ask/Edit specs (66
   passed), the screenshot `.tmp/refresh/cal2/note-properties.png`.
-- [ ] Not started: the Waiting status and a list view (D2); event colours and single-occurrence
-  edits (D4); archive, and undo for deletes and other edits (D6).
+- [x] **Demo readiness (Will, 2 December).**
+  - First-run screenshots of Home, Keys, Chat, Timetable and Notes with no keys, in
+    `.tmp/refresh/first1/`.
+  - The packaged app's side bar fix (`67b74ba`, with a new Electron test).
+  - The README walkthrough rewritten for the redesign.
+  - Full Edge suite on `67b74ba`: 175 passed, 4 skipped.
+  - The package rebuilt from it; `package:smoke` 9 of 9.
+- [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
+  list view (D2); event colours and single-occurrence edits (D4); archive, and undo for
+  deletes and other edits (D6).

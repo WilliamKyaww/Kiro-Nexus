@@ -100,31 +100,48 @@ items. See [verified features](FEATURES.md) for the checks and limitations.
 
 ### A five-minute walkthrough (fictional sample)
 
-1. **Notes.**
+1. **Home.**
+   - Today's classes from the timetable, what is due and progress, all from
+     the sample's files.
+   - Press `?` for every shortcut. Ctrl+K searches pages, notes and issues and
+     also runs actions: type "today" to open today's note.
+2. **Notes.**
    - Open *meetings / 2026-11-24 kickoff*.
-   - Create a note of your own with a few `##` headings, edit it and press
-     Ctrl+S.
-2. **Projects.**
+   - Create a note of your own with a few `##` headings and type: it saves by
+     itself after a moment (Settings → Editing turns this off; Ctrl+S always
+     saves).
+   - Any note you put in `templates/` becomes a **Template** in the New note
+     form, with `{{date}}` and `{{title}}` filled in.
+   - In the note's details (the panel button at the top right), **Add a
+     property**: it is stored as front matter at the top of the file.
+3. **Projects.**
    - Open *NEX*: a board with To do, In progress and Done. Drag *NEX-1* to
-     another column, or focus its card and press Alt+Right Arrow.
-     **Backlog** shows the same issues as a list.
+     another column, or focus its card and press Alt+Right Arrow. **Undo** in
+     the toast (or Ctrl+Z) moves it back. **Backlog** shows the same issues as
+     a list.
+   - The panel button on a card opens the issue over the board.
    - Open *NEX-1*. Under **Linked notes**, choose your note and a heading,
-     then select **Add link**.
-   - Open the link: the note scrolls to that heading.
-   - The note's **Linked issues** panel leads back to the issue.
-3. **Calendar.** Open **Calendar**, then go to December 2026. *NEX-1* is on
-   5 December. Change its date there, and the board's card shows the same
-   date.
-4. **Restart.** Press Ctrl+C in the terminal, run `npm run try` again, and
-   find everything intact.
-5. **Review.**
+     then select **Add link**. Open the link: the note scrolls to that heading,
+     and its **Linked issues** panel leads back.
+4. **Calendar.** Go to December 2026. *NEX-1* is on 5 December. Change its date
+   there, and the board's card shows the same date. In **Week**, add a timed
+   event with **New event**, then drag it to another day or time, or drag its
+   bottom edge to change its end.
+5. **Timetable.** A fictional student's week of classes and personal blocks.
+   **Full schedule** adds calendar events and due dates. Select an empty slot
+   to add a class, or drag a block to move it.
+6. **Review.**
    - On **Home**, select **Apply demo changes (fixed, not AI)**.
    - Accept the ticked checklist item on the note page.
    - Reject the due-date change on `NEX-1`, and give a reason or skip.
    - Inspect `.tmp/try/workspace/` to see the real files.
-6. **Outside edits.** Edit the kickoff note in another editor while it is
+7. **Restart.** Press Ctrl+C in the terminal, run `npm run try` again, and
+   find everything intact.
+8. **Outside edits.** Edit the kickoff note in another editor while it is
    open in Nexus, with and without unsaved text in the Nexus editor.
-7. **Search.** Type "judge" in the Notes search box.
+
+For AI, see [Try Ask and Edit](#try-ask-and-edit): the local test double needs
+no account, and the **Keys** page takes free keys from several providers.
 
 `npm run try` keeps running and prints the address. While it runs:
 

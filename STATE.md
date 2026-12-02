@@ -1,21 +1,31 @@
 # State
 
-- **Nexus refresh (1 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's key
-  management and Playground, a Manuscript- and Temporal-style redesign with autosave, a personal
-  timetable and the remaining features. The [nexus-refresh checklist](.kiro/specs/nexus-refresh/tasks.md)
-  is the active spec. Phase A (key vault, fallback router, Keys page, Chat page) is done
-  (`13dc154`, DEC-045, DEC-046). Will's 23 keys are imported into `%APPDATA%\Nexus`: 8 were
-  healthy on 1 December, and his chain leads with Google `gemini-flash-lite-latest`. **Q1 is
-  closed:** `npm run live:check -- --from-profile` gave a live pass (exit 0,
-  `docs/judge-ai-route.md`). Phases B and C are done (DEC-047 to DEC-049): the Manuscript-style
-  shell, filter pills, Home dashboard, autosave, the personal timetable, Chat streaming and
-  palette actions (`1cc70bf`). Then: the issue peek on the board, today's note, the `?`
-  shortcuts sheet, "Ask about the selection" and graph folder colours. Remaining phase D items
-  are listed in the checklist (`1cf8c60`). Then note templates (`dd3bfad`), calendar drag
-  (`14dced8`) and undo for board moves (`a9119b7`). The full Edge suite passed on `a9119b7`
-  (173 passed, 4 skipped), and the Windows package was rebuilt from it on 2 December and passed
-  `npm run package:smoke` (9 of 9). Codex works in parallel on
-  `codex/mausbot` in a separate worktree (decisions DEC-070 to DEC-089 are reserved for it).
+- **Nexus refresh (1 to 2 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's
+  key management and Playground, a Manuscript- and Temporal-style redesign with autosave, a
+  personal timetable and the remaining features. The
+  [nexus-refresh checklist](.kiro/specs/nexus-refresh/tasks.md) is the active spec.
+  - **Done.**
+    - Key vault, fallback router, Keys page and Chat page (`13dc154`, DEC-045, DEC-046).
+      Will's 23 keys are in `%APPDATA%\Nexus`; his chain leads with Google
+      `gemini-flash-lite-latest`. **Q1 is closed**: `npm run live:check -- --from-profile` gave
+      a live pass (`docs/judge-ai-route.md`).
+    - Shell, Home dashboard, autosave and timetable (`1cc70bf`, DEC-047 to DEC-049).
+    - Issue peek, today's note, the `?` sheet, "Ask about the selection" and graph colours
+      (`1cf8c60`).
+    - Templates (`dd3bfad`), calendar drag (`14dced8`) and board undo (`a9119b7`).
+    - Note properties (`0dc0cd7`, DEC-050).
+    - A desktop-only fix: a duplicate React key had added a "Chat beside page" button on
+      every page visit (`67b74ba`).
+  - **Not started:** the Waiting status, archive and restore, and single-occurrence event
+    edits with colours. On 2 December Will chose demo readiness over these
+    data-format changes.
+  - **Evidence on `67b74ba`:** full Edge suite 175 passed, 4 skipped; 643 unit tests; secret
+    scan clean. The Windows package was rebuilt from it and passed `npm run package:smoke`
+    (9 of 9). The README walkthrough covers the redesign.
+  - **Parallel work:** Codex works on `codex/mausbot` in a separate worktree. DEC-070 to
+    DEC-089 are reserved for it, and it merges into `main` only when Will asks.
+  - **Next:** Will records the demo. Merge `codex/mausbot` when Will asks, then run the full
+    suite again.
 
 - **Notes and Graph refinement (1 December 2026).** Codex implemented the
   compact Notes layout, context actions, profile-scoped preferences and
