@@ -1,7 +1,7 @@
 // A menu button (WAI-ARIA menu button pattern), for the shell's New menu and workspace
 // switcher (wireframe features, Requirement 13). The button opens the menu and focuses its
 // first item; the arrow keys, Home and End move; Escape closes and returns focus to the button.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 export interface MenuItem {
   key: string;
@@ -31,6 +31,28 @@ export function MenuButton({ label, ariaLabel, items, className, menuClassName, 
   const buttonId = useId();
   const menuId = useId();
   const menuItems = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+
+  // The open menu is placed with fixed coordinates from its button, so a scrolling side bar or a
+  // card never clips it (nexus-refresh). It opens below and keeps to the window, flipping above
+  // when there is no room below.
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    if (!open) { setPlace(null); return; }
+    const position = () => {
+      const b = button.current?.getBoundingClientRect();
+      const m = menu.current;
+      if (!b || !m) return;
+      const w = m.offsetWidth, h = m.offsetHeight, gap = 6, edge = 8;
+      const left = Math.max(edge, Math.min(b.left, window.innerWidth - w - edge));
+      const below = b.bottom + gap;
+      const top = below + h > window.innerHeight - edge && b.top - gap - h >= edge ? b.top - gap - h : below;
+      setPlace({ position: "fixed", top, left, right: "auto", minWidth: Math.max(b.width, 160) });
+    };
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => { window.removeEventListener("resize", position); window.removeEventListener("scroll", position, true); };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -75,7 +97,8 @@ export function MenuButton({ label, ariaLabel, items, className, menuClassName, 
         onClick={() => setOpen((o) => (o ? false : "first"))} onKeyDown={onButtonKey}
       >{label}</button>
       {open ? (
-        <ul role="menu" id={menuId} aria-labelledby={buttonId} ref={menu} className={menuClassName ? `menu ${menuClassName}` : "menu"} onKeyDown={onMenuKey}>
+        <ul role="menu" id={menuId} aria-labelledby={buttonId} ref={menu} className={menuClassName ? `menu ${menuClassName}` : "menu"} onKeyDown={onMenuKey}
+          style={place ?? undefined}>
           {items.map((item) => isSeparator(item) ? <li key={item.key} role="separator" className="menu-separator" /> : (
             <li key={item.key} role="none">
               <button type="button" role="menuitem" tabIndex={-1} title={item.title} onClick={() => { close(); item.onSelect(); }}>

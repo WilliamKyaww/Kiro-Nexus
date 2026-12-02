@@ -18,6 +18,7 @@ import { KeysPage } from "./keys/KeysPage";
 import { ChatPage } from "./chat/ChatPage";
 import { TimetablePage } from "./timetable/TimetablePage";
 import { ShortcutsSheet } from "./shell/Shortcuts";
+import { Tooltips } from "./shell/Tooltips";
 import { AgentsPage } from "./agents/AgentsPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
@@ -334,6 +335,7 @@ function Shell() {
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
       <CommandPalette open={paletteOpen} hasWorkspace={!!ws} onClose={() => setPaletteOpen(false)} />
       <ShortcutsSheet />
+      <Tooltips />
     </>
   );
 }

@@ -7,12 +7,12 @@
 
 /* ---------- Data hues (DEC-047) ---------- */
 :root, [data-theme="light"] {
-  --hue-iris: #4a52cf; --hue-sky: #0b7fb8; --hue-teal: #0f8f80; --hue-green: #2f8a3e;
-  --hue-gold: #a8730c; --hue-rose: #c9356a; --hue-violet: #7552cc; --hue-slate: #5b6475;
+  --hue-iris: #5157f0; --hue-sky: #0891d1; --hue-teal: #0d9488; --hue-green: #16a34a;
+  --hue-gold: #d97706; --hue-rose: #e11d74; --hue-violet: #8b5cf6; --hue-slate: #64748b;
 }
 [data-theme="dark"] {
-  --hue-iris: #8f95f7; --hue-sky: #4cb8ee; --hue-teal: #3dbfae; --hue-green: #62c370;
-  --hue-gold: #e2b04f; --hue-rose: #f06b98; --hue-violet: #a98bf0; --hue-slate: #9aa3b5;
+  --hue-iris: #8b93ff; --hue-sky: #38bdf8; --hue-teal: #2dd4bf; --hue-green: #4ade80;
+  --hue-gold: #fbbf24; --hue-rose: #f472b6; --hue-violet: #a78bfa; --hue-slate: #94a3b8;
 }
 .hue-iris { --hue: var(--hue-iris); } .hue-sky { --hue: var(--hue-sky); } .hue-teal { --hue: var(--hue-teal); } .hue-green { --hue: var(--hue-green); }
 .hue-gold { --hue: var(--hue-gold); } .hue-rose { --hue: var(--hue-rose); } .hue-violet { --hue: var(--hue-violet); } .hue-slate { --hue: var(--hue-slate); }
@@ -26,7 +26,10 @@
      Settings link, then the foot. The Sections navigation spans rows 2 to 4 as a subgrid. */
   .sidebar {
     grid-row: 1; top: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; height: 100dvh; padding: 10px 10px 10px;
-    border-right: 1px solid var(--line); background: var(--rail);
+    border-right: 0; background: var(--rail);
+    /* Sticky makes the side bar its own stacking context; above the panel, so a menu opened from
+       it (New, the workspace switcher) is not painted over by the page. */
+    z-index: 30;
   }
   .sidebar-brand { grid-row: 1; }
   .sidebar-sections { grid-row: 2 / span 3; }
@@ -110,3 +113,12 @@
   /* The foot stays in view at the side bar's bottom even when its content scrolls (short windows). */
   .sidebar-foot { position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding-bottom: 10px; background: var(--rail); }
 }
+
+/* ---------- Hover tips (Tooltips.tsx) ---------- */
+.hover-tip { position: fixed; z-index: 1000; width: max-content; max-width: 280px; padding: 5px 9px; border: 1px solid rgb(255 255 255 / 0.06); border-radius: 7px; background: #23252f; color: #f4f5f9; font-size: 12px; font-weight: 550; line-height: 1.35; box-shadow: 0 8px 24px -6px rgb(10 12 20 / 0.35); pointer-events: none; animation: hover-tip-in 0.12s ease-out; }
+.hover-tip-top { transform: translate(-50%, -100%); }
+.hover-tip-bottom { transform: translate(-50%, 0); }
+.hover-tip-right { transform: translate(0, -50%); }
+[data-theme="dark"] .hover-tip { border-color: rgb(255 255 255 / 0.1); background: #2c2f3b; }
+@keyframes hover-tip-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hover-tip { animation: none; } }

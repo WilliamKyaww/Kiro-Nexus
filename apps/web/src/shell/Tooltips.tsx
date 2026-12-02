@@ -1,0 +1,74 @@
+// Hover tips (nexus-refresh): a short, styled label after a moment's hover on
+// - anything with `data-tip`;
+// - an icon-only button or link, from its aria-label;
+// - each item of the collapsed side bar, from its name, shown to the right.
+// Elements with a `title` keep the browser's own tip, so nothing shows twice, and the page is
+// never changed: names found by tests and assistive technology stay as they are.
+import { useEffect, useState } from "react";
+
+interface Tip { text: string; x: number; y: number; side: "top" | "bottom" | "right" }
+
+const CANDIDATES = "[data-tip], button, a[href], [role='switch'], [role='tab']";
+
+function visibleText(el: HTMLElement): string {
+  // innerText leaves out display:none text; visually hidden labels are excluded by class.
+  const clone = el.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll(".visually-hidden, .sr-only, kbd").forEach((n) => n.remove());
+  return (clone.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
+function tipFor(el: HTMLElement): { text: string; rail: boolean } | null {
+  if (el.dataset.tip) return { text: el.dataset.tip, rail: false };
+  if (el.hasAttribute("title")) return null;
+  const rail = !!el.closest(".app.rail .sidebar");
+  const name = el.getAttribute("aria-label") ?? "";
+  if (rail) {
+    const text = name || (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    return text ? { text, rail } : null;
+  }
+  return name && !visibleText(el) ? { text: name, rail } : null;
+}
+
+export function Tooltips() {
+  const [tip, setTip] = useState<Tip | null>(null);
+  useEffect(() => {
+    let timer = 0;
+    let current: HTMLElement | null = null;
+    const hide = () => { window.clearTimeout(timer); current = null; setTip(null); };
+    const over = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>(CANDIDATES) ?? null;
+      if (el === current) return;
+      hide();
+      if (!el) return;
+      const found = tipFor(el);
+      if (!found) return;
+      current = el;
+      timer = window.setTimeout(() => {
+        if (!el.isConnected) return;
+        const r = el.getBoundingClientRect();
+        if (found.rail) setTip({ text: found.text, x: r.right + 10, y: r.top + r.height / 2, side: "right" });
+        else if (r.top < 44) setTip({ text: found.text, x: r.left + r.width / 2, y: r.bottom + 8, side: "bottom" });
+        else setTip({ text: found.text, x: r.left + r.width / 2, y: r.top - 8, side: "top" });
+      }, found.rail ? 120 : 450);
+    };
+    const out = (e: PointerEvent) => { if (current && !current.contains(e.relatedTarget as Node | null)) hide(); };
+    document.addEventListener("pointerover", over);
+    document.addEventListener("pointerout", out);
+    document.addEventListener("pointerdown", hide, true);
+    document.addEventListener("keydown", hide, true);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("blur", hide);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerover", over);
+      document.removeEventListener("pointerout", out);
+      document.removeEventListener("pointerdown", hide, true);
+      document.removeEventListener("keydown", hide, true);
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("blur", hide);
+    };
+  }, []);
+  if (!tip) return null;
+  return <div className={`hover-tip hover-tip-${tip.side}`} style={{ left: tip.x, top: tip.y }} aria-hidden="true">{tip.text}</div>;
+}
