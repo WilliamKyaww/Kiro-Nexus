@@ -11,3 +11,7 @@
 .messaging-pairing { margin: 14px 0; }
 .messaging-preferences { margin-block: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
 .messaging-preferences .row { justify-content: space-between; margin-block: 6px; }
+.messaging-deliveries { margin-block-start: 20px; }
+.messaging-deliveries ul { list-style: none; padding: 0; }
+.messaging-deliveries li { padding-block: 8px; border-block-end: 1px solid var(--line); }
+.messaging-deliveries li p { margin: 0 0 4px; }

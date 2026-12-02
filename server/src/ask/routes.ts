@@ -433,11 +433,11 @@ function requireRevision(c: Conversation, revision: string) {
 }
 
 /** Save both messages as one update, including the initial creation when supplied. */
-export async function recordTurn(store: ConversationStore, id: string, question: string, authority: NonNullable<Conversation["messages"][number]["authority"]>, runId: string, options: RunOptions & { agent?: Conversation["messages"][number]["agent"]; verify?: () => void }) {
+export async function recordTurn(store: ConversationStore, id: string, question: string, authority: NonNullable<Conversation["messages"][number]["authority"]>, runId: string, options: RunOptions & { agent?: Conversation["messages"][number]["agent"]; verify?: () => void; origin?: "telegram" }) {
   const at = new Date().toISOString();
   // Corrections keep their binding so the existing retry still targets the same change.
   const bound = options.correction ? { correctionOf: options.correction.changeId } : {};
-  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority, ...bound, ...(options.agent ? { agent: options.agent } : {}) };
+  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority, ...bound, ...(options.agent ? { agent: options.agent } : {}), ...(options.origin ? { origin: options.origin } : {}) };
   let previous: Conversation["messages"] = [];
   const append = (c: Conversation) => {
     options.verify?.();

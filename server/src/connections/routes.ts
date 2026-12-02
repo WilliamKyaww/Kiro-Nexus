@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { NewTelegramConnection, TelegramConnectionId, TelegramPreferences, TelegramToken, type TelegramConnection } from "@nexus/schema";
+import { NewTelegramConnection, TelegramConnectionId, TelegramDeliveryId, TelegramPreferences, TelegramToken, type TelegramConnection } from "@nexus/schema";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { workerFor } from "../agent-runtime/routes";
@@ -9,6 +9,8 @@ import type { RouteContext } from "../app";
 import { NexusError } from "../errors";
 import { nonceDigest, receiveUpdate } from "../messaging/inbox";
 import { botIdentity, pollTelegram, TelegramError } from "../messaging/telegram";
+import { dispatchTelegram } from "../messaging/turns";
+import { faultDelay } from "../faults";
 import { clock } from "../scheduler";
 import type { AppState } from "../state";
 import { newId, type WorkspaceService } from "../workspace/service";
@@ -60,7 +62,8 @@ class TelegramRuntime {
   async list(service: WorkspaceService) {
     const db = await this.db(service);
     const current = db?.current();
-    return { connection: db && current ? await this.view(service, db, current) : null, workspaceId: service.manifest.workspaceId, workspaceName: service.manifest.name };
+    return { connection: db && current ? await this.view(service, db, current) : null, deliveries: db && current ? db.outbox().view(current.id) : [],
+      workspaceId: service.manifest.workspaceId, workspaceName: service.manifest.name };
   }
 
   async target(service: WorkspaceService, id: string) {
@@ -124,6 +127,7 @@ class TelegramRuntime {
     if (settings.paused === true) {
       db.setStatus(id, "paused");
       await this.stopId(id);
+      db.outbox().cancelPending(id);
     } else if (settings.paused === false && blocked.has(current.status)) {
       const token = await this.credentials().get(id);
       this.verify(service);
@@ -197,6 +201,7 @@ class TelegramRuntime {
   private async poll(service: WorkspaceService, db: ConnectionsStore, id: string, signal: AbortSignal) {
     const token = await this.credentials().get(id);
     if (!token) { db.setStatus(id, "reconnect"); this.changed(); return; }
+    db.outbox().recover(id);
     while (!signal.aborted && this.state.service === service) {
       const record = db.current();
       if (!record || record.id !== id || blocked.has(record.status)) return;
@@ -204,8 +209,10 @@ class TelegramRuntime {
       try {
         const updates = await pollTelegram(token, record.cursor, signal);
         if (signal.aborted || this.state.service !== service) return;
-        for (const update of updates) if (receiveUpdate(db, record, update)) this.changed();
+        for (const update of updates) if (receiveUpdate(db, record, update, token)) this.changed();
         this.setStatus(db, record, "ready", clock.now().toISOString());
+        if (updates.length && db.peer(id)) await faultDelay("telegram:after-receipt");
+        if (!signal.aborted && this.state.service === service) await dispatchTelegram(this.state, service, db, db.current()!, token, signal).catch(() => undefined);
       } catch (failure) {
         if (signal.aborted || this.state.service !== service) return;
         if (!(failure instanceof TelegramError)) throw failure;
@@ -216,6 +223,14 @@ class TelegramRuntime {
       }
       await delay(wait, undefined, { signal }).catch(() => undefined);
     }
+  }
+
+  async retry(service: WorkspaceService, id: string, deliveryId: string, confirmUnknown: boolean) {
+    const { db, current } = await this.target(service, id);
+    if (current.status !== "ready" || !db.peer(id)) throw new NexusError("CONFLICT", "Resume the paired Telegram connection first.");
+    if (!db.outbox().retry(id, deliveryId, confirmUnknown)) throw new NexusError("CONFLICT", "Confirm an unknown delivery before sending it again.");
+    this.state.publish({ type: "telegram.delivery.updated" });
+    return { ok: true };
   }
 
   private async stopId(id: string) {
@@ -261,5 +276,10 @@ export function connectionRoutes(state: AppState) {
     app.post("/api/v1/connections/:id/reconnect", async request => telegram.reconnect(target(request.query), idOf(request), parse(Reconnect, request.body).token));
     app.patch("/api/v1/connections/:id", async request => telegram.configure(target(request.query), idOf(request), parse(Settings, request.body)));
     app.delete("/api/v1/connections/:id", async request => telegram.disconnect(target(request.query), idOf(request)));
+    app.post("/api/v1/connections/:id/deliveries/:deliveryId/retry", async request => {
+      const { id, deliveryId } = parse(Param.extend({ deliveryId: TelegramDeliveryId }), request.params);
+      const { confirmUnknown } = parse(z.strictObject({ confirmUnknown: z.boolean().default(false) }), request.body);
+      return telegram.retry(target(request.query), id, deliveryId, confirmUnknown);
+    });
   };
 }

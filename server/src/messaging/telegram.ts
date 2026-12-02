@@ -13,6 +13,7 @@ const User = z.object({ id, is_bot: z.boolean(), first_name: z.string().max(80),
 const Message = z.object({ from: User.optional(), chat: z.object({ id, type: z.literal("private") }), text: z.string().max(8000).optional(),
   date: z.number().int().nonnegative(), message_thread_id: z.unknown().optional(), forward_origin: z.unknown().optional(), forward_date: z.unknown().optional() });
 const Updates = z.array(z.object({ update_id: id, message: z.unknown().optional(), callback_query: z.unknown().optional() })).max(100);
+const Callback = z.object({ id: z.string().max(100), from: User, data: z.string().max(64), message: z.object({ chat: z.object({ id, type: z.literal("private") }) }) });
 
 function origin() {
   const fixture = process.env.NEXUS_TELEGRAM_FIXTURE_ORIGIN;
@@ -63,6 +64,10 @@ export async function pollTelegram(token: string, offset: number | null, signal:
     allowed_updates: ["message", "callback_query"] }, signal, 25_000));
   if (!updates.success) throw new TelegramError(0);
   return updates.data.sort((a, b) => a.update_id - b.update_id).map(update => {
+    const callback = Callback.safeParse(update.callback_query);
+    if (callback.success && !callback.data.from.is_bot && callback.data.from.id === callback.data.message.chat.id) {
+      return { id: update.update_id, kind: "callback", senderId: String(callback.data.from.id), chatId: String(callback.data.message.chat.id), text: callback.data.data, callbackId: callback.data.id };
+    }
     const message = Message.safeParse(update.message);
     if (!message.success || !message.data.from || message.data.from.is_bot || message.data.from.id !== message.data.chat.id ||
         message.data.message_thread_id !== undefined || message.data.forward_origin !== undefined || message.data.forward_date !== undefined) {
@@ -71,4 +76,16 @@ export async function pollTelegram(token: string, offset: number | null, signal:
     const { from, chat, text, date } = message.data;
     return { id: update.update_id, kind: "message", senderId: String(from.id), chatId: String(chat.id), name: [from.first_name, from.last_name].filter(Boolean).join(" ").slice(0, 160), text, sentAt: date };
   });
+}
+
+export async function sendTelegram(token: string, chatId: string, text: string, button: string | null, signal: AbortSignal) {
+  const sent = z.object({ message_id: id }).safeParse(await request(token, "sendMessage", { chat_id: chatId, text,
+    link_preview_options: { is_disabled: true }, ...(button ? { reply_markup: { inline_keyboard: [[{ text: "Confirm reminder", callback_data: button }]] } } : {}),
+  }, signal, 10_000));
+  if (!sent.success) throw new TelegramError(0);
+  return String(sent.data.message_id);
+}
+
+export async function acknowledgeCallback(token: string, callbackId: string, signal: AbortSignal) {
+  await request(token, "answerCallbackQuery", { callback_query_id: callbackId }, signal, 5000).catch(() => undefined);
 }

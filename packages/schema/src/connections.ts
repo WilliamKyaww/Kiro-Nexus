@@ -15,3 +15,9 @@ export interface TelegramConnection {
   credential: "os-protected" | "session" | "missing"; preferences: TelegramPreferences; peer: TelegramPeer | null;
   candidate: TelegramPeer | null; pairingExpiresAt: string | null;
 }
+
+export const TelegramDeliveryId = z.string().regex(/^tdl_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+export const TelegramDeliveryStatus = z.enum(["pending", "sending", "delivered", "failed", "outcome_unknown", "cancelled"]);
+export type TelegramDeliveryStatus = z.infer<typeof TelegramDeliveryStatus>;
+export interface TelegramDelivery { id: string; kind: "reply" | "confirmation" | "reminders" | "briefs" | "progress"; status: TelegramDeliveryStatus;
+  createdAt: string; runId: string | null; conversationId: string | null; jobId: string | null }

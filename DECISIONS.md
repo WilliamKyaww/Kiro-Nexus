@@ -1491,3 +1491,16 @@ inside a service-only namespace and persist a bot credential only with OS
 protection. A short-lived nonce and a local confirmation bind one numeric
 private sender. A workspace copy requires a fresh connection. Polling
 persists the inbound disposition and cursor in one transaction. [Setup](docs/telegram-pilot.md)
+
+## DEC-101: Keep Telegram execution and delivery distinct
+
+2 December 2026 (Codex, T10). Schema version 7 adds remote inbox payloads,
+reminder drafts, destination grants and the Telegram outbox. The exact
+incoming event reserves one worker request and one conversation for that
+peer. A confirmation reserves a one-off job ID. The workspace job and its
+destination grant remain scoped to the paired generation. Brief delivery
+sends a local readiness summary and citation count. Reports remain in Nexus.
+Known rate limits reuse the outbox entry. An unacknowledged send requires
+explicit retry and cannot start another run. The new general Chat schedule
+tools on `main` (`d9c6a1a`) have a different consent and source boundary.
+The pilot continues to use its per-operation scoped registry.

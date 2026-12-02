@@ -13,6 +13,11 @@ export function telegramMessage(id: number, text: string, at: string, options: {
     ...(options.forwarded ? { forward_origin: { type: "hidden_user" } } : {}) } };
 }
 
+export function telegramTap(id: number, data: string, user = fictionalSender) {
+  return { update_id: id, callback_query: { id: `callback-${id}`, data, from: { id: user, is_bot: false, first_name: "Fictional Lantern" },
+    message: { chat: { id: user, type: "private" } } } };
+}
+
 export async function telegramDouble() {
   const settings = { webhook: false, conflict: false, refused: false, ignoreOffset: false, send: "ok" as "ok" | "rate" | "lost" };
   const calls: Array<{ method: string; body: Record<string, unknown> }> = [];

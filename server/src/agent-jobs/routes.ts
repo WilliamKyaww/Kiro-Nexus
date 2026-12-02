@@ -10,6 +10,7 @@ import type { RouteContext } from "../app";
 import { NexusError } from "../errors";
 import { clock } from "../scheduler";
 import type { AppState } from "../state";
+import type { TelegramPeer } from "@nexus/schema";
 import { newId, type WorkspaceService } from "../workspace/service";
 import { nextOccurrences } from "./occurrences";
 import { JOBS_FILE, readJobFile, type JobSlot } from "./store";
@@ -134,7 +135,7 @@ class JobRuntime {
     return { jobs: file.jobs.map(job => this.view(job, db)), legacy };
   }
 
-  async configure(service: WorkspaceService, input: WriteAgentJob, id?: string) {
+  async configure(service: WorkspaceService, input: WriteAgentJob, id?: string, reserved?: { id: string; connectionId: string; peer: TelegramPeer }) {
     const db = (await this.stores(service, true))!;
     const job = await service.exclusive(async () => {
       const file = await readJobFile(service);
@@ -145,15 +146,32 @@ class JobRuntime {
       const agent = input.agentId ? (await readAgentProfiles(service)).find(item => item.id === input.agentId) : undefined;
       if (input.agentId && !agent) throw new NexusError("VALIDATION", "Choose an available workspace agent.");
       const { baseRevision: _revision, enabled, ...fields } = input;
+      const connections = db.store.connections(db.binding);
+      const connection = input.destination === "telegram" ? connections.current() : null;
+      const peer = connection && connections.peer(connection.id);
+      const canDeliver = !!connection && !!peer && connection.status === "ready" && connection.preferences[input.kind === "reminder" ? "reminders" : "briefs"];
+      if (input.destination === "telegram" && enabled && (!canDeliver || (reserved && (connection?.id !== reserved.connectionId || peer?.generation !== reserved.peer.generation)))) {
+        throw new NexusError("CONFLICT", "Enable delivery to a paired Telegram chat before saving this job.");
+      }
       const now = clock.now();
       const next = nextOccurrences(fields, now, 1)[0];
       if (enabled && !next) throw new NexusError("VALIDATION", "Choose a future time for this job.");
-      const job = AgentJob.parse({ ...fields, id: prior ? prior.id : newId("job"), revision: newId("rev"), createdAt: prior ? prior.createdAt : now.toISOString() });
-      file.jobs = [...file.jobs.filter(item => item.id !== job.id), job];
+      const already = reserved && file.jobs.find(item => item.id === reserved.id);
+      if (already && JSON.stringify(Object.fromEntries(Object.keys(fields).map(key => [key, already[key as keyof AgentJob]]))) !== JSON.stringify(fields)) {
+        throw new NexusError("CONFLICT", "The reminder reserved for this approval has changed.");
+      }
+      const job = already || AgentJob.parse({ ...fields, id: prior ? prior.id : reserved?.id ?? newId("job"), revision: newId("rev"), createdAt: prior ? prior.createdAt : now.toISOString() });
       this.verify(service);
-      await service.writeDataFileUnlocked(JOBS_FILE, JSON.stringify(file, null, 2) + "\n");
+      if (!already) {
+        file.jobs = [...file.jobs.filter(item => item.id !== job.id), job];
+        await service.writeDataFileUnlocked(JOBS_FILE, JSON.stringify(file, null, 2) + "\n");
+      }
       this.verify(service);
-      db.jobs.activate(job, agent?.revision ?? null, enabled, enabled ? next!.instant : null);
+      db.store.transaction(() => {
+        if (!already || !db.jobs.activation(job.id)) db.jobs.activate(job, agent?.revision ?? null, enabled, enabled ? next!.instant : null);
+        if (connection && peer && enabled) connections.outbox().grant(job.id, job.revision, connection.id, peer);
+        else connections.outbox().removeGrant(job.id);
+      });
       const configured = this.configured.get(service) ?? new Set<string>();
       configured.add(job.id);
       this.configured.set(service, configured);
@@ -174,6 +192,7 @@ class JobRuntime {
       this.verify(service);
       await service.writeDataFileUnlocked(JOBS_FILE, JSON.stringify({ ...file, jobs: file.jobs.filter(item => item.id !== id) }, null, 2) + "\n");
       db?.jobs.deactivate(id);
+      db?.store.connections(db.binding).outbox().removeGrant(id);
     });
     if (db) await this.cancelWaiting(db, id);
     this.publish(id);

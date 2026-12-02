@@ -16,7 +16,7 @@ export type JobTiming = z.infer<typeof JobTiming>;
 export const JobFields = z.strictObject({
   ...timing, name: z.string().trim().min(1).max(100),
   kind: z.enum(["reminder", "morning_brief"]), agentId: AgentId.nullable(),
-  prompt: z.string().trim().max(2400), destination: z.literal("local"),
+  prompt: z.string().trim().max(2400), destination: z.enum(["local", "telegram"]),
 });
 export const WriteAgentJob = JobFields.extend({ enabled: z.boolean(), baseRevision: AgentRevision.nullable() })
   .refine(input => input.kind === "morning_brief" ? input.agentId !== null : input.agentId === null && input.prompt.length > 0, { message: "Choose an agent for a brief or enter text for a personal reminder." });

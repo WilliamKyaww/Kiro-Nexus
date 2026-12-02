@@ -20,3 +20,24 @@ removes the local token reference and private pairing. To revoke the token
 at Telegram, use BotFather. Published Telegram messages remain in the chat
 until the user removes them there. Provider Keys and their exports exclude
 bot credentials.
+
+## Reminders and briefs
+
+Enable **Personal reminders** in Messaging and ask the paired bot for a
+specific time, for example “Remind me tomorrow at 3 pm to check the lanterns”.
+Nexus interprets tomorrow from the time of the message and the workspace's
+zone. Check the exact date, time and zone in the preview, then choose
+**Confirm reminder**. A plain reminder fires with AI off. You can also use
+`/remind YYYY-MM-DD HH:mm reminder text` in the paired chat.
+
+Enable **Morning briefs** in Messaging and choose **Paired Telegram chat** in
+the job preview. Telegram receives a short status and the citation count.
+The full brief and its sources stay in Nexus. A missed job creates a local
+receipt and advances to the next future occurrence. Telegram retains incoming
+updates for a limited time while Nexus is unavailable. [Telegram updates](https://core.telegram.org/bots/api#getting-updates)
+
+**Delivery history** shows replies and proactive messages. Known rate limits
+retry after Telegram's delay. An outcome of **Unknown** means the service
+could not verify acceptance. Check the private chat before choosing **Send
+again**. Retrying delivery uses the existing payload and does not run the
+agent again. Only the paired chat receives the pilot's messages.

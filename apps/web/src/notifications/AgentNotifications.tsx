@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router";
-import type { AgentNotification, AgentNotificationPreferences, WorkspaceView } from "@nexus/schema";
+import type { AgentNotification, AgentNotificationPreferences, TelegramDeliveryStatus, WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
+import { telegramDeliveryLabel, useTelegramConnection } from "../messaging/MessagingPage";
 import { when } from "./notifications";
 
 const key = ["agent-notifications"] as const;
@@ -32,7 +33,7 @@ function Preferences({ preferences }: { preferences: AgentNotificationPreference
   </details>;
 }
 
-function Receipt({ item, workspaceId }: { item: AgentNotification; workspaceId: string }) {
+function Receipt({ item, workspaceId, telegram }: { item: AgentNotification; workspaceId: string; telegram?: TelegramDeliveryStatus }) {
   const client = useQueryClient();
   const [confirm, setConfirm] = useState(false);
   const retry = useMutation({ mutationFn: () => api.post(`/deliveries/${item.id}/retry`, { confirmUnknown: confirm }),
@@ -41,6 +42,7 @@ function Receipt({ item, workspaceId }: { item: AgentNotification; workspaceId: 
     <div className="row notif-row"><Icon name="bell" className="row-icon" /><span className="row-main">
       <strong><Link to={path(item.id, workspaceId)}>{item.title}</Link>{!item.readAt ? <small> · New</small> : null}</strong>
       <small>{item.detail} · {when(item.createdAt)} · {status[item.delivery]}</small>
+      {telegram ? <small>Telegram · {telegramDeliveryLabel[telegram]}</small> : null}
     </span></div>
     {["failed", "unavailable", "outcome_unknown"].includes(item.delivery) ? <div className="row agent-notification-actions">
       {confirm ? <span>The desktop might have shown it already.</span> : null}
@@ -55,13 +57,21 @@ function Receipt({ item, workspaceId }: { item: AgentNotification; workspaceId: 
 
 export function AgentNotifications() {
   const view = useAgentNotifications();
+  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
+  const ws = workspace.data?.workspace;
+  const telegram = useTelegramConnection(ws?.workspaceId ?? "", ws?.root ?? "", !!ws);
   if (view.error) return <section className="notif-group"><h2 className="group-h">Agent activity</h2><ErrorNote error={view.error} /></section>;
   if (!view.data) return null;
   const { notifications, preferences, workspaceId } = view.data;
   return <section className="notif-group" aria-label="Agent activity">
     <h2 className="group-h">Agent activity</h2>
     <Preferences key={JSON.stringify(preferences)} preferences={preferences} />
-    {notifications.length ? <ul className="rows-boxed deliveries">{notifications.map(item => <Receipt key={item.id} item={item} workspaceId={workspaceId} />)}</ul>
+    {notifications.length ? <ul className="rows-boxed deliveries">{notifications.map(item => {
+      const target = item.target;
+      const delivery = telegram.data?.deliveries.find(candidate => target.type === "run" ? candidate.runId === target.runId
+        : candidate.kind === "reminders" && candidate.jobId === target.jobId);
+      return <Receipt key={item.id} item={item} workspaceId={workspaceId} telegram={delivery?.status} />;
+    })}</ul>
       : <p className="empty-state">No agent notifications yet.</p>}
   </section>;
 }

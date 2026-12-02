@@ -1,5 +1,7 @@
 import { TelegramConnectionStatus, TelegramPeer, TelegramPreferences, type TelegramConnection, type TelegramPeer as Peer } from "@nexus/schema";
 import type { DatabaseSync } from "node:sqlite";
+import type { ChannelUpdate } from "../messaging/adapter";
+import { TelegramOutbox } from "../messaging/outbox";
 
 export const connectionTables = `
   CREATE TABLE connections (
@@ -19,6 +21,7 @@ export type Pairing = { nonceHash: string | null; expiresAt: string; candidate: 
 
 export class ConnectionsStore {
   constructor(private readonly db: DatabaseSync, private readonly binding: string) {}
+  outbox() { return new TelegramOutbox(this.db, this.binding); }
 
   current(): Connection | null {
     const row = this.db.prepare("SELECT * FROM connections WHERE binding = ?").get(this.binding);
@@ -29,7 +32,7 @@ export class ConnectionsStore {
   }
 
   insert(record: Connection) {
-    return this.db.prepare("INSERT INTO connections VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?) ON CONFLICT DO NOTHING")
+    return this.db.prepare("INSERT INTO connections (id, binding, botId, agentId, username, status, cursor, lastContact, preferences) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?) ON CONFLICT DO NOTHING")
       .run(record.id, this.binding, record.botId, record.agentId, record.username, record.status, record.lastContact, JSON.stringify(record.preferences)).changes > 0;
   }
 
@@ -67,7 +70,7 @@ export class ConnectionsStore {
     return row ? TelegramPeer.parse(JSON.parse(String(row.value))) : null;
   }
 
-  record(id: string, updateId: number, disposition: string, candidate?: Peer) {
+  record(id: string, updateId: number, disposition: string, candidate?: Peer, payload?: ChannelUpdate) {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const connection = this.current();
@@ -75,7 +78,8 @@ export class ConnectionsStore {
         this.db.exec("COMMIT");
         return false;
       }
-      const inserted = this.db.prepare("INSERT INTO inbox VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(id, updateId, disposition).changes > 0;
+      const inserted = this.db.prepare("INSERT INTO inbox (connectionId, externalId, disposition, payload) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
+        .run(id, updateId, disposition, payload ? JSON.stringify(payload) : null).changes > 0;
       if (inserted && candidate) this.db.prepare("UPDATE telegram_pairing SET nonceHash = NULL, candidate = ? WHERE connectionId = ? AND nonceHash IS NOT NULL")
         .run(JSON.stringify(candidate), id);
       this.db.prepare("UPDATE connections SET cursor = ? WHERE id = ? AND binding = ?").run(updateId + 1, id, this.binding);

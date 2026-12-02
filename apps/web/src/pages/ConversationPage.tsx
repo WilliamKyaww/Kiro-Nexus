@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AgentRunCitation, AgentRunDetails as RunDetails } from "@nexus/schema";
+import type { AgentRunCitation, AgentRunDetails as RunDetails, WorkspaceView } from "@nexus/schema";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { api } from "../api";
@@ -16,6 +16,7 @@ import { changeUrl, useReviewActions } from "../review/review";
 import { ChatReply } from "../chat/ChatBits";
 import { ChatToolCards, WorkspaceAccess } from "../chat/ChatToolCards";
 import { useChatPrefs } from "../chat/chatPrefs";
+import { telegramDeliveryLabel, useTelegramConnection } from "../messaging/MessagingPage";
 
 function Running({ message }: { message: Message }) {
   const activity = useProgress(message.runId);
@@ -66,6 +67,10 @@ const TOOL_LABEL: Record<string, string> = {
 
 function AgentRunDetails({ runId, hasDrafts }: { runId: string; hasDrafts: boolean }) {
   const [open, setOpen] = useState(false);
+  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace"), enabled: open });
+  const ws = workspace.data?.workspace;
+  const telegram = useTelegramConnection(ws?.workspaceId ?? "", ws?.root ?? "", open && !!ws);
+  const deliveries = telegram.data?.deliveries.filter(item => item.runId === runId) ?? [];
   const run = useQuery({ queryKey: ["agent-run", runId], queryFn: () => api.get<RunDetails>(`/agent-runs/${runId}`), enabled: open || hasDrafts, retry: false });
   return <>
     {run.data?.approvals.map(approval => <AgentApprovalCard key={approval.id} approval={approval} conversationId={run.data!.conversationId}
@@ -80,6 +85,7 @@ function AgentRunDetails({ runId, hasDrafts }: { runId: string; hasDrafts: boole
           </li>
         ))}</ul> : null}
         {run.data.artifacts.length ? <ul aria-label="Artefacts from this run">{run.data.artifacts.map(item => <li key={item.id}><Link to={`/artefacts?id=${item.id}`}>{item.title}</Link></li>)}</ul> : null}
+        {deliveries.length ? <p>Telegram delivery · {telegramDeliveryLabel[deliveries[0]!.status]} · <Link to="/messaging">Open Messaging</Link></p> : null}
       </>
       : open ? <p role="status">Loading run…</p> : null}
     </details>
@@ -167,6 +173,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
               <div className="msg-user">
                 {m.authority === "edit" ? <span className="ask-tag" aria-hidden="true">Edit</span> : null}
                 {m.agent ? <span className="ask-tag agent-turn-label">{m.agent.name}</span> : null}
+                {m.origin === "telegram" ? <span className="ask-tag agent-turn-label">Telegram</span> : null}
                 <p className="question"><span className="sr-only">{m.authority === "edit" ? "You asked Nexus to edit:" : "You asked:"} </span>{m.text}</p>
               </div>
             ) : null}

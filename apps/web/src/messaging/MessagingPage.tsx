@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type { AgentProfile, TelegramConnection, TelegramPreferences } from "@nexus/schema";
+import type { AgentProfile, TelegramConnection, TelegramDelivery, TelegramPreferences } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Toggle } from "../components/Toggle";
@@ -11,11 +11,30 @@ const connectionKey = ["telegram-connection"] as const;
 const labels = { connecting: "Connecting", ready: "Polling for private messages", paused: "Paused", "webhook-conflict": "Webhook already configured",
   "poller-conflict": "Another service is polling this bot", "token-refused": "Telegram refused the token", offline: "Telegram is unreachable", reconnect: "Reconnect this bot" };
 const preferenceLabels: Array<[keyof TelegramPreferences, string]> = [["replies", "Replies"], ["reminders", "Personal reminders"], ["briefs", "Morning briefs"], ["progress", "Run progress"]];
+export const telegramDeliveryLabel = { pending: "Pending", sending: "Sending", delivered: "Delivered", failed: "Failed", outcome_unknown: "Outcome unknown", cancelled: "Cancelled" };
 
 export function useTelegramConnection(workspaceId: string, workspaceRoot: string, enabled = true) {
   const query = new URLSearchParams({ workspaceId, workspaceRoot }).toString();
-  return useQuery({ queryKey: [...connectionKey, workspaceId, workspaceRoot], queryFn: () => api.get<{ connection: TelegramConnection | null; workspaceName: string }>(`/connections?${query}`),
+  return useQuery({ queryKey: [...connectionKey, workspaceId, workspaceRoot], queryFn: () => api.get<{ connection: TelegramConnection | null; deliveries: TelegramDelivery[]; workspaceName: string }>(`/connections?${query}`),
     enabled, retry: false, refetchInterval: query => query.state.data?.connection?.pairingExpiresAt ? 2000 : false });
+}
+
+function Delivery({ item, endpoint }: { item: TelegramDelivery; endpoint: string }) {
+  const client = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const retry = useMutation({ mutationFn: () => api.post(endpoint, { confirmUnknown: confirm }), onSuccess: async () => {
+    setConfirm(false); await client.invalidateQueries({ queryKey: connectionKey });
+  } });
+  return <li><p>{item.kind === "briefs" ? "Morning brief" : item.kind === "reminders" ? "Personal reminder" : item.kind === "confirmation" ? "Reminder confirmation" : item.kind === "progress" ? "Run progress" : "Reply"} · {telegramDeliveryLabel[item.status]}</p>
+    <div className="row">{item.conversationId ? <Link to={`/c/${item.conversationId}`}>Open run</Link> : null}
+      {item.jobId ? <Link to={`/scheduled-jobs?job=${item.jobId}`}>Open job</Link> : null}
+      {item.status === "failed" || item.status === "outcome_unknown" ? <button type="button" className="btn btn-sm" disabled={retry.isPending} onClick={() => {
+        if (item.status === "outcome_unknown" && !confirm) setConfirm(true); else retry.mutate();
+      }}>{confirm ? "Send again" : "Retry delivery"}</button> : null}
+    </div>
+    {confirm ? <p>Telegram might have received this message already.</p> : null}
+    {retry.error ? <ErrorNote error={retry.error} /> : null}
+  </li>;
 }
 
 function TokenForm({ onToken, agentOptions, reconnect = false }: { onToken: (token: string, agentId: string) => Promise<void>; agentOptions?: AgentProfile[]; reconnect?: boolean }) {
@@ -99,6 +118,9 @@ export function MessagingPage({ workspaceId, workspaceRoot }: { workspaceId: str
             : <button type="button" className="btn" onClick={() => setDisconnect(true)}>Disconnect…</button>}
         </div>
         {action.error ? <ErrorNote error={action.error} /> : null}
+        {view.data?.deliveries.length ? <section className="messaging-deliveries" aria-label="Telegram deliveries"><h3>Delivery history</h3><ul>
+          {view.data.deliveries.map(item => <Delivery key={item.id} item={item} endpoint={`${base}/deliveries/${item.id}/retry?${query}`} />)}
+        </ul></section> : null}
       </> : null}
     </section>
   </section>;

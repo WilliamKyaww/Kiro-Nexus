@@ -55,6 +55,7 @@ export const Message = z.object({
   agent: z.object({ id: z.string(), revision: z.string(), name: z.string() }).optional(),
   agentSources: z.array(AgentAnswerSource).optional(),
   agentHasDrafts: z.boolean().optional(),
+  origin: z.literal("telegram").optional(),
   edit: z.object({
     reviewRunId: z.string().nullable(),
     phase: z.string().nullable(),

@@ -361,7 +361,7 @@ test("a version-one operational store migrates with its receipt and a readable b
   await svc!.stop();
   const path = join(profile, "agent-runtime.sqlite");
   const old = new DatabaseSync(path);
-  try { old.exec("DROP TABLE inbox; DROP TABLE peer_bindings; DROP TABLE telegram_pairing; DROP TABLE connections; DROP TABLE agent_outbox; DROP TABLE agent_notifications; DROP TABLE agent_notification_preferences; DROP TABLE job_slots; DROP TABLE job_activations; DROP TABLE approvals; DROP TABLE tool_receipts; PRAGMA user_version = 1"); } finally { old.close(); }
+  try { old.exec("DROP TABLE telegram_job_grants; DROP TABLE telegram_outbox; DROP TABLE telegram_reminder_drafts; DROP TABLE inbox; DROP TABLE peer_bindings; DROP TABLE telegram_pairing; DROP TABLE connections; DROP TABLE agent_outbox; DROP TABLE agent_notifications; DROP TABLE agent_notification_preferences; DROP TABLE job_slots; DROP TABLE job_activations; DROP TABLE approvals; DROP TABLE tool_receipts; PRAGMA user_version = 1"); } finally { old.close(); }
   svc = await startService(profile, workspace, [], { NEXUS_VAULT_PROTECTION: "file" });
   const reopened = await apiSession(svc);
   expect((await reopened("POST", "/agent-runs", fields)).body).toMatchObject({ runId: run.runId, status: "succeeded" });

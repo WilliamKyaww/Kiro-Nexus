@@ -52,6 +52,11 @@ not features.
 - **Messaging** verifies the bot identity, reports gateway conflicts and pairs one private Telegram chat after local confirmation. Capabilities links to the same connection. Pause and Disconnect stop polling.
 - Synthetic tests verified Windows credential protection, session-only fallback, restart, expired links and rejection of a copied workspace. [T09 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-5--telegram-as-the-first-remote-interface)
 
+### Telegram reminders and brief delivery (verified with the Bot API double, 2 December 2026)
+
+- A paired message previews a one-off reminder in the workspace zone. A repeated confirmation keeps one job. A scheduled brief can send its readiness summary while retaining the report in Nexus.
+- The isolated double verified inbound restart, one private destination, 429 recovery and explicit retry after unknown delivery without another model call. [T10 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-5--telegram-as-the-first-remote-interface)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**
