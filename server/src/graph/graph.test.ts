@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphView } from "@nexus/schema";
 import { WorkspaceService, copySampleWorkspace } from "../workspace/service";
-import { buildGraph, mentionedKeys, noteLabel } from "./build";
+import { buildGraph, composeGraph, graphCreated, graphText, issueText, mentionedKeys, noteLabel } from "./build";
 
 const KICKOFF = "meetings/2026-11-24 kickoff.md";
 let base: string;
@@ -208,5 +208,31 @@ describe("what the graph settings' filters can add (after Obsidian's graph view)
     ]);
     expect(withFiles.nodes).toEqual(plain.nodes);
     expect(withFiles.edges).toEqual(plain.edges);
+  });
+
+  it("adds a note's #tags and an issue's tag-shaped labels to their tags", async () => {
+    await put("planning/sprint.md", "---\ntags: [planning]\n---\n# Sprint\n\nWork on #release and #Planning, not `#code` or [[Plan#Dates]].\n");
+    const g = await buildGraph(service);
+    expect(g.nodes.find((n) => n.path === "planning/sprint.md")?.tags).toEqual(["planning", "release"]);
+    const issue = service.listIssues()[0]!;
+    expect(g.nodes.find((n) => n.id === "issue:NEX-1")).not.toHaveProperty("tags");
+    const labelled = composeGraph(new Map(), [{ ...issue, labels: ["ui", "needs review"] }]);
+    expect(labelled.nodes[0]).toMatchObject({ id: "issue:NEX-1", tags: ["ui"] });
+  });
+
+  it("sends the notes' and issues' text and when each was made, each only when asked", async () => {
+    await put("planning/sprint.md", "# Sprint\n\n- [ ] Draft the release notes\n");
+    const issue = service.listIssues()[0]!;
+    expect(issueText({ ...issue, assignee: "Hein", labels: ["ui"], checklist: [{ id: "6f1b6c1e-2f43-4c1e-9a55-0d6f5c1b2a01", text: "Month grid", done: false }] })).toBe([
+      "---", "status: in_progress", "priority: high", 'assignee: "Hein"', "due: 2026-12-05", "labels:", '  - "ui"', "---", "",
+      "# Build calendar view", "", "Month view showing dated issues and events.", "", "- [ ] Month grid",
+    ].join("\n"));
+    const { texts } = await graphText(service);
+    expect(texts["note:planning/sprint.md"]).toBe("# Sprint\n\n- [ ] Draft the release notes\n");
+    expect(texts["issue:NEX-1"]).toContain("# Build calendar view");
+    expect(Object.keys(texts).filter((id) => id.startsWith("note:")).length).toBe((await service.listNotes()).length);
+    const { created } = await graphCreated(service);
+    expect(created["issue:NEX-1"]).toBe("2026-11-24T09:00:00.000Z");
+    expect(Number.isNaN(Date.parse(created["note:planning/sprint.md"]!))).toBe(false);
   });
 });

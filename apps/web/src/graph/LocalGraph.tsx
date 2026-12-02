@@ -1,24 +1,27 @@
 // The local graph beside a note (after Obsidian's local graph): the note at the centre and what
 // it links with, laid out by the same forces as the full graph, with labels. Depth goes from
 // one to five steps; incoming and outgoing links can each be left out; neighbour links add the
-// links among nodes the same number of steps out. The drawing is for the pointer; the list
+// links among nodes the same number of steps out; tags add the note's tags as nodes. Colours
+// follow the graph's colour groups and folders. The drawing is for the pointer; the list
 // under it holds the same items as links, for the keyboard and screen readers.
 import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
-import { noteNodeId, type GraphView } from "@nexus/schema";
+import { noteNodeId, type GraphView, type WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
 import "./graph.css";
+import { nodeColours } from "./colours";
 import { Simulation } from "./layout";
 import { buildModel } from "./model";
+import { DEFAULT_SETTINGS, loadSettings } from "./settings";
 import { localPairs, neighbourhood } from "./traversal";
 
 const PREFS_KEY = "nexus.graph.local";
-interface LocalPrefs { depth: number; incoming: boolean; outgoing: boolean; neighbours: boolean }
-const DEFAULTS: LocalPrefs = { depth: 1, incoming: true, outgoing: true, neighbours: false };
+interface LocalPrefs { depth: number; incoming: boolean; outgoing: boolean; neighbours: boolean; tags: boolean }
+const DEFAULTS: LocalPrefs = { depth: 1, incoming: true, outgoing: true, neighbours: false, tags: false };
 function loadPrefs(): LocalPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null") as Partial<LocalPrefs> | null;
@@ -26,6 +29,7 @@ function loadPrefs(): LocalPrefs {
     return {
       depth: typeof raw?.depth === "number" && raw.depth >= 1 && raw.depth <= 5 ? Math.round(raw.depth) : DEFAULTS.depth,
       incoming: flag(raw?.incoming, DEFAULTS.incoming), outgoing: flag(raw?.outgoing, DEFAULTS.outgoing), neighbours: flag(raw?.neighbours, DEFAULTS.neighbours),
+      tags: flag(raw?.tags, DEFAULTS.tags),
     };
   } catch { return DEFAULTS; }
 }
@@ -48,7 +52,12 @@ export function LocalGraph({ path }: { path: string }) {
   const [hot, setHot] = useState<string | null>(null);
   const depthId = useId();
   const graph = useQuery({ queryKey: ["graph"], enabled: open, queryFn: () => api.get<GraphView>("/graph") });
-  const model = useMemo(() => graph.data && buildModel(graph.data), [graph.data]);
+  const model = useMemo(() => graph.data && buildModel(graph.data, { tags: prefs.tags }), [graph.data, prefs.tags]);
+  // The graph's own colours: its colour groups (by name; a group that searches text needs the
+  // graph page) and Colour by folder, as last set for this workspace.
+  const workspace = useQuery({ queryKey: ["workspace"], enabled: open, queryFn: () => api.get<WorkspaceView>("/workspace") });
+  const workspaceId = workspace.data?.workspace?.workspaceId;
+  const colours = useMemo(() => nodeColours(model, workspaceId ? loadSettings(workspaceId) : DEFAULT_SETTINGS), [model, workspaceId]);
   const root = noteNodeId(path);
   const directions = useMemo(() => ({ incoming: prefs.incoming, outgoing: prefs.outgoing }), [prefs.incoming, prefs.outgoing]);
   const visits = useMemo(() => (model ? neighbourhood(model, root, prefs.depth, directions) : []), [model, root, prefs.depth, directions]);
@@ -72,6 +81,7 @@ export function LocalGraph({ path }: { path: string }) {
           <div className="gs-row"><span>Incoming links</span><Toggle size="sm" label="Incoming links" checked={prefs.incoming} onChange={incoming => setPrefs({ incoming })} title="Notes and issues that link to this note" /></div>
           <div className="gs-row"><span>Outgoing links</span><Toggle size="sm" label="Outgoing links" checked={prefs.outgoing} onChange={outgoing => setPrefs({ outgoing })} title="Notes and issues this note links to" /></div>
           <div className="gs-row"><span>Neighbour links</span><Toggle size="sm" label="Neighbour links" checked={prefs.neighbours} onChange={neighbours => setPrefs({ neighbours })} title="Links among the notes the same number of steps out" /></div>
+          <div className="gs-row"><span>Tags</span><Toggle size="sm" label="Tags" checked={prefs.tags} onChange={tags => setPrefs({ tags })} title="Show this note's tags, and the notes that share them a step further out" /></div>
         </div>
         {graph.error && <ErrorNote error={graph.error} />}
         {graph.isPending && <p role="status">Loading graph…</p>}
@@ -85,7 +95,9 @@ export function LocalGraph({ path }: { path: string }) {
               const p = positions.get(v.id)!, item = model.byId.get(v.id)!;
               const r = v.depth === 0 ? 5.5 : 2.5 + 0.9 * Math.sqrt(Math.min(item.neighbours.length, 30));
               const state = v.id === hot ? " is-hot" : near.has(v.id) ? " is-near" : "";
-              return <g key={v.id} className={`local-node is-${item.kind}${v.depth === 0 ? " is-root" : ""}${state}`}
+              const colour = colours.get(v.id);
+              const hue = colour ? ` ${colour.grouped ? "is-grouped" : "is-foldered"} hue-${colour.hue}` : "";
+              return <g key={v.id} className={`local-node is-${item.kind}${v.depth === 0 ? " is-root" : ""}${state}${hue}`}
                 onMouseEnter={() => setHot(v.id)} onClick={() => { if (v.depth > 0) navigate(item.href); }}>
                 <circle cx={p.x} cy={p.y} r={r}><title>{item.label}</title></circle>
                 {labelled(v.id) && <text x={p.x} y={p.y + r + 10}>{short(item.label)}</text>}

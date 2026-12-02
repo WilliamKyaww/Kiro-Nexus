@@ -5,8 +5,8 @@
 // changed. A modification time is not enough: an editor or a copy can keep it while changing the
 // text (R7-13). Change events are not enough either: the watcher reports an outside edit only
 // after the write settles, and can miss one, so a request in between would get stale edges.
-import { issueNodeId, noteNodeId, type GraphEdge, type GraphEdgeKind, type GraphFileLink, type GraphNode, type GraphUnresolved, type GraphView, type Issue } from "@nexus/schema";
-import { fileLinksIn, frontMatterTags, isFileTarget, mentionsIn, noteLinks, parseHeadings, resolveNoteTarget, type NoteResolution } from "@nexus/markdown";
+import { issueNodeId, noteNodeId, type GraphCreatedView, type GraphEdge, type GraphEdgeKind, type GraphFileLink, type GraphNode, type GraphTextView, type GraphUnresolved, type GraphView, type Issue } from "@nexus/schema";
+import { fileLinksIn, isFileTarget, isTag, mentionsIn, noteLinks, noteTags, parseHeadings, resolveNoteTarget, type NoteResolution } from "@nexus/markdown";
 import { listAttachments } from "../workspace/attachments";
 import type { WorkspaceService } from "../workspace/service";
 
@@ -17,7 +17,7 @@ export interface NoteFacts {
   targets: string[];
   /** Every issue-key mention where the preview shows one, each once; filtered to existing keys later. */
   keys: string[];
-  /** The tags in its front matter, without `#` (after Obsidian's tags in the graph). */
+  /** Its tags, without `#`: its `tags` property, then the `#tags` in its text (after Obsidian). */
   tags?: string[];
   /** Its links to files that are not notes, as written (after Obsidian's attachments in the graph). */
   files?: Array<{ target: string; wiki: boolean }>;
@@ -55,7 +55,7 @@ export function noteFacts(path: string, markdown: string): NoteFacts {
     label: noteLabel(path, markdown),
     targets: [...new Set(links.map((l) => l.target))],
     keys: [...new Set(mentions.map((m) => m.key))],
-    tags: frontMatterTags(markdown),
+    tags: noteTags(markdown),
     files: fileLinksIn(markdown),
   };
 }
@@ -109,7 +109,11 @@ export function composeGraph(notes: ReadonlyMap<string, NoteFacts>, issues: read
       const { label, tags } = notes.get(path)!;
       return { id: noteNodeId(path), kind: "note", label, path, ...(tags?.length ? { tags } : {}) };
     }),
-    ...sorted.map((i): GraphNode => ({ id: issueNodeId(i.key), kind: "issue", label: `${i.key} ${i.title}`, key: i.key, status: i.status })),
+    ...sorted.map((i): GraphNode => {
+      // An issue's labels are its tags, where a label is written as a tag can be.
+      const tags = (i.labels ?? []).filter(isTag);
+      return { id: issueNodeId(i.key), kind: "issue", label: `${i.key} ${i.title}`, key: i.key, status: i.status, ...(tags.length ? { tags } : {}) };
+    }),
   ];
   const edges = new Map<string, GraphEdge>();
   const add = (from: string, to: string, kind: GraphEdgeKind) => {
@@ -184,6 +188,51 @@ async function readAll(service: WorkspaceService, paths: readonly string[]) {
   };
   await Promise.all(Array.from({ length: Math.min(READ_AHEAD, paths.length) }, worker));
   return out;
+}
+
+/** A note's text the search reads, cut at this many characters. */
+const TEXT_LIMIT = 200_000;
+
+/** An issue's due date as YYYY-MM-DD, in its own zone for a timed one. */
+function dueDate(due: Issue["due"]): string | null {
+  if (!due) return null;
+  if ("date" in due) return due.date;
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: due.timeZone }).format(new Date(due.dateTime)); } catch { return due.dateTime.slice(0, 10); }
+}
+
+/**
+ * An issue as the graph's search reads it: its fields as properties (so `[priority:high]` finds
+ * it as `[status:draft]` finds a note), then its title as a heading, its description and its
+ * checklist as tasks.
+ */
+export function issueText(issue: Issue): string {
+  const due = dueDate(issue.due);
+  const properties = [
+    `status: ${issue.status}`, `priority: ${issue.priority}`,
+    ...(issue.assignee ? [`assignee: ${JSON.stringify(issue.assignee)}`] : []),
+    ...(due ? [`due: ${due}`] : []),
+    ...(issue.labels?.length ? ["labels:", ...issue.labels.map((l) => `  - ${JSON.stringify(l)}`)] : []),
+  ];
+  const checks = (issue.checklist ?? []).map((c) => `- [${c.done ? "x" : " "}] ${c.text}`);
+  return ["---", ...properties, "---", "", [`# ${issue.title}`, issue.description, checks.join("\n")].filter((s) => s.trim() !== "").join("\n\n")].join("\n");
+}
+
+/** Every note's and issue's text by node id, for the graph's search (`GET /graph/text`). */
+export async function graphText(service: WorkspaceService): Promise<GraphTextView> {
+  const paths = await service.listNotes();
+  const raws = await readAll(service, paths);
+  const texts: Record<string, string> = {};
+  paths.forEach((path, i) => { const raw = raws[i]; if (raw) texts[noteNodeId(path)] = raw.content.slice(0, TEXT_LIMIT); });
+  for (const issue of service.listIssues()) texts[issueNodeId(issue.key)] = issueText(issue);
+  return { texts };
+}
+
+/** When each note and issue was made, by node id, for Animate (`GET /graph/created`). */
+export async function graphCreated(service: WorkspaceService): Promise<GraphCreatedView> {
+  const created: Record<string, string> = {};
+  for (const n of await service.listNoteCreated()) created[noteNodeId(n.path)] = n.createdAt;
+  for (const issue of service.listIssues()) created[issueNodeId(issue.key)] = issue.createdAt;
+  return { created };
 }
 
 /**

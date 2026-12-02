@@ -6,6 +6,50 @@ not features.
 
 ## Product behaviour
 
+### Obsidian's graph view, second round (verified by Claude Code, 2 December 2026)
+
+Will asked for what the first round left out, where Nexus matches Obsidian, and for other fitting
+features (DEC-060).
+- **Searching the text.** The graph's search and its colour groups read the notes' and issues'
+  text, as Obsidian's search does.
+  - Plain words and `content:` match the text as well as names.
+  - `line:`, `block:` and `section:` find their words together in one line, one paragraph or
+    list item, or one heading's section.
+  - `task:`, `task-todo:` and `task-done:` look in tasks.
+  - `match-case:`, `ignore-case:`, `/regular expressions/`, `[property:value]` and `(brackets)`
+    work as in Obsidian.
+  - An issue's status, priority, assignee, due date and labels are properties.
+  - The page asks for the text only while a search or group needs it, and says so while it reads.
+- **#tags in the text.**
+  - `#tags` written in a note count, as tags in its properties do: on the graph and in `tag:`
+    searches.
+  - They show as pills in the note's preview and live editor. A pill opens the graph searching
+    for that tag.
+  - Tags in code, links and URLs, and numbers such as `#2026`, are not tags. An issue's labels
+    are its tags.
+- **Animate in creation order.** Animate plays the notes and issues in the order they were made.
+  Tags and unwritten notes appear with their first note.
+- **More.**
+  - The side panel shows a note's opening words, as Obsidian's page preview does.
+  - A tag's side panel says how many notes and issues have it.
+  - The local graph takes the graph's colour groups and folder colours. A Tags switch adds the
+    note's tags, whichever links it follows.
+
+Checks:
+- `npm test` 721 passed:
+  - `excerpt.test.ts` and `reveal.test.ts` are new;
+  - `query.test.ts` covers the text searches;
+  - `traversal.test.ts` covers tags in the local graph;
+  - `index.test.ts` and `preview-r7.test.ts` cover `#tags` and their pills;
+  - `graph.test.ts` covers tags in the text, issue labels, issue text and creation times.
+- Edge: `graph-settings.spec.ts` gained two journeys:
+  - text searches, `#tags`, groups by text and the side panel's excerpt;
+  - tag pills in the preview and live editor, opening the graph.
+  Its Animate and local graph journeys check the creation-order request and the Tags switch.
+  The full Edge suite: 201 passed, 4 skipped, none failed.
+- Screenshots in `.tmp/graph-obsidian/shots2/`, on a temporary copy of the fictional sample, with
+  no console errors.
+
 ### Obsidian's graph view (verified by Claude Code, 2 December 2026)
 
 Will asked for every graph-view feature of Obsidian that Nexus lacked, from a YouTube walkthrough
@@ -18,10 +62,10 @@ that Claude Code watched by downloading it and reading its frames (DEC-059).
 - **Search filter.**
   - `path:`, `file:`, `tag:`, `kind:` and `status:` narrow a search.
   - A leading `-` leaves out, `OR` gives alternatives, and quotes keep a phrase.
-  - Plain words match a title, path, key or tag, not note bodies.
+  - Plain words matched a title, path, key or tag. The second round (above) searches the text too.
 - **Tags, attachments and notes not yet written.**
-  - Tags in a note's `tags` property become nodes joined to their notes. Enter on a tag searches
-    for its notes.
+  - Tags in a note's `tags` property become nodes joined to their notes, and since the second
+    round `#tags` in the text too. Enter on a tag searches for its notes.
   - Files that notes link to or embed become diamond nodes. The page asks the service for them
     only while they are shown.
   - With Existing files only off, links to missing notes show as dotted nodes. Each opens the New

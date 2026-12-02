@@ -38,7 +38,13 @@ export interface GraphModel {
   links: number;
 }
 export interface ModelOptions { tags?: boolean; files?: boolean; missing?: boolean }
-export interface GraphFilters { issues: boolean; unlinked: boolean; query?: Query | null }
+export interface GraphFilters {
+  issues: boolean;
+  unlinked: boolean;
+  query?: Query | null;
+  /** A note's or issue's text for the search, once the page has it. */
+  textOf?: (id: string) => string | undefined;
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const linkCount = (n: number) => (n === 0 ? "no links" : plural(n, "link", "links"));
@@ -176,7 +182,7 @@ export function summary(model: Pick<GraphModel, "notes" | "issues" | "pairs"> & 
 export function visibleItems(model: GraphModel, filters: GraphFilters): GraphItem[] {
   return model.items.filter((i) =>
     (i.kind === "issue" ? filters.issues : i.kind === "note" ? filters.unlinked || !i.unlinked : true) &&
-    (!filters.query || matchesQuery(filters.query, i)));
+    (!filters.query || matchesQuery(filters.query, i, filters.textOf?.(i.id))));
 }
 
 export type Direction = "left" | "right" | "up" | "down";

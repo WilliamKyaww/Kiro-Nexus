@@ -114,6 +114,23 @@
     **Evidence (this commit):** full Edge suite 199 passed, 4 skipped, none failed (three new
     graph journeys); 704 unit tests; typecheck and the secret scan clean. Screenshots in
     `.tmp/graph-obsidian/after/`, on a temporary copy of the fictional sample.
+  - **Obsidian's graph view, second round (2 December, night).** At Will's request, the three
+    things the first round left out, and more where Nexus matches Obsidian (DEC-060):
+    - the search and colour groups read the notes' and issues' text (`content:`, `line:`,
+      `block:`, `section:`, `task:`, `/regex/`, `[property:value]`, brackets);
+    - `#tags` in a note's text are tags, with pills in the preview and live editor that open the
+      graph;
+    - Animate plays in creation order;
+    - the side panel shows a note's opening words, and the local graph takes the graph's
+      colours and a Tags switch.
+
+    Details are in FEATURES.md.
+    **Evidence (this commit):** full Edge suite 201 passed, 4 skipped, none failed (two new
+    graph journeys); 721 unit tests; typecheck and the secret scan clean.
+    - Two one-off failures did not recur. `wf-graph.spec.ts`'s zoom journey, which this round
+      does not touch, failed once in six runs. One unit run made beside the Edge suite had a
+      failure that was not identified. Three later unit runs passed.
+    - Screenshots are in `.tmp/graph-obsidian/shots2/`.
   - **Next:** Will records the demo. A real Windows installer waits for Will's approval of a
     new dependency.
 

@@ -215,6 +215,19 @@ export class WorkspaceService {
     return out;
   }
 
+  /**
+   * Every note's path and creation time: its file's birth time, or its modification time where
+   * the file system keeps none (the graph's Animate, after Obsidian's time-lapse).
+   */
+  async listNoteCreated(): Promise<Array<{ path: string; createdAt: string }>> {
+    const out: Array<{ path: string; createdAt: string }> = [];
+    for (const path of await this.listNotes()) {
+      const info = await stat(this.notePath(path).abs).catch(() => null);
+      if (info?.isFile()) out.push({ path, createdAt: (info.birthtimeMs > 0 ? info.birthtime : info.mtime).toISOString() });
+    }
+    return out;
+  }
+
   async readNote(rel: string): Promise<NoteView> {
     const raw = await this.readNoteRaw(rel);
     if (!raw) throw new NexusError("NOT_FOUND", `Note not found: ${rel}`);

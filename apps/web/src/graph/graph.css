@@ -123,6 +123,7 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .gs-search .i { position: absolute; inset: 8px auto auto 9px; color: var(--ink-3); pointer-events: none; }
 .gs-search input { width: 100%; height: 30px; padding-inline-start: 30px; }
 .gs-hint { margin: 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.45; }
+.gs-status:empty { display: none; }
 .gs-slider { display: grid; gap: 2px; }
 .gs-slider-head { display: flex; justify-content: space-between; gap: 8px; }
 .gs-slider output { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -145,6 +146,8 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-side p { margin: 0; font-size: 13px; }
 .graph-side .graph-hidden { margin-top: 6px; }
 .graph-where { color: var(--ink-3); overflow-wrap: anywhere; }
+/* A note's opening words (after Obsidian's page preview), a few lines at most. */
+.graph-excerpt { margin: 2px 0 4px; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; overflow-wrap: anywhere; }
 .graph-links { gap: 2px; }
 .graph-links li { display: grid; min-width: 0; }
 .graph-links .mini-row { min-width: 0; }
@@ -205,9 +208,11 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .local-node { cursor: pointer; }
 .local-node circle { fill: color-mix(in srgb, var(--violet) 75%, var(--accent-icon)); stroke: color-mix(in srgb, var(--shell) 48%, var(--panel)); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .local-node.is-issue circle { fill: var(--teal); }
-.local-node.is-root circle { fill: var(--accent); }
+.local-node.is-tag circle { fill: var(--graph-tag); }
+/* The graph's colour groups and folder colours. */
+.local-node.is-grouped circle, .local-node.is-note.is-foldered circle { fill: var(--hue); }
+.local-graph .local-node.is-root circle, .local-graph .local-node.is-hot circle { fill: var(--accent); }
 .local-node.is-root { cursor: default; }
-.local-node.is-hot circle { fill: var(--accent); }
 .local-node text { fill: var(--ink-2); font: 500 9.5px var(--font); text-anchor: middle; paint-order: stroke; stroke: color-mix(in srgb, var(--shell) 48%, var(--panel)); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; }
 .local-node.is-root text, .local-node.is-hot text { fill: var(--ink); font-weight: 650; }
 .local-graph.is-focusing .local-node:not(.is-hot, .is-near, .is-root) { opacity: 0.25; }

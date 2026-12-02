@@ -9,8 +9,8 @@ import { type Forces, layoutSize, type Point, Simulation } from "./layout";
 export const ANIMATE_UP_TO = 300;
 /** Steps a frame: a full layout (300 steps) takes about 1.2 seconds. */
 const STEPS_PER_FRAME = 4;
-/** Frames over which Animate plays. */
-const REVEAL_FRAMES = 150;
+/** Frames over which Animate plays: about 2.5 seconds, longer for a larger graph, at most 8. */
+const revealFrames = (nodes: number) => Math.min(480, Math.max(150, nodes * 4));
 
 export interface LiveLayout {
   positions: ReadonlyMap<string, Point>;
@@ -23,8 +23,11 @@ export interface LiveLayout {
   grab: (id: string) => void;
   drag: (id: string, at: Point) => void;
   release: (id: string) => void;
-  /** Animate: build the drawing again from scratch, node by node. */
-  replay: () => void;
+  /**
+   * Animate: build the drawing again from scratch, node by node, in the order the notes and
+   * issues were made when `created` gives their times (by node id).
+   */
+  replay: (created?: Readonly<Record<string, string>>) => void;
 }
 
 export function useReducedMotion(): boolean {
@@ -56,6 +59,30 @@ export function revealOrder(ids: readonly string[], pairs: ReadonlyArray<readonl
   return order;
 }
 
+/**
+ * The order Animate reveals nodes in when it knows when each note and issue was made (after
+ * Obsidian's time-lapse): oldest first, ties in revealOrder's order. A node with no time (a tag,
+ * an attachment, a note not yet written) appears with the first node it is linked to, and one
+ * linked to nothing timed appears at the end.
+ */
+export function creationOrder(ids: readonly string[], pairs: ReadonlyArray<readonly [string, string]>, created: Readonly<Record<string, string>>): string[] {
+  const base = revealOrder(ids, pairs);
+  const rank = new Map(base.map((id, i) => [id, i]));
+  const time = (id: string) => { const t = created[id] ? Date.parse(created[id]!) : NaN; return Number.isNaN(t) ? null : t; };
+  const timed = base.filter((id) => time(id) !== null).sort((a, b) => time(a)! - time(b)! || rank.get(a)! - rank.get(b)!);
+  if (timed.length === 0) return base;
+  const links = new Map<string, string[]>(ids.map((id) => [id, []]));
+  for (const [a, b] of pairs) { links.get(a)?.push(b); links.get(b)?.push(a); }
+  const seen = new Set<string>(), order: string[] = [];
+  for (const id of timed) {
+    seen.add(id); order.push(id);
+    const untimed = (links.get(id) ?? []).filter((n) => !seen.has(n) && time(n) === null).sort((a, b) => rank.get(a)! - rank.get(b)!);
+    for (const n of untimed) { seen.add(n); order.push(n); }
+  }
+  for (const id of base) if (!seen.has(id)) order.push(id);
+  return order;
+}
+
 export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<readonly [string, string]>, forces: Forces, options: { animate: boolean }): LiveLayout {
   const animate = options.animate && ids.length <= ANIMATE_UP_TO;
   const [, render] = useReducer((n: number) => n + 1, 0);
@@ -68,7 +95,7 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
   const dragging = useRef<string | null>(null);
   /** Nodes the user has dropped: they stay where they were put until the forces change or Animate runs. */
   const held = useRef(new Set<string>());
-  const reveal = useRef<{ order: string[]; frame: number } | null>(null);
+  const reveal = useRef<{ order: string[]; frame: number; frames: number } | null>(null);
   const frame = useRef<number | null>(null);
   /** Bumped whenever a node may have moved, so the drawing reads new positions only then. */
   const version = useRef(0);
@@ -103,7 +130,7 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
       if (dragging.current) s.heat(0.12);
       const steps = s.size > ANIMATE_UP_TO ? 1 : reveal.current ? 2 : STEPS_PER_FRAME;
       for (let i = 0; i < steps && s.tick(); i++);
-      if (reveal.current && ++reveal.current.frame >= REVEAL_FRAMES) reveal.current = null;
+      if (reveal.current && ++reveal.current.frame >= reveal.current.frames) reveal.current = null;
       version.current++;
       render();
       frame.current = !s.done || dragging.current || reveal.current ? requestAnimationFrame(step) : null;
@@ -148,11 +175,12 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
     s.heat(0.15);
     if (!animate) { s.settle(); version.current++; render(); }
   }, [animate]);
-  const replay = useCallback(() => {
+  const replay = useCallback((created?: Readonly<Record<string, string>>) => {
     const s = new Simulation(ids, pairs, { forces: forcesRef.current });
     live.current = s;
     held.current.clear();
-    reveal.current = { order: revealOrder(s.ids, pairs), frame: 0 };
+    const order = created ? creationOrder(s.ids, pairs, created) : revealOrder(s.ids, pairs);
+    reveal.current = { order, frame: 0, frames: revealFrames(order.length) };
     auto.current = true;
     render();
     run();
@@ -162,8 +190,8 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
   if (cached.current.s !== s || cached.current.v !== version.current) cached.current = { s, v: version.current, positions: s.positions() };
   let revealed: Set<string> | null = null;
   if (reveal.current) {
-    const { order, frame: at } = reveal.current;
-    revealed = new Set(order.slice(0, Math.max(1, Math.ceil(order.length * Math.min(1, (at + 1) / (REVEAL_FRAMES * 0.8))))));
+    const { order, frame: at, frames } = reveal.current;
+    revealed = new Set(order.slice(0, Math.max(1, Math.ceil(order.length * Math.min(1, (at + 1) / (frames * 0.8))))));
   }
   return { positions: cached.current.positions, width: s.width, height: s.height, settling: auto.current && !s.done, revealed, grab, drag, release, replay };
 }

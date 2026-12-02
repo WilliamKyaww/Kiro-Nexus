@@ -146,6 +146,14 @@ Listed in value order in the plan; each becomes a task here when started.
 
   Checks: `graph-settings.spec.ts` (3), the updated `wf-graph.spec.ts`, and the unit tests named
   in FEATURES.md. Screenshots are in `.tmp/graph-obsidian/after/`.
+- [x] **Obsidian's graph view, second round (2 December, night).** What the first round left
+  out (DEC-060):
+  - the search and colour groups read the notes' and issues' text;
+  - `#tags` in the text are tags, shown as pills in notes;
+  - Animate plays in creation order;
+  - the side panel's excerpt, and the local graph's colours and Tags switch.
+
+  Checks: `graph-settings.spec.ts` (5), and the unit tests named in FEATURES.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

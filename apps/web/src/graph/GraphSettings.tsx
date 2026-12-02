@@ -14,7 +14,7 @@ const loadSections = (): Record<Section, boolean> => {
   try { return { ...fallback, ...(JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? "null") as Partial<Record<Section, boolean>> | null) }; } catch { return fallback; }
 };
 
-export const SEARCH_HINT = "path:, file:, tag:, kind: and status: narrow a search; -word leaves out; OR gives alternatives.";
+export const SEARCH_HINT = "Words search titles and text. path:, file:, tag:, kind:, status:, content:, line:, block:, section:, task:, [property:value] and /regex/ narrow it; -word leaves out; OR and (brackets) give alternatives.";
 
 function Fold({ id, title, open, onToggle, children }: { id: Section; title: string; open: boolean; onToggle: (id: Section, open: boolean) => void; children: ReactNode }) {
   return (
@@ -64,12 +64,16 @@ export function GraphSettingsButton({ open, onToggle }: { open: boolean; onToggl
   );
 }
 
-export function GraphSettingsPanel({ settings, onChange, onClose, onAnimate, canAnimate, extrasShown }: {
+export function GraphSettingsPanel({ settings, onChange, onClose, onAnimate, canAnimate, extrasShown, readingText = false, textError = false }: {
   settings: GraphSettings;
   onChange: (patch: Partial<GraphSettings>) => void;
   onClose: () => void;
   onAnimate: () => void;
   canAnimate: boolean;
+  /** While the notes' text is being fetched for a search that reads it. */
+  readingText?: boolean;
+  /** The notes' text could not be fetched, so words match names only. */
+  textError?: boolean;
   /** How many tags, attachments and unwritten notes the filters add, for the hints. */
   extrasShown?: { tags: number; files: number; missing: number };
 }) {
@@ -107,7 +111,8 @@ export function GraphSettingsPanel({ settings, onChange, onClose, onAnimate, can
             aria-describedby="graph-search-hint" spellCheck={false} />
         </label>
         <p className="gs-hint" id="graph-search-hint">{SEARCH_HINT}</p>
-        <Switch label="Tags" checked={settings.tags} onChange={(tags) => onChange({ tags })} hint={none(extrasShown?.tags, "note has tags in its properties") ?? "Show each tag in the notes' properties as a node"} />
+        <p className="gs-hint gs-status" role="status">{textError ? "The notes’ text could not be read, so words match names only." : readingText ? "Reading the notes’ text…" : ""}</p>
+        <Switch label="Tags" checked={settings.tags} onChange={(tags) => onChange({ tags })} hint={none(extrasShown?.tags, "note or issue has tags") ?? "Show each tag of the notes and issues as a node: #tags in the text and properties, and issue labels"} />
         <Switch label="Attachments" checked={settings.attachments} onChange={(attachments) => onChange({ attachments })} hint={none(extrasShown?.files, "note links to an attachment") ?? "Show files that notes link to"} />
         <Switch label="Existing files only" checked={settings.existingOnly} onChange={(existingOnly) => onChange({ existingOnly })} hint={none(extrasShown?.missing, "link points at a missing note") ?? "Turn off to show links to notes not yet written"} />
         <Switch label="Unlinked notes" checked={settings.unlinked} onChange={(unlinked) => onChange({ unlinked })} hint="Notes with no links (Obsidian's orphans)" />
@@ -130,7 +135,7 @@ export function GraphSettingsPanel({ settings, onChange, onClose, onAnimate, can
               </li>
             ))}
           </ol>
-        ) : <p className="gs-hint">Colour the nodes a search finds, such as path:meetings or tag:project. The first matching group wins.</p>}
+        ) : <p className="gs-hint">Colour the nodes a search finds, such as path:meetings, tag:project or [status:draft]. The first matching group wins.</p>}
         <Switch label="Colour by folder" checked={settings.folderColours} onChange={(folderColours) => onChange({ folderColours })} hint="Notes in no group take a colour from their top-level folder" />
         <button type="button" className="btn btn-primary gs-wide" disabled={groups.length >= MAX_GROUPS}
           onClick={() => onChange({ groups: [...groups, { query: "", hue: nextHue(groups) }] })}>New group</button>
@@ -142,7 +147,7 @@ export function GraphSettingsPanel({ settings, onChange, onClose, onAnimate, can
         <Slider label="Node size" name="nodeSize" settings={settings} onChange={onChange} format={(v) => `${Math.round(v * 100)}%`} />
         <Slider label="Link thickness" name="linkThickness" settings={settings} onChange={onChange} format={(v) => `${Math.round(v * 100)}%`} />
         <button type="button" className="btn btn-primary gs-wide" onClick={onAnimate} disabled={!canAnimate}
-          title={canAnimate ? "Build the drawing again, node by node" : "Animation is off: the system asks for reduced motion, or the graph is too large"}>Animate</button>
+          title={canAnimate ? "Build the drawing again in the order the notes and issues were made" : "Animation is off: the system asks for reduced motion, or the graph is too large"}>Animate</button>
       </Fold>
 
       <Fold id="forces" title="Forces" open={sections.forces} onToggle={toggle}>

@@ -21,7 +21,10 @@ export interface GraphNode {
   /** Issues only. */
   key?: string;
   status?: IssueStatus;
-  /** Notes only, and only when it has some: the tags in its front matter, without `#`, each once. */
+  /**
+   * Only when it has some, without `#`, each once: a note's tags (its `tags` property, then the
+   * `#tags` in its text), or an issue's labels that are written as tags can be.
+   */
   tags?: string[];
 }
 
@@ -53,6 +56,24 @@ export interface GraphView {
   unresolved?: GraphUnresolved[];
   /** Links to attachments; only when asked for (`?files=1`) and there are some. */
   files?: GraphFileLink[];
+}
+
+/**
+ * `GET /api/v1/graph/text`: what the graph's search reads beyond names (after Obsidian's search),
+ * asked for only when a search needs it. By node id: a note's Markdown as written, an issue's
+ * title, description and checklist (as `- [ ]` tasks).
+ */
+export interface GraphTextView {
+  texts: Record<string, string>;
+}
+
+/**
+ * `GET /api/v1/graph/created`: when each note and issue was made, for Animate (after Obsidian's
+ * time-lapse). By node id: a note file's creation time (its modification time where the file
+ * system keeps none), an issue's `createdAt`.
+ */
+export interface GraphCreatedView {
+  created: Record<string, string>;
 }
 
 export const noteNodeId = (path: string) => `note:${path}`;

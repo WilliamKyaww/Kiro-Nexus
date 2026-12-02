@@ -25,13 +25,16 @@ export function connectionPath(model: GraphModel, visible: ReadonlySet<string>, 
 export interface Directions { incoming: boolean; outgoing: boolean }
 const BOTH: Directions = { incoming: true, outgoing: true };
 
-/** A node's next steps: the nodes it links to, the nodes that link to it, or both. */
+/**
+ * A node's next steps: the nodes it links to, the nodes that link to it, or both. A tag is not a
+ * link, so a note's tags, and a tag's notes, are a step whichever links are followed.
+ */
 function steps(model: GraphModel, id: string, directions: Directions): string[] {
   const item = model.byId.get(id)!;
   if (directions.incoming && directions.outgoing) return item.neighbours;
-  if (directions.outgoing) return item.out;
-  if (directions.incoming) return item.in;
-  return [];
+  const linked = directions.outgoing ? item.out : directions.incoming ? item.in : [];
+  const tagged = item.neighbours.filter((n) => (item.kind === "tag" || model.byId.get(n)?.kind === "tag") && !linked.includes(n));
+  return tagged.length ? [...linked, ...tagged] : linked;
 }
 
 export function neighbourhood(model: GraphModel, root: string, depth: number, directions: Directions = BOTH): Visit[] {

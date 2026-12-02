@@ -209,6 +209,10 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .preview .mention { gap: 4px; }
 .preview .mention .st { width: 12px; height: 12px; }
 
+/* #tags (after Obsidian): a tinted pill; in the preview it opens the graph on the tag. */
+.preview a.tag-pill, .live-markdown .live-tag { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font-size: 0.92em; text-decoration: none; white-space: nowrap; }
+.preview a.tag-pill:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
 /* In a note, links that do not resolve: a missing note is dashed (the shared .broken-link); an
    ambiguous name has a wavy underline and says so, because the link needs its folder written. */
 .preview .broken-link { cursor: help; }

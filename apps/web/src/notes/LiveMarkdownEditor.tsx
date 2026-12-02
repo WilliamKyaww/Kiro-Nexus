@@ -10,7 +10,7 @@ import { acceptCompletion, autocompletion, type CompletionContext } from "@codem
 import { completableLinkAt, completion, headingNoteProblem, headingSuggestions, noteSuggestions } from "./wikilinks";
 import { api } from "../api";
 import type { NoteView } from "@nexus/schema";
-import { parseWikilinks } from "@nexus/markdown";
+import { parseWikilinks, tagMatches } from "@nexus/markdown";
 
 const marks = new Set(["HeaderMark", "EmphasisMark", "CodeMark", "StrikethroughMark"]);
 
@@ -52,6 +52,19 @@ function presentation(view: EditorView): DecorationSet {
   const active = (from: number, to: number) => selected.some(r => r.from <= to && r.to >= from);
   // The cursor itself on or next to a mark (not just its line): the mark shows as Markdown.
   const touched = (from: number, to: number) => view.hasFocus && view.state.selection.ranges.some(r => r.from <= to && r.to >= from);
+  const insideCodeOrLink = (at: number) => {
+    for (let inner = tree.resolveInner(at, 1); ; inner = inner.parent) {
+      if (inner.name === "InlineCode" || inner.name === "Link" || inner.name === "URL") return true;
+      if (!inner.parent) return false;
+    }
+  };
+  // #tags (after Obsidian) show as tinted pills, as in the preview.
+  const markTags = (from: number, to: number) => {
+    for (const t of tagMatches(view.state.sliceDoc(from, to))) {
+      const start = from + t.index;
+      if (!insideCodeOrLink(start + 1)) ranges.push(Decoration.mark({ class: "live-tag" }).range(start, start + t.raw.length));
+    }
+  };
   for (const { from, to } of view.visibleRanges) {
     tree.iterate({ from, to, enter(node) {
       const kind = node.name;
@@ -61,6 +74,7 @@ function presentation(view: EditorView): DecorationSet {
         ranges.push(Decoration.replace({}).range(node.from, node.to + space));
       } else if (/^ATXHeading[1-6]$/.test(kind)) {
         ranges.push(Decoration.line({ class: "live-heading live-h" + kind.at(-1) }).range(view.state.doc.lineAt(node.from).from));
+        markTags(node.from, node.to);
       } else if (kind === "StrongEmphasis" || kind === "Emphasis") {
         ranges.push(Decoration.mark({ class: kind === "Emphasis" ? "live-em" : "live-strong" }).range(node.from, node.to));
       } else if (kind === "ListMark") {
@@ -98,6 +112,7 @@ function presentation(view: EditorView): DecorationSet {
       } else if (kind === "Strikethrough") {
         ranges.push(Decoration.mark({ class: "live-strike" }).range(node.from, node.to));
       } else if (kind === "Paragraph") {
+        markTags(node.from, node.to);
         for (const link of parseWikilinks(view.state.sliceDoc(node.from, node.to))) {
           const start = node.from + link.index, end = start + link.raw.length;
           let insideCodeOrLink = false;

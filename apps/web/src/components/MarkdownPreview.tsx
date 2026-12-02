@@ -11,7 +11,7 @@ import { statusLabel } from "../format";
 import { StatusIcon } from "./Icon";
 
 /**
- * Turn [[wikilinks]] and known issue keys into nexus: links. They are found in the note's text
+ * Turn [[wikilinks]], known issue keys and #tags into nexus: links. They are found in the note's text
  * by the rule the backlinks and the graph use, and placed in the tree at their offsets, so the
  * preview links exactly what those count (R7-14). Raw HTML is never rendered.
  */
@@ -103,6 +103,11 @@ function LinkRenderer({ href, children }: { href?: string; children?: ReactNode 
       </Link>
     );
   }
+  if (href?.startsWith("nexus-tag:")) {
+    // A #tag (after Obsidian): opens the graph showing the notes that have it.
+    const tag = decodeURIComponent(href.slice("nexus-tag:".length));
+    return <Link to={`/graph?search=${encodeURIComponent(`tag:${tag}`)}`} className="tag-pill" title={`Show the notes tagged #${tag} in the graph`}>{children}</Link>;
+  }
   const attachment = from && href ? relativeAttachment(href, from) : null;
   if (attachment) return <Link to={attachmentUrl(attachment)}>{children}</Link>;
   return <span className="link-inspection"><a href={href} title={href} target="_blank" rel="noreferrer noopener" onClick={e => {
@@ -125,7 +130,7 @@ const components: Components = {
   a: (p) => <LinkRenderer href={p.href}>{p.children}</LinkRenderer>,
 };
 
-const urlTransform = (url: string) => (url.startsWith("nexus-note:") || url.startsWith("nexus-issue:") ? url : defaultUrlTransform(url));
+const urlTransform = (url: string) => (/^nexus-(?:note|issue|tag):/.test(url) ? url : defaultUrlTransform(url));
 
 export function MarkdownPreview({ content, notes, issueKeys, issueStatus = noStatus, targetSlug, pending = [], path = null, targetLine = null }: {
   content: string;

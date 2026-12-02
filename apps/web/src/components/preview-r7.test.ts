@@ -28,6 +28,14 @@ describe("R7-14: the preview places the shared rule's links", () => {
     expect(links(render("Read [[Target#Part|the `code` and **bold** part]]."))).toEqual(["wikilink /notes?path=Target.md&heading=part the <code>code</code> and <strong>bold</strong> part"]);
   });
 
+  it("shows #tags as pills that open the graph on the tag, and leaves # in code, links and numbers", () => {
+    expect(links(render("# Plan #project\n\nSee #idea/later, `#code`, [#not](https://example.test/x), #2026 and a#b."))).toEqual([
+      "tag-pill /graph?search=tag%3Aproject #project",
+      "tag-pill /graph?search=tag%3Aidea%2Flater #idea/later",
+      "- https://example.test/x #not",
+    ]);
+  });
+
   it("links in headings, quotes, lists, emphasis, table cells written with \\| and after escapes", () => {
     const text = [
       "\uFEFF# About [[Lamps]]",
@@ -89,6 +97,8 @@ const FRAGMENTS = [
   "NEX-1.", "`code NEX-1`", "`[[Target]]`", "https://example.test/NEX-1", "www.example.test", "NEX-1@example.org",
   "<https://example.test/NEX-1>", "<NEX-1@example.org>", "[a NEX-1 link](https://example.test/x)", "&amp;", "\\*", "\\[[Target]]",
   "<b>NEX-1</b>", "[[www.example.test]]", "mailto:NEX-1@example.org", "[[Target]](draft)", "😀",
+  // #tags (after Obsidian), and # where it is no tag.
+  "#plan", "#project/nexus", "*#idea*", "`#code`", "[see #not](https://example.test/x)", "https://example.test/#anchor", "a#b", "#2026",
 ];
 const LINE = fc.tuple(fc.constantFrom("", "> ", "- ", "1. ", "## ", "  ", "    "), fc.array(fc.constantFrom(...FRAGMENTS), { minLength: 1, maxLength: 8 }))
   .map(([lead, words]) => lead + words.join(" "));

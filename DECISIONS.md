@@ -1440,3 +1440,34 @@ prettier", after a YouTube walkthrough of Obsidian's graph view).
 - **Not taken from Obsidian.** Searching note bodies (`line:`, `block:`, `section:` and plain
   words): plain words match a title, path, key or tag. Animate builds the drawing outward from
   the most linked nodes, not in the order files were created.
+- **Superseded in part.** DEC-060 replaces the Tags point and the Not taken from Obsidian
+  point.
+
+## DEC-060: The graph searches the notes' text, and #tags in the text are tags
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "Please add these features where
+relevant and where what we have match's Obsidians. Add more relevant and appropriate features",
+on the three things DEC-059 left out).
+- **#tags in the text.** A `#tag` written in a note counts as one wherever Nexus shows tags: graph
+  nodes, `tag:` searches, and pills in the note's preview and live editor. A pill opens the graph
+  searching for that tag. Obsidian's rule decides what is a tag:
+  - a `#` at the start of a line or after a space, then letters, digits, `_`, `-` or `/`;
+  - not only digits, so `#2026` is not a tag;
+  - none in front matter, code, links or URLs.
+- **Issues.** An issue's labels are its tags when they have a tag's shape. The search reads an
+  issue as a note: its status, priority, assignee, due date and labels as properties, then its
+  title, description and checklist. So `[priority:high]` finds issues as `[status:draft]` finds
+  notes.
+- **Text only when asked.** The graph asks the service for the notes' and issues' text
+  (`GET /graph/text`, each note cut at 200,000 characters) only while the search or a colour
+  group needs it. The default graph costs no more than before, and live updates refresh the
+  text with the graph.
+- **Animate.** It plays the notes and issues in the order they were made
+  (`GET /graph/created`). A note's time is its file's birth time, or its last change where the
+  file system keeps none; an issue's is its `createdAt`. Tags, attachments and unwritten notes
+  appear with the first note they are linked to. Without the times, Animate builds outward from
+  the most linked nodes, as before.
+- **Local graph.** It takes the graph's colour groups and folder colours, as last set for the
+  workspace, and a Tags switch adds the note's tags. A tag is not a link, so it is a step
+  whichever links the local graph follows. A colour group that searches text colours only on
+  the graph page, which holds the text.

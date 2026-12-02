@@ -1,7 +1,10 @@
 // The graph settings after Obsidian's graph view (2 December): the search filter, tags from the
 // notes' properties, attachments and notes not yet written as nodes, colour groups, arrows, node
 // size, forces, dragging a node, Animate, settings kept per workspace, and the local graph's
-// directions. Edge, AI off, a temporary workspace of fictional notes.
+// directions. The second round: searching the notes' text (content:, line:, task-todo:,
+// [property:value], /regex/), #tags in the text, a note's opening words in the side panel, tag
+// pills in notes, Animate in creation order, and the local graph's tags and colours. Edge, AI
+// off, a temporary workspace of fictional notes.
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -21,9 +24,9 @@ const NOTES: Record<string, string> = {
 // A 1 × 1 PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
-async function start(page: Page) {
+async function start(page: Page, extra: Record<string, string> = {}) {
   const ws = join(base, "ws");
-  for (const [path, body] of Object.entries(NOTES)) {
+  for (const [path, body] of Object.entries({ ...NOTES, ...extra })) {
     await mkdir(dirname(join(ws, path)), { recursive: true });
     await writeFile(join(ws, path), body);
   }
@@ -172,10 +175,12 @@ test("forces move the layout, a dragged node moves without opening, and Animate 
   const to = { x: Number(await hit.getAttribute("cx")), y: Number(await hit.getAttribute("cy")) };
   expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(10);
 
-  // Animate draws the nodes in again, one after another.
+  // Animate draws the nodes in again, one after another, in the order the notes were made.
   const again = await openSettings(page);
   await openSection(again, "Display");
+  const createdAsked = page.waitForRequest((r) => r.url().includes("/api/v1/graph/created"));
   await again.getByRole("button", { name: "Animate" }).click();
+  await createdAsked;
   await expect.poll(() => nodes(page).count(), { intervals: [50] }).toBeLessThan(4);
   await expect(nodes(page)).toHaveCount(4);
 });
@@ -205,7 +210,98 @@ test("the local graph leaves out incoming or outgoing links and adds neighbour l
   await expect(items.getByRole("link")).toHaveText(["Tide table", "Heather walk"]);
   await expect(items).toContainText("Heather walk · links here");
 
+  // Tags add the note's tags, which open the graph searching for them.
+  await panel.getByRole("switch", { name: "Tags" }).click();
+  await expect(items.getByRole("link")).toHaveText(["Tide table", "Heather walk", "#harbour"]);
+  await expect(items.getByRole("link", { name: "#harbour" })).toHaveAttribute("href", "/graph?search=tag%3Aharbour");
+  await expect(drawing.locator("g.local-node.is-tag")).toHaveCount(1);
+  await panel.getByRole("switch", { name: "Tags" }).click();
+  await expect(drawing.locator("g.local-node.is-tag")).toHaveCount(0);
+
   // A node in the drawing opens its note.
   await drawing.locator("g.local-node:not(.is-root)", { hasText: "Heather walk" }).locator("circle").click();
   await expect(page).toHaveURL(/path=moor%2FHeather%20walk\.md/);
+});
+
+const PEAT = { "moor/Peat bog.md": "---\nstatus: draft\n---\n# Peat bog\n\nA #coast walk past the bog.\n\n- [ ] Map the boardwalk\n- [x] Photograph the cotton grass\n" };
+
+test("the search reads the notes' text, #tags in the text are tags, and the side panel shows a note's opening words", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page, PEAT);
+  const textAsked = () => page.waitForRequest((r) => r.url().includes("/api/v1/graph/text"));
+  // The default drawing does not fetch the notes' text.
+  let asked = false;
+  page.on("request", (r) => { if (r.url().includes("/api/v1/graph/text")) asked = true; });
+  await page.goto(graphUrl());
+  await expect(nodes(page)).toHaveCount(5);
+  const peat = byId(page, "note:moor/Peat bog.md");
+  const settings = await openSettings(page);
+  const search = settings.getByRole("searchbox", { name: "Search files" });
+  await search.fill("path:moor");
+  await expect(nodes(page)).toHaveCount(2);
+  expect(asked).toBe(false);
+
+  // A plain word searches the text as well as the names, once the text is read.
+  const read = textAsked();
+  await search.fill("boardwalk");
+  await read;
+  await expect(nodes(page)).toHaveCount(1);
+  await expect(peat).toBeVisible();
+
+  const cases: Array<[string, number]> = [
+    ["task-todo:boardwalk", 1], ["task-todo:cotton", 0], ["task-done:cotton", 1], ["task:cotton", 1],
+    ["line:(bog walk)", 1], ["section:(coast boardwalk)", 1], ["block:(coast boardwalk)", 0],
+    ["[status:draft]", 1], ["[status:final]", 0], ["/f(e|o)rry/", 3], ["content:ferry -path:harbour", 1],
+    ["match-case:Boardwalk", 0], ["(content:heather OR content:cotton) path:moor", 2],
+  ];
+  for (const [query, count] of cases) {
+    await search.fill(query);
+    await expect(nodes(page), query).toHaveCount(count);
+  }
+  await search.fill("content:ferry -path:harbour");
+  await expect(byId(page, "note:moor/Heather walk.md")).toBeVisible();
+  await search.fill("");
+  await expect(nodes(page)).toHaveCount(5);
+
+  // #tags written in the text are tags, as those in the properties are.
+  await settings.getByRole("switch", { name: "Tags" }).click();
+  await expect(byId(page, "tag:coast")).toHaveAttribute("aria-label", "Tag: #coast, 1 link");
+
+  // A group's search reads the text too.
+  await openSection(settings, "Groups");
+  await settings.getByRole("button", { name: "New group" }).click();
+  await settings.getByLabel("Group 1 search").fill("boardwalk");
+  await expect(peat).toHaveClass(/is-grouped/);
+  await expect(byId(page, "note:moor/Heather walk.md")).not.toHaveClass(/is-grouped/);
+  await settings.getByRole("button", { name: "Close graph settings" }).click();
+
+  // The side panel shows the note's opening words, after its properties and title.
+  await peat.focus();
+  const side = page.getByRole("complementary", { name: "Selected item" });
+  await expect(side.getByRole("heading", { name: "Peat bog" })).toBeVisible();
+  await expect(side.locator(".graph-excerpt")).toHaveText("A #coast walk past the bog. Map the boardwalk Photograph the cotton grass");
+  await byId(page, "tag:coast").focus();
+  await expect(side.locator(".graph-where")).toHaveText("Tag · on 1 note");
+  await expect(side.locator(".graph-excerpt")).toHaveCount(0);
+});
+
+test("a note shows its #tags as pills that open the graph searching for the tag", async ({ page }) => {
+  await start(page, PEAT);
+  await page.goto(`http://127.0.0.1:${svc!.port}/notes?path=${encodeURIComponent("moor/Peat bog.md")}`);
+  const pill = page.getByRole("link", { name: "#coast" });
+  await expect(pill).toHaveClass(/tag-pill/);
+  await expect(pill).toHaveAttribute("href", "/graph?search=tag%3Acoast");
+
+  // The live editor marks them too.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Live Markdown" }).check();
+  await expect(page.locator(".live-markdown .live-tag")).toHaveText(["#coast"]);
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+
+  await page.getByRole("link", { name: "#coast" }).click();
+  await expect(page).toHaveURL(/\/graph/);
+  const settings = await openSettings(page);
+  await expect(settings.getByRole("searchbox", { name: "Search files" })).toHaveValue("tag:coast");
+  await expect(nodes(page)).toHaveCount(1);
+  await expect(byId(page, "note:moor/Peat bog.md")).toBeVisible();
 });

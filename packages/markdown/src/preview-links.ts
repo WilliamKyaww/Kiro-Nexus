@@ -4,7 +4,7 @@
 // what the other two count. A link stays text where the tree cannot hold it: inside a link,
 // code or HTML, across table cells, or where the tree's text no longer matches the source.
 import type { Link, Parent, PhrasingContent, Root, Text } from "mdast";
-import { noteLinks } from "./links";
+import { inlineTagsIn, noteLinks } from "./links";
 
 /** One link to place: its source range, its URL, and its text. */
 export interface PreviewLink {
@@ -20,7 +20,7 @@ export interface PreviewLink {
   tail: string;
 }
 
-/** The [[links]] and the mentions of known issues in a note, as preview links. */
+/** The [[links]], the mentions of known issues and the `#tags` in a note, as preview links. */
 export function previewLinks(source: string, issueKeys: ReadonlySet<string>): PreviewLink[] {
   const starts = [0];
   for (let i = 0; i < source.length; i++) if (source[i] === "\n") starts.push(i + 1);
@@ -41,6 +41,12 @@ export function previewLinks(source: string, issueKeys: ReadonlySet<string>): Pr
     if (!issueKeys.has(m.key)) continue;
     const start = starts[m.line]! + m.column;
     out.push({ start, end: start + m.key.length, url: `nexus-issue:${m.key}`, inner: null, text: m.key, head: m.key, tail: m.key });
+  }
+  // `#tags` in the text (after Obsidian), which the preview shows as tags.
+  for (const t of inlineTagsIn(source)) {
+    const start = starts[t.line]! + t.column;
+    const raw = `#${t.tag}`;
+    out.push({ start, end: start + raw.length, url: `nexus-tag:${encodeURIComponent(t.tag)}`, inner: null, text: raw, head: raw, tail: raw });
   }
   return out.sort((a, b) => a.start - b.start);
 }

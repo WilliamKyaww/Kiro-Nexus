@@ -35,4 +35,13 @@ describe("the local graph", () => {
     const out = { incoming: false, outgoing: true };
     expect(pairs(localPairs(model, neighbourhood(model, "note:A.md", 2, out), out))).toEqual(["A-B", "B-C", "B-D"]);
   });
+
+  it("takes a note's tags, and a tag's notes, whichever links it follows", () => {
+    const tagged = buildModel({ ...view, nodes: view.nodes.map((n) => (n.label === "A" || n.label === "E" ? { ...n, tags: ["moor"] } : n)) }, { tags: true });
+    const none = { incoming: false, outgoing: false };
+    const visits = neighbourhood(tagged, "note:A.md", 2, none);
+    expect(visits.map((v) => v.id)).toEqual(["note:A.md", "tag:moor", "note:E.md"]);
+    expect(pairs(localPairs(tagged, visits, none))).toEqual(["A-tag:moor", "E-tag:moor"]);
+    expect(ids(neighbourhood(tagged, "note:A.md", 1, { incoming: true, outgoing: false }))).toEqual(["A", "D", "tag:moor"]);
+  });
 });

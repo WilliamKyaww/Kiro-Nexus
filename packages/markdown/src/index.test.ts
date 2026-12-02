@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frontMatterEnd, frontMatterTags, parseHeadings, parseWikilinks, resolveHeading } from "./index";
+import { frontMatterEnd, frontMatterTags, inlineTagsIn, noteTags, parseHeadings, parseWikilinks, resolveHeading } from "./index";
 
 describe("parseHeadings", () => {
   it("returns slugs, depths and zero-based lines, de-duplicating repeats", () => {
@@ -77,6 +77,33 @@ describe("frontMatterTags", () => {
     expect(frontMatterTags(note("# Note", "", "tags: [a]", ""))).toEqual([]);
     expect(frontMatterTags(note("---", "keywords: [a]", "---", "tags: [b]", ""))).toEqual([]);
     expect(frontMatterTags(note("---", "tags: #a #b", "---", ""))).toEqual([]);
+  });
+});
+
+describe("inline #tags (after Obsidian)", () => {
+  const note = (...lines: string[]) => lines.join("\n");
+  it("finds a # at the start of a line or after a space, with tag characters, not only digits", () => {
+    expect(inlineTagsIn(note("# Plan #project", "", "#idea first, then #project/nexus and #Ünïcode_2-b.", "Not #2026 or #12/3, nor a#b, \\#escaped or &#35;x"))).toEqual([
+      { tag: "project", line: 0, column: 7 },
+      { tag: "idea", line: 2, column: 0 },
+      { tag: "project/nexus", line: 2, column: 18 },
+      { tag: "Ünïcode_2-b", line: 2, column: 37 },
+    ]);
+    expect(inlineTagsIn(note("## Heading", "#", "# ", "Trailing slash #area/"))).toEqual([{ tag: "area", line: 3, column: 15 }]);
+  });
+
+  it("leaves out front matter, code, [[links]] and links of their own", () => {
+    expect(inlineTagsIn(note(
+      "---", "tags: [kept]", "# comment #no", "---",
+      "`#code` and", "```", "#fenced", "```", "    #indented",
+      "[[Plan#Heading]] and [[#Local]] and [see #not](x.md) and https://example.org/#anchor",
+      "<span>#html</span> and <https://example.org/#auto> then #yes",
+    ))).toEqual([{ tag: "yes", line: 10, column: 56 }]);
+  });
+
+  it("noteTags joins the property and the text, each once whatever its case", () => {
+    expect(noteTags(note("---", "tags: [Plan, idea]", "---", "#plan and #Later and #later"))).toEqual(["Plan", "idea", "Later"]);
+    expect(noteTags("Nothing here")).toEqual([]);
   });
 });
 

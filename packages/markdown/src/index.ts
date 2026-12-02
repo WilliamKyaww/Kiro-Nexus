@@ -1,8 +1,11 @@
 // Shared Markdown helpers used by the service and the UI.
 import GithubSlugger from "github-slugger";
+import { frontMatterEnd, isTag } from "./frontmatter";
+import { inlineTagsIn } from "./links";
 
 export * from "./links";
 export * from "./preview-links";
+export { frontMatterEnd, isTag } from "./frontmatter";
 
 export interface Heading {
   depth: number;
@@ -30,29 +33,6 @@ export function plainHeadingText(raw: string): string {
 }
 
 /**
- * The closing line of a front matter block (nexus-refresh D5): a `---` first line, closed by a
- * `---` or `...` line within the next 200, with YAML-shaped lines between (at least one
- * `key:`, and otherwise only list items, indented lines or comments). -1 when the note has
- * none, so a note that merely starts with a horizontal rule keeps its headings. Its lines are
- * properties, not Markdown, so a YAML comment there is never a heading.
- */
-export function frontMatterEnd(lines: readonly string[]): number {
-  if (lines[0]?.trimEnd() !== "---") return -1;
-  for (let i = 1; i < lines.length && i <= 200; i++) {
-    const line = lines[i]!.trimEnd();
-    if (line !== "---" && line !== "...") continue;
-    const body = lines.slice(1, i).filter((l) => l.trim());
-    const key = (l: string) => /^[^\s:#-][^:]*:(?:\s|$)/.test(l);
-    const yaml = body.every((l) => key(l) || /^\s/.test(l) || /^-(?:\s|$)/.test(l) || /^#/.test(l));
-    return body.length === 0 || (yaml && body.some(key)) ? i : -1;
-  }
-  return -1;
-}
-
-/** A tag as Obsidian allows it: letters, digits, `_`, `-` and `/`, not only digits. */
-const TAG = /^[\p{L}\p{N}_\-/]+$/u;
-
-/**
  * The tags in a note's front matter (a `tags:` or `tag:` property), as Obsidian reads them: a
  * YAML list, a [flow, list] or words split by commas or spaces. Without `#`, each once whatever
  * its case, in the order written.
@@ -64,7 +44,7 @@ export function frontMatterTags(markdown: string): string[] {
   const seen = new Set<string>();
   const keep = (raw: string) => {
     const tag = raw.trim().replace(/^["']|["']$/g, "").replace(/^#/, "").trim();
-    if (!tag || !TAG.test(tag) || /^[\d/]+$/.test(tag) || seen.has(tag.toLowerCase())) return;
+    if (!isTag(tag) || seen.has(tag.toLowerCase())) return;
     seen.add(tag.toLowerCase());
     out.push(tag);
   };
@@ -75,6 +55,21 @@ export function frontMatterTags(markdown: string): string[] {
     if (value.startsWith("[")) value.replace(/^\[|\]$/g, "").split(",").forEach(keep);
     else if (value) value.split(/[,\s]+/).forEach(keep);
     else while (i + 1 < end && /^\s*-(?:\s|$)/.test(lines[i + 1]!)) keep(lines[++i]!.replace(/^\s*-\s*/, ""));
+  }
+  return out;
+}
+
+/**
+ * Every tag of a note, as Obsidian counts them: its `tags` property, then the `#tags` in its
+ * text (inlineTagsIn). Without `#`, each once whatever its case, the first spelling kept.
+ */
+export function noteTags(markdown: string): string[] {
+  const out = frontMatterTags(markdown);
+  const seen = new Set(out.map((t) => t.toLowerCase()));
+  for (const { tag } of inlineTagsIn(markdown)) {
+    if (seen.has(tag.toLowerCase())) continue;
+    seen.add(tag.toLowerCase());
+    out.push(tag);
   }
   return out;
 }

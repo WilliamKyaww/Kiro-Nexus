@@ -4,6 +4,8 @@
 // searching its own tree, so it links what the backlinks and the graph count wherever its tree
 // can hold the link.
 
+import { frontMatterEnd, isTag } from "./frontmatter";
+
 // `\|` separates the alias too, as a table cell needs it written (R7-14).
 const LINK = /\[\[([^[\]|#\n]+?)(?:#([^[\]|\n]+?))?(?:\\?\|([^[\]\n]+))?\]\]/dg;
 /** An issue key, as the preview links it when the issue exists (PRD-020). */
@@ -337,6 +339,53 @@ export function fileLinksIn(markdown: string): Array<{ target: string; wiki: boo
       add(target, false);
     }
   }
+  return out;
+}
+
+/** A `#tag` in a line of text: a `#` at the start or after a space, then tag characters. */
+const INLINE_TAG = /(?<!\S)#([\p{L}\p{N}_\-/]+)/gu;
+
+/** The `#tags` in a run of text (no block context): where each `#` is, and the tag without it. */
+export function tagMatches(text: string): Array<{ index: number; tag: string; raw: string }> {
+  if (!text.includes("#")) return [];
+  const out: Array<{ index: number; tag: string; raw: string }> = [];
+  for (const m of text.matchAll(INLINE_TAG)) {
+    const tag = m[1]!.replace(/\/+$/, "");
+    if (isTag(tag)) out.push({ index: m.index, tag, raw: `#${tag}` });
+  }
+  return out;
+}
+
+/** A `#tag` written in a note's text, where the preview shows it as a tag. */
+export interface TagInNote {
+  /** Without `#`, as written. */
+  tag: string;
+  /** Zero-based line, and the column of the `#`. */
+  line: number;
+  column: number;
+}
+
+/**
+ * The `#tags` in a note's text, as Obsidian finds them: a `#` at the start of a line or after a
+ * space, then letters, digits, `_`, `-` or `/`, not only digits. Front matter, code, [[links]]
+ * and links of their own (Markdown links, autolinks, URLs, addresses, inline HTML) hold none.
+ * A heading's `# ` is not a tag, since a space follows it. Every one, in the order written.
+ */
+export function inlineTagsIn(markdown: string): TagInNote[] {
+  if (!markdown.includes("#")) return [];
+  const lines = markdown.split(/\r?\n/);
+  const properties = frontMatterEnd(lines);
+  const out: TagInNote[] = [];
+  visibleLines(lines).forEach((visible, line) => {
+    if (visible === null || line <= properties || !visible.includes("#")) return;
+    let text = visible;
+    for (const m of visible.matchAll(LINK)) text = text.slice(0, m.index) + " ".repeat(m[0].length) + text.slice(m.index + m[0].length);
+    const spans = linkSpans(text);
+    for (const t of tagMatches(text)) {
+      if (spans.some(([a, b]) => a < t.index + t.raw.length && b > t.index)) continue;
+      out.push({ tag: t.tag, line, column: t.index });
+    }
+  });
   return out;
 }
 

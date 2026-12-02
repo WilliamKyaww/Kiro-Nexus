@@ -4,13 +4,14 @@
 // `?search=<query>` sets the search filter. The gear in the canvas corner opens the settings:
 // filters, colour groups, display and forces, kept per workspace.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import type { GraphView, WorkspaceView } from "@nexus/schema";
+import type { GraphCreatedView, GraphTextView, GraphView, WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import "../graph/graph.css";
-import { folderHue, GraphDrawing, type NodeColour } from "../graph/GraphDrawing";
+import { nodeColours } from "../graph/colours";
+import { GraphDrawing } from "../graph/GraphDrawing";
 import { GraphList } from "../graph/GraphList";
 import { GraphFind } from "../graph/GraphFind";
 import { connectionPath } from "../graph/traversal";
@@ -18,7 +19,7 @@ import { GraphSide } from "../graph/GraphSide";
 import { GraphSettingsButton, GraphSettingsPanel } from "../graph/GraphSettings";
 import type { Point } from "../graph/layout";
 import { buildModel, summary, visibleItems, type GraphItem } from "../graph/model";
-import { matchesQuery, parseQuery } from "../graph/query";
+import { matchesQuery, needsText, parseQuery } from "../graph/query";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GraphSettings } from "../graph/settings";
 import { ANIMATE_UP_TO, useReducedMotion, useSimulation } from "../graph/useSimulation";
 import { ChatBesidePage } from "../ask/chatSlot";
@@ -88,18 +89,19 @@ export function GraphPage() {
   const model = useMemo(() => (graph.data ? buildModel(graph.data, { tags: settings.tags, files: settings.attachments, missing: !settings.existingOnly }) : null),
     [graph.data, settings.tags, settings.attachments, settings.existingOnly]);
   const query = useMemo(() => parseQuery(settings.search), [settings.search]);
+  // The notes' and issues' text, fetched only while the search or a colour group reads it.
+  const wantsText = needsText(query) || settings.groups.some((g) => needsText(parseQuery(g.query)));
+  const text = useQuery({
+    queryKey: ["graph", "text"],
+    queryFn: () => api.get<GraphTextView>("/graph/text"),
+    enabled: wantsText && !!model,
+    placeholderData: (previous) => previous,
+  });
+  const texts = wantsText ? text.data?.texts : undefined;
+  const textOf = useCallback((id: string) => texts?.[id], [texts]);
   // A node's colour: the first colour group whose search finds it, otherwise its folder's hue.
-  const colours = useMemo(() => {
-    const out = new Map<string, NodeColour>();
-    if (!model) return out;
-    const groups = settings.groups.flatMap((g) => { const q = parseQuery(g.query); return q ? [{ q, hue: g.hue }] : []; });
-    for (const item of model.items) {
-      const group = groups.find((g) => matchesQuery(g.q, item));
-      if (group) out.set(item.id, { hue: group.hue, grouped: true });
-      else if (settings.folderColours && item.kind === "note") { const hue = folderHue(item.path); if (hue) out.set(item.id, { hue, grouped: false }); }
-    }
-    return out;
-  }, [model, settings.groups, settings.folderColours]);
+  const { groups, folderColours } = settings;
+  const colours = useMemo(() => nodeColours(model, { groups, folderColours }, textOf), [model, groups, folderColours, textOf]);
 
   // The layout covers every node, so the filters hide nodes without moving the others.
   const ids = useMemo(() => model?.items.map((i) => i.id) ?? [], [model]);
@@ -114,7 +116,17 @@ export function GraphPage() {
     return { width: live.height, height: live.width, positions };
   }, [live.positions, live.width, live.height, narrow]);
   const drag = useCallback((id: string, at: Point) => live.drag(id, narrow ? { x: at.y, y: at.x } : at), [live, narrow]);
-  const items = useMemo(() => (model ? visibleItems(model, { issues: settings.issues, unlinked: settings.unlinked, query }) : []), [model, settings.issues, settings.unlinked, query]);
+  const items = useMemo(() => (model ? visibleItems(model, { issues: settings.issues, unlinked: settings.unlinked, query, textOf }) : []), [model, settings.issues, settings.unlinked, query, textOf]);
+  // Animate plays the notes and issues in the order they were made (after Obsidian's time-lapse).
+  const client = useQueryClient();
+  const replay = live.replay;
+  const animate = useCallback(async () => {
+    let created: Record<string, string> = {};
+    try {
+      created = (await client.fetchQuery({ queryKey: ["graph", "created"], queryFn: () => api.get<GraphCreatedView>("/graph/created"), staleTime: 30_000 })).created;
+    } catch { /* without the times, the drawing builds outward from the most linked nodes */ }
+    replay(created);
+  }, [client, replay]);
   const inView = useMemo(() => new Set(items.map((i) => i.id)), [items]);
   const connection = useMemo(() => model && endpoints.from && endpoints.to ? connectionPath(model, inView, endpoints.from, endpoints.to) : null, [model, inView, endpoints]);
 
@@ -149,7 +161,8 @@ export function GraphPage() {
 
   const drawn = !!(model && model.items.length > 0);
   const panel = panelOpen ? (
-    <GraphSettingsPanel settings={settings} onChange={update} onClose={closePanel} onAnimate={live.replay} canAnimate={canAnimate}
+    <GraphSettingsPanel settings={settings} onChange={update} onClose={closePanel} onAnimate={() => void animate()} canAnimate={canAnimate}
+      readingText={wantsText && text.isFetching} textError={wantsText && !!text.error}
       extrasShown={extras ? { tags: extras.tags, files: extras.files ?? 1, missing: extras.missing } : undefined} />
   ) : null;
   const kinds = new Set(items.map((i) => i.kind));
@@ -188,7 +201,7 @@ export function GraphPage() {
           <GraphFind items={model.items} visible={inView} choose={item => {
             if (item.kind === "issue") update({ issues: true });
             if (item.kind === "note" && item.unlinked) update({ unlinked: true });
-            if (query && !matchesQuery(query, item)) update({ search: "" });
+            if (query && !matchesQuery(query, item, textOf(item.id))) update({ search: "" });
             setAsList(false); setSelected(item.id); setHot(item.id); setMissing(null); setCentreOn({ id: item.id });
             applied.current = item.id;
             setParams({ focus: item.id }, { replace: true });
