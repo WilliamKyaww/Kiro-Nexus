@@ -231,3 +231,31 @@ test("calendar: a timed event drags to another day and time, its end drags longe
   await block.getByRole("button", { name: /Fictional design review/ }).click();
   await expect(block.getByRole("button", { name: /Fictional design review/ })).toHaveAttribute("aria-expanded", "true");
 });
+
+test("board undo: a move offers Undo, which moves the card back, and Ctrl+Z does the same outside text fields", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  const status = async () => (await api("GET", "/issues/NEX-1")).body.status as string;
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
+  const card = page.getByTestId("card-NEX-1");
+  const toast = page.getByRole("group", { name: "Undo the last move" });
+
+  await card.focus();
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect(page.locator(".board-announce")).toHaveText("NEX-1 moved to Done.");
+  await expect.poll(status).toBe("done");
+  await expect(toast).toContainText("NEX-1 moved to Done.");
+  if (process.env.NEXUS_REFINEMENT_SHOTS) await page.screenshot({ path: join(process.env.NEXUS_REFINEMENT_SHOTS, "board-undo.png") });
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(status).toBe("in_progress");
+  await expect(page.locator(".board-announce")).toHaveText("NEX-1 moved to In progress.");
+  await expect(toast).toBeHidden(); // undoing is not itself undoable
+
+  await card.focus();
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect.poll(status).toBe("done");
+  await page.keyboard.press("Control+z");
+  await expect.poll(status).toBe("in_progress");
+  await expect(card).toBeFocused();
+});

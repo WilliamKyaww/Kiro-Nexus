@@ -146,17 +146,50 @@ function Board({ issues, changes, projectId, setAnnounce, canReorder, status, on
     }
   }, [issues, focusTarget]);
 
-  const moveTo = (issue: Issue, target: MoveTarget, by: "keyboard" | "drag") => {
+  // The last move, which Undo or Ctrl+Z takes back for ten seconds (nexus-refresh D6). Undoing
+  // is another move to the place the card left, so the activity log records both.
+  const [undo, setUndo] = useState<{ key: string; back: MoveTarget; sentence: string } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  const placeOf = (issue: Issue): MoveTarget => {
+    const column = columnOf(issues, issue.status);
+    const i = column.findIndex((c) => c.id === issue.id);
+    return { status: issue.status, above: column[i - 1]?.key ?? null, below: column[i + 1]?.key ?? null };
+  };
+  const moveTo = (issue: Issue, target: MoveTarget, by: "keyboard" | "drag", undoing = false) => {
     if (isCurrentPlace(issues, issue, target)) return;
     if (move.isPending) { setAnnounce("Still saving the last move. Try again in a moment."); return; }
+    const back = placeOf(issue);
     move.mutate({ issue, target }, {
       onSuccess: (moved) => {
         if (by === "keyboard") setFocusTarget({ key: moved.key, status: moved.status, rank: moved.rank });
-        setAnnounce(moveSentence(issue.key, issue.status, moved.status, moved.landed, target));
+        const sentence = moveSentence(issue.key, issue.status, moved.status, moved.landed, target);
+        setAnnounce(sentence);
+        setUndo(undoing ? null : { key: issue.key, back, sentence });
       },
       onError: (e) => setAnnounce(moveErrorMessage(e, issue.key)),
     });
   };
+  const undoLast = () => {
+    if (!undo) return;
+    setUndo(null);
+    const now = issues.find((i) => i.key === undo.key);
+    if (now) moveTo(now, undo.back, "keyboard", true);
+    else setAnnounce(`${undo.key} is no longer on this board, so nothing was undone.`);
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undoLast(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const onKey = (issue: Issue) => (e: KeyboardEvent<HTMLElement>) => {
     const arrow = ARROWS.find((a) => a === e.key);
     if (!canReorder || !e.altKey || !arrow || e.target !== e.currentTarget) return;
@@ -206,6 +239,14 @@ function Board({ issues, changes, projectId, setAnnounce, canReorder, status, on
             onAdded={(made) => setAnnounce(`${made.key} added to the end of ${statusLabel[status]}.`)} />
         ))}
       </div>
+      {/* Not a live region: the board's status line has already said what moved. */}
+      {undo ? (
+        <div className="undo-toast" role="group" aria-label="Undo the last move">
+          <span>{undo.sentence}</span>
+          <button type="button" className="btn btn-sm" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" onClick={undoLast}>Undo</button>
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setUndo(null)}><Icon name="x" /></button>
+        </div>
+      ) : null}
     </>
   );
 }

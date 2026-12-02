@@ -81,5 +81,10 @@ Listed in value order in the plan; each becomes a task here when started.
   series and events over several days keep the dialog. Checks: `timeBlocks.test.ts` (3),
   `refresh.spec.ts` (calendar), every calendar and board spec (106 passed), the screenshot
   `.tmp/refresh/cal2/calendar-drag.png`.
+- [x] **D6 (part) · Undo a board move.** After a drag or Alt+arrow move, a toast offers Undo
+  for ten seconds, and Ctrl+Z outside text fields does the same. Undoing is another move to the
+  place the card left (base revision checked), so the activity log records both. Checks:
+  `refresh.spec.ts` (board undo), every board spec (66 passed), the screenshot
+  `.tmp/refresh/cal2/board-undo.png`.
 - [ ] Not started: the Waiting status and a list view (D2); event colours and single-occurrence
-  edits (D4); front matter (D5); archive and undo (D6).
+  edits (D4); front matter (D5); archive, and undo for deletes and other edits (D6).
