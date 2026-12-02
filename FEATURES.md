@@ -28,6 +28,30 @@ Checks: the `refresh.spec.ts` journeys "notes", "timetable: Fit week", "home" an
 Switch", plus the appearance contrast check, `HomeDashboard.test.ts`, and the notes, calendar,
 board, shell and Electron specs named in each commit.
 
+### Suggested follow-ups (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+A finished Ask or Chat reply can offer up to two relevant follow-ups. Selecting one fills an editable draft in the reply's mode. The chips disappear while a draft exists. Expanding the dock carries the selected draft into full Chat without sending it.
+
+Three unit tests and eight Edge journeys covered cited and unconfirmed points, code, incomplete replies, a typed draft, keyboard focus and dock expansion. The provider double received no extra request when a suggestion was selected.
+
+### Historical retry and edited resend (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+In **Conversation actions**, select a settled Ask or Chat message, then choose **Regenerate** or **Edit and resend**. Select a model for that answer. The new exchange appends to the thread and uses the history before the selected question. Ask reads current workspace evidence. A stale transcript offers a reload and keeps the edited draft. Edit and corrections retain their existing retry controls.
+
+Twenty-one focused HTTP and router tests and three Edge journeys with the provider double verified the context boundary, original turns, fresh citations, one-run model choice, Auto fallback, usage, Stop, the Markdown download and the correction flow.
+
+### Conversation copy and Markdown export (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Copy a completed reply or an individual fenced code block from the reply. Open **Conversation actions** to choose a message or download the transcript. The Markdown includes recorded citations, evidence qualifiers, fixture labels and the saved state of Edit outcomes. Copy offers selectable text when clipboard access is denied.
+
+Two formatter tests and two Edge journeys verified keyboard use, two code blocks with blank lines and Unicode, a downloaded cited answer and clipboard fallback in the 390 px dock with AI off.
+
+### First-send admission (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Home, Chat and the dock validate a first question before saving its conversation. Ask and Edit explain the three-character minimum and retain the draft. Chat accepts a one-character message. A first send writes the prompt and pending reply together. Retrying after a lost response opens the already accepted turn. A provider refusal after acceptance appears in that turn.
+
+Ten Ask and Edit HTTP tests and four Edge journeys passed with the local provider double. They covered the original blank-file regression, concurrent and repeated submission, an admission write fault, a workspace switch, an unavailable route and a provider refusal.
+
 ### Workspace agent roster (verified by Codex (GPT 6.2 Sol), 2 December 2026)
 
 Open **Agents** to create, edit and delete named profiles in the current workspace.

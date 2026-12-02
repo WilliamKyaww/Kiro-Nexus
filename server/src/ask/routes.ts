@@ -1,5 +1,7 @@
 // Ask API: availability, conversations, runs and cancellation (slice C).
+import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
+import { uuidToULID } from "ulid";
 import { z } from "zod";
 import type { RouteContext } from "../app";
 import { NexusError } from "../errors";
@@ -11,7 +13,7 @@ import { receivingHost, usableFor, type Candidate, type RouteRef } from "../prov
 import { requireEngine } from "../review";
 import type { AppState } from "../state";
 import { newId, type WorkspaceService } from "../workspace/service";
-import { priorTurns, type PriorTurn } from "./context";
+import { priorTurns } from "./context";
 import type { ProposedOperation } from "@nexus/schema";
 import { editOutcome, runAsk, type EditOutcome, type Llm } from "./coordinator";
 import { ConversationStore, type Conversation } from "./conversations";
@@ -20,8 +22,48 @@ import { chatAvailability, chatHistory, runChat } from "./chatRun";
 
 // `mode` is the run's authority, chosen by the user with the composer's Ask/Edit switch.
 const RouteChoice = z.strictObject({ providerId: z.string().max(40), modelId: z.string().max(200) }).nullable().optional();
-const AskRequest = z.strictObject({ question: z.string().trim().min(1).max(8000), mode: z.enum(["ask", "edit", "chat"]).default("ask"), route: RouteChoice })
-  .refine((b) => b.mode === "chat" || b.question.length >= 3, { message: "Ask at least three characters.", path: ["question"] });
+const sendFields = {
+  question: z.string().trim().min(1, "Enter a message.").max(8000, "Use 8,000 characters or fewer."),
+  mode: z.enum(["ask", "edit", "chat"]).default("ask"),
+  route: RouteChoice,
+};
+const longEnough = (b: { mode: string; question: string }) => b.mode === "chat" || b.question.length >= 3;
+const shortQuestion = { message: "Ask at least three characters.", path: ["question"] };
+const AskRequest = z.strictObject(sendFields).refine(longEnough, shortQuestion);
+const SubmitId = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+const FirstSend = z.strictObject({
+  ...sendFields,
+  workspaceId: z.string().min(1).max(100),
+  submitId: SubmitId,
+}).refine(longEnough, shortQuestion);
+
+type StartedRun = { runId: string; conversationId: string };
+type RunOptions = {
+  runId?: string;
+  correction?: CorrectionRun;
+  route?: RouteRef | null;
+  first?: () => void;
+  replay?: { baseRevision: string; index: number; verifyWorkspace: () => void };
+};
+
+const ReplayRequest = z.strictObject({
+  sourceQuestionId: z.string().min(1).max(200),
+  baseRevision: z.string().regex(/^[a-f\d]{64}$/),
+  submitId: SubmitId,
+  route: RouteChoice,
+  action: z.enum(["regenerate", "edit"]),
+  question: sendFields.question.optional(),
+}).refine((b) => (b.action === "edit") === (b.question !== undefined), { path: ["question"], message: "Supply revised text only when editing." });
+
+const conversationRevision = (conversation: Conversation) => digest(conversation);
+function digest(value: unknown) {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+function requestRunId(fields: unknown[]) {
+  const hex = digest(fields).slice(0, 32);
+  const uuid = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  return `run_${uuidToULID(uuid)}`;
+}
 const NewConversation = z.strictObject({ title: z.string().trim().max(120).optional() });
 const RenameConversation = z.strictObject({ title: z.string().trim().min(1).max(120) });
 
@@ -169,14 +211,99 @@ export function askRoutes(state: AppState) {
       const { title } = rc.parse(NewConversation, request.body);
       return reply.code(201).send(await store().create(title ?? ""));
     });
+    const firstSends = new Map<string, { runId: string; started: Promise<StartedRun> }>();
+    app.post("/api/v1/conversations/start", async (request, reply) => {
+      const { question, mode, route, workspaceId, submitId } = rc.parse(FirstSend, request.body);
+      const service = state.requireService();
+      const verifyWorkspace = () => {
+        if (state.service !== service || service.manifest.workspaceId !== workspaceId) {
+          throw new NexusError("CONFLICT", "The workspace changed. Check where you want to send this message.", { reason: "workspace-changed" });
+        }
+      };
+      verifyWorkspace();
+      const conversationId = `cnv_${submitId}`;
+      const runId = requestRunId([workspaceId, submitId, question, mode, route?.providerId, route?.modelId]);
+      const conflict = () => new NexusError("CONFLICT", "That submission ID is already in use.");
+      const key = `${workspaceId}/${submitId}`;
+      const inFlight = firstSends.get(key);
+      if (inFlight) {
+        if (inFlight.runId !== runId) throw conflict();
+        return reply.code(202).send(await inFlight.started);
+      }
+      const started = (async () => {
+        const old = await new ConversationStore(service).get(conversationId).catch((error: unknown) => {
+          if (error instanceof NexusError && error.code === "NOT_FOUND") return null;
+          throw error;
+        });
+        await faultDelay("ask:before-first-admission");
+        verifyWorkspace();
+        if (old) {
+          if (old.messages[0]?.role !== "user" || old.messages[0]?.runId !== runId) throw conflict();
+          return { conversationId, runId };
+        }
+        if (!admitConversation(conversationId)) throw busyError();
+        try {
+          return await startRun(state, service, conversationId, question, mode, { runId, route, first: verifyWorkspace });
+        } catch (error) {
+          releaseConversation(conversationId);
+          throw error;
+        }
+      })();
+      firstSends.set(key, { runId, started });
+      try {
+        return reply.code(202).send(await started);
+      } finally {
+        firstSends.delete(key);
+      }
+    });
+
     app.get("/api/v1/conversations/:id", async (request) => {
       const c = await store().get(id(request));
-      return { ...c, activeRun: [...runs.entries()].find(([, r]) => r.conversationId === c.id)?.[0] ?? null };
+      return { ...c, revision: conversationRevision(c), activeRun: [...runs.entries()].find(([, r]) => r.conversationId === c.id)?.[0] ?? null };
     });
     app.post("/api/v1/ask-runs/:id/cancel", async (request) => {
       const run = runs.get(id(request));
       if (run) run.controller.abort();
       return { ok: true, wasRunning: !!run };
+    });
+
+    app.post("/api/v1/conversations/:id/replies", async (request, reply) => {
+      const fields = rc.parse(ReplayRequest, request.body);
+      const service = state.requireService();
+      const conversationId = id(request);
+      const { sourceQuestionId, baseRevision, action, question, submitId, route } = fields;
+      const runId = requestRunId(["replay", service.manifest.workspaceId, conversationId, submitId, sourceQuestionId, baseRevision, action, question, route?.providerId, route?.modelId]);
+      const verifyWorkspace = () => {
+        if (state.service !== service) throw new NexusError("CONFLICT", "The workspace changed. Reopen the conversation.");
+      };
+      const c = await new ConversationStore(service).get(conversationId);
+      verifyWorkspace();
+      // A lost response can be retried after the original turn changed the revision.
+      if (c.messages.some((m) => m.role === "user" && m.runId === runId)) {
+        return reply.code(202).send({ conversationId, runId });
+      }
+      if (!admitConversation(conversationId)) throw busyError();
+      try {
+        requireRevision(c, baseRevision);
+        const index = c.messages.findIndex((m) => m.id === sourceQuestionId && m.role === "user");
+        const source = c.messages[index];
+        const answer = source?.runId ? c.messages.slice(index + 1).find((m) => m.role === "assistant" && m.runId === source.runId) : null;
+        if (!source?.text || !answer || answer.status === "running" || source.status !== "complete") {
+          throw new NexusError("VALIDATION", "Choose a question whose answer has finished.");
+        }
+        if (source.authority === "edit" || answer.authority === "edit" || source.correctionOf || answer.correctionOf || answer.edit) {
+          throw new NexusError("VALIDATION", "Edit requests and corrections use their own retry controls.");
+        }
+        const mode = source.authority ?? "ask";
+        const input = rc.parse(AskRequest, { question: question ?? source.text, mode, route });
+        const started = await startRun(state, service, conversationId, input.question, mode, {
+          runId, route, replay: { baseRevision, index, verifyWorkspace },
+        });
+        return reply.code(202).send(started);
+      } catch (error) {
+        releaseConversation(conversationId);
+        throw error;
+      }
     });
 
     app.post("/api/v1/conversations/:id/ask", async (request, reply) => {
@@ -201,8 +328,8 @@ export function askRoutes(state: AppState) {
  * the conversation's slot in `busy`; once this returns, the background task owns it and
  * releases it only after the answer has been written.
  */
-export async function startRun(state: AppState, service: WorkspaceService, conversationId: string, question: string, authority: "ask" | "edit" | "chat", extra: { runId?: string; correction?: CorrectionRun; route?: RouteRef | null } = {}): Promise<{ runId: string; conversationId: string }> {
-  if (authority === "chat") return startChat(state, service, conversationId, question, extra.route ?? null);
+export async function startRun(state: AppState, service: WorkspaceService, conversationId: string, question: string, authority: "ask" | "edit" | "chat", extra: RunOptions = {}): Promise<StartedRun> {
+  if (authority === "chat") return startChat(state, service, conversationId, question, extra);
   const conversations = new ConversationStore(service);
   const availability = askAvailability(state, extra.route);
   if (!availability.available) throw new NexusError("VALIDATION", availability.message, { reason: availability.reason });
@@ -212,22 +339,12 @@ export async function startRun(state: AppState, service: WorkspaceService, conve
   const llm = routerLlm(state, extra.route);
   const runId = extra.runId ?? newId("run");
   const correction = extra.correction;
-  const at = new Date().toISOString();
-  // A correction's turns name the change they correct, so a retry from the conversation stays bound to it (R6-5).
-  const bound = correction ? { correctionOf: correction.changeId } : {};
-  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority, ...bound };
-  let history: PriorTurn[] = [];
-  await conversations.update(conversationId, (c) => {
-    history = priorTurns(c.messages); // the answered turns before this question
-    c.messages.push({ id: newId("msg"), role: "user", at, runId, text: question, status: "complete", answer: null, meta: null, error: null, authority, ...bound });
-    if (c.messages.filter((m) => m.role === "user").length === 1 && c.title === "New conversation") c.title = question.slice(0, 80);
-    c.messages.push(pending);
-    c.updatedAt = at;
-  });
-  const controller = new AbortController();
-  runs.set(runId, { controller, conversationId, activity: "Starting" });
   const engine = requireEngine(state);
   const workspace = readOnlyWorkspace(service, searchIndexFor(state), engine);
+  const { pending, previous } = await recordTurn(conversations, conversationId, question, authority, runId, extra);
+  const history = priorTurns(previous);
+  const controller = new AbortController();
+  runs.set(runId, { controller, conversationId, activity: "Starting" });
   state.publish({ type: "ask.progress", runId, conversationId, activity: "Starting" });
 
   // Edit runs write through the review engine only; the coordinator gets this callback and no
@@ -297,23 +414,46 @@ export async function startRun(state: AppState, service: WorkspaceService, conve
   return { runId, conversationId };
 }
 
+function requireRevision(c: Conversation, revision: string) {
+  if (conversationRevision(c) !== revision) {
+    throw new NexusError("REVISION_MISMATCH", "The conversation changed. Reload the latest messages before sending again.");
+  }
+}
+
+/** Save both messages as one update, including the initial creation when supplied. */
+async function recordTurn(store: ConversationStore, id: string, question: string, authority: "ask" | "edit" | "chat", runId: string, options: RunOptions) {
+  const at = new Date().toISOString();
+  // Corrections keep their binding so the existing retry still targets the same change.
+  const bound = options.correction ? { correctionOf: options.correction.changeId } : {};
+  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority, ...bound };
+  let previous: Conversation["messages"] = [];
+  const append = (c: Conversation) => {
+    const replay = options.replay;
+    if (replay) {
+      replay.verifyWorkspace();
+      requireRevision(c, replay.baseRevision);
+    }
+    previous = replay ? c.messages.slice(0, replay.index) : c.messages;
+    if (!c.messages.some((m) => m.role === "user") && c.title === "New conversation") c.title = question.slice(0, 80);
+    const message = { ...pending, id: newId("msg"), role: "user" as const, text: question, status: "complete" as const };
+    c.messages = [...c.messages, message, pending];
+    c.updatedAt = at;
+  };
+  if (options.first) await store.createFirst(id, append, options.first);
+  else await store.update(id, append);
+  return { pending, previous };
+}
+
 /** A general chat turn (DEC-046): no workspace access, the reply kept as text. */
-async function startChat(state: AppState, service: WorkspaceService, conversationId: string, question: string, route: RouteRef | null): Promise<{ runId: string; conversationId: string }> {
+async function startChat(state: AppState, service: WorkspaceService, conversationId: string, question: string, options: RunOptions): Promise<StartedRun> {
+  const route = options.route ?? null;
   const conversations = new ConversationStore(service);
   const availability = chatAvailability(state, route);
   if (!availability.available) throw new NexusError("VALIDATION", availability.message, { reason: "no-route" });
   const ctx = aiContext(state);
-  const runId = newId("run");
-  const at = new Date().toISOString();
-  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority: "chat" as const };
-  let history: ReturnType<typeof chatHistory> = [];
-  await conversations.update(conversationId, (c) => {
-    history = chatHistory(c.messages);
-    c.messages.push({ id: newId("msg"), role: "user", at, runId, text: question, status: "complete", answer: null, meta: null, error: null, authority: "chat" });
-    if (c.messages.filter((m) => m.role === "user").length === 1 && c.title === "New conversation") c.title = question.slice(0, 80);
-    c.messages.push(pending);
-    c.updatedAt = at;
-  });
+  const runId = options.runId ?? newId("run");
+  const { pending, previous } = await recordTurn(conversations, conversationId, question, "chat", runId, options);
+  const history = chatHistory(previous);
   const controller = new AbortController();
   runs.set(runId, { controller, conversationId, activity: "Starting" });
   state.publish({ type: "ask.progress", runId, conversationId, activity: "Starting" });

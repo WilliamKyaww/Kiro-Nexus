@@ -1,5 +1,7 @@
 # State
 
+- **Assistant harness (2 December 2026, `codex/assistant`).** Codex (GPT 6.2 Astra) completed the [public inventory](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md) and [implementation plan](.kiro/specs/assistant-harness/tasks.md) on the merged agents and redesign baseline. Codex (GPT 6.2 Sol) verified first-send admission with 10 HTTP tests and four Edge journeys. Transcript copy and Markdown export passed two unit tests and two Edge journeys. Historical retry and edited resend passed 21 focused tests and three Edge journeys. Suggested follow-ups passed three unit tests and eight Edge journeys. The Thursday cut is verified on product revision `48357e2` with 670 Vitest passes, 187 Edge/Electron passes, four opt-in captures skipped and a separate Electron smoke check in both themes. The checklist holds the Friday demo sequence. Full branching is the first post-cut task.
+
 - **Nexus refresh (1 to 2 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's
   key management and Playground, a Manuscript- and Temporal-style redesign with autosave, a
   personal timetable and the remaining features. The

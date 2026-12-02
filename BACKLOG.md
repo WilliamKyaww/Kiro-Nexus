@@ -99,3 +99,5 @@ pass on `e61a3d4` and run 4:
   (R-A5).
 - [ ] Reminders that fire while the app is closed.
 - [ ] Signed installers and macOS or Linux packages.
+
+Assistant conversation controls, research and artifact candidates are prioritised in the [assistant harness checklist](.kiro/specs/assistant-harness/tasks.md).

@@ -2,10 +2,12 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
-import { api } from "../api";
+import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
-import { useAsk, useAskStatus, type AskMode } from "./ask";
+import { useAsk, useAskStatus, useConversation, type AskMode } from "./ask";
+import { followUps, type FollowUp } from "../chat/followUps";
+import { TranscriptActions } from "../chat/TranscriptActions";
 import { ModelPicker } from "../chat/ChatBits";
 import { setChatPrefs, useChatPrefs } from "../chat/chatPrefs";
 
@@ -18,22 +20,45 @@ import { setChatPrefs, useChatPrefs } from "../chat/chatPrefs";
  */
 export interface ComposerOptions {
   conversationId?: string; busy?: boolean; initialQuestion?: string;
-  onStarted?: (id: string) => void; onDraft?: (text: string) => void;
+  onStarted?: (id: string) => void; onDraft?: (text: string, mode?: "ask" | "chat") => void;
+  initialMode?: "ask" | "chat";
   /** The chat page: the mode follows the chat settings, and Enter sends (Shift+Enter for a new line). */
   rememberMode?: boolean;
 }
-export function Composer({ conversationId, busy = false, onStarted, initialQuestion = "", onDraft, rememberMode = false }: ComposerOptions) {
+function SuggestedFollowUps({ id, draft, onChoose }: { id: string; draft: string; onChoose: (item: FollowUp) => void }) {
+  const conversation = useConversation(id).data;
+  const prompts = conversation ? followUps(conversation, draft) : [];
+  if (!prompts.length) return null;
+  return <div className="row" role="group" aria-label="Suggested follow-ups">
+    {prompts.map((item) => (
+      <button className="chip chip-button" type="button" key={item.label} title={item.prompt} onClick={() => onChoose(item)}>{item.label}</button>
+    ))}
+  </div>;
+}
+
+export function Composer({ conversationId, busy = false, onStarted, initialQuestion = "", onDraft, initialMode, rememberMode = false }: ComposerOptions) {
   const status = useAskStatus();
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
   const ask = useAsk();
   const navigate = useNavigate();
   const [question, setQuestion] = useState(initialQuestion);
   const fieldId = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const sending = useRef(false);
   const prefs = useChatPrefs();
-  const [mode, setModeState] = useState<AskMode>(rememberMode ? prefs.mode : "ask");
-  useEffect(() => { if (rememberMode) setModeState(prefs.mode); }, [rememberMode, prefs.mode]);
-  const setMode = (m: AskMode) => { setModeState(m); if (rememberMode && m !== "edit") setChatPrefs({ mode: m }); };
+  const [mode, setModeState] = useState<AskMode>(initialMode ?? (rememberMode ? prefs.mode : "ask"));
+  const lastPreference = useRef(prefs.mode);
+  useEffect(() => {
+    if (rememberMode && lastPreference.current !== prefs.mode) setModeState(prefs.mode);
+    lastPreference.current = prefs.mode;
+  }, [rememberMode, prefs.mode]);
+  const setMode = (m: AskMode) => {
+    setModeState(m);
+    setFieldError(null);
+    if (ask.error) ask.reset();
+    if (rememberMode && m !== "edit") setChatPrefs({ mode: m });
+  };
   const compact = conversationId !== undefined || !!onStarted;
   const available = status.data?.available === true;
   // General chat needs only a switched-on key, not a tested tool-calling model.
@@ -45,14 +70,29 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const q = question.trim();
-    if (!q || !canSend || busy || sending.current || ask.isPending) return;
+    if (!canSend || busy || sending.current || ask.isPending) return;
+    const message = !q ? "Enter a message."
+      : !chatting && q.length < 3 ? "Ask at least three characters."
+      : q.length > 8000 ? "Use 8,000 characters or fewer." : null;
+    setFieldError(message);
+    field.current?.focus();
+    if (message) { ask.reset(); return; }
     sending.current = true;
-    ask.mutate({ question: q, conversationId, mode: editing ? "edit" : chatting ? "chat" : "ask", route: prefs.route }, {
+    ask.mutate({
+      question: q, conversationId, workspaceId: workspace.data?.workspace?.workspaceId,
+      mode: editing ? "edit" : chatting ? "chat" : "ask", route: prefs.route,
+    }, {
       onSuccess: (id) => {
         setQuestion("");
         onDraft?.("");
         if (editing) setMode(rememberMode ? prefs.mode : "ask"); // Edit applies to one message
         if (!conversationId) { if (onStarted) onStarted(id); else navigate(`/c/${id}`); }
+      },
+      onError: (error) => {
+        if (error instanceof ApiError && Array.isArray(error.details)) {
+          const issue = error.details.find((detail) => detail?.path === "question" && typeof detail.message === "string");
+          if (issue) setFieldError(issue.message);
+        }
       },
       onSettled: () => { sending.current = false; },
     });
@@ -88,10 +128,24 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
 
   return (
     <form className={compact ? "composer-form composer-form-compact" : "composer-form"} onSubmit={submit} aria-label="Ask about your notes and projects">
+      {conversationId && !busy && !ask.isPending && canSend ? (
+        <SuggestedFollowUps id={conversationId} draft={question} onChoose={(item) => {
+          setMode(item.mode);
+          setQuestion(item.prompt);
+          onDraft?.(item.prompt, item.mode);
+          field.current?.focus();
+        }} />
+      ) : null}
       <div className={compact ? "composer composer-compact" : "composer"}>
         <label htmlFor={fieldId} className="sr-only">{editing ? "Describe the changes for Nexus to propose" : "Ask about your notes and projects"}</label>
-        <textarea id={fieldId} rows={compact ? 1 : 3} value={question} onChange={(e) => { setQuestion(e.target.value); onDraft?.(e.target.value); }}
-          disabled={!canSend || busy} aria-describedby={fieldId + "-mode"}
+        <textarea id={fieldId} ref={field} rows={compact ? 1 : 3} value={question} onChange={(e) => {
+          setQuestion(e.target.value);
+          setFieldError(null);
+          if (ask.error) ask.reset();
+          onDraft?.(e.target.value);
+        }}
+          disabled={!canSend || busy} aria-invalid={fieldError ? true : undefined}
+          aria-describedby={fieldId + "-mode" + (fieldError ? " " + fieldId + "-error" : "")}
           placeholder={!canSend ? "Set up an AI provider to ask questions" : chatting ? "Message the model (Enter to send, Shift+Enter for a new line)" : editing ? "Create the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e);
@@ -115,7 +169,9 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
         {available && p && !chatting ? <p>{editing ? "Edit" : "Ask"} sends excerpts of the notes and issues it reads to {prefs.route ? "the chosen model's provider" : p.receivingHost}.</p> : null}
         {available && !editAvailable && status.data?.edit?.message ? <p>{status.data.edit.message}</p> : null}
       </div>
-      {ask.error ? <ErrorNote error={ask.error} /> : null}
+      {fieldError ? <p id={fieldId + "-error"} className="error" role="alert">{fieldError}</p>
+        : ask.error ? <ErrorNote error={ask.error} /> : null}
+      {conversationId ? <TranscriptActions key={conversationId} id={conversationId} busy={busy || ask.isPending} /> : null}
     </form>
   );
 }

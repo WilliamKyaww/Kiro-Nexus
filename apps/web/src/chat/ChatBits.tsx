@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import { Popover } from "../components/Popover";
 import type { Message, RouteChoice } from "../ask/ask";
 import { useKeys } from "../keys/keys";
+import { CopyReply, CopyText } from "./TranscriptActions";
 import { setChatPrefs, useChatPrefs } from "./chatPrefs";
 
 /** Models that have a switched-on key, grouped by provider. */
@@ -91,13 +92,32 @@ export function RouteFooter({ meta }: { meta: Message["meta"] }) {
 
 /** A general chat reply: Markdown, no citations (the workspace was not read). */
 export function ChatReply({ message }: { message: Message }) {
+  const markdown = message.text ?? "";
   return (
     <article className="chat-reply" aria-label="Answer">
       {message.meta?.fixture ? <p className="fixture-banner"><span className="fixture-mark" aria-hidden="true" />Answer from the local test double: a fixed fixture, not AI.</p> : null}
       <div className="chat-reply-body md">
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer noopener">{children}</a> }}>{message.text ?? ""}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+          a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>,
+          pre: ({ node, children, ...props }) => {
+            const pre = <pre {...props}>{children}</pre>;
+            const start = node?.position?.start.offset;
+            const code = node?.children[0];
+            // The parsed code value preserves indentation and blank lines. Markdown adds
+            // one trailing newline for display, which is removed for the clipboard.
+            if (start === undefined || !/^(?: {0,3})(?:`{3,}|~{3,})/.test(markdown.slice(start))
+                || code?.type !== "element" || code.tagName !== "code") return pre;
+            const snippet = code.children[0];
+            if (snippet?.type !== "text") return pre;
+            return <div className="transcript-code">
+              {pre}
+              <CopyText text={snippet.value.replace(/\n$/, "")} label="Copy code" />
+            </div>;
+          },
+        }}>{markdown}</ReactMarkdown>
       </div>
       <RouteFooter meta={message.meta} />
+      <CopyReply message={message} />
     </article>
   );
 }
