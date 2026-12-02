@@ -301,7 +301,10 @@ function Shell() {
           </div>
         </div>
         {navOpen ? <div className="scrim" aria-hidden="true" onClick={() => closeNav(true)} /> : null}
-        {showChatDock ? <ChatPanel key={ws!.workspaceId} workspaceId={ws!.workspaceId} slot={narrow ? topSlot : sideSlot} /> : null}
+        {/* Its own key prefix: the desktop web pane below is a sibling keyed by the same workspace
+            ID, and two siblings with one key made React mount a new chat on every render, each
+            adding a trigger to the side bar (Electron only, where the web pane exists). */}
+        {showChatDock ? <ChatPanel key={`chat:${ws!.workspaceId}`} workspaceId={ws!.workspaceId} slot={narrow ? topSlot : sideSlot} /> : null}
         <main id="main" className="panel" tabIndex={-1}>
           {needsWorkspace ? <Navigate to="/workspace" replace /> : (
             <Routes>
@@ -324,7 +327,7 @@ function Shell() {
             </Routes>
           )}
         </main>
-        {ws && window.nexusWeb && <DesktopWebPane key={ws.workspaceId} workspaceId={ws.workspaceId} />}
+        {ws && window.nexusWeb && <DesktopWebPane key={`web:${ws.workspaceId}`} workspaceId={ws.workspaceId} />}
       </div>
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
       <CommandPalette open={paletteOpen} hasWorkspace={!!ws} onClose={() => setPaletteOpen(false)} />

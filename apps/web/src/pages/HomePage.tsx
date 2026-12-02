@@ -156,7 +156,8 @@ function DueSoon({ rows, today, ready }: { rows: DueRow[]; today: string | null;
 
 // ---------- The dashboard (nexus-refresh, after Temporal's) ----------
 
-const greeting = (now: Date) => { const h = now.getHours(); return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
+// After midnight, "Hello": "Good night" is a farewell in British English.
+const greeting = (now: Date) => { const h = now.getHours(); return h < 5 ? "Hello" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
 function Clock({ now, zone }: { now: Date; zone: string }) {
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone }).format(now);

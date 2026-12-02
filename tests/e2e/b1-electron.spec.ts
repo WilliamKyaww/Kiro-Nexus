@@ -100,3 +100,18 @@ test("desktop app refuses a workspace the browser service already holds, and say
     await browserService.stop();
   }
 });
+
+test("the chat trigger stays single in the desktop side bar across pages", async () => {
+  const ws = join(base, "ws");
+  await mkdir(ws);
+  const app = await launch(join(base, "profile"), ws);
+  try {
+    const win = await app.firstWindow();
+    await expect(win.getByRole("heading", { name: "What do you need?" })).toBeVisible({ timeout: 30_000 });
+    const sections = win.getByRole("navigation", { name: "Sections" });
+    for (const name of ["Notes", "Projects", "Calendar", "Timetable", "Home"]) {
+      await sections.getByRole("link", { name, exact: true }).click();
+      await expect(win.getByRole("button", { name: "Chat panel" })).toHaveCount(1);
+    }
+  } finally { await app.close(); }
+});
