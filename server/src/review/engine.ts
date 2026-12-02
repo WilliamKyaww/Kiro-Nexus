@@ -47,6 +47,8 @@ const reviewable = (c: ChangeRecord) => c.history.some((h) => h.state === "pendi
 const correctable = (run: ReviewRun, change: ChangeRecord) =>
   run.source.kind === "agent" && !!run.source.conversationId && (change.kind === "record.updateField" || change.kind === "note.replaceSpan");
 export interface ProposeOptions {
+  /** Recheck the caller's authority under the workspace lock before creating any draft. */
+  guard?: () => Promise<void>;
   /** The rejected change this proposal corrects, and the correction run proposing it. */
   supersedes?: string;
   correctionRunId?: string;
@@ -252,6 +254,7 @@ export class ReviewEngine {
 
   async propose(source: Source, operations: unknown[], by: Actor, opts: ProposeOptions = {}): Promise<RunOutcome> {
     return this.service.exclusive(async () => {
+      if (opts.guard) await opts.guard();
       const ops = operations.map((o, i) => {
         const r = ProposedOperation.safeParse(o);
         if (!r.success) throw new NexusError("VALIDATION", `Operation ${i + 1} is not valid.`, r.error.issues.slice(0, 3).map((x) => `${x.path.join(".")}: ${x.message}`));

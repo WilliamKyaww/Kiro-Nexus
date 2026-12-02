@@ -28,7 +28,7 @@ Use an installer registered in `server/src/plugins.ts` with the existing workspa
 
 Read and report returns cited findings. Prepare suggestions for review can also keep cited draft suggestions. An issue status draft records the source issue, its accepted status and revision, and the suggested status. All other suggestions are advisory text. The check itself has no workspace edit tool.
 
-A scheduled suggestion is distinct from Nexus's existing tentative write. The current review engine prepares changes by journalling and writing through the workspace service immediately. The agent page must get a separate user action before calling that path. Recheck the target and current scope under the normal write path. Keep the existing review engine in charge of final acceptance or reversal.
+A scheduled suggestion is distinct from Nexus's existing tentative write. The current review engine prepares changes by journalling and writing through the workspace service immediately. Open for review is the user action that starts this path. The Agents route admits one issue status suggestion from the current draft check-in. An optional guard in the journal runs under its workspace lock and rechecks the workspace, selected draft, agent revision, source scope and action rule. The route supplies one stable operation ID per draft. The journal verifies the issue revision and current status, deduplicates repeat requests and owns acceptance or reversal. The existing Review bar opens at the change.
 
 ## Concurrent integration
 

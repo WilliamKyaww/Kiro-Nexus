@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
-import type { AgentCheckIn, AgentProfile, AgentSchedule, SetAgentSchedule } from "@nexus/schema";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
+import type { AgentCheckIn, AgentProfile, AgentSchedule, ChangeView, SetAgentSchedule } from "@nexus/schema";
 import { api } from "../api";
 import { Toggle } from "../components/Toggle";
+import { changeUrl, openChangesKey } from "../review/review";
 import { errorMessage } from "./AgentDialogs";
 import { AgentCheckOutput } from "./AgentCheckOutput";
 
@@ -31,18 +33,21 @@ export function AgentSchedulePanel({ agent, query }: { agent: AgentProfile; quer
         </>
       )}
       {open && schedule.data && !schedule.isError && (
-        <ScheduleForm schedule={schedule.data} base={base} query={query} refresh={() => schedule.refetch()} />
+        <ScheduleForm agent={agent} schedule={schedule.data} base={base} query={query} refresh={() => schedule.refetch()} />
       )}
     </details>
   );
 }
 
-function ScheduleForm({ schedule, base, query, refresh }: {
+function ScheduleForm({ agent, schedule, base, query, refresh }: {
+  agent: AgentProfile;
   schedule: AgentSchedule;
   base: string;
   query: string;
   refresh: () => Promise<unknown>;
 }) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
   const [draft, setDraft] = useState<SetAgentSchedule | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
@@ -81,6 +86,22 @@ function ScheduleForm({ schedule, base, query, refresh }: {
     }
   };
 
+  const review = async (checkId: string, index: number) => {
+    if (busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const change = await api.post<ChangeView>(base + "/review?" + query, { checkId, index });
+      await client.invalidateQueries({ queryKey: openChangesKey });
+      navigate(changeUrl(change));
+    } catch (error) {
+      setNotice({ error: true, text: errorMessage(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const canReview = schedule.rule === "draft" && agent.scope.issues && schedule.last?.agentRevision === agent.revision;
+
   return (
     <>
       <p className="sub">Check-ins run while this workspace is open. They send permitted excerpts and agent context to the selected model.</p>
@@ -115,15 +136,21 @@ function ScheduleForm({ schedule, base, query, refresh }: {
       <p className="sub">{schedule.nextAt
         ? "Next check-in " + new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(schedule.nextAt))
         : "Check-ins are paused."}</p>
-      <LatestCheckIn run={schedule.last} />
+      <LatestCheckIn run={schedule.last} onReview={canReview && !draft ? review : undefined} busy={busy} />
     </>
   );
 }
 
-function LatestCheckIn({ run }: { run: AgentCheckIn | null }) {
+function LatestCheckIn({ run, onReview, busy }: {
+  run: AgentCheckIn | null;
+  onReview?: (checkId: string, index: number) => Promise<void>;
+  busy: boolean;
+}) {
   if (!run) return <p className="sub">No check-ins yet.</p>;
   if (run.status === "running") return <p role="status">Check-in running…</p>;
-  if (run.status === "finished") return <AgentCheckOutput result={run.result} />;
+  if (run.status === "finished") return (
+    <AgentCheckOutput result={run.result} busy={busy} onReview={onReview ? (index) => void onReview(run.id, index) : undefined} />
+  );
   const label = run.status === "failed" ? "Check-in failed." : run.status === "stale" ? "Check-in out of date." : "Check-in interrupted.";
   return <p role="status" className={run.status === "failed" ? "agents-error" : "sub"}><strong>{label}</strong> {run.message}</p>;
 }

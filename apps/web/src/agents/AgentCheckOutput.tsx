@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { AgentCheck, AgentCitation } from "@nexus/schema";
 import { notePathParam } from "../api";
+import { statusLabel } from "../format";
 
 function citationPath(citation: AgentCitation): string {
   switch (citation.kind) {
@@ -20,7 +21,7 @@ export function FindingSources({ citations }: { citations: AgentCitation[] }) {
   );
 }
 
-export function AgentCheckOutput({ result }: { result: AgentCheck }) {
+export function AgentCheckOutput({ result, onReview, busy }: { result: AgentCheck; onReview?: (index: number) => void; busy?: boolean }) {
   if (result.status === "empty") {
     return <p role="status">{result.reason === "no-sources" ? "No workspace sources are selected." : "No recent notes, open issues or upcoming events matched this agent’s scope."}</p>;
   }
@@ -40,7 +41,16 @@ export function AgentCheckOutput({ result }: { result: AgentCheck }) {
           <h4>Suggestions</h4>
           <ul className="agents-findings">
             {result.suggestions.map((suggestion, index) => (
-              <li key={index}><p>{suggestion.text}</p><FindingSources citations={suggestion.citations} /></li>
+              <li key={index}>
+                <p>{suggestion.text}</p>
+                <FindingSources citations={suggestion.citations} />
+                {suggestion.statusChange && onReview && (
+                  <div className="agents-suggestion-action">
+                    <p className="sub">{statusLabel[suggestion.statusChange.before]} → {statusLabel[suggestion.statusChange.after]}</p>
+                    <button type="button" className="btn" disabled={busy} onClick={() => onReview(index)}>Open for review</button>
+                  </div>
+                )}
+              </li>
             ))}
           </ul>
         </>

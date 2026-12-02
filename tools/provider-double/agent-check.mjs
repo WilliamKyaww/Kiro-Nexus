@@ -12,7 +12,7 @@ export function fixtureAgentCheck(body, variant) {
   const issue = evidence?.find((item) => item.kind === "issue");
   const suggestions = issue && variant !== "agent-quiet" ? [{
     text: "Consider marking " + issue.label + " done.",
-    sources: [issue.id], statusChange: { source: issue.id, status: "done" },
+    sources: [issue.id], statusChange: variant === "agent-advice" ? null : { source: issue.id, status: "done" },
   }] : [];
   return { findings, suggestions };
 }

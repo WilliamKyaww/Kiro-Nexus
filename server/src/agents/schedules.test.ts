@@ -139,3 +139,69 @@ it("records a quiet check and a provider failure with separate outcomes", async 
     last: { status: "failed", message: expect.stringContaining("supports neither") },
   });
 });
+
+async function latestDraft(path: string) {
+  expect((await runNow(path)).status).toBe(202);
+  await expect.poll(() => view(path)).toMatchObject({
+    last: { status: "finished", result: { suggestions: [expect.any(Object)] } },
+  });
+  const latest = (await view(path)).last;
+  return { selection: { checkId: latest.id, index: 0 }, suggestion: latest.result.suggestions[0] };
+}
+
+it("stages a selected issue status through review exactly once and reuses journal rejection", async () => {
+  const path = await agentWithModel("nexus-test-double-structured");
+  const issuesFile = join(workspace, ".nexus", "issues.json");
+  const original = await readFile(issuesFile);
+  expect((await update(path, null, false, "draft")).status).toBe(200);
+  const { selection, suggestion } = await latestDraft(path);
+  expect(await readFile(issuesFile)).toEqual(original);
+  expect((await api.get("/review/changes")).body.changes).toEqual([]);
+
+  const opened = await Promise.all([api.post(path + "/review" + suffix, selection), api.post(path + "/review" + suffix, selection)]);
+  expect(opened.map(({ status }) => status)).toEqual([200, 200]);
+  const first = opened[0]!.body;
+  expect(opened[1]!.body.changeId).toBe(first.changeId);
+  expect(first).toMatchObject({ field: "status", state: "pending", recordKey: suggestion.statusChange.key });
+  expect((await api.get("/review/changes")).body.changes).toHaveLength(1);
+  expect((await api.get("/issues/" + first.recordKey)).body.status).toBe(suggestion.statusChange.after);
+  expect((await api.post("/review/changes/" + first.changeId + "/reject")).status).toBe(200);
+  expect((await api.get("/issues/" + first.recordKey)).body.status).toBe(suggestion.statusChange.before);
+  expect((await api.post(path + "/review" + suffix, selection)).status).toBe(409);
+});
+
+it("keeps stale issues, report-only rules and out-of-scope drafts out of the journal", async () => {
+  const path = await agentWithModel("nexus-test-double-structured");
+  const enabled = await update(path, null, false, "draft");
+  const draft = await latestDraft(path);
+  const issueUrl = "/issues/" + draft.suggestion.statusChange.key;
+  const original = (await api.get(issueUrl)).body;
+  expect((await api.patch(issueUrl, { baseRevision: original.revision, patch: { title: "Manually changed fictional issue" } })).status).toBe(200);
+  expect((await api.post(path + "/review" + suffix, draft.selection)).status).toBe(400);
+  expect((await api.get(issueUrl)).body).toMatchObject({ status: original.status, title: "Manually changed fictional issue" });
+
+  const fresh = await latestDraft(path);
+  const reportOnly = await update(path, enabled.body.revision, false, "report");
+  expect(reportOnly.status).toBe(200);
+  expect((await api.post(path + "/review" + suffix, fresh.selection)).status).toBe(409);
+
+  expect((await update(path, reportOnly.body.revision, false, "draft")).status).toBe(200);
+  const scoped = await latestDraft(path);
+  const { id, revision, ...agent } = (await api.get("/agents" + suffix)).body.agents[0];
+  expect((await api.patch("/agents/" + id + suffix, {
+    ...agent, baseRevision: revision, scope: { notes: true, issues: false, calendar: false },
+  })).status).toBe(200);
+  const refused = await api.post(path + "/review" + suffix, scoped.selection);
+  expect(refused.body.error.message).toContain("outside this agent's scope");
+  expect((await api.get("/review/changes")).body.changes).toEqual([]);
+});
+
+it("keeps an advisory suggestion out of the journal", async () => {
+  const path = await agentWithModel("nexus-test-double-agent-advice");
+  expect((await update(path, null, false, "draft")).status).toBe(200);
+  const { selection, suggestion } = await latestDraft(path);
+  expect(suggestion.statusChange).toBeNull();
+  const refused = await api.post(path + "/review" + suffix, selection);
+  expect(refused.status).toBe(400);
+  expect((await api.get("/review/changes")).body.changes).toEqual([]);
+});

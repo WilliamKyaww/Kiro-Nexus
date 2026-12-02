@@ -68,6 +68,18 @@ The provider-double tests verified the submitted excerpt, successful drafting
 and a failed response. Edge verified discard, editing the draft, the exact
 saved Markdown and reopening the skill in Notes.
 
+### Review an agent check-in suggestion (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+A draft check-in can suggest an issue status change. **Open for review**
+stages that one change in the journal and opens the issue with the pending
+marker. **Accept** keeps the status. **Reject** restores the previous value.
+A repeated request cannot stage another copy. A changed issue, an outdated
+draft or a suggestion outside the agent's current scope is refused.
+
+The provider-double integration cases verified the journal and unchanged issue
+file before the user action. The Edge `agent-review.spec.ts` journey verified
+Reject and Accept on two successive drafts.
+
 ### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
 
 On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat

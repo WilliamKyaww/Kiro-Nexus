@@ -1229,3 +1229,20 @@ and local MausBot executor, is in the
 [MausBot feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md).
 The [implementation checklist](.kiro/specs/mausbot-inspired/tasks.md)
 records the hand-off dependency and verification.
+
+## DEC-071: Check-in suggestions enter the journal by explicit choice
+
+2 December 2026. The check-in runner saves observations and draft suggestions
+in the agent schedule record. The first reviewable operation is an issue
+status change. Suggestions about other fields, notes or calendar items
+remain advisory. This keeps their source evidence visible and uses the
+existing journal's verified status-change and reversal path.
+
+Open for review selects one draft. The journal checks the current scope,
+rule and selection under the workspace lock before staging it. The existing
+issue revision and value checks still apply. A stable operation ID makes
+repeat requests idempotent, and the existing Review bar owns Accept and
+Reject. The hand-off opens the selected issue through its existing review URL.
+
+Codex (GPT 6.2 Sol) implemented and verified this path with the local
+provider test double. See the [checklist](.kiro/specs/mausbot-inspired/tasks.md).

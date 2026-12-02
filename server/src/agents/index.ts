@@ -10,6 +10,7 @@ import { newId, type WorkspaceService } from "../workspace/service";
 import { checkEvidence, requestCheck } from "./check";
 import { readCheckContext, registerAgentContextRoutes } from "./context";
 import { installSchedules, registerScheduleRoutes } from "./schedules";
+import { registerAgentReviewRoute } from "./review-suggestion";
 
 const FILE = "agents.json";
 const DATA_PATH = ".nexus/agents.json";
@@ -141,6 +142,7 @@ export function agentRoutes(state: AppState) {
     };
     registerAgentContextRoutes(app, state, target);
     registerScheduleRoutes(app, target);
+    registerAgentReviewRoute(app, state, target);
 
     app.get("/api/v1/agents", async (request) => {
       const { workspaceId } = parseBody(WorkspaceQuery, request.query);
