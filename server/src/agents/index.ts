@@ -121,8 +121,8 @@ async function runAgentCheck(state: AppState, service: WorkspaceService, id: str
   }
 }
 
-export function installAgentSchedules(state: AppState): void {
-  installSchedules(state, readAgentProfiles, (service, id, revision, rule, signal) => runAgentCheck(state, service, id, revision, rule, signal));
+export function installAgentSchedules(state: AppState, tickJobs?: (service: WorkspaceService) => Promise<void>): void {
+  installSchedules(state, readAgentProfiles, (service, id, revision, rule, signal) => runAgentCheck(state, service, id, revision, rule, signal), tickJobs);
 }
 
 export function agentRoutes(state: AppState) {

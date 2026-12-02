@@ -1449,3 +1449,16 @@ import starts disabled and a skill never changes tool permissions. Stage the
 manifest before changing Markdown. Recovery commits a matching payload or keeps
 the previous entry. Uninstall detaches every selection and moves unchanged
 Markdown to Recently deleted. It preserves locally edited copies. [Format and recovery](docs/agent-skills.md)
+
+## DEC-097: Bind agent job activation to the profile
+
+2 December 2026 (Codex, T06). Portable job definitions use
+`.nexus/conversation-scheduled-prompts.json`. SQLite schema version 4 binds
+activation and slot receipts to the canonical workspace and job revision.
+A copied workspace must be explicitly reactivated. The agent schedule timer
+owns both the existing check-ins and new jobs. A manual run has its own key.
+The brief attaches its run to the durable slot in the run admission transaction.
+A reminder completes deterministically with its text. Recurrence follows the
+selected zone, advances through a spring gap and fires once in an autumn fold.
+Nexus records one missed slot on reopen or outside the two-minute grace window
+and advances to the next future occurrence.

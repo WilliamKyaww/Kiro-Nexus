@@ -21,7 +21,7 @@ function operation<T>(name: ToolName, id: AgentToolId, description: string, args
   };
 }
 
-export function toolRegistry(state: AppState, service: WorkspaceService, now: Date, current: () => Promise<AgentProfile>, receipt: (entry: AgentToolReceipt) => void, drafts: ReturnType<AgentApprovals["draftTools"]>) {
+export function toolRegistry(state: AppState, service: WorkspaceService, now: Date, current: () => Promise<AgentProfile>, receipt: (entry: AgentToolReceipt) => void, drafts: ReturnType<AgentApprovals["draftTools"]> | null) {
   const reads = workspaceReads(state, service, now);
   const tools = [
     operation("search_notes", "nexus.notes.search", "Find headings and previews from the permitted notes. Read the section for citation evidence.", SearchNotesArgs.strict(), reads.searchNotes),
@@ -29,10 +29,12 @@ export function toolRegistry(state: AppState, service: WorkspaceService, now: Da
     operation("query_issues", "nexus.issues.query", "List accepted issues with due dates. Use status, text, keys or projectKey to narrow the list. Use nextOffset to continue.", QueryIssuesArgs.strict(), reads.queryIssues),
     operation("list_calendar", "nexus.calendar.list", "List calendar occurrences for up to 14 local dates, starting today by default.", ResultWindow, reads.listCalendar),
     operation("list_timetable", "nexus.timetable.list", "List my timetable slots for up to 14 local dates. Without a start date, return upcoming slots from now. Use classesOnly for questions about classes.", ResultWindow.extend({ classesOnly: z.boolean().optional() }), reads.listTimetable),
+    ...(drafts ? [
     operation("draft_issue", "nexus.issues.draft", "Draft a new issue for the user to open for review. You cannot write it yourself. Use the project key the user identified.", IssueDraftArgs, drafts.issue),
     operation("draft_issue_status", "nexus.issues.draft_status", "Draft a status change for an existing issue. The user reviews the change in Nexus.", IssueStatusArgs, drafts.status),
     operation("preview_event", "nexus.calendar.preview", "Preview a one-off calendar event with a date, start and end in workspace local time. Ask for missing or ambiguous values. The user must confirm it.", EventDraftArgs, drafts.calendar),
     operation("draft_note", "nexus.notes.draft", "Draft a new Markdown note for the user to create. Provide a relative path ending in .md and Markdown content.", NoteDraftArgs, drafts.note),
+    ] : []),
   ];
   const byName = new Map(tools.map(tool => [String(tool.name), tool]));
   const citations = new Map<string, AgentRunCitation>();

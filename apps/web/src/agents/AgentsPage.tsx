@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { AGENT_SOURCES, type AgentProfile } from "@nexus/schema";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
@@ -65,6 +66,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                 <div className="agents-actions">
                   <button type="button" className="btn" aria-label={"Check " + agent.name} aria-expanded={panel?.id === agent.id && panel.kind === "check"} onClick={() => togglePanel(agent.id, "check")}>Check</button>
                   <button type="button" className="btn" aria-label={"Context for " + agent.name} aria-expanded={panel?.id === agent.id && panel.kind === "context"} onClick={() => togglePanel(agent.id, "context")}>Context</button>
+                  <Link className="btn" to={`/scheduled-jobs?template=morning-brief&agent=${encodeURIComponent(agent.id)}`} aria-label={`Schedule a morning brief for ${agent.name}`}>Morning brief</Link>
                   <button type="button" className="btn" aria-label={"Edit " + agent.name} onClick={() => setEditing(agent)}>Edit</button>
                   <button type="button" className="btn" aria-label={"Delete " + agent.name} onClick={() => setDeleting(agent)}>Delete</button>
                 </div>

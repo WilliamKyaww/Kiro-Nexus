@@ -29,7 +29,7 @@ const missingRun = () => new NexusError("NOT_FOUND", "This agent run does not ex
 const changedWorkspace = () => new NexusError("CONFLICT", "The workspace changed. Check where you want to send this message.", { reason: "workspace-changed" });
 const differentRequest = () => new NexusError("CONFLICT", "That request ID was already used for different input.");
 
-type Work = { service: WorkspaceService; run: Run; question: string; controller: AbortController; task?: Promise<void> };
+type Work = { service: WorkspaceService; run: Run; question: string; controller: AbortController; slotId?: string; task?: Promise<void> };
 type Admission = { fingerprint: string; promise: Promise<Run> };
 type Finished = Exclude<AgentRunStatus, "queued" | "running">;
 
@@ -41,7 +41,7 @@ export class AgentRunWorker {
 
   constructor(private readonly state: AppState) { this.approvals = new AgentApprovals(state); }
 
-  private async openStore(create: boolean) {
+  async openStore(create: boolean) {
     if (this.store) return this.store;
     try {
       const sqlite = await import("node:sqlite");
@@ -79,23 +79,23 @@ export class AgentRunWorker {
     this.state.publish({ type: "agent.run.updated", ...runSummary(run) });
   }
 
-  admit(fields: StartAgentRun): Promise<Run> {
+  admit(fields: StartAgentRun, slotId?: string): Promise<Run> {
     const service = this.state.requireService();
     if (service.manifest.workspaceId !== fields.workspaceId || service.root !== fields.workspaceRoot) throw changedWorkspace();
     let admissions = this.admissions.get(service);
     if (!admissions) { admissions = new Map(); this.admissions.set(service, admissions); }
-    const fingerprint = createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+    const fingerprint = createHash("sha256").update(JSON.stringify(slotId ? [fields, slotId] : fields)).digest("hex");
     const existing = admissions.get(fields.requestId);
     if (existing) {
       if (existing.fingerprint !== fingerprint) throw differentRequest();
       return existing.promise;
     }
-    const promise = this.admitOnce(service, fields, fingerprint).finally(() => admissions.delete(fields.requestId));
+    const promise = this.admitOnce(service, fields, fingerprint, slotId).finally(() => admissions.delete(fields.requestId));
     admissions.set(fields.requestId, { fingerprint, promise });
     return promise;
   }
 
-  private async admitOnce(service: WorkspaceService, fields: StartAgentRun, fingerprint: string) {
+  private async admitOnce(service: WorkspaceService, fields: StartAgentRun, fingerprint: string, slotId?: string) {
     const store = await this.openStore(true);
     if (!store) throw new Error("Execution store was not created.");
     this.verify(service);
@@ -112,7 +112,7 @@ export class AgentRunWorker {
       const agent = await this.profile(service, fields.agentId, fields.agentRevision);
       this.model(agent);
       if (store.pending(binding).length >= QUEUE_LIMIT) throw new NexusError("CONFLICT", "The agent queue is full. Wait for a run to finish and try again.");
-      const run = store.reserve(binding, fields, agent.name, conversationId, fingerprint);
+      const run = store.reserve(binding, fields, agent.name, conversationId, fingerprint, slotId);
       try {
         faultPoint("agent:after-admission-intent");
         await faultDelay("agent:after-admission-intent");
@@ -121,7 +121,7 @@ export class AgentRunWorker {
         store.forgetUnadmitted(run);
         throw error;
       }
-      const item = { service, run, question: fields.question, controller: new AbortController() };
+      const item = { service, run, question: fields.question, controller: new AbortController(), slotId };
       this.work.set(run.runId, item);
       this.publish(run);
       this.pump();
@@ -142,7 +142,7 @@ export class AgentRunWorker {
 
   private pump() {
     let count = [...this.work.values()].filter(item => item.task).length;
-    for (const item of this.work.values()) {
+    for (const item of [...this.work.values()].sort((a, b) => Number(!!a.slotId) - Number(!!b.slotId))) {
       if (count >= WORKERS) return;
       if (!item.task && this.state.service === item.service) { this.start(item); count++; }
     }
@@ -158,7 +158,7 @@ export class AgentRunWorker {
     });
   }
 
-  private async execute({ run, service, question, controller }: Work) {
+  private async execute({ run, service, question, controller, slotId }: Work) {
     const store = this.store!;
     const ctx = aiContext(this.state);
     const budget = AbortSignal.timeout(ACTIVE_TIME_MS);
@@ -178,12 +178,20 @@ export class AgentRunWorker {
       const current = async () => {
         signal.throwIfAborted();
         const profile = await this.profile(service, run.agentId, run.agentRevision);
+        if (slotId) {
+          const jobs = store.jobs(run.binding);
+          const slot = jobs.slot(slotId);
+          if (slot?.status !== "running" || jobs.activation(slot.jobId)?.revision !== slot.revision) {
+            throw new NexusError("CONFLICT", "This scheduled slot is no longer active.");
+          }
+        }
         if (JSON.stringify(profile) !== JSON.stringify(agent)) throw new NexusError("REVISION_MISMATCH", "This agent changed during the run. Start a new run with its current profile.");
         signal.throwIfAborted();
         return profile;
       };
       let logical = 0;
-      const tools = toolRegistry(this.state, service, clock.now(), current, receipt => store.saveToolReceipt(run, ++logical, receipt), this.approvals.draftTools(service, run, store));
+      const tools = toolRegistry(this.state, service, clock.now(), current, receipt => store.saveToolReceipt(run, ++logical, receipt),
+        slotId ? null : this.approvals.draftTools(service, run, store));
       const { result, steps, scopeNote } = await this.answer(service, agent, current, tools, question, earlierQuestions, signal);
       const raw = redactSecrets(result.message.content?.trim().slice(0, 16_000) ?? "", ctx.deps.known?.());
       const { text, sources } = tools.resolve(raw);

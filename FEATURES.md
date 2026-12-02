@@ -32,6 +32,11 @@ not features.
 - Capabilities previews a GitHub skill at its verified commit and installs the reviewed Markdown disabled. A user can enable it per agent, preview a revision update and uninstall it. Locally edited files remain available in Notes.
 - The synthetic repository and provider doubles verified exact installed bytes, selected excerpts, update recovery and installed-library access during a failed discovery request. [External Markdown skills](docs/agent-skills.md)
 
+### Scheduled agent jobs (verified by Codex, 2 December 2026)
+
+- **Scheduled jobs** previews one-off, daily and weekly work in its selected zone. Personal reminders run with AI off. Morning briefs use the selected agent's scoped read tools and open their saved conversation.
+- The frozen-clock journeys verified recurrence across clock changes, missed slots, edits and independent manual runs. A copied workspace with the same manifest starts paused. Existing Agent check-ins display their current state on the page and keep their existing controls. [T06 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-3--jobs-and-a-unified-notification-feed)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

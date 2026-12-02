@@ -28,7 +28,7 @@ const now = () => new Date().toISOString();
 
 type CollectionName = "workspace" | "projects" | "issues";
 /** `.nexus` data files written through `updateDataFile` (wireframe features). */
-export type DataFileName = "calendar.json" | "activity.json" | "timetable.json" | "agents.json" | "agent-context.json" | "agent-schedules.json" | "agent-capabilities.json" | "skill-installs.json";
+export type DataFileName = "calendar.json" | "activity.json" | "timetable.json" | "agents.json" | "agent-context.json" | "agent-schedules.json" | "agent-capabilities.json" | "skill-installs.json" | "conversation-scheduled-prompts.json";
 const collectionFiles: Record<CollectionName, string> = {
   workspace: "workspace.json",
   projects: "projects.json",

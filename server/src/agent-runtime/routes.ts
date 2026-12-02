@@ -10,7 +10,7 @@ const RunParams = z.strictObject({ id: AgentRunId });
 const ApprovalParams = z.strictObject({ id: AgentApprovalId });
 const workers = new WeakMap<AppState, AgentRunWorker>();
 
-function workerFor(state: AppState) {
+export function workerFor(state: AppState) {
   let worker = workers.get(state);
   if (!worker) { worker = new AgentRunWorker(state); workers.set(state, worker); }
   return worker;

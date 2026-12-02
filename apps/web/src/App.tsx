@@ -21,6 +21,7 @@ import { ShortcutsSheet } from "./shell/Shortcuts";
 import { Tooltips } from "./shell/Tooltips";
 import { AgentsPage } from "./agents/AgentsPage";
 import { CapabilitiesPage } from "./capabilities/CapabilitiesPage";
+import { ScheduledJobsPage } from "./jobs/ScheduledJobsPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { setProgress, setStream } from "./ask/ask";
@@ -95,6 +96,7 @@ function useLiveUpdates(): boolean {
           void client.invalidateQueries({ queryKey: ["agent-roster"] });
           void client.invalidateQueries({ queryKey: ["capabilities"] });
         }
+        if (event.path === ".nexus/agent-schedules.json") void client.invalidateQueries({ queryKey: ["agent-jobs"] });
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
         void client.invalidateQueries({ queryKey: ["trash"] });
@@ -126,6 +128,10 @@ function useLiveUpdates(): boolean {
       void client.invalidateQueries({ queryKey: ["conversations"] });
     }
     if (event.type === "agent.approval.updated" && typeof event.runId === "string") void client.invalidateQueries({ queryKey: ["agent-run", event.runId] });
+    if (event.type === "agent.job.updated") {
+      void client.invalidateQueries({ queryKey: ["agent-jobs"] });
+      void client.invalidateQueries({ queryKey: ["job-history", event.jobId] });
+    }
     if (event.type.startsWith("review.")) void client.invalidateQueries({ queryKey: ["agent-run"] });
     for (const fn of extraShell.eventHandlers) fn(event, client);
   }, setConnected), [client]);
@@ -345,6 +351,7 @@ function Shell() {
               <Route path="/chat" element={<ChatPage />} />
               <Route path="/agents" element={ws && <AgentsPage key={ws.workspaceId} workspaceId={ws.workspaceId} />} />
               <Route path="/capabilities" element={ws && <CapabilitiesPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
+              <Route path="/scheduled-jobs" element={ws && <ScheduledJobsPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} timeZone={ws.timeZone} />} />
               <Route path="/c/:id" element={<ChatPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/graph" element={<GraphPage />} />
