@@ -1,37 +1,48 @@
 // The drawing of the graph: an SVG in which every node is a link (wireframe features,
-// Requirement 12.2 and 12.3). Notes are circles and issues rounded squares, sized by their
-// links; a note with no links is a dashed ring. Hovering or focusing a node selects it and
-// highlights it with its neighbours and links, and the rest of the drawing steps back (as in the
-// wireframe); arrow keys move along a link; Enter opens.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+// Requirement 12.2 and 12.3), drawn after Obsidian's graph view. Notes are dots and issues
+// rounded squares, sized by their links; a note with no links is a dashed ring. With the
+// settings panel's filters, tags are small dots, attachments diamonds and notes not yet written
+// dotted rings. Hovering or focusing a node selects it, lights it with its neighbours and links,
+// and the rest of the drawing steps back; arrow keys move along a link; Enter opens. A node can be
+// dragged, and the others respond. Labels fade in as the view zooms in, after the text fade
+// threshold; arrows show which way each link points.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import "./graph.css";
 import { Icon } from "../components/Icon";
 import type { Point } from "./layout";
 import { neighbourTowards, type Direction, type GraphItem } from "./model";
-import { fit, pan, zoomAt } from "./viewport";
+import { fit, pan, zoomAt, type Camera } from "./viewport";
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 /** Screen sizes in CSS pixels; the drawing converts them to its own units. */
-const SIZE = { base: 5, perLink: 1.2, maxLinks: 11, ring: 4, hit: 11, label: 12, labelGap: 13 } as const;
+const SIZE = { base: 3.5, perLink: 1.6, maxLinks: 40, ring: 3.5, hit: 11, label: 12, labelGap: 11, arrow: 5.5 } as const;
 /** Below this count the canvas has room to show labels for all nodes. */
 export const ALL_LABELS_UP_TO = 40;
+/** A press that moves further than this, in CSS pixels, drags the node instead of opening it. */
+const DRAG_START = 4;
 
-export const nodeRadius = (item: Pick<GraphItem, "neighbours">) => SIZE.base + SIZE.perLink * Math.min(item.neighbours.length, SIZE.maxLinks);
+export interface DisplaySettings { arrows: boolean; textFade: number; nodeSize: number; linkThickness: number }
+export const DEFAULT_DISPLAY: DisplaySettings = { arrows: false, textFade: 0, nodeSize: 1, linkThickness: 1 };
+/** A node's colour: a data hue, from a colour group or its folder. */
+export interface NodeColour { hue: string; grouped: boolean }
+
+export const nodeRadius = (item: Pick<GraphItem, "neighbours">, scale = 1) => scale * (SIZE.base + SIZE.perLink * Math.sqrt(Math.min(item.neighbours.length, SIZE.maxLinks)));
 const shortLabel = (item: GraphItem) => (item.kind === "issue" ? item.key ?? item.label : item.label.length > 26 ? `${item.label.slice(0, 25)}…` : item.label);
+const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 interface NodeProps {
   item: GraphItem;
   at: Point;
+  /** The node's radius in drawing units. */
+  r: number;
   /** User units per screen pixel. */
   px: number;
-  /** From 1 down to 0.45: smaller shapes when many nodes share little screen space. */
-  crowd: number;
   state: "hot" | "near" | null;
   selected: boolean;
+  colour: NodeColour | null;
   onEnter: (id: string) => void;
   onOpen: (item: GraphItem, event: MouseEvent<Element>) => void;
   onKey: (item: GraphItem, event: KeyboardEvent<Element>) => void;
-  onPointer: (type: string) => void;
 }
 
 function labelPosition(text: string, at: Point, r: number, px: number, width: number, height: number) {
@@ -54,36 +65,34 @@ export function folderHue(path: string | null | undefined): string | null {
   return FOLDER_HUES[h % FOLDER_HUES.length]!;
 }
 
-const NodeMark = memo(function NodeMark({ item, at, px, crowd, state, selected, onEnter, onOpen, onKey, onPointer }: NodeProps) {
-  const r = nodeRadius(item) * px * crowd;
+const NodeMark = memo(function NodeMark({ item, at, r, px, state, selected, colour, onEnter, onOpen, onKey }: NodeProps) {
   const ring = r + SIZE.ring * px;
   const side = r * 0.9; // a square's half side, so it looks about as big as a circle of radius r
-  const hue = item.kind === "note" ? folderHue(item.path) : null;
-  const classes = ["graph-node", `is-${item.kind}`, item.unlinked ? "is-unlinked" : null, state ? `is-${state}` : null, selected ? "is-selected" : null, hue ? `is-foldered hue-${hue}` : null].filter(Boolean).join(" ");
+  const classes = ["graph-node", `is-${item.kind}`, item.unlinked ? "is-unlinked" : null, state ? `is-${state}` : null, selected ? "is-selected" : null,
+    colour ? `${colour.grouped ? "is-grouped" : "is-foldered"} hue-${colour.hue}` : null].filter(Boolean).join(" ");
+  const square = (half: number, round: number, className: string) => <rect className={className} x={at.x - half} y={at.y - half} width={2 * half} height={2 * half} rx={round} />;
+  const diamond = (half: number, className: string) => <path className={className} d={`M${at.x} ${at.y - half}L${at.x + half} ${at.y}L${at.x} ${at.y + half}L${at.x - half} ${at.y}Z`} />;
+  let shape;
+  if (item.kind === "issue") shape = <>{square(side + SIZE.ring * px, 4 * px, "graph-ring")}{square(side, 2.5 * px, "graph-shape")}</>;
+  else if (item.kind === "file") shape = <>{diamond(r * 1.25 + SIZE.ring * px, "graph-ring")}{diamond(r * 1.25, "graph-shape")}</>;
+  else {
+    const dash = item.kind === "missing" ? `${1.2 * px} ${2 * px}` : item.unlinked ? `${3 * px} ${2.5 * px}` : undefined;
+    shape = <><circle className="graph-ring" cx={at.x} cy={at.y} r={ring} /><circle className="graph-shape" cx={at.x} cy={at.y} r={r} strokeDasharray={dash} /></>;
+  }
   return (
     <a
       href={item.href}
       className={classes}
       data-id={item.id}
       aria-label={item.name}
+      draggable={false}
       onMouseEnter={() => onEnter(item.id)}
       onFocus={() => onEnter(item.id)}
-      onPointerDown={(e) => onPointer(e.pointerType)}
       onClick={(e) => onOpen(item, e)}
       onKeyDown={(e) => onKey(item, e)}
     >
-      <circle className="graph-hit" cx={at.x} cy={at.y} r={Math.max(ring, SIZE.hit * px * crowd)} />
-      {item.kind === "note" ? (
-        <>
-          <circle className="graph-ring" cx={at.x} cy={at.y} r={ring} />
-          <circle className="graph-shape" cx={at.x} cy={at.y} r={r} strokeDasharray={item.unlinked ? `${3 * px} ${2.5 * px}` : undefined} />
-        </>
-      ) : (
-        <>
-          <rect className="graph-ring" x={at.x - side - SIZE.ring * px} y={at.y - side - SIZE.ring * px} width={2 * (side + SIZE.ring * px)} height={2 * (side + SIZE.ring * px)} rx={5 * px} />
-          <rect className="graph-shape" x={at.x - side} y={at.y - side} width={2 * side} height={2 * side} rx={3.5 * px} />
-        </>
-      )}
+      <circle className="graph-hit" cx={at.x} cy={at.y} r={Math.max(ring, SIZE.hit * px)} />
+      {shape}
     </a>
   );
 });
@@ -92,11 +101,24 @@ const EdgeLine = memo(function EdgeLine({ a, b, hot }: { a: Point; b: Point; hot
   return <line className={hot ? "graph-edge is-hot" : "graph-edge"} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
 });
 
+/** An arrowhead at the edge of the node a link points to. */
+function arrowPath(from: Point, to: Point, gap: number, size: number): string | null {
+  const ex = to.x - from.x, ey = to.y - from.y;
+  const d = Math.hypot(ex, ey);
+  if (d <= gap + size) return null;
+  const ux = ex / d, uy = ey / d;
+  const tx = to.x - ux * gap, ty = to.y - uy * gap;
+  const bx = tx - ux * size, by = ty - uy * size, w = size * 0.55;
+  return `M${tx} ${ty}L${bx - uy * w} ${by + ux * w}L${bx + uy * w} ${by - ux * w}Z`;
+}
+
 export interface GraphDrawingProps {
   path?: string[];
   centreOn?: { id: string };
   items: GraphItem[];
-  pairs: Array<readonly [string, string]>;
+  pairs: ReadonlyArray<readonly [string, string]>;
+  /** Each link's direction, for arrows. */
+  directed?: ReadonlyArray<readonly [string, string]>;
   positions: ReadonlyMap<string, Point>;
   width: number;
   height: number;
@@ -105,16 +127,34 @@ export interface GraphDrawingProps {
   onSelect: (id: string) => void;
   onHot: (id: string | null) => void;
   onOpen: (item: GraphItem) => void;
+  display?: DisplaySettings;
+  colours?: ReadonlyMap<string, NodeColour>;
+  /** True while the page's layout is still moving: Find keeps the found node centred until it stops. */
+  settling?: boolean;
+  /** While Animate plays, the nodes shown so far. */
+  revealed?: ReadonlySet<string> | null;
+  onGrab?: (id: string) => void;
+  onDrag?: (id: string, at: Point) => void;
+  onRelease?: (id: string) => void;
 }
 
-export function GraphDrawing({ items, pairs, positions, width, height, selected, hot, onSelect, onHot, onOpen, centreOn, path }: GraphDrawingProps) {
+export function GraphDrawing({ items: allItems, pairs, directed, positions, width, height, selected, hot, onSelect, onHot, onOpen, centreOn, path, display = DEFAULT_DISPLAY, colours, settling = false, revealed, onGrab, onDrag, onRelease }: GraphDrawingProps) {
   const svg = useRef<SVGSVGElement>(null);
-  const [camera, setCamera] = useState(fit);
+  const [camera, setCameraState] = useState<Camera>(fit);
+  /** The node Find asked for, kept centred while the layout settles, until the user moves the view. */
+  const follow = useRef<string | null>(null);
+  const setCamera = useCallback((next: Camera | ((c: Camera) => Camera)) => { follow.current = null; setCameraState(next); }, []);
+  useEffect(() => { if (centreOn) follow.current = centreOn.id; }, [centreOn]);
   useEffect(() => {
-    const at = centreOn && positions.get(centreOn.id);
-    if (at) setCamera(c => ({ ...c, x: at.x / width, y: at.y / height }));
-  }, [centreOn, positions, width, height]);
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+    const id = follow.current;
+    const at = id && positions.get(id);
+    if (at) setCameraState(c => ({ ...c, x: at.x / width, y: at.y / height }));
+    if (!settling) follow.current = null;
+  }, [centreOn, positions, settling, width, height]);
+  const items = useMemo(() => (revealed ? allItems.filter((i) => revealed.has(i.id)) : allItems), [allItems, revealed]);
+  const gesture = useRef<{ id: number; x: number; y: number; node: string | null; moved: boolean } | null>(null);
+  /** Set when a press became a drag, so the click that ends it does not open the node. */
+  const dragged = useRef(false);
   const centre = (id: string | null) => {
     const at = id && positions.get(id);
     if (at) setCamera(c => ({ ...c, x: at.x / width, y: at.y / height }));
@@ -131,7 +171,7 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, [width, height]);
+  }, [width, height, setCamera]);
   const pointer = useRef<string | null>(null);
   // How many drawing units one CSS pixel is, so shapes, strokes and labels keep their screen size.
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -139,6 +179,7 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
   const px = basePx / camera.zoom;
   const spanX = (viewport.width ? viewport.width * basePx : width) / camera.zoom;
   const spanY = (viewport.height ? viewport.height * basePx : height) / camera.zoom;
+  const view = { x: width * camera.x - spanX / 2, y: height * camera.y - spanY / 2, width: spanX, height: spanY };
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
@@ -152,26 +193,34 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
   }, []);
 
   const visible = useMemo(() => new Set(items.map((i) => i.id)), [items]);
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const route = useMemo(() => new Map(path?.map((id, i) => [id, i])), [path]);
-  const hotItem = hot ? items.find((i) => i.id === hot) ?? null : null;
+  const hotItem = hot ? byId.get(hot) ?? null : null;
   const near = new Set(hotItem?.neighbours ?? []);
-  const showAll = items.length <= ALL_LABELS_UP_TO;
   const area = viewport.width * viewport.height;
+  // From 1 down to 0.45: smaller shapes when many nodes share little screen space.
   const crowd = area > 0 ? Math.min(1, Math.max(0.45, Math.sqrt(area / Math.max(1, items.length)) / 44)) : 1;
-  const labelBudget = Math.max(8, Math.min(38, Math.floor(area / 12000)));
-  const prominent = useMemo(() => [...items].filter(item => !item.unlinked)
-    .sort((a, b) => b.neighbours.length - a.neighbours.length).map(item => item.id), [items]);
-  const labelled = new Set(prominent.slice(0, labelBudget));
-  // Preserve the focused and selected labels first, then use spare space for their neighbours
-  // or the most connected notes. Drawing coordinates let the same test work at each zoom.
+  const radius = (item: GraphItem) => nodeRadius(item, display.nodeSize) * (item.kind === "tag" || item.kind === "missing" ? 0.8 : 1) * px * crowd;
+
+  // Labels: the selected, focused and highlighted nodes always; the most linked ones once the
+  // view is near the text fade threshold; the rest as it zooms in past it (Obsidian's text fade).
+  const fadeAt = 1.5 * 2 ** display.textFade;
+  const fade = (from: number) => clamp((camera.zoom - from * fadeAt) / (0.3 * fadeAt), 0, 1);
+  const showAll = items.length <= ALL_LABELS_UP_TO;
+  const labelBudget = Math.min(400, Math.max(8, Math.min(38, Math.floor(area / 12000))) * Math.max(1, camera.zoom * camera.zoom));
+  const prominent = useMemo(() => new Set([...items].filter(item => !item.unlinked)
+    .sort((a, b) => b.neighbours.length - a.neighbours.length).slice(0, Math.max(8, Math.min(38, Math.floor(area / 12000)))).map(item => item.id)), [items, area]);
   const labels = items.flatMap(item => {
     const at = positions.get(item.id);
+    if (!at) return [];
     const strong = route.has(item.id) || item.id === hot || item.id === selected;
-    if (!at || !(showAll || (!hotItem && labelled.has(item.id)) || strong || near.has(item.id))) return [];
+    const isNear = near.has(item.id);
+    const opacity = strong || isNear ? 1 : hotItem ? 0 : fade(showAll || prominent.has(item.id) ? 0.35 : 0.7);
+    if (opacity <= 0.02) return [];
+    if (!strong && (at.x < view.x || at.x > view.x + view.width || at.y < view.y || at.y > view.y + view.height)) return [];
     const text = shortLabel(item);
-    return [{ id: item.id, text, strong, near: near.has(item.id),
-      ...labelPosition(text, at, nodeRadius(item) * px * crowd, px, width, height) }];
-  }).sort((a, b) => Number(b.strong) - Number(a.strong) || Number(b.near) - Number(a.near));
+    return [{ id: item.id, text, strong, near: isNear, opacity, links: item.neighbours.length, ...labelPosition(text, at, radius(item), px, width, height) }];
+  }).sort((a, b) => Number(b.strong) - Number(a.strong) || Number(b.near) - Number(a.near) || b.opacity - a.opacity || b.links - a.links);
   const placed: typeof labels = [];
   for (const label of labels) {
     if (!label.strong && (placed.length >= labelBudget || placed.some(other =>
@@ -183,11 +232,14 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
   // memoised nodes re-render only when their own state changes (500 nodes, Requirement 12.6).
   const latest = useRef({ selected, positions, visible, onSelect, onHot, onOpen });
   latest.current = { selected, positions, visible, onSelect, onHot, onOpen };
-  const enter = useCallback((id: string) => { latest.current.onSelect(id); latest.current.onHot(id); }, []);
-  const pointerDown = useCallback((type: string) => { pointer.current = type; }, []);
+  const enter = useCallback((id: string) => {
+    if (gesture.current?.moved) return;
+    latest.current.onSelect(id); latest.current.onHot(id);
+  }, []);
   const open = useCallback((item: GraphItem, e: MouseEvent<Element>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
+    if (dragged.current) { dragged.current = false; return; }
     const touch = pointer.current === "touch";
     pointer.current = null;
     // On a touch screen, which has no hover, the first tap shows the item and a second opens it.
@@ -205,7 +257,15 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
       latest.current.onOpen(item);
     }
   }, []);
+  const pointAt = (e: PointerEvent<SVGSVGElement>): Point | null => {
+    const matrix = svg.current?.getScreenCTM();
+    if (!matrix) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+    return { x: p.x, y: p.y };
+  };
 
+  const hotEdge = (a: string, b: string) => (route.size ? route.has(a) && route.has(b) && Math.abs(route.get(a)! - route.get(b)!) === 1 : hot === a || hot === b);
+  const hotPoint = hotItem && positions.get(hotItem.id);
   return (
     <><div className="graph-viewport-tools" role="group" aria-label="Graph viewport">
       <button className="btn" type="button" aria-label="Zoom in" title="Zoom in" onClick={() => setCamera(c => zoomAt(c, 1.25))} disabled={camera.zoom >= 8}><Icon name="plus" /></button>
@@ -215,9 +275,10 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
       <button className="btn" type="button" aria-label="Centre selected" title="Centre selected" disabled={!selected || !visible.has(selected)} onClick={() => centre(selected)}><Icon name="target" /></button>
     </div><svg
       ref={svg}
-      className={hotItem ? "graph-svg is-focusing" : "graph-svg"}
+      className={["graph-svg", hotItem ? "is-focusing" : null, gesture.current?.moved && gesture.current.node ? "is-dragging" : null].filter(Boolean).join(" ")}
+      style={{ ["--graph-link-width" as string]: `${display.linkThickness}px` }}
       tabIndex={0}
-      viewBox={`${width * camera.x - spanX / 2} ${height * camera.y - spanY / 2} ${spanX} ${spanY}`}
+      viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
       onKeyDown={e => {
         if (e.target !== e.currentTarget) return;
         const step = 0.1 / camera.zoom;
@@ -229,32 +290,68 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
         e.preventDefault();
       }}
       onPointerDown={e => {
-        if (e.button !== 0 || !e.isPrimary || (e.target as Element).closest("a")) return;
-        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-        e.currentTarget.setPointerCapture(e.pointerId);
+        pointer.current = e.pointerType;
+        if (e.button !== 0 || !e.isPrimary) return;
+        const node = (e.target as Element).closest<SVGAElement>("a.graph-node")?.dataset.id ?? null;
+        gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, node, moved: false };
+        dragged.current = false;
+        // The background pans at once; a node waits to see whether the press is a click or a drag.
+        if (!node) e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={e => {
-        const start = drag.current;
-        if (!start || start.id !== e.pointerId) return;
-        const dx = (start.x - e.clientX) * px / width, dy = (start.y - e.clientY) * px / height;
-        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        const g = gesture.current;
+        if (!g || g.id !== e.pointerId) return;
+        if (g.node) {
+          if (!g.moved) {
+            if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < DRAG_START || !onGrab) return;
+            g.moved = true;
+            dragged.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            onGrab(g.node);
+          }
+          const at = pointAt(e);
+          if (at) onDrag?.(g.node, at);
+          return;
+        }
+        const dx = (g.x - e.clientX) * px / width, dy = (g.y - e.clientY) * px / height;
+        gesture.current = { ...g, x: e.clientX, y: e.clientY, moved: true };
         setCamera(c => pan(c, dx, dy));
       }}
-      onLostPointerCapture={() => { drag.current = null; }}
+      onPointerUp={e => {
+        const g = gesture.current;
+        if (!g || g.id !== e.pointerId) return;
+        gesture.current = null;
+        if (g.node && g.moved) onRelease?.(g.node);
+      }}
+      onLostPointerCapture={e => {
+        const g = gesture.current;
+        if (g && g.id === e.pointerId) { gesture.current = null; if (g.node && g.moved) onRelease?.(g.node); }
+      }}
       role="group"
       aria-label="Notes and issues, joined by their links"
       aria-describedby="graph-keys"
-      onMouseLeave={() => onHot(null)}
+      onMouseLeave={() => { if (!gesture.current) onHot(null); }}
       onBlur={(e) => { if (!svg.current?.contains(e.relatedTarget as Node | null)) onHot(null); }}
     >
+      {hotPoint && hotItem ? <circle className="graph-glow" aria-hidden="true" cx={hotPoint.x} cy={hotPoint.y} r={radius(hotItem) * 2.6} /> : null}
       <g className="graph-edges" aria-hidden="true">
         {pairs.map(([a, b]) => {
           const pa = positions.get(a), pb = positions.get(b);
           if (!pa || !pb || !visible.has(a) || !visible.has(b)) return null;
-          const onRoute = route.has(a) && route.has(b) && Math.abs(route.get(a)! - route.get(b)!) === 1;
-          return <EdgeLine key={`${a}\u0000${b}`} a={pa} b={pb} hot={route.size ? onRoute : hot === a || hot === b} />;
+          return <EdgeLine key={`${a}\u0000${b}`} a={pa} b={pb} hot={hotEdge(a, b)} />;
         })}
       </g>
+      {display.arrows && directed ? (
+        <g className="graph-arrows" aria-hidden="true">
+          {directed.map(([from, to]) => {
+            const pa = positions.get(from), pb = positions.get(to);
+            if (!pa || !pb || !visible.has(from) || !visible.has(to)) return null;
+            const toItem = byId.get(to);
+            const d = arrowPath(pa, pb, (toItem ? radius(toItem) : 0) + 1.5 * px, SIZE.arrow * Math.sqrt(display.linkThickness) * px);
+            return d ? <path key={`${from}\u0000${to}`} className={hotEdge(from, to) ? "graph-arrow is-hot" : "graph-arrow"} d={d} /> : null;
+          })}
+        </g>
+      ) : null}
       <g className="graph-nodes">
         {items.map((item) => {
           const at = positions.get(item.id);
@@ -265,22 +362,22 @@ export function GraphDrawing({ items, pairs, positions, width, height, selected,
               key={item.id}
               item={item}
               at={at}
+              r={radius(item)}
               px={px}
-              crowd={crowd}
               state={state}
               selected={item.id === selected}
+              colour={colours?.get(item.id) ?? null}
               onEnter={enter}
               onOpen={open}
               onKey={key}
-              onPointer={pointerDown}
             />
           );
         })}
       </g>
       {/* Labels above every node, so a neighbour drawn later cannot cover them. */}
       <g className="graph-labels" aria-hidden="true">
-        {placed.map(label => <text key={label.id} x={label.x} y={label.y} fontSize={label.size} strokeWidth={2.5 * px}
-          className={label.strong ? "graph-label is-strong" : hotItem && !label.near ? "graph-label is-dim" : "graph-label"}>{label.text}</text>)}
+        {placed.map(label => <text key={label.id} x={label.x} y={label.y} fontSize={label.size} strokeWidth={2.5 * px} opacity={label.strong || label.near ? undefined : Math.round(label.opacity * 100) / 100}
+          className={label.strong ? "graph-label is-strong" : label.near ? "graph-label is-near" : "graph-label"}>{label.text}</text>)}
       </g>
     </svg></>
   );

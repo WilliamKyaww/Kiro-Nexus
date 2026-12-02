@@ -49,6 +49,36 @@ export function frontMatterEnd(lines: readonly string[]): number {
   return -1;
 }
 
+/** A tag as Obsidian allows it: letters, digits, `_`, `-` and `/`, not only digits. */
+const TAG = /^[\p{L}\p{N}_\-/]+$/u;
+
+/**
+ * The tags in a note's front matter (a `tags:` or `tag:` property), as Obsidian reads them: a
+ * YAML list, a [flow, list] or words split by commas or spaces. Without `#`, each once whatever
+ * its case, in the order written.
+ */
+export function frontMatterTags(markdown: string): string[] {
+  const lines = markdown.split(/\r?\n/);
+  const end = frontMatterEnd(lines);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const keep = (raw: string) => {
+    const tag = raw.trim().replace(/^["']|["']$/g, "").replace(/^#/, "").trim();
+    if (!tag || !TAG.test(tag) || /^[\d/]+$/.test(tag) || seen.has(tag.toLowerCase())) return;
+    seen.add(tag.toLowerCase());
+    out.push(tag);
+  };
+  for (let i = 1; i < end; i++) {
+    const m = /^tags?\s*:(.*)$/i.exec(lines[i]!);
+    if (!m) continue;
+    const value = m[1]!.replace(/\s#.*$/, "").trim();
+    if (value.startsWith("[")) value.replace(/^\[|\]$/g, "").split(",").forEach(keep);
+    else if (value) value.split(/[,\s]+/).forEach(keep);
+    else while (i + 1 < end && /^\s*-(?:\s|$)/.test(lines[i + 1]!)) keep(lines[++i]!.replace(/^\s*-\s*/, ""));
+  }
+  return out;
+}
+
 /** ATX headings outside fenced code blocks and front matter. Setext headings are not supported (documented in data-format.md). */
 export function parseHeadings(markdown: string): Heading[] {
   const slugger = new GithubSlugger();

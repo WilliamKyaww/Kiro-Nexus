@@ -180,3 +180,33 @@ describe("the graph of notes and issues", () => {
     expect(Math.min(...warm)).toBeLessThan(1000);
   });
 });
+
+describe("what the graph settings' filters can add (after Obsidian's graph view)", () => {
+  it("gives a note its front matter tags, and lists links to notes not yet written, not to files or ambiguous names", async () => {
+    await put("planning/roadmap draft.md", "---\ntags: [planning, Project/Nexus]\n---\n# Roadmap draft\n\nSee [[Launch plan]], [[launch plan#Dates]], [[notes]], [[diagram.png]] and `[[In code]]`.\n");
+    await put("meetings/notes.md", "# Meeting notes\n");
+    await put("ideas/notes.md", "# Idea notes\n");
+    const g = await buildGraph(service);
+    expect(g.nodes.find((n) => n.path === "planning/roadmap draft.md")).toEqual({
+      id: "note:planning/roadmap draft.md", kind: "note", label: "Roadmap draft", path: "planning/roadmap draft.md", tags: ["planning", "Project/Nexus"],
+    });
+    expect(g.nodes.find((n) => n.path === "meetings/notes.md")).not.toHaveProperty("tags");
+    expect(g.unresolved).toEqual([{ from: "note:planning/roadmap draft.md", target: "Launch plan" }]);
+    expect(g.files).toBeUndefined();
+  });
+
+  it("adds links to attachments only when asked, by Markdown path from the note's folder or [[file name]]", async () => {
+    await put("planning/files/agenda.pdf", "%PDF-1.4 fictional");
+    await put("images/diagram.png", "fictional image bytes");
+    await put("planning/plan.md", "# Plan\n\n![Diagram](../images/diagram.png) and [the agenda](files/agenda.pdf), [[diagram.png]], [gone](files/gone.pdf).\n");
+    const plain = await buildGraph(service);
+    expect(plain.files).toBeUndefined();
+    const withFiles = await buildGraph(service, { files: true });
+    expect(withFiles.files).toEqual([
+      { from: "note:planning/plan.md", path: "images/diagram.png" },
+      { from: "note:planning/plan.md", path: "planning/files/agenda.pdf" },
+    ]);
+    expect(withFiles.nodes).toEqual(plain.nodes);
+    expect(withFiles.edges).toEqual(plain.edges);
+  });
+});

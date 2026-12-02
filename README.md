@@ -98,7 +98,10 @@ HTML without changing the original file.
 an HTTPS link in a note opens a separate web pane. In a browser it opens a
 browser tab. **Local graph** shows nearby links from a note, while the full
 **Graph** can find a node and explain the shortest visible path between two
-items. See [verified features](FEATURES.md) for the checks and limitations.
+items. Its gear opens settings like Obsidian's: a search filter, tags,
+attachments and notes not yet written as nodes, colour groups, arrows and
+forces. Drag a node to move it. See [verified features](FEATURES.md) for the
+checks and limitations.
 
 ### A five-minute walkthrough (fictional sample)
 

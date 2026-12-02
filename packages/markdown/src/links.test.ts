@@ -1,6 +1,6 @@
 // The shared wikilink rule (.kiro/specs/backlinks-completion, requirement 1).
 import { describe, expect, it } from "vitest";
-import { inCodeAt, lineInDraft, linkDisplay, linksIn, noteTargetFor, resolveNoteTarget } from "./links";
+import { fileLinksIn, inCodeAt, isFileTarget, lineInDraft, linkDisplay, linksIn, noteTargetFor, resolveNoteTarget } from "./links";
 
 const NOTES = ["meetings/2026-11-24 kickoff.md", "meetings/notes.md", "planning/notes.md", "planning/demo script.md", "ideas/graph view.md", "Index.md"];
 
@@ -143,5 +143,30 @@ describe("finding a saved link's line in an unsaved draft", () => {
     // The saved line no longer holds the link (the file changed since the panel was read).
     expect(lineInDraft(SAVED, withAbove, 5, RAW)).toBeNull();
     expect(lineInDraft(SAVED, withAbove, 99, RAW)).toBeNull();
+  });
+});
+
+describe("links to files that are not notes (the graph's attachments)", () => {
+  it("tells a file target from a note's name", () => {
+    expect(["diagram.png", "files/agenda.PDF", "data.csv", "notes.draft"].map(isFileTarget)).toEqual([true, true, true, true]);
+    expect(["Roadmap", "Roadmap.md", "v1.2", "Meeting 24.11", "Dr. Who"].map(isFileTarget)).toEqual([false, false, false, false, false]);
+  });
+
+  it("finds Markdown links and images to relative paths and [[file]] links, outside code, each once", () => {
+    const note = [
+      "See ![diagram](images/diagram.png) and [the agenda](<files/the agenda.pdf> \"Agenda\").",
+      "Again ![diagram](images/diagram.png), [[photo.jpg]] and [[Roadmap]].",
+      "Not these: [site](https://example.org/a.png), [anchor](#top), [note](other.md), [root](/abs.png).",
+      "`![code](code.png)`",
+      "```",
+      "![fenced](fenced.png) [[fenced.jpg]]",
+      "```",
+    ].join("\n");
+    expect(fileLinksIn(note)).toEqual([
+      { target: "photo.jpg", wiki: true },
+      { target: "images/diagram.png", wiki: false },
+      { target: "files/the agenda.pdf", wiki: false },
+    ]);
+    expect(fileLinksIn("Plain text with no links.")).toEqual([]);
   });
 });

@@ -18,6 +18,14 @@ const node = (page: Page, name: string) => page.locator(".graph-svg").getByRole(
 const side = (page: Page) => page.getByRole("complementary", { name: "Selected item" });
 const summary = (page: Page) => page.locator(".graph-summary");
 const graphUrl = (query = "") => `http://127.0.0.1:${svc!.port}/graph${query}`;
+/** Opens the graph settings panel (2 December: the filters moved there from the header). */
+async function openSettings(page: Page) {
+  const gear = page.getByRole("button", { name: "Graph settings", exact: true });
+  if ((await gear.getAttribute("aria-expanded")) !== "true") await gear.click();
+  const panel = page.getByRole("complementary", { name: "Graph settings" });
+  await expect(panel).toBeVisible();
+  return panel;
+}
 
 test("a long connection list scrolls without shifting or zooming the graph", async ({ page }) => {
   await page.setViewportSize({ width: 1536, height: 816 });
@@ -79,7 +87,7 @@ test("explain a connection with directional hops, deterministic ties and filters
   await expect(page.locator(".graph-edge.is-hot")).toHaveCount(2);
   await target.selectOption("note:Alone.md");
   await expect(page.getByText("No path between these visible nodes.")).toBeVisible();
-  await page.getByLabel("Unlinked notes").uncheck();
+  await (await openSettings(page)).getByRole("switch", { name: "Unlinked notes" }).uncheck();
   await expect(page.getByText("A selected node is hidden by the filters.")).toBeVisible();
 });
 
@@ -97,7 +105,8 @@ test("local graph shows one and two steps of a cycle without duplicates", async 
   await expect(items.getByRole("listitem")).toHaveCount(2);
   await expect(items).toContainText("B · linked from here");
   await expect(items).toContainText("D · links here");
-  await panel.getByRole("button", { name: "2 steps" }).click();
+  await panel.getByRole("slider", { name: "Depth" }).fill("2");
+  await expect(panel.getByRole("slider", { name: "Depth" })).toHaveAttribute("aria-valuetext", "2 steps");
   await expect(items.getByRole("listitem")).toHaveCount(3);
   await expect(items.getByRole("link", { name: "C", exact: true })).toHaveCount(1);
   await expect(panel.locator("svg.local-graph circle")).toHaveCount(4);
@@ -110,7 +119,8 @@ test("find disambiguates paths, reveals a filtered result and retains it on Back
   const api = await apiSession(svc!);
   for (const folder of ["Birch", "Cove"]) await api("POST", "/notes", { path: folder + "/Plan.md", content: "# Survey plan" });
   await page.goto(graphUrl());
-  await page.getByLabel("Unlinked notes").uncheck();
+  const settings = await openSettings(page);
+  await settings.getByRole("switch", { name: "Unlinked notes" }).uncheck();
   const search = page.getByRole("searchbox", { name: "Find in graph" });
   await search.fill("never-matches");
   await expect(page.getByText("No matching nodes.")).toBeVisible();
@@ -118,7 +128,7 @@ test("find disambiguates paths, reveals a filtered result and retains it on Back
   const results = page.getByRole("region", { name: "Graph search results" });
   await expect(results.getByRole("button")).toHaveCount(2);
   await results.getByRole("button", { name: /Cove\/Plan.md.*Hidden by filters/ }).press("Enter");
-  await expect(page.getByLabel("Unlinked notes")).toBeChecked();
+  await expect(settings.getByRole("switch", { name: "Unlinked notes" })).toBeChecked();
   await expect(page.locator('.graph-node[data-id="note:Cove/Plan.md"]')).toBeFocused();
   await expect.poll(() => page.locator(".graph-svg").evaluate(el => {
     const svg = el as unknown as SVGSVGElement, box = svg.viewBox.baseVal;
@@ -161,7 +171,7 @@ test("zoom keeps the point under the pointer, pan and centre retain the graph, a
   await page.getByRole("button", { name: "Fit graph" }).click();
   await expect(svg).toHaveAttribute("viewBox", initial!);
   expect(await nodes.count()).toBe(count);
-  await expect(page.getByLabel("Issues", { exact: true })).toBeChecked();
+  await expect((await openSettings(page)).getByRole("switch", { name: "Issues", exact: true })).toBeChecked();
 });
 
 /** The sample, plus a note linking to the kickoff note and an unlinked note whose only link is in code. */
@@ -222,9 +232,10 @@ test("filters hide issues and unlinked notes; hover and focus show the side pane
   const issue = node(page, "Issue: NEX-1 Build calendar view, 1 link");
   await expect(idea).toBeVisible();
 
-  // Filters.
-  const unlinked = page.getByRole("checkbox", { name: "Unlinked notes" });
-  const issues = page.getByRole("checkbox", { name: "Issues" });
+  // Filters, in the settings panel.
+  const settings = await openSettings(page);
+  const unlinked = settings.getByRole("switch", { name: "Unlinked notes" });
+  const issues = settings.getByRole("switch", { name: "Issues", exact: true });
   await unlinked.uncheck();
   await expect(idea).toHaveCount(0);
   await expect(summary(page)).toContainText("1 item is hidden by the filters.");
@@ -236,6 +247,10 @@ test("filters hide issues and unlinked notes; hover and focus show the side pane
   await issues.check();
   await expect(issue).toBeVisible();
   await expect(page.locator(".graph-edge")).toHaveCount(2);
+  // Escape closes the panel and the choices stay.
+  await unlinked.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Graph settings", exact: true })).toHaveAttribute("aria-expanded", "false");
 
   // Tab reaches the nodes, in note then issue order, and the side panel follows.
   await expect(side(page)).toHaveAttribute("aria-live", "polite");
@@ -245,6 +260,8 @@ test("filters hide issues and unlinked notes; hover and focus show the side pane
   await expect(page.getByRole("button", { name: "Chat panel" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("searchbox", { name: "Find in graph" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Graph settings", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Zoom in" })).toBeFocused();
   await page.locator(".graph-svg").focus();
@@ -327,10 +344,13 @@ test("?focus= selects a node, the list view has the same links, and it fits a 39
   await expect(notes).toContainText("Note · ideas/graph idea.md, no links");
   await expect(issues.locator(".graph-list-head").getByRole("link", { name: "NEX-1 Build calendar view", exact: true })).toHaveAttribute("href", "/issues/NEX-1");
   await expect(issues.getByRole("list", { name: "Links of NEX-1 Build calendar view" })).toContainText("linked note");
-  await page.getByRole("checkbox", { name: "Unlinked notes" }).uncheck();
+  const settings = await openSettings(page);
+  await settings.getByRole("switch", { name: "Unlinked notes" }).uncheck();
   await expect(notes.locator(".graph-list-head").getByRole("link", { name: "Graph idea", exact: true })).toHaveCount(0);
-  await page.getByRole("checkbox", { name: "Issues" }).uncheck();
+  await settings.getByRole("switch", { name: "Issues", exact: true }).uncheck();
   await expect(issues).toHaveCount(0);
+  await settings.getByRole("button", { name: "Restore default settings" }).click();
+  await settings.getByRole("button", { name: "Close graph settings" }).click();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".graph-svg")).toBeVisible();

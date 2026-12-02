@@ -136,6 +136,16 @@ Listed in value order in the plan; each becomes a task here when started.
   - Stop Nexus.bat.
 
   Checks are in FEATURES.md and STATE.md.
+- [x] **Obsidian's graph view (2 December, evening).** Everything Obsidian's graph view has that
+  Nexus lacked (DEC-059):
+  - a settings panel with a search filter;
+  - tag, attachment and unwritten-note nodes;
+  - colour groups, arrows, text fade, node size and link thickness;
+  - forces, Animate, and a live layout with node dragging;
+  - the local graph's depth, directions and neighbour links.
+
+  Checks: `graph-settings.spec.ts` (3), the updated `wf-graph.spec.ts`, and the unit tests named
+  in FEATURES.md. Screenshots are in `.tmp/graph-obsidian/after/`.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frontMatterEnd, parseHeadings, parseWikilinks, resolveHeading } from "./index";
+import { frontMatterEnd, frontMatterTags, parseHeadings, parseWikilinks, resolveHeading } from "./index";
 
 describe("parseHeadings", () => {
   it("returns slugs, depths and zero-based lines, de-duplicating repeats", () => {
@@ -62,3 +62,21 @@ describe("sections", () => {
   });
   it("returns nothing for an empty note", () => { expect(sections("")).toEqual([]); });
 });
+
+describe("frontMatterTags", () => {
+  const note = (...lines: string[]) => lines.join("\n");
+  it("reads a YAML list, a flow list or words, without # and each once", () => {
+    expect(frontMatterTags(note("---", "title: Plan", "tags:", "  - project", '  - "#Meeting"', "- project/nexus", "---", "# Plan")))
+      .toEqual(["project", "Meeting", "project/nexus"]);
+    expect(frontMatterTags(note("---", 'tags: [howto, planning, "lifetheme"]', "---", ""))).toEqual(["howto", "planning", "lifetheme"]);
+    expect(frontMatterTags(note("---", "tag: one, two three # a comment", "---", ""))).toEqual(["one", "two", "three"]);
+    expect(frontMatterTags(note("---", "tags: [a, A, 2026, b c]", "---", ""))).toEqual(["a"]);
+  });
+
+  it("finds none without front matter, outside it, or under another key", () => {
+    expect(frontMatterTags(note("# Note", "", "tags: [a]", ""))).toEqual([]);
+    expect(frontMatterTags(note("---", "keywords: [a]", "---", "tags: [b]", ""))).toEqual([]);
+    expect(frontMatterTags(note("---", "tags: #a #b", "---", ""))).toEqual([]);
+  });
+});
+

@@ -6,6 +6,52 @@ not features.
 
 ## Product behaviour
 
+### Obsidian's graph view (verified by Claude Code, 2 December 2026)
+
+Will asked for every graph-view feature of Obsidian that Nexus lacked, from a YouTube walkthrough
+that Claude Code watched by downloading it and reading its frames (DEC-059).
+- **Settings panel.** A gear in the canvas corner opens Graph settings, with four sections that
+  fold away: Filters, Groups, Display and Forces.
+  - Restore default settings resets every setting. Escape or the close button shuts the panel.
+  - Settings are kept per workspace across reloads.
+  - The Issues and Unlinked notes filters moved here from the page header.
+- **Search filter.**
+  - `path:`, `file:`, `tag:`, `kind:` and `status:` narrow a search.
+  - A leading `-` leaves out, `OR` gives alternatives, and quotes keep a phrase.
+  - Plain words match a title, path, key or tag, not note bodies.
+- **Tags, attachments and notes not yet written.**
+  - Tags in a note's `tags` property become nodes joined to their notes. Enter on a tag searches
+    for its notes.
+  - Files that notes link to or embed become diamond nodes. The page asks the service for them
+    only while they are shown.
+  - With Existing files only off, links to missing notes show as dotted nodes. Each opens the New
+    note dialog with that title.
+- **Groups.** Up to 12 searches each colour what they find, in one of eight hues, and the first
+  matching group wins. Colour by folder colours the rest.
+- **Display.** Arrows, the text fade threshold, node size and link thickness. Animate builds the
+  drawing again, node by node.
+- **Forces.** Centre, repel, link force and link distance re-form the drawing as they change.
+- **A live layout.**
+  - Up to 300 nodes the drawing settles on screen.
+  - Drag a node to move it: it stays where it is dropped, and the nodes it pulls settle round it.
+  - With reduced motion, or more than 300 nodes, it settles at once, as before.
+  - A hovered node glows, and the rest dim further.
+- **Local graph.** Depth from 1 to 5 steps, with Incoming links, Outgoing links and Neighbour
+  links switches. The drawing uses the same forces and has labels, and clicking a node opens it.
+- **Lists and labels.** The list view groups tags, attachments and notes not yet written too.
+  Every slider is named by its label.
+
+Checks:
+- `npm test` 704 passed:
+  - `query.test.ts`, `settings.test.ts` and `traversal.test.ts` are new;
+  - `layout.test.ts` and `model.test.ts` gained tests;
+  - `links.test.ts` and `index.test.ts` cover file links and `tags` properties;
+  - `graph.test.ts` covers missing notes and attachments.
+- Edge: `graph-settings.spec.ts` (3 new journeys), and `wf-graph.spec.ts` updated for the panel.
+  The full suite is in STATE.md.
+- Screenshots in `.tmp/graph-obsidian/after/`, dark and light, on a temporary copy of the
+  fictional making-of-Nexus sample, with no console errors.
+
 ### Will's third 2 December round (verified by Claude Code, 2 December 2026)
 
 - **No borders (DEC-057).** Containers, fields, buttons, chips and popups are told apart by fill,

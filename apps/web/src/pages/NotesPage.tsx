@@ -188,11 +188,15 @@ function NewNoteForm({ folders, templates, zone }: {
   useEffect(() => {
     if (!wantsNew) return;
     setFolder(params.get("folder") ?? "");
+    // The graph's "not yet written" nodes ask for the note by its title.
+    const asked = params.get("title");
+    if (asked !== null) setTitle(asked);
     if (open) titleField.current?.focus();
     else { focusTitle.current = true; setOpen(true); }
     const next = new URLSearchParams(params);
     next.delete("new");
     next.delete("folder");
+    next.delete("title");
     setParams(next, { replace: true });
   }, [wantsNew, params, setParams, open]);
   useEffect(() => {

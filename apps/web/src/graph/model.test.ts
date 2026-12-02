@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { GraphView } from "@nexus/schema";
 import { buildModel, neighbourTowards, summary, visibleItems } from "./model";
+import { parseQuery } from "./query";
 
 const KICKOFF = "note:meetings/2026-11-24 kickoff.md";
 const view: GraphView = {
@@ -72,5 +73,44 @@ describe("the graph model", () => {
     expect(neighbourTowards(kickoff, "up", positions, all)).toBe("note:planning/demo script.md");
     expect(neighbourTowards(kickoff, "right", positions, new Set([KICKOFF, "note:planning/demo script.md"]))).toBeNull();
     expect(neighbourTowards(model.byId.get("note:ideas/graph.md")!, "left", positions, all)).toBeNull();
+  });
+
+  it("adds tags, attachments and notes not yet written as nodes only when asked, with arrows' directions", () => {
+    const more: GraphView = {
+      nodes: [
+        { ...view.nodes[0]!, tags: ["Meeting", "project/nexus"] },
+        { ...view.nodes[1]!, tags: ["meeting"] },
+        ...view.nodes.slice(2),
+      ],
+      edges: view.edges,
+      unresolved: [{ from: "note:planning/demo script.md", target: "plans/Roadmap" }, { from: KICKOFF, target: "plans/roadmap.md" }],
+      files: [{ from: KICKOFF, path: "files/agenda.pdf" }],
+    };
+    const plain = buildModel(more);
+    expect(plain.items).toHaveLength(5);
+    expect(summary(plain)).toBe("3 notes, 2 issues and 2 links.");
+
+    const model = buildModel(more, { tags: true, files: true, missing: true });
+    expect(model.items.slice(5).map((i) => i.name)).toEqual([
+      "Tag: #Meeting, 2 links",
+      "Tag: #project/nexus, 1 link",
+      "File: agenda.pdf, 1 link",
+      "Note not yet written: plans/Roadmap, 2 links",
+    ]);
+    expect(summary(model)).toBe("3 notes, 2 issues and 2 links.");
+    expect(model.byId.get("tag:meeting")!.href).toBe("/graph?search=tag%3AMeeting");
+    expect(model.byId.get("file:files/agenda.pdf")!.href).toBe("/notes?file=files%2Fagenda.pdf");
+    expect(model.byId.get("missing:plans/roadmap")!.href).toBe("/notes?new=note&title=Roadmap&folder=plans");
+    expect(model.byId.get("tag:meeting")!.relations.get(KICKOFF)).toEqual(["has this tag"]);
+    expect(model.byId.get(KICKOFF)!.relations.get("tag:meeting")).toEqual(["tag"]);
+    expect(model.byId.get(KICKOFF)!.out).toContain("tag:meeting");
+    expect(model.byId.get("tag:meeting")!.in).toEqual([KICKOFF, "note:planning/demo script.md"]);
+    expect(model.directed).toContainEqual(["note:planning/demo script.md", KICKOFF]);
+    expect(model.directed).toContainEqual([KICKOFF, "note:planning/demo script.md"]);
+    expect(model.directed).toContainEqual(["issue:NEX-1", KICKOFF]);
+    expect(visibleItems(model, { issues: true, unlinked: true, query: parseQuery("tag:meeting") }).map((i) => i.id))
+      .toEqual([KICKOFF, "note:planning/demo script.md", "tag:meeting"]);
+    expect(visibleItems(model, { issues: true, unlinked: true, query: parseQuery("-kind:note -kind:tag") }).map((i) => i.id))
+      .toEqual(["issue:NEX-1", "issue:NEX-2", "file:files/agenda.pdf", "missing:plans/roadmap"]);
   });
 });

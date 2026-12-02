@@ -10,7 +10,18 @@ import { Icon } from "../components/Icon";
 import { statusLabel } from "../format";
 import { kindWord, type GraphItem, type GraphModel } from "./model";
 
-export const describeItem = (item: GraphItem) => (item.kind === "note" ? `Note · ${item.path ?? ""}` : `Issue · ${item.status ? statusLabel[item.status as IssueStatus] : "Unknown status"}`);
+export function describeItem(item: GraphItem): string {
+  switch (item.kind) {
+    case "note": return `Note · ${item.path ?? ""}`;
+    case "issue": return `Issue · ${item.status ? statusLabel[item.status as IssueStatus] : "Unknown status"}`;
+    case "tag": return `Tag · on ${item.neighbours.length === 1 ? "1 note" : `${item.neighbours.length} notes`}`;
+    case "file": return `Attachment · ${item.path ?? ""}`;
+    default: return "A note that links here has not been written yet";
+  }
+}
+const ICONS = { note: "note", issue: "board", tag: "bookmark", file: "paperclip", missing: "edit" } as const;
+export const iconOf = (item: GraphItem) => ICONS[item.kind];
+const OPEN_WORDS = { note: "Open note", issue: "Open issue", tag: "Show its notes", file: "Open file", missing: "Write this note" } as const;
 
 /** The kind is drawn as an icon and said in words for assistive technology ("Note", "Issue"). */
 export function NeighbourList({ item, model, label }: { item: GraphItem; model: GraphModel; label: string }) {
@@ -22,7 +33,7 @@ export function NeighbourList({ item, model, label }: { item: GraphItem; model: 
         return (
           <li key={id}>
             <span className="visually-hidden">{kindWord(other)} </span>
-            <Link className="mini-row" to={other.href} title={other.label}><Icon name={other.kind === "note" ? "note" : "board"} /><span className="mini-title">{other.label}</span></Link>{" "}
+            <Link className="mini-row" to={other.href} title={other.label}><Icon name={iconOf(other)} /><span className="mini-title">{other.label}</span></Link>{" "}
             <span className="graph-relation">{item.relations.get(id)?.join(", ")}</span>
           </li>
         );
@@ -47,9 +58,9 @@ export function GraphSide({ item, model, hiddenByFilter }: { item: GraphItem | n
           {item.neighbours.length ? (
             <NeighbourList item={item} model={model} label={`Links of ${item.label}`} />
           ) : (
-            <p className="muted">{item.kind === "note" ? "Link it from another note with [[double brackets]], or from an issue." : "Link it to a note from the issue page, or write its key in a note."}</p>
+            <p className="muted">{item.kind === "issue" ? "Link it to a note from the issue page, or write its key in a note." : "Link it from another note with [[double brackets]], or from an issue."}</p>
           )}
-          <Link className="btn graph-open" to={item.href}>{item.kind === "note" ? "Open note" : "Open issue"}</Link>
+          <Link className="btn graph-open" to={item.href}>{OPEN_WORDS[item.kind]}</Link>
         </>
       )}
     </aside>

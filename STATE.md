@@ -102,6 +102,18 @@
 
     **Evidence:** full Edge suite 196 passed, 4 skipped, none failed; 682 unit tests; typecheck
     clean; the page height measured equal to the app's on 14 pages.
+  - **Obsidian's graph view (2 December, evening).** At Will's request, everything Obsidian's
+    graph view has that Nexus lacked, taken from a YouTube walkthrough (DEC-059):
+    - a settings panel with a search filter, colour groups, arrows, text fade, node size, link
+      thickness and forces;
+    - tag, attachment and unwritten-note nodes;
+    - a live layout with node dragging and Animate;
+    - the local graph's depth, directions and neighbour links.
+
+    Details are in FEATURES.md.
+    **Evidence (this commit):** full Edge suite 199 passed, 4 skipped, none failed (three new
+    graph journeys); 704 unit tests; typecheck and the secret scan clean. Screenshots in
+    `.tmp/graph-obsidian/after/`, on a temporary copy of the fictional sample.
   - **Next:** Will records the demo. A real Windows installer waits for Will's approval of a
     new dependency.
 

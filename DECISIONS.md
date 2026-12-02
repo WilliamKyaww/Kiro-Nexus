@@ -1417,3 +1417,26 @@ Nexus that Start Nexus.bat had started on the same profile.
   and answering. It removes the file only when the file is its own, as before.
 - **Tests and the desktop app.** The test harness, like the desktop app, now gives each service
   its control secret through `NEXUS_CONTROL_SECRET` instead of reading it back from the file.
+
+## DEC-059: Obsidian's graph settings, kept in the browser per workspace
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "add all the features of Obsidian
+regarding the graph view that we don't have already. Basically to make our graph view
+prettier", after a YouTube walkthrough of Obsidian's graph view).
+- **Where settings live.** The graph's filters, groups, display and forces are kept in the
+  browser's storage per workspace (`nexus.graph.settings.<workspace id>`), like the other view
+  preferences. Tuning the graph never writes to the workspace. The Issues and Unlinked notes
+  filters moved from the page header into the settings panel, as in Obsidian.
+- **Tags.** Only a note's `tags` (or `tag`) property makes tag nodes. Nexus reads `#tags` in a
+  note's body nowhere else, so the graph does not either.
+- **New kinds of node.** Tags, attachments and notes not yet written are drawn only when
+  switched on. The service sends attachment links only when asked (`/graph?files=1`), so the
+  default graph costs no more than before.
+- **The layout.** One layout covers every node, shown or hidden, so filters and searches hide
+  nodes without moving the others (DEC-044's stable viewport).
+  - Up to 300 nodes the layout settles on screen, and a dropped node stays where it was put
+    until the forces change or Animate runs.
+  - With reduced motion, or above 300 nodes, it settles at once, as before.
+- **Not taken from Obsidian.** Searching note bodies (`line:`, `block:`, `section:` and plain
+  words): plain words match a title, path, key or tag. Animate builds the drawing outward from
+  the most linked nodes, not in the order files were created.

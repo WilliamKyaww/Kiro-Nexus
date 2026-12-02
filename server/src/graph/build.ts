@@ -5,8 +5,9 @@
 // changed. A modification time is not enough: an editor or a copy can keep it while changing the
 // text (R7-13). Change events are not enough either: the watcher reports an outside edit only
 // after the write settles, and can miss one, so a request in between would get stale edges.
-import { issueNodeId, noteNodeId, type GraphEdge, type GraphEdgeKind, type GraphNode, type GraphView, type Issue } from "@nexus/schema";
-import { mentionsIn, noteLinks, parseHeadings, resolveNoteTarget, type NoteResolution } from "@nexus/markdown";
+import { issueNodeId, noteNodeId, type GraphEdge, type GraphEdgeKind, type GraphFileLink, type GraphNode, type GraphUnresolved, type GraphView, type Issue } from "@nexus/schema";
+import { fileLinksIn, frontMatterTags, isFileTarget, mentionsIn, noteLinks, parseHeadings, resolveNoteTarget, type NoteResolution } from "@nexus/markdown";
+import { listAttachments } from "../workspace/attachments";
 import type { WorkspaceService } from "../workspace/service";
 
 /** What one note contributes to the graph, from its text alone. */
@@ -16,6 +17,10 @@ export interface NoteFacts {
   targets: string[];
   /** Every issue-key mention where the preview shows one, each once; filtered to existing keys later. */
   keys: string[];
+  /** The tags in its front matter, without `#` (after Obsidian's tags in the graph). */
+  tags?: string[];
+  /** Its links to files that are not notes, as written (after Obsidian's attachments in the graph). */
+  files?: Array<{ target: string; wiki: boolean }>;
 }
 
 interface GraphCache {
@@ -50,7 +55,38 @@ export function noteFacts(path: string, markdown: string): NoteFacts {
     label: noteLabel(path, markdown),
     targets: [...new Set(links.map((l) => l.target))],
     keys: [...new Set(mentions.map((m) => m.key))],
+    tags: frontMatterTags(markdown),
+    files: fileLinksIn(markdown),
   };
+}
+
+/**
+ * The attachment a note's link points at, or null: a [[file]] by its path from the workspace,
+ * from the note's folder or by a file name only one attachment has (as Obsidian finds it); a
+ * Markdown link by its path from the note's folder, decoded.
+ */
+export function resolveFileLink(link: { target: string; wiki: boolean }, from: string, files: ReadonlySet<string>, byName: ReadonlyMap<string, readonly string[]>): string | null {
+  const folder = folderOf(from);
+  const join = (rel: string) => {
+    const parts = folder ? folder.split("/") : [];
+    for (const part of rel.replace(/\\/g, "/").split("/")) {
+      if (part === "..") { if (!parts.length) return null; parts.pop(); }
+      else if (part !== "." && part !== "") parts.push(part);
+    }
+    return parts.join("/");
+  };
+  if (link.wiki) {
+    const target = link.target.replace(/\\/g, "/").replace(/^\.?\//, "");
+    if (files.has(target)) return target;
+    const near = join(target);
+    if (near && files.has(near)) return near;
+    const named = byName.get((target.split("/").pop() ?? target).toLowerCase()) ?? [];
+    return named.length === 1 ? named[0]! : null;
+  }
+  let decoded: string;
+  try { decoded = decodeURIComponent(link.target.split(/[?#]/)[0]!); } catch { return null; }
+  const path = join(decoded);
+  return path && files.has(path) ? path : null;
 }
 
 const keyOrder = (a: string, b: string) => {
@@ -60,13 +96,19 @@ const keyOrder = (a: string, b: string) => {
 };
 const folderOf = (path: string) => path.split("/").slice(0, -1).join("/");
 
-/** Nodes and merged edges from each note's facts and the issues (no file access). */
-export function composeGraph(notes: ReadonlyMap<string, NoteFacts>, issues: readonly Issue[]): GraphView {
+/**
+ * Nodes and merged edges from each note's facts and the issues (no file access), with each
+ * note's tags, its links to notes not yet written and, given the attachments, its links to them.
+ */
+export function composeGraph(notes: ReadonlyMap<string, NoteFacts>, issues: readonly Issue[], attachments?: readonly string[]): GraphView {
   const paths = [...notes.keys()];
   const sorted = [...issues].sort((a, b) => keyOrder(a.key, b.key));
   const keys = new Set(sorted.map((i) => i.key));
   const nodes: GraphNode[] = [
-    ...paths.map((path): GraphNode => ({ id: noteNodeId(path), kind: "note", label: notes.get(path)!.label, path })),
+    ...paths.map((path): GraphNode => {
+      const { label, tags } = notes.get(path)!;
+      return { id: noteNodeId(path), kind: "note", label, path, ...(tags?.length ? { tags } : {}) };
+    }),
     ...sorted.map((i): GraphNode => ({ id: issueNodeId(i.key), kind: "issue", label: `${i.key} ${i.title}`, key: i.key, status: i.status })),
   ];
   const edges = new Map<string, GraphEdge>();
@@ -83,11 +125,16 @@ export function composeGraph(notes: ReadonlyMap<string, NoteFacts>, issues: read
     if (!r) { r = resolveNoteTarget(target, paths, from); resolved.set(id, r); }
     return r;
   };
+  const unresolved = new Map<string, GraphUnresolved>();
   for (const path of paths) {
     const facts = notes.get(path)!;
     for (const target of facts.targets) {
       const r = resolve(target, path);
       if (r.status === "ok") add(noteNodeId(path), noteNodeId(r.path), "wikilink");
+      else if (r.status === "missing" && !isFileTarget(target)) {
+        const id = `${path}\u0000${target.toLowerCase()}`;
+        if (!unresolved.has(id)) unresolved.set(id, { from: noteNodeId(path), target });
+      }
     }
     for (const key of facts.keys) if (keys.has(key)) add(noteNodeId(path), issueNodeId(key), "mention");
   }
@@ -107,7 +154,25 @@ export function composeGraph(notes: ReadonlyMap<string, NoteFacts>, issues: read
     }
   }
   const order = (a: GraphEdge, b: GraphEdge) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1 : a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0);
-  return { nodes, edges: [...edges.values()].sort(order) };
+  const view: GraphView = { nodes, edges: [...edges.values()].sort(order) };
+  if (unresolved.size) view.unresolved = [...unresolved.values()];
+  if (attachments) {
+    const files = new Set(attachments);
+    const byName = new Map<string, string[]>();
+    for (const f of attachments) {
+      const name = (f.split("/").pop() ?? f).toLowerCase();
+      byName.set(name, [...(byName.get(name) ?? []), f]);
+    }
+    const found = new Map<string, GraphFileLink>();
+    for (const path of paths) {
+      for (const link of notes.get(path)!.files ?? []) {
+        const file = resolveFileLink(link, path, files, byName);
+        if (file) found.set(`${path}\u0000${file}`, { from: noteNodeId(path), path: file });
+      }
+    }
+    if (found.size) view.files = [...found.values()];
+  }
+  return view;
 }
 
 /** Each note's content and revision, read a few at a time, in the listing's order. */
@@ -124,9 +189,10 @@ async function readAll(service: WorkspaceService, paths: readonly string[]) {
 /**
  * The workspace's graph, from the notes' content as it is now. Repeated requests reuse the last
  * result while every note has the same revision and the issues file the same hash; otherwise only
- * the notes whose revision changed are parsed again.
+ * the notes whose revision changed are parsed again. With `files`, the notes' links to
+ * attachments are added from a fresh listing of the workspace's files.
  */
-export async function buildGraph(service: WorkspaceService): Promise<GraphView> {
+export async function buildGraph(service: WorkspaceService, options: { files?: boolean } = {}): Promise<GraphView> {
   let cache = caches.get(service);
   if (!cache) { cache = { notes: new Map(), signature: null, view: null }; caches.set(service, cache); }
   const paths = await service.listNotes();
@@ -140,6 +206,7 @@ export async function buildGraph(service: WorkspaceService): Promise<GraphView> 
   });
   const signature = JSON.stringify([service.collectionHash("issues") ?? null, [...next].map(([path, n]) => [path, n.revision])]);
   cache.notes = next;
+  if (options.files) return composeGraph(next, service.listIssues(), (await listAttachments(service)).files);
   if (cache.view && cache.signature === signature) return cache.view;
   const view = composeGraph(next, service.listIssues());
   cache.signature = signature;

@@ -1,23 +1,31 @@
-// Stream D (wireframe features, Requirement 12): the graph of notes and issues. The drawing is
-// laid out in the browser (graph/layout.ts) from `GET /graph`; `?focus=<node id>` selects a node.
+// Stream D (wireframe features, Requirement 12): the graph of notes and issues, drawn after
+// Obsidian's graph view. The drawing is laid out in the browser by a live simulation
+// (graph/useSimulation.ts) from `GET /graph`; `?focus=<node id>` selects a node and
+// `?search=<query>` sets the search filter. The gear in the canvas corner opens the settings:
+// filters, colour groups, display and forces, kept per workspace.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import type { GraphView } from "@nexus/schema";
+import type { GraphView, WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import "../graph/graph.css";
-import { GraphDrawing } from "../graph/GraphDrawing";
+import { folderHue, GraphDrawing, type NodeColour } from "../graph/GraphDrawing";
 import { GraphList } from "../graph/GraphList";
 import { GraphFind } from "../graph/GraphFind";
 import { connectionPath } from "../graph/traversal";
 import { GraphSide } from "../graph/GraphSide";
-import { layoutGraph, type Point } from "../graph/layout";
+import { GraphSettingsButton, GraphSettingsPanel } from "../graph/GraphSettings";
+import type { Point } from "../graph/layout";
 import { buildModel, summary, visibleItems, type GraphItem } from "../graph/model";
+import { matchesQuery, parseQuery } from "../graph/query";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GraphSettings } from "../graph/settings";
+import { ANIMATE_UP_TO, useReducedMotion, useSimulation } from "../graph/useSimulation";
 import { ChatBesidePage } from "../ask/chatSlot";
 
 /** Below this width the drawing is turned to portrait, so it fills a phone screen. */
 const NARROW = "(max-width: 640px)";
+const PANEL_KEY = "nexus.graph.panel";
 
 function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(NARROW).matches);
@@ -30,14 +38,35 @@ function useNarrow(): boolean {
   return narrow;
 }
 
+/** The settings for the open workspace, read from and written back to this browser's storage. */
+function useGraphSettings(): [GraphSettings, (patch: Partial<GraphSettings>) => void] {
+  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
+  const id = workspace.data?.workspace?.workspaceId;
+  const [state, setState] = useState<{ for: string | undefined; settings: GraphSettings }>(() => ({ for: id, settings: id ? loadSettings(id) : DEFAULT_SETTINGS }));
+  if (id && state.for !== id) setState({ for: id, settings: loadSettings(id) });
+  const update = useCallback((patch: Partial<GraphSettings>) => setState((s) => {
+    const settings = { ...s.settings, ...patch };
+    if (s.for) saveSettings(s.for, settings);
+    return { ...s, settings };
+  }), []);
+  return [state.settings, update];
+}
+
 export function GraphPage() {
-  const graph = useQuery({ queryKey: ["graph"], queryFn: () => api.get<GraphView>("/graph") });
+  const [settings, update] = useGraphSettings();
+  const graph = useQuery({
+    queryKey: settings.attachments ? ["graph", "files"] : ["graph"],
+    queryFn: () => api.get<GraphView>(settings.attachments ? "/graph?files=1" : "/graph"),
+    placeholderData: (previous) => previous,
+  });
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const focusParam = params.get("focus");
   const narrow = useNarrow();
-  const [showIssues, setShowIssues] = useState(true);
-  const [showUnlinked, setShowUnlinked] = useState(true);
+  const reduced = useReducedMotion();
+  const [panelOpen, setPanelOpen] = useState(() => { try { return localStorage.getItem(PANEL_KEY) === "1"; } catch { return false; } });
+  const togglePanel = useCallback(() => setPanelOpen((open) => { try { localStorage.setItem(PANEL_KEY, open ? "0" : "1"); } catch { /* storage blocked */ } return !open; }), []);
+  const closePanel = useCallback(() => { setPanelOpen(false); try { localStorage.setItem(PANEL_KEY, "0"); } catch { /* storage blocked */ } }, []);
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [centreOn, setCentreOn] = useState<{ id: string }>();
@@ -46,16 +75,46 @@ export function GraphPage() {
   const [missing, setMissing] = useState<string | null>(null);
   const drawingBox = useRef<HTMLDivElement>(null);
 
-  const model = useMemo(() => (graph.data ? buildModel(graph.data) : null), [graph.data]);
+  // ?search=<query> (a tag node's link) sets the search filter, then leaves the address.
+  const searchParam = params.get("search");
+  useEffect(() => {
+    if (searchParam === null) return;
+    update({ search: searchParam });
+    const next = new URLSearchParams(params);
+    next.delete("search");
+    setParams(next, { replace: true });
+  }, [searchParam, params, setParams, update]);
+
+  const model = useMemo(() => (graph.data ? buildModel(graph.data, { tags: settings.tags, files: settings.attachments, missing: !settings.existingOnly }) : null),
+    [graph.data, settings.tags, settings.attachments, settings.existingOnly]);
+  const query = useMemo(() => parseQuery(settings.search), [settings.search]);
+  // A node's colour: the first colour group whose search finds it, otherwise its folder's hue.
+  const colours = useMemo(() => {
+    const out = new Map<string, NodeColour>();
+    if (!model) return out;
+    const groups = settings.groups.flatMap((g) => { const q = parseQuery(g.query); return q ? [{ q, hue: g.hue }] : []; });
+    for (const item of model.items) {
+      const group = groups.find((g) => matchesQuery(g.q, item));
+      if (group) out.set(item.id, { hue: group.hue, grouped: true });
+      else if (settings.folderColours && item.kind === "note") { const hue = folderHue(item.path); if (hue) out.set(item.id, { hue, grouped: false }); }
+    }
+    return out;
+  }, [model, settings.groups, settings.folderColours]);
+
   // The layout covers every node, so the filters hide nodes without moving the others.
-  const layout = useMemo(() => (model ? layoutGraph(model.items.map((i) => i.id), model.pairs) : null), [model]);
+  const ids = useMemo(() => model?.items.map((i) => i.id) ?? [], [model]);
+  const forces = useMemo(() => ({ centre: settings.centre, repel: settings.repel, link: settings.linkForce, distance: settings.linkDistance }),
+    [settings.centre, settings.repel, settings.linkForce, settings.linkDistance]);
+  const live = useSimulation(ids, model?.pairs ?? [], forces, { animate: !reduced });
+  const canAnimate = !reduced && ids.length <= ANIMATE_UP_TO;
+  // On a narrow screen the drawing is turned to portrait, x for y.
   const shown = useMemo(() => {
-    if (!layout) return null;
-    if (!narrow) return layout;
-    const positions = new Map<string, Point>([...layout.positions].map(([id, p]) => [id, { x: p.y, y: p.x }]));
-    return { width: layout.height, height: layout.width, positions };
-  }, [layout, narrow]);
-  const items = useMemo(() => (model ? visibleItems(model, { issues: showIssues, unlinked: showUnlinked }) : []), [model, showIssues, showUnlinked]);
+    if (!narrow) return { width: live.width, height: live.height, positions: live.positions };
+    const positions = new Map<string, Point>([...live.positions].map(([id, p]) => [id, { x: p.y, y: p.x }]));
+    return { width: live.height, height: live.width, positions };
+  }, [live.positions, live.width, live.height, narrow]);
+  const drag = useCallback((id: string, at: Point) => live.drag(id, narrow ? { x: at.y, y: at.x } : at), [live, narrow]);
+  const items = useMemo(() => (model ? visibleItems(model, { issues: settings.issues, unlinked: settings.unlinked, query }) : []), [model, settings.issues, settings.unlinked, query]);
   const inView = useMemo(() => new Set(items.map((i) => i.id)), [items]);
   const connection = useMemo(() => model && endpoints.from && endpoints.to ? connectionPath(model, inView, endpoints.from, endpoints.to) : null, [model, inView, endpoints]);
 
@@ -72,18 +131,30 @@ export function GraphPage() {
   }, [model, focusParam]);
 
   const open = useCallback((item: GraphItem) => {
+    // A tag shows the notes that have it, here.
+    if (item.kind === "tag") { update({ search: `tag:${item.label.replace(/^#/, "")}` }); return; }
     // Keep the node in this page's address, so Back returns to it selected.
     applied.current = item.id;
     setParams({ focus: item.id }, { replace: true });
     navigate(item.href);
-  }, [navigate, setParams]);
+  }, [navigate, setParams, update]);
 
   const selectedItem = selected ? model?.byId.get(selected) ?? null : null;
   const hidden = model ? model.items.length - items.length : 0;
+  const extras = useMemo(() => (graph.data ? {
+    tags: new Set(graph.data.nodes.flatMap((n) => (n.tags ?? []).map((t) => t.toLowerCase()))).size,
+    files: graph.data.files?.length ?? (settings.attachments ? 0 : undefined),
+    missing: graph.data.unresolved?.length ?? 0,
+  } : undefined), [graph.data, settings.attachments]);
 
-  const drawn = !!(model && shown && model.items.length > 0);
+  const drawn = !!(model && model.items.length > 0);
+  const panel = panelOpen ? (
+    <GraphSettingsPanel settings={settings} onChange={update} onClose={closePanel} onAnimate={live.replay} canAnimate={canAnimate}
+      extrasShown={extras ? { tags: extras.tags, files: extras.files ?? 1, missing: extras.missing } : undefined} />
+  ) : null;
+  const kinds = new Set(items.map((i) => i.kind));
 
-  // The wireframe's view: the title and summary with the filters beside them, then the canvas
+  // The wireframe's view: the title and summary with "Show as list" beside them, then the canvas
   // and its side panel, with the key under the canvas (UI port, phase 2).
   return (
     <section className="page graph-page" aria-labelledby="graph-h">
@@ -99,11 +170,6 @@ export function GraphPage() {
         </div>
         {drawn ? (
           <div className="graph-toolbar">
-            <fieldset className="graph-filters">
-              <legend className="visually-hidden">Show</legend>
-              <label className="graph-toggle"><input type="checkbox" checked={showIssues} onChange={(e) => setShowIssues(e.target.checked)} />Issues</label>
-              <label className="graph-toggle"><input type="checkbox" checked={showUnlinked} onChange={(e) => setShowUnlinked(e.target.checked)} />Unlinked notes</label>
-            </fieldset>
             <button type="button" className="btn graph-list-button" aria-pressed={asList} onClick={() => setAsList((v) => !v)}>Show as list</button>
           </div>
         ) : null}
@@ -117,11 +183,12 @@ export function GraphPage() {
           <p><Link to="/notes">Go to Notes</Link> or <Link to="/projects">Projects</Link> to add one.</p>
         </div>
       ) : null}
-      {drawn && model && shown ? (
+      {drawn && model ? (
         <>
           <GraphFind items={model.items} visible={inView} choose={item => {
-            if (item.kind === "issue") setShowIssues(true);
-            if (item.unlinked) setShowUnlinked(true);
+            if (item.kind === "issue") update({ issues: true });
+            if (item.kind === "note" && item.unlinked) update({ unlinked: true });
+            if (query && !matchesQuery(query, item)) update({ search: "" });
             setAsList(false); setSelected(item.id); setHot(item.id); setMissing(null); setCentreOn({ id: item.id });
             applied.current = item.id;
             setParams({ focus: item.id }, { replace: true });
@@ -129,15 +196,26 @@ export function GraphPage() {
           }} />
           {missing ? <p className="notice" role="status">The item asked for is not in this workspace’s graph.</p> : null}
           {asList ? (
-            <GraphList items={items} model={model} />
+            <div className="graph-list-wrap">
+              <div className="graph-settings-anchor is-list">
+                <GraphSettingsButton open={panelOpen} onToggle={togglePanel} />
+                {panel}
+              </div>
+              <GraphList items={items} model={model} />
+            </div>
           ) : (
             <>
               <div className="graph-body">
                 <div className="graph-canvas" ref={drawingBox}>
+                  <div className="graph-settings-anchor">
+                    <GraphSettingsButton open={panelOpen} onToggle={togglePanel} />
+                    {panel}
+                  </div>
                   {items.length > 0 ? (
                     <GraphDrawing
                       items={items}
                       pairs={model.pairs}
+                      directed={model.directed}
                       positions={shown.positions}
                       width={shown.width}
                       height={shown.height}
@@ -148,16 +226,26 @@ export function GraphPage() {
                       onSelect={setSelected}
                       onHot={setHot}
                       onOpen={open}
+                      display={settings}
+                      colours={colours}
+                      settling={live.settling}
+                      revealed={live.revealed}
+                      onGrab={live.grab}
+                      onDrag={drag}
+                      onRelease={live.release}
                     />
                   ) : <p className="graph-none muted">The filters hide every item.</p>}
                 </div>
                 <GraphSide item={selectedItem} model={model} hiddenByFilter={!!selectedItem && !inView.has(selectedItem.id)} />
               </div>
               <ul className="graph-legend" aria-label="Key">
-                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-note" cx="8" cy="8" r="5.5" /></svg>Note</li>
-                <li><svg aria-hidden="true" viewBox="0 0 16 16"><rect className="graph-legend-issue" x="2.5" y="2.5" width="11" height="11" rx="2.5" /></svg>Issue</li>
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-note" cx="8" cy="8" r="5" /></svg>Note</li>
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><rect className="graph-legend-issue" x="3" y="3" width="10" height="10" rx="2.5" /></svg>Issue</li>
                 <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-unlinked" cx="8" cy="8" r="5" strokeDasharray="2.6 2" /></svg>Note with no links</li>
-                <li className="graph-keys-hint" id="graph-keys">On the canvas, arrow keys pan. On a node, arrow keys follow links and Enter opens.</li>
+                {kinds.has("tag") ? <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-tag" cx="8" cy="8" r="4" /></svg>Tag</li> : null}
+                {kinds.has("file") ? <li><svg aria-hidden="true" viewBox="0 0 16 16"><path className="graph-legend-file" d="M8 2.5L13.5 8L8 13.5L2.5 8Z" /></svg>Attachment</li> : null}
+                {kinds.has("missing") ? <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-missing" cx="8" cy="8" r="4.5" strokeDasharray="1 1.8" /></svg>Note not yet written</li> : null}
+                <li className="graph-keys-hint" id="graph-keys">Drag a node to move it. On the canvas, arrow keys pan. On a node, arrow keys follow links and Enter opens.</li>
               </ul>
             </>
           )}
@@ -165,7 +253,7 @@ export function GraphPage() {
             <div className="row">{(["from", "to"] as const).map(end => <label key={end}>{end === "from" ? "From node" : "To node"}
               <select value={endpoints[end]} onChange={e => setEndpoints({ ...endpoints, [end]: e.target.value })}>
                 <option value="">Choose a node</option>{model.items.map(item => <option key={item.id} value={item.id}>
-                  {item.label} · {item.path ?? item.key}</option>)}
+                  {item.label} · {item.path ?? item.key ?? item.kind}</option>)}
               </select></label>)}</div>
             {connection && <div role="status">
               {!inView.has(endpoints.from) || !inView.has(endpoints.to) ? "A selected node is hidden by the filters." :

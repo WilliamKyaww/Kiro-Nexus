@@ -308,6 +308,38 @@ export function noteLinks(markdown: string): NoteLinks {
   return { links, mentions };
 }
 
+/** A link target that names a file other than a note: it ends in an extension with a letter, not `.md`. */
+export const isFileTarget = (target: string) => /\.(?=[a-z0-9]{1,5}$)[a-z0-9]*[a-z][a-z0-9]*$/i.test(target.trim()) && !/\.md$/i.test(target.trim());
+
+/** Inline links and images, for their destinations: `](dest)` or `](<dest>)`, with an optional title. */
+const DESTINATION = /!?\[(?:\\.|[^[\]\\\n]|\[(?:\\.|[^[\]\\\n])*\])*\]\(\s*(?:<([^<>\n]*)>|([^\s()<>]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/g;
+
+/**
+ * Where a note points at files that are not notes, outside code (after Obsidian's attachments in
+ * the graph): each Markdown link or image to a relative path, as written (`wiki: false`), and
+ * each [[link]] whose target has another extension (`wiki: true`). Web addresses, anchors and
+ * links to notes are left out. Each once, in the order written.
+ */
+export function fileLinksIn(markdown: string): Array<{ target: string; wiki: boolean }> {
+  const out: Array<{ target: string; wiki: boolean }> = [];
+  const seen = new Set<string>();
+  const add = (target: string, wiki: boolean) => {
+    const key = `${wiki ? "w" : "m"}\u0000${target}`;
+    if (!seen.has(key)) { seen.add(key); out.push({ target, wiki }); }
+  };
+  for (const link of noteLinks(markdown).links) if (isFileTarget(link.target)) add(link.target, true);
+  if (!markdown.includes("](")) return out;
+  for (const visible of visibleLines(markdown.split(/\r?\n/))) {
+    if (visible === null || !visible.includes("](")) continue;
+    for (const m of visible.matchAll(DESTINATION)) {
+      const target = (m[1] ?? m[2] ?? "").trim();
+      if (!target || /^[a-z][a-z\d+.-]*:|^[#/\\?]/i.test(target) || /\.md(?:[#?]|$)/i.test(target)) continue;
+      add(target, false);
+    }
+  }
+  return out;
+}
+
 /** Every [[link]] where the preview renders one (see noteLinks). */
 export function linksIn(markdown: string): LinkInNote[] {
   return noteLinks(markdown).links;

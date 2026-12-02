@@ -1,7 +1,7 @@
 // The graph layout (wireframe features, task 5.2): deterministic, inside its box, linked nodes
 // drawn closer together, and fast enough for 500 nodes.
 import { describe, expect, it } from "vitest";
-import { LAYOUT_DEFAULTS, layoutGraph, layoutSize } from "./layout";
+import { DEFAULT_FORCES, LAYOUT_DEFAULTS, layoutGraph, layoutSize, Simulation } from "./layout";
 
 /** A fixed pseudo-random graph: `nodes` ids and `edges` distinct links between them. */
 function fixture(nodes: number, edges: number, seed = 7) {
@@ -79,5 +79,59 @@ describe("the graph layout", () => {
     const took = performance.now() - started;
     expect(positions.size).toBe(500);
     expect(took).toBeLessThan(1500);
+  });
+
+  it("steps to the same drawing as the one-shot layout, so an animated settle ends where a still one does", () => {
+    const { ids, edges } = fixture(40, 50);
+    const simulation = new Simulation(ids, edges);
+    let frames = 0;
+    while (simulation.tick()) frames++;
+    expect(frames).toBe(LAYOUT_DEFAULTS.iterations - 1);
+    expect([...simulation.positions()]).toEqual([...layoutGraph(ids, edges).positions]);
+  });
+
+  it("follows the forces: more repulsion or longer links spread linked nodes, more centre force pulls loners in", () => {
+    const { ids, edges } = fixture(60, 70);
+    const spread = (forces = DEFAULT_FORCES) => {
+      const raw = new Simulation(ids, edges, { forces }).settle().raw();
+      return edges.reduce((sum, [a, b]) => sum + distance(raw.get(a)!, raw.get(b)!), 0) / edges.length;
+    };
+    expect(spread({ ...DEFAULT_FORCES, repel: 20 })).toBeGreaterThan(spread());
+    expect(spread({ ...DEFAULT_FORCES, distance: 500 })).toBeGreaterThan(spread());
+    expect(spread({ ...DEFAULT_FORCES, link: 0.1 })).toBeGreaterThan(spread());
+    const loner = (centre: number) => {
+      const s = new Simulation([...ids, "note:loner.md"], edges, { forces: { ...DEFAULT_FORCES, centre } }).settle();
+      const p = s.raw().get("note:loner.md")!;
+      return distance(p, { x: s.width / 2, y: s.height / 2 });
+    };
+    expect(loner(1)).toBeLessThan(loner(0.1));
+  });
+
+  it("holds a dragged node where it is put, keeps the drawing's scale meanwhile, and lets it go", () => {
+    const { ids, edges } = fixture(30, 40);
+    const simulation = new Simulation(ids, edges).settle();
+    const before = simulation.positions();
+    const id = ids[0]!, at = { x: before.get(id)!.x + 60, y: before.get(id)!.y - 40 };
+    simulation.pin(id, at);
+    simulation.heat(0.3);
+    while (simulation.tick());
+    const after = simulation.positions().get(id)!;
+    expect(after.x).toBeCloseTo(at.x, 0);
+    expect(after.y).toBeCloseTo(at.y, 0);
+    simulation.unpin(id);
+    simulation.thaw();
+    expect(simulation.done).toBe(true);
+  });
+
+  it("starts warm from earlier positions, placing a new node beside its neighbour", () => {
+    const { ids, edges } = fixture(30, 40);
+    const first = new Simulation(ids, edges).settle();
+    const warm = new Simulation([...ids, "note:new.md"], [...edges, ["note:new.md", ids[1]!]], { from: first.raw(), heat: 0.1 });
+    expect(warm.done).toBe(false);
+    const start = warm.raw();
+    expect(start.get(ids[2]!)).toEqual(first.raw().get(ids[2]!));
+    expect(distance(start.get("note:new.md")!, start.get(ids[1]!)!)).toBeLessThan(150);
+    warm.settle();
+    expect(warm.positions().size).toBe(31);
   });
 });

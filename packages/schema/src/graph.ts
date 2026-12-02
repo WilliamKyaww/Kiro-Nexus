@@ -21,6 +21,8 @@ export interface GraphNode {
   /** Issues only. */
   key?: string;
   status?: IssueStatus;
+  /** Notes only, and only when it has some: the tags in its front matter, without `#`, each once. */
+  tags?: string[];
 }
 
 export interface GraphEdge {
@@ -29,9 +31,28 @@ export interface GraphEdge {
   kind: GraphEdgeKind;
 }
 
+/** A [[link]] whose target is not a note in the workspace (Obsidian's unresolved link). */
+export interface GraphUnresolved {
+  /** The note that holds the link. */
+  from: string;
+  /** The target as written, without a heading or alias. */
+  target: string;
+}
+
+/** A note's link to an attachment: a file in the workspace that is not a note. */
+export interface GraphFileLink {
+  from: string;
+  /** The attachment's workspace-relative path. */
+  path: string;
+}
+
 export interface GraphView {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  /** Links to notes that do not exist yet; present only when there are some. */
+  unresolved?: GraphUnresolved[];
+  /** Links to attachments; only when asked for (`?files=1`) and there are some. */
+  files?: GraphFileLink[];
 }
 
 export const noteNodeId = (path: string) => `note:${path}`;

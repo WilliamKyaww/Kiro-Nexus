@@ -4,6 +4,9 @@
   --graph-note: color-mix(in srgb, var(--violet) 75%, var(--accent-icon));
   --graph-issue: var(--teal);
   --graph-edge: color-mix(in srgb, var(--teal) 32%, var(--line-3));
+  --graph-tag: var(--hue-green, #16a34a);
+  --graph-file: var(--hue-gold, #d97706);
+  --graph-hot: var(--accent);
   --graph-stage: clamp(360px, calc(100dvh - var(--topbar-h) - 206px - var(--graph-review-space, 0px)), 850px);
 }
 body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64px); }
@@ -48,35 +51,92 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-find [role="region"] { position: absolute; z-index: 2; inset: calc(100% + 4px) 0 auto; display: grid; gap: 4px; max-height: 30vh; padding: 5px; overflow: auto; border-radius: 8px; border: 1px solid var(--line-2); background: var(--raised); box-shadow: var(--pop); }
 .graph-find [role="region"] .btn { justify-content: start; text-align: start; white-space: normal; }
 
-.graph-edge { stroke: var(--graph-edge, var(--control-line)); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.graph-edge.is-hot { stroke: var(--graph-issue); stroke-width: 1.6px; }
+/* Links are hairlines, as in Obsidian's graph; the settings' link thickness scales them. */
+.graph-edge { stroke: var(--graph-edge, var(--control-line)); stroke-width: var(--graph-link-width, 1px); stroke-opacity: 0.8; vector-effect: non-scaling-stroke; }
+.graph-edge.is-hot { stroke: var(--graph-hot); stroke-width: calc(var(--graph-link-width, 1px) * 1.6); stroke-opacity: 1; }
+.graph-arrow { fill: var(--graph-edge); fill-opacity: 0.9; }
+.graph-arrow.is-hot { fill: var(--graph-hot); fill-opacity: 1; }
+/* A soft light behind the highlighted node. */
+.graph-glow { fill: var(--graph-hot); opacity: 0.3; filter: blur(7px); pointer-events: none; }
+.graph-svg.is-dragging, .graph-svg.is-dragging .graph-node { cursor: grabbing; }
 
 .graph-node { cursor: pointer; }
 .graph-node:focus, .graph-node:focus-visible { outline: none; }
 .graph-hit { fill: none; stroke: none; pointer-events: all; }
 /* Each shape has a thin edge in the canvas colour, so touching shapes stay apart. */
-.graph-shape { stroke: var(--graph-bg); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.graph-shape { stroke: var(--graph-bg); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .graph-node.is-note .graph-shape { fill: var(--graph-note); }
 .graph-node.is-issue .graph-shape { fill: var(--graph-issue); }
+.graph-node.is-tag .graph-shape { fill: var(--graph-tag); }
+.graph-node.is-file .graph-shape { fill: var(--graph-file); }
+/* A note not yet written: a faint dotted ring, like Obsidian's unresolved links. */
+.graph-node.is-missing .graph-shape { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.5px; }
+/* A colour group's hue, over the kind's own colour. */
+.graph-page .graph-node.is-grouped:not(.is-missing) .graph-shape { fill: var(--hue); }
+.graph-page .graph-node.is-grouped.is-unlinked .graph-shape { fill: var(--graph-bg); stroke: var(--hue); }
 /* A note with no links: a hollow, dashed ring, so it stands out without relying on colour. */
 .graph-node.is-unlinked.is-note .graph-shape { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 2px; }
-/* Hovered or focused: the node gets an ink edge, and its linked notes turn ink. */
+/* Hovered or focused: the node lights up in the accent colour, as in Obsidian. */
 .graph-node.is-selected:not(.is-unlinked) .graph-shape { fill: var(--ink); }
-.graph-node.is-hot .graph-shape { stroke: var(--graph-bg); stroke-width: 2px; }
+.graph-page .graph-svg .graph-node.is-hot:not(.is-missing) .graph-shape { fill: var(--graph-hot); stroke: var(--graph-bg); stroke-width: 1.5px; }
 /* The rings: iris round the selected item, the focus colour round the focused one. */
 .graph-ring { fill: none; stroke: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .graph-node.is-selected .graph-ring { stroke: var(--accent); }
 .graph-node:focus-visible .graph-ring { stroke: var(--focus); stroke-width: 3px; }
 .graph-label { fill: var(--ink-2); stroke: var(--graph-bg); paint-order: stroke; stroke-linejoin: round; font-family: var(--font); font-weight: 500; text-anchor: middle; pointer-events: none; }
+.graph-label.is-near { fill: var(--ink); }
 .graph-label.is-strong { fill: var(--ink); font-weight: 600; }
-/* While a node is highlighted, the rest of the drawing steps back. */
-.graph-svg.is-focusing .graph-node:not(.is-hot, .is-near, .is-selected), .graph-svg.is-focusing .graph-label.is-dim { opacity: 0.3; }
-.graph-svg.is-focusing .graph-edge:not(.is-hot) { opacity: 0.22; }
+/* While a node is highlighted, the rest of the drawing steps well back. */
+.graph-svg.is-focusing .graph-node:not(.is-hot, .is-near, .is-selected), .graph-svg.is-focusing .graph-label.is-dim { opacity: 0.2; }
+.graph-svg.is-focusing .graph-edge:not(.is-hot), .graph-svg.is-focusing .graph-arrow:not(.is-hot) { opacity: 0.12; }
 
 @media (prefers-reduced-motion: no-preference) {
   .graph-edge, .graph-shape, .graph-ring { transition: stroke 0.15s ease-out, stroke-width 0.15s ease-out, fill 0.15s ease-out; }
-  .graph-node, .graph-label, .graph-edge { transition: opacity 0.15s ease-out, stroke 0.15s ease-out; }
+  .graph-node, .graph-label, .graph-edge, .graph-arrow { transition: opacity 0.15s ease-out, stroke 0.15s ease-out; }
+  .graph-settings-button .i { transition: transform 0.3s var(--ease, ease-out); }
+  .graph-settings-button.is-open .i { transform: rotate(60deg); }
 }
+
+/* ---------- Settings (after Obsidian's graph settings) ---------- */
+/* The gear sits in the canvas corner; the panel opens beneath it, over the drawing. */
+.graph-settings-anchor { position: absolute; z-index: 3; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-height: calc(100% - 20px); pointer-events: none; }
+.graph-settings-anchor > * { pointer-events: auto; }
+.graph-list-wrap { position: relative; }
+.graph-settings-anchor.is-list { top: 0; right: 0; max-height: none; }
+.graph-settings-button { width: 32px; min-height: 32px; padding: 0; border-radius: 8px; background: color-mix(in srgb, var(--raised) 80%, transparent); color: var(--ink-2); }
+.graph-settings-button:hover:not(:disabled), .graph-settings-button.is-open { color: var(--ink); }
+.graph-settings { width: min(276px, calc(100vw - 48px)); min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0 6px; border-radius: 10px; background: var(--raised); box-shadow: var(--pop); color: var(--ink-2); font-size: 13px; }
+.graph-settings-anchor.is-list .graph-settings { max-height: 70vh; }
+.gs-head { display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 14px; color: var(--ink); font-weight: 650; }
+.gs-head > span { flex: 1; }
+.gs-icon { width: 28px; min-height: 28px; padding: 0; background: transparent; color: var(--ink-3); }
+.gs-icon:hover:not(:disabled) { color: var(--ink); }
+.gs-section { border-top: 1px solid var(--line); }
+.gs-section > summary { display: flex; align-items: center; gap: 6px; padding: 8px 14px; color: var(--ink); font-weight: 600; cursor: pointer; list-style: none; user-select: none; }
+.gs-section > summary::-webkit-details-marker { display: none; }
+.gs-section > summary .i { color: var(--ink-3); transform: rotate(-90deg); transition: transform 0.15s ease-out; }
+.gs-section[open] > summary .i { transform: none; }
+.gs-section > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.gs-body { display: grid; gap: 8px; padding: 2px 14px 12px; }
+.gs-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
+.gs-search { position: relative; display: block; }
+.gs-search .i { position: absolute; inset: 8px auto auto 9px; color: var(--ink-3); pointer-events: none; }
+.gs-search input { width: 100%; height: 30px; padding-inline-start: 30px; }
+.gs-hint { margin: 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.45; }
+.gs-slider { display: grid; gap: 2px; }
+.gs-slider-head { display: flex; justify-content: space-between; gap: 8px; }
+.gs-slider output { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.gs-slider input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
+.gs-groups { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gs-group { display: grid; gap: 6px; }
+.gs-group-head { display: flex; align-items: center; gap: 6px; }
+.gs-group-head input { flex: 1; min-width: 0; height: 28px; }
+.gs-group-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--hue); }
+.gs-hues { display: flex; flex-wrap: wrap; gap: 5px; padding-left: 16px; }
+.gs-hue { width: 16px; height: 16px; min-height: 0; padding: 0; border: 2px solid var(--raised); border-radius: 50%; background: var(--hue); box-shadow: 0 0 0 1px var(--line-2); cursor: pointer; }
+.gs-hue:hover:not(:disabled) { background: var(--hue); border-color: var(--raised); }
+.gs-hue[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.gs-wide { width: 100%; justify-content: center; }
 
 /* The side panel: the selected item, its kind and place, and what it is linked with. */
 .graph-side { min-width: 0; max-height: var(--graph-stage); padding: 18px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; border-left: 1px solid var(--line); background: var(--panel); font-size: 13px; }
@@ -114,6 +174,9 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-legend-note { fill: var(--graph-note); }
 .graph-legend-issue { fill: var(--graph-issue); }
 .graph-legend-unlinked { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.6; }
+.graph-legend-tag { fill: var(--graph-tag); }
+.graph-legend-file { fill: var(--graph-file); }
+.graph-legend-missing { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.4; }
 .graph-keys-hint { margin-left: auto; }
 
 /* Nothing to draw yet: a dashed placeholder, as for anything not yet real. */
@@ -132,3 +195,20 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
   .graph-page { --graph-stage: clamp(330px, 59dvh, 520px); }
   .graph-side { padding: 16px; }
 }
+
+/* ---------- The local graph beside a note (after Obsidian's local graph) ---------- */
+.local-graph-controls { display: grid; gap: 6px; margin: 8px 0 10px; color: var(--ink-2); font-size: 12.5px; }
+.local-graph-controls .gs-row { min-height: 22px; }
+.note-graph .local-graph { display: block; width: 100%; height: auto; max-height: 260px; border-radius: 10px; background: color-mix(in srgb, var(--shell) 48%, var(--panel)); fill: none; }
+.local-graph .graph-edge { stroke: color-mix(in srgb, var(--teal) 32%, var(--line-3)); }
+.local-graph .graph-edge.is-hot { stroke: var(--accent); }
+.local-node { cursor: pointer; }
+.local-node circle { fill: color-mix(in srgb, var(--violet) 75%, var(--accent-icon)); stroke: color-mix(in srgb, var(--shell) 48%, var(--panel)); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.local-node.is-issue circle { fill: var(--teal); }
+.local-node.is-root circle { fill: var(--accent); }
+.local-node.is-root { cursor: default; }
+.local-node.is-hot circle { fill: var(--accent); }
+.local-node text { fill: var(--ink-2); font: 500 9.5px var(--font); text-anchor: middle; paint-order: stroke; stroke: color-mix(in srgb, var(--shell) 48%, var(--panel)); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; }
+.local-node.is-root text, .local-node.is-hot text { fill: var(--ink); font-weight: 650; }
+.local-graph.is-focusing .local-node:not(.is-hot, .is-near, .is-root) { opacity: 0.25; }
+.local-graph.is-focusing .graph-edge:not(.is-hot) { opacity: 0.15; }
