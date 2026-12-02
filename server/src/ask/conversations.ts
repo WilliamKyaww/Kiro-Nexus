@@ -54,6 +54,7 @@ export const Message = z.object({
   authority: z.enum(["ask", "edit", "chat", "agent"]).optional(),
   agent: z.object({ id: z.string(), revision: z.string(), name: z.string() }).optional(),
   agentSources: z.array(AgentAnswerSource).optional(),
+  agentHasDrafts: z.boolean().optional(),
   edit: z.object({
     reviewRunId: z.string().nullable(),
     phase: z.string().nullable(),

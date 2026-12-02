@@ -4,11 +4,12 @@ import { QueryIssuesArgs, ReadSectionArgs, SearchNotesArgs } from "../ask/tools"
 import { faultDelay } from "../faults";
 import type { AppState } from "../state";
 import type { WorkspaceService } from "../workspace/service";
+import { EventDraftArgs, IssueDraftArgs, IssueStatusArgs, NoteDraftArgs, type AgentApprovals } from "./approvals";
 import { permitsWorkspaceRead } from "./policy";
 import { workspaceReads, type ToolResult } from "./workspace-tools";
 
 const ResultWindow = z.strictObject({ from: z.iso.date().optional(), days: z.number().int().min(1).max(14).optional() });
-const toolNames = ["search_notes", "read_note_section", "query_issues", "list_calendar", "list_timetable"] as const;
+const toolNames = ["search_notes", "read_note_section", "query_issues", "list_calendar", "list_timetable", "draft_issue", "draft_issue_status", "preview_event", "draft_note"] as const;
 type ToolName = typeof toolNames[number];
 
 function operation<T>(name: ToolName, id: string, source: AgentSource, description: string, args: z.ZodType<T>, run: (args: T) => Promise<ToolResult>) {
@@ -20,7 +21,7 @@ function operation<T>(name: ToolName, id: string, source: AgentSource, descripti
   };
 }
 
-export function toolRegistry(state: AppState, service: WorkspaceService, now: Date, current: () => Promise<AgentProfile>, receipt: (entry: AgentToolReceipt) => void) {
+export function toolRegistry(state: AppState, service: WorkspaceService, now: Date, current: () => Promise<AgentProfile>, receipt: (entry: AgentToolReceipt) => void, drafts: ReturnType<AgentApprovals["draftTools"]>) {
   const reads = workspaceReads(state, service, now);
   const tools = [
     operation("search_notes", "nexus.notes.search", "notes", "Find headings and previews from the permitted notes. Read the section for citation evidence.", SearchNotesArgs.strict(), reads.searchNotes),
@@ -28,6 +29,10 @@ export function toolRegistry(state: AppState, service: WorkspaceService, now: Da
     operation("query_issues", "nexus.issues.query", "issues", "List accepted issues with due dates. Use status, text, keys or projectKey to narrow the list. Use nextOffset to continue.", QueryIssuesArgs.strict(), reads.queryIssues),
     operation("list_calendar", "nexus.calendar.list", "calendar", "List calendar occurrences for up to 14 local dates, starting today by default.", ResultWindow, reads.listCalendar),
     operation("list_timetable", "nexus.timetable.list", "timetable", "List my timetable slots for up to 14 local dates. Without a start date, return upcoming slots from now. Use classesOnly for questions about classes.", ResultWindow.extend({ classesOnly: z.boolean().optional() }), reads.listTimetable),
+    operation("draft_issue", "nexus.issues.draft", "issues", "Draft a new issue for the user to open for review. You cannot write it yourself. Use the project key the user identified.", IssueDraftArgs, drafts.issue),
+    operation("draft_issue_status", "nexus.issues.draft_status", "issues", "Draft a status change for an existing issue. The user reviews the change in Nexus.", IssueStatusArgs, drafts.status),
+    operation("preview_event", "nexus.calendar.preview", "calendar", "Preview a one-off calendar event with a date, start and end in workspace local time. Ask for missing or ambiguous values. The user must confirm it.", EventDraftArgs, drafts.calendar),
+    operation("draft_note", "nexus.notes.draft", "notes", "Draft a new Markdown note for the user to create. Provide a relative path ending in .md and Markdown content.", NoteDraftArgs, drafts.note),
   ];
   const byName = new Map(tools.map(tool => [String(tool.name), tool]));
   const citations = new Map<string, AgentRunCitation>();

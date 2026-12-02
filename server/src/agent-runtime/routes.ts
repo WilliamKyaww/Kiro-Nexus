@@ -1,4 +1,4 @@
-import { AgentRunId, StartAgentRun } from "@nexus/schema";
+import { AgentApprovalId, AgentRunId, DecideAgentApproval, StartAgentRun } from "@nexus/schema";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { RouteContext } from "../app";
@@ -7,6 +7,7 @@ import { runSummary } from "./store";
 import { AgentRunWorker } from "./worker";
 
 const RunParams = z.strictObject({ id: AgentRunId });
+const ApprovalParams = z.strictObject({ id: AgentApprovalId });
 const workers = new WeakMap<AppState, AgentRunWorker>();
 
 function workerFor(state: AppState) {
@@ -34,6 +35,9 @@ export function agentRuntimeRoutes(state: AppState) {
     });
     app.post("/api/v1/agent-runs/:id/cancel", async request => {
       return runSummary(await worker.cancel(rc.parse(RunParams, request.params).id));
+    });
+    app.post("/api/v1/agent-approvals/:id/decision", async request => {
+      return worker.decide(rc.parse(ApprovalParams, request.params).id, rc.parse(DecideAgentApproval, request.body));
     });
   };
 }

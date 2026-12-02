@@ -370,6 +370,12 @@ function personalAgentStep(body) {
   const question = parseJson(contentText(messages.find(m => m.role === "user")))?.question ?? "";
   const reads = messages.filter(m => m.role === "tool").map(m => parseJson(m.content) ?? {});
   if (!reads.length) {
+    if (question.includes("draft the lantern task")) return { tool_calls: [
+      toolCall("draft_issue", { project: "NEX", title: "Count paper lanterns", description: "Check the boxes in the fictional stockroom.", priority: "high" }, 1),
+      toolCall("preview_event", { title: "Review lantern supplies", date: "2026-12-03", start: "15:00", end: "15:30", reminder: false }, 2),
+    ] };
+    if (question.includes("change the lantern status")) return { tool_calls: [toolCall("draft_issue_status", { key: "NEX-1", status: "done" }, 1)] };
+    if (question.includes("draft a lantern note")) return { tool_calls: [toolCall("draft_note", { path: "Lantern stock.md", content: "# Lantern stock\n\nTwelve paper lanterns.\n" }, 1)] };
     if (question.includes("lantern privacy")) return { tool_calls: [
       toolCall("search_notes", { query: "lantern" }, 1),
       toolCall("read_note_section", { path: "Agent context\\Skills\\Lantern-secret.md" }, 2),
@@ -383,6 +389,7 @@ function personalAgentStep(body) {
       toolCall("query_issues", { keys: ["NEX-1"] }, 3),
     ] };
   }
+  if (reads.some(read => read.approvalId)) return { content: "The drafts are ready for your decision in Nexus." };
   const issue = reads.find(read => read.issues?.[0]);
   const timetable = reads.find(read => read.slots?.[0]);
   if (!issue) return { content: "Checked the permitted notes. [S999]" };

@@ -1,7 +1,7 @@
 import { closeSync, constants, copyFileSync, lstatSync, openSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { AgentToolReceipt, type AgentRunStatus, type AgentRunSummary, type StartAgentRun } from "@nexus/schema";
+import { AgentDraft, AgentToolReceipt, ApprovalStatus, type AgentApproval, type AgentRunStatus, type AgentRunSummary, type StartAgentRun } from "@nexus/schema";
 import { isNodeError, NexusError } from "../errors";
 import { newId, type WorkspaceService } from "../workspace/service";
 
@@ -42,6 +42,17 @@ const toolReceipts = `
   PRAGMA user_version = 2;
 `;
 
+const approvals = `
+  CREATE TABLE approvals (
+    id TEXT PRIMARY KEY, runId TEXT NOT NULL REFERENCES runs(runId), digest TEXT NOT NULL,
+    expiresAt TEXT NOT NULL, state TEXT NOT NULL, draft TEXT NOT NULL, reference TEXT,
+    UNIQUE(runId, digest)
+  ) STRICT;
+  CREATE INDEX approvals_run ON approvals(runId);
+  CREATE INDEX approvals_state ON approvals(state);
+  PRAGMA user_version = 3;
+`;
+
 function regularFile(path: string) {
   try {
     if (!lstatSync(path).isFile()) throw new Error("Expected a regular profile file.");
@@ -76,18 +87,20 @@ export class AgentRunStore {
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA synchronous = FULL");
       this.transaction(() => {
         const version = this.db.prepare("PRAGMA user_version").get()?.user_version;
-        if (!init && version !== 1 && version !== 2) throw new Error("Unsupported execution schema.");
+        if (!init && version !== 1 && version !== 2 && version !== 3) throw new Error("Unsupported execution schema.");
         if (this.db.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") throw new Error("Damaged execution store.");
-        if (init) this.db.exec(schema + toolReceipts);
-        else if (version === 1) {
-          const backup = `${file}.v1.bak`;
+        if (init) this.db.exec(schema + toolReceipts + approvals);
+        else if (version === 1 || version === 2) {
+          const backup = `${file}.v${version}.bak`;
           if (!regularFile(backup)) copyFileSync(file, backup, constants.COPYFILE_EXCL);
-          this.db.exec(toolReceipts);
+          if (version === 1) this.db.exec(toolReceipts);
+          this.db.exec(approvals);
         }
         this.db.prepare("SELECT runId FROM runs LIMIT 0");
         this.db.prepare("SELECT runId FROM steps LIMIT 0");
         this.db.prepare("SELECT id FROM workspace_bindings LIMIT 0");
         this.db.prepare("SELECT receipt FROM tool_receipts LIMIT 0");
+        this.db.prepare("SELECT id FROM approvals LIMIT 0");
       }, "EXCLUSIVE");
     } catch (error) {
       this.db.close();
@@ -180,6 +193,39 @@ export class AgentRunStore {
   toolReceipts(run: Run): AgentToolReceipt[] {
     return this.db.prepare("SELECT receipt FROM tool_receipts WHERE runId = ? ORDER BY logical").all(run.runId)
       .map(row => AgentToolReceipt.parse(JSON.parse(String(row.receipt))));
+  }
+
+  saveApproval(approval: AgentApproval) {
+    this.db.prepare("INSERT INTO approvals VALUES (?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(runId, digest) DO NOTHING")
+      .run(approval.id, approval.runId, approval.digest, approval.expiresAt, approval.state, JSON.stringify(approval.draft));
+    return this.approvalsFor(approval.runId).find(item => item.digest === approval.digest)!;
+  }
+
+  private readApproval(row: Record<string, unknown>): AgentApproval {
+    return {
+      id: String(row.id), runId: String(row.runId), agentId: String(row.agentId), digest: String(row.digest),
+      expiresAt: String(row.expiresAt), state: ApprovalStatus.parse(row.state), draft: AgentDraft.parse(JSON.parse(String(row.draft))),
+      reference: typeof row.reference === "string" ? row.reference : null,
+    };
+  }
+
+  approvalsFor(runId: string): AgentApproval[] {
+    return this.db.prepare("SELECT a.*, r.agentId FROM approvals a JOIN runs r USING(runId) WHERE a.runId = ? ORDER BY a.rowid")
+      .all(runId).map(row => this.readApproval(row));
+  }
+
+  approval(binding: string, id: string): AgentApproval | null {
+    const row = this.db.prepare("SELECT a.*, r.agentId FROM approvals a JOIN runs r USING(runId) WHERE r.binding = ? AND a.id = ?").get(binding, id);
+    return row ? this.readApproval(row) : null;
+  }
+
+  processingApprovals(binding: string): AgentApproval[] {
+    return this.db.prepare("SELECT a.*, r.agentId FROM approvals a JOIN runs r USING(runId) WHERE r.binding = ? AND a.state = 'processing'")
+      .all(binding).map(row => this.readApproval(row));
+  }
+
+  transitionApproval(id: string, from: ApprovalStatus, to: ApprovalStatus, reference: string | null = null): boolean {
+    return this.db.prepare("UPDATE approvals SET state = ?, reference = ? WHERE id = ? AND state = ?").run(to, reference, id, from).changes > 0;
   }
 }
 

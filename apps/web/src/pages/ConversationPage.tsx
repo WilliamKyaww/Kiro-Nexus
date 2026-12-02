@@ -6,6 +6,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
 import { AnswerCard } from "../ask/AnswerCard";
+import { AgentApprovalCard } from "../ask/AgentApprovalCard";
 import { Composer, type ComposerOptions } from "../ask/Composer";
 import { EditCard } from "../ask/EditCard";
 import { cancelRun, editRunsToOpen, useAsk, useConversation, useProgress, useStream, type Message } from "../ask/ask";
@@ -60,23 +61,28 @@ function sourceLink(source: AgentRunCitation) {
 const TOOL_LABEL: Record<string, string> = {
   "nexus.notes.search": "Search notes", "nexus.notes.read": "Read note section", "nexus.issues.query": "Read issues",
   "nexus.calendar.list": "Read calendar", "nexus.timetable.list": "Read timetable", unavailable: "Unavailable tool",
+  "nexus.issues.draft": "Draft issue", "nexus.issues.draft_status": "Draft status", "nexus.calendar.preview": "Preview event", "nexus.notes.draft": "Draft note",
 };
 
-function AgentRunDetails({ runId }: { runId: string }) {
+function AgentRunDetails({ runId, hasDrafts }: { runId: string; hasDrafts: boolean }) {
   const [open, setOpen] = useState(false);
-  const run = useQuery({ queryKey: ["agent-run", runId], queryFn: () => api.get<RunDetails>(`/agent-runs/${runId}`), enabled: open, retry: false });
-  return <details className="agent-run-details" onToggle={event => setOpen(event.currentTarget.open)}>
+  const run = useQuery({ queryKey: ["agent-run", runId], queryFn: () => api.get<RunDetails>(`/agent-runs/${runId}`), enabled: open || hasDrafts, retry: false });
+  return <>
+    {run.data?.approvals.map(approval => <AgentApprovalCard key={approval.id} approval={approval} conversationId={run.data!.conversationId}
+      actionable={run.data!.status === "succeeded" || run.data!.status === "failed"} />)}
+    <details className="agent-run-details" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Run details</summary>
     {run.isError ? <ErrorNote error={run.error} /> : run.data
       ? <><p><span className="agent-run-status">{run.data.status}</span> · <span>{run.data.runId}</span></p>
         {run.data.tools.length ? <ul aria-label="Tools used">{run.data.tools.map((tool, index) => (
-          <li key={index}>{TOOL_LABEL[tool.tool] ?? tool.tool} · {tool.status === "succeeded" ? `${tool.count} ${tool.count === 1 ? "record" : "records"}` : tool.status}
+          <li key={index}>{TOOL_LABEL[tool.tool] ?? tool.tool} · {tool.status === "succeeded" && tool.count > 0 ? `${tool.count} ${tool.count === 1 ? "record" : "records"}` : tool.status}
             {tool.citations.length ? <ul>{tool.citations.map((citation, i) => <li key={i}><Link to={sourceLink(citation)}>{citation.label}</Link></li>)}</ul> : null}
           </li>
         ))}</ul> : null}
       </>
       : open ? <p role="status">Loading run…</p> : null}
-  </details>;
+    </details>
+  </>;
 }
 
 /**
@@ -188,7 +194,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
                 {m.error?.code === "PROVIDER_AUTH" ? <> <Link className="link" to="/settings#settings-ai">Check the key in Settings</Link> · <Link className="link" to="/keys">Open Keys</Link></> : null}
               </div>
             ) : null}
-            {m.authority === "agent" && m.role === "assistant" && m.runId ? <AgentRunDetails runId={m.runId} /> : null}
+            {m.authority === "agent" && m.role === "assistant" && m.runId ? <AgentRunDetails runId={m.runId} hasDrafts={m.agentHasDrafts === true} /> : null}
             {m.role === "assistant" && m.status !== "running" ? <EditCard message={m} conversationId={c.id} /> : null}
           </li>
         ))}

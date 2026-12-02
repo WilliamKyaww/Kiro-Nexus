@@ -1418,3 +1418,15 @@ only to a handle issued by a successful read in the current run. Keep the
 receiving route pinned once a model requests tools. If the selected route
 cannot use tools, send a text-only request without workspace records and show
 that limitation with the answer.
+
+## DEC-094: Bind local drafts to one approval
+
+2 December 2026 (Codex, T03). SQLite schema version 3 stores one approval per
+normalised local draft. The service derives its workspace and agent binding,
+hashes the draft, and rechecks the current grant and target at consumption.
+An approval expires after ten minutes. Opening an issue draft hands its stable
+operation ID to the journal for review. An event uses a reserved calendar ID
+and the normal collection lock. An accepted note uses the existing Create
+gesture. The profile records a processing intent before the filesystem write.
+Recovery recognises a matching domain effect and records its receipt.
+Unresolved effects become conflicts for the user to inspect.

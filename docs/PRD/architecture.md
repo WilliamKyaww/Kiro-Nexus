@@ -575,6 +575,19 @@ field with a pending or conflicted change, it uses the change's `before`
 value; pending new records are ignored. The calendar shows a proposed date
 with a "Proposed" marker. Accepting a date change triggers rescheduling.
 
+### 7.8 Personal agent approvals
+
+A named agent's draft records the exact payload and a ten-minute approval in
+the profile's `agent-runtime.sqlite`. The service checks the workspace binding,
+agent revision, current grant, target and payload digest before the local
+decision. **Open for review** transfers an issue draft to the existing journal,
+which owns its tentative write and the final Accept or Reject decision. An
+event confirmation writes the previewed time, zone and reminder setting to the
+calendar with a reserved ID. **Create note** saves the approved path and Markdown.
+The SQLite intent precedes each action. On restart, Nexus reconciles it with
+the existing journal operation, event ID or exact note, and surfaces a conflict
+where the effect cannot be confirmed. [DEC-094](../../DECISIONS.md#dec-094-bind-local-drafts-to-one-approval)
+
 ## 8. Scheduler and notifications
 
 - Runs in the service while it is running. Every 30 s, and on any data

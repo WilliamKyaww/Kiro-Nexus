@@ -17,6 +17,11 @@ not features.
 - An agent run gets tools for its selected sources. The timetable is opt-in and returns the workspace owner's entries. The reply links to verified sources and **Run details** shows the tool outcomes and record counts.
 - The Edge provider double verified an accepted issue deadline and the linked class, timetable revocation, unsettled notes, private agent-context paths, cancellation on workspace switch and a version-one database migration. [T02 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
 
+### Local drafts and approvals (verified by Codex, 2 December 2026)
+
+- A named agent can draft an issue, propose a status, preview a zoned calendar event or draft a Markdown note. The user can review the fields and see the original approval receipt in Chat.
+- An isolated provider-double journey verified the existing journal's Reject path and one calendar event across concurrent confirmation and process restart. Changed and expired previews were refused. [T03 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promi
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
-import type { AgentProfile, StartAgentRun } from "@nexus/schema";
+import type { AgentApproval, AgentProfile, StartAgentRun } from "@nexus/schema";
 import { ulid } from "ulid";
 import { startProviderDouble, type ProviderDouble } from "../../tools/provider-double/server.mjs";
 import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
@@ -361,7 +361,7 @@ test("a version-one operational store migrates with its receipt and a readable b
   await svc!.stop();
   const path = join(profile, "agent-runtime.sqlite");
   const old = new DatabaseSync(path);
-  try { old.exec("DROP TABLE tool_receipts; PRAGMA user_version = 1"); } finally { old.close(); }
+  try { old.exec("DROP TABLE approvals; DROP TABLE tool_receipts; PRAGMA user_version = 1"); } finally { old.close(); }
   svc = await startService(profile, workspace, [], { NEXUS_VAULT_PROTECTION: "file" });
   const reopened = await apiSession(svc);
   expect((await reopened("POST", "/agent-runs", fields)).body).toMatchObject({ runId: run.runId, status: "succeeded" });
@@ -371,4 +371,119 @@ test("a version-one operational store migrates with its receipt and a readable b
     expect(backup.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
     expect(backup.prepare("SELECT runId FROM runs").get()).toMatchObject({ runId: run.runId });
   } finally { backup.close(); }
+});
+
+const DRAFT_MODEL = "nexus-test-double-agent";
+const DRAFT_CLOCK = "2026-12-02T08:00:00Z";
+const draftGrants = { notes: true, issues: true, calendar: true };
+const lanternPrompt = "Please draft the lantern task and preview a review meeting";
+
+async function setupDrafts(faults: Record<string, string> = {}) {
+  const setup = await configure(DRAFT_MODEL, { NEXUS_TEST_CLOCK: DRAFT_CLOCK, ...faults }, draftGrants);
+  const { api, providerId, input } = setup;
+  expect((await api("POST", `/key-providers/${providerId}/models/test`, { modelId: DRAFT_MODEL })).status).toBe(200);
+  return { ...setup, draft: async (question: string) => {
+    const started = await api("POST", "/agent-runs", input(question));
+    expect(started.status).toBe(202);
+    await expect.poll(async () => (await api("GET", `/agent-runs/${started.body.runId}`)).body.status).toBe("succeeded");
+    const run = (await api("GET", `/agent-runs/${started.body.runId}`)).body;
+    return { ...run, approvals: run.approvals as AgentApproval[] };
+  } };
+}
+
+const approvalDecision = (item: AgentApproval) => ({ agentId: item.agentId, digest: item.digest, decision: "confirm" });
+const approvalPath = (item: AgentApproval) => `/agent-approvals/${item.id}/decision`;
+
+test("drafts an issue and event, rejects the reviewed issue, and confirms the event once", async ({ page }, testInfo) => {
+  const { api, draft } = await setupDrafts();
+  const file = join(workspace, ".nexus", "issues.json");
+  const before = await readFile(file, "utf8");
+  const run = await draft(lanternPrompt);
+  expect(run.approvals.map((item: AgentApproval) => item.draft.kind)).toEqual(["issue.create", "event.create"]);
+  expect(await readFile(file, "utf8")).toBe(before);
+  const events = () => api("GET", "/calendar/events?from=2026-12-03&to=2026-12-03");
+  expect((await events()).body.events).not.toContainEqual(expect.objectContaining({ title: "Review lantern supplies" }));
+  const address = new URL(await launchUrl(svc!));
+  address.pathname = `/c/${run.conversationId}`;
+  await page.goto(address.toString());
+  const issue = page.getByRole("region", { name: "Issue draft" });
+  const event = page.getByRole("region", { name: "Calendar event preview" });
+  await expect(issue).toContainText("Count paper lanterns");
+  await expect(event).toContainText("3 December 2026, 15:00 (Europe/London)");
+  await expect(event).toContainText("15:30 (Europe/London)");
+  await page.screenshot({ path: testInfo.outputPath("agent-approvals.png") });
+  await issue.getByRole("button", { name: "Open for review" }).click();
+  const approval = run.approvals[0]!;
+  await expect.poll(async () => (await api("GET", `/agent-runs/${run.runId}`)).body.approvals[0].state).toBe("in_review");
+  expect(JSON.parse(await readFile(file, "utf8")).issues).toContainEqual(expect.objectContaining({ title: "Count paper lanterns" }));
+  const { review } = (await api("POST", approvalPath(approval), approvalDecision(approval))).body;
+  expect((await api("POST", `/review/changes/${review.changeId}/reject`, {})).status).toBe(200);
+  expect(JSON.parse(await readFile(file, "utf8")).issues).toEqual(JSON.parse(before).issues);
+  const eventDraft = run.approvals[1]!;
+  await page.goto(address.origin + address.pathname);
+  await expect(issue).toContainText("Rejected");
+  await page.route(`**/api/v1${approvalPath(eventDraft)}`, async route => {
+    const [response, duplicate] = await Promise.all([route.fetch(), api("POST", approvalPath(eventDraft), approvalDecision(eventDraft))]);
+    expect(duplicate.body.state).toBe("accepted");
+    expect((await response.json()).reference).toBe(duplicate.body.reference);
+    await route.fulfill({ response });
+  }, { times: 1 });
+  const confirm = event.getByRole("button", { name: "Confirm event" });
+  await confirm.evaluate(button => button.scrollIntoView({ block: "center" }));
+  await confirm.click();
+  await expect(event.getByRole("link", { name: "Open event" })).toBeVisible();
+  const matches = (await events()).body.events.filter((row: { title: string }) => row.title === "Review lantern supplies");
+  expect(matches).toMatchObject([{ id: eventDraft.draft.kind === "event.create" && eventDraft.draft.eventId, title: "Review lantern supplies" }]);
+});
+
+test("resolves a crash after writing the confirmed event by its reserved ID", async () => {
+  const { api, draft } = await setupDrafts({ NEXUS_FAULT_DELAY: "agent:after-event-commit:20000" });
+  const run = await draft(lanternPrompt);
+  const event = run.approvals[1]!;
+  if (event.draft.kind !== "event.create") throw new Error("Expected an event draft.");
+  const eventId = event.draft.eventId;
+  const confirming = api("POST", approvalPath(event), approvalDecision(event)).catch(() => undefined);
+  await expect.poll(async () => (await api("GET", `/events/${eventId}`)).status).toBe(200);
+  expect((await api("GET", `/agent-runs/${run.runId}`)).body.approvals[1].state).toBe("processing");
+  const reopened = await crashAndReopen();
+  await confirming;
+  const repeated = await reopened("POST", approvalPath(event), approvalDecision(event));
+  expect(repeated.body).toMatchObject({ state: "accepted", reference: eventId });
+  const calendar = JSON.parse(await readFile(join(workspace, ".nexus", "calendar.json"), "utf8"));
+  expect(calendar.events.filter((row: { id: string }) => row.id === eventId)).toHaveLength(1);
+});
+
+test("rejects changed targets, expired previews, wrong agents, digests and workspaces", async () => {
+  const { api, draft } = await setupDrafts();
+  const issue = (await draft("Please change the lantern status")).approvals[0]!;
+  expect((await api("POST", approvalPath(issue), { ...approvalDecision(issue), agentId: `agent_${ulid()}` })).status).toBe(409);
+  expect((await api("POST", approvalPath(issue), { ...approvalDecision(issue), digest: "f".repeat(64) })).status).toBe(409);
+  const current = (await api("GET", "/issues/NEX-1")).body;
+  expect((await api("PATCH", "/issues/NEX-1", { baseRevision: current.revision, patch: { title: "Renamed lantern issue" } })).status).toBe(200);
+  expect(await api("POST", approvalPath(issue), approvalDecision(issue))).toMatchObject({ status: 200, body: { state: "conflicted" } });
+  const event = (await draft(lanternPrompt)).approvals[1]!;
+  const info = JSON.parse(await readFile(join(profile, "service.json"), "utf8"));
+  const tick = await fetch(`http://127.0.0.1:${svc!.port}/api/v1/control/clock`, {
+    method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${info.controlSecret}` },
+    body: JSON.stringify({ now: "2026-12-02T08:11:00Z" }),
+  });
+  expect(tick.ok).toBe(true);
+  expect((await api("POST", approvalPath(event), approvalDecision(event))).body.state).toBe("expired");
+  const other = join(base, "other");
+  await mkdir(other);
+  expect((await api("POST", "/workspace/open", { path: other })).status).toBe(200);
+  expect((await api("POST", approvalPath(event), approvalDecision(event))).status).toBe(404);
+});
+
+test("uses the Chat note-draft gesture and saves the exact Markdown only on creation", async ({ page }) => {
+  const { draft } = await setupDrafts();
+  const run = await draft("Please draft a lantern note");
+  const target = join(workspace, "Lantern stock.md");
+  await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+  const address = new URL(await launchUrl(svc!));
+  address.pathname = `/c/${run.conversationId}`;
+  await page.goto(address.toString());
+  await page.getByRole("button", { name: "Create note", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Open note" })).toBeVisible();
+  expect(await readFile(target, "utf8")).toBe("# Lantern stock\n\nTwelve paper lanterns.\n");
 });

@@ -50,6 +50,7 @@ export const AgentStatusDraft = z.strictObject({
   after: AgentIssueStatus,
   baseRevision: z.number().int().positive(),
 });
+export type AgentStatusDraft = z.infer<typeof AgentStatusDraft>;
 export const AgentSuggestion = AgentFinding.extend({ statusChange: AgentStatusDraft.nullable() });
 export const ReviewAgentSuggestion = z.strictObject({
   checkId: z.string().regex(/^check_[0-9A-HJKMNP-TV-Z]{26}$/),

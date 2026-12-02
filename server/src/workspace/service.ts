@@ -235,10 +235,11 @@ export class WorkspaceService {
     };
   }
 
-  async createNote(rel: string, content: string): Promise<NoteView> {
+  async createNote(rel: string, content: string, guard?: () => Promise<void>): Promise<NoteView> {
     return this.exclusive(async () => {
       const { rel: norm, abs } = this.notePath(rel);
       await assertInsideRealRoot(this.root, abs);
+      await guard?.();
       try {
         await createExclusive(abs, content);
       } catch (e) {

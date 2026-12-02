@@ -119,6 +119,8 @@ function useLiveUpdates(): boolean {
       void client.invalidateQueries({ queryKey: ["conversation", event.conversationId] });
       void client.invalidateQueries({ queryKey: ["conversations"] });
     }
+    if (event.type === "agent.approval.updated" && typeof event.runId === "string") void client.invalidateQueries({ queryKey: ["agent-run", event.runId] });
+    if (event.type.startsWith("review.")) void client.invalidateQueries({ queryKey: ["agent-run"] });
     for (const fn of extraShell.eventHandlers) fn(event, client);
   }, setConnected), [client]);
   return connected;

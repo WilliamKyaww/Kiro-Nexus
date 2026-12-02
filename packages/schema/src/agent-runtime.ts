@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AgentId, AgentRevision } from "./agents";
+import { CreateEventRequest } from "./calendar";
 
 const Uid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 export const AgentRunId = z.string().regex(/^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
@@ -44,4 +45,35 @@ export interface AgentRunSummary {
 
 export interface AgentRunDetails extends AgentRunSummary {
   tools: AgentToolReceipt[];
+  approvals: AgentApproval[];
 }
+
+export const AgentApprovalId = z.string().regex(/^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+export const AgentDraft = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("issue.create"), projectId: z.string(), projectKey: z.string(), projectName: z.string(),
+    title: z.string(), description: z.string(), priority: z.enum(["low", "medium", "high", "urgent"]) }),
+  z.object({ kind: z.literal("issue.status"), issueId: z.string(), key: z.string(), title: z.string(), baseRevision: z.number(),
+    before: z.enum(["todo", "in_progress", "done"]), after: z.enum(["todo", "in_progress", "done"]) }),
+  z.object({ kind: z.literal("event.create"), eventId: z.string(), zone: z.string(), event: CreateEventRequest }),
+  z.object({ kind: z.literal("note.create"), path: z.string(), content: z.string() }),
+]);
+export type AgentDraft = z.infer<typeof AgentDraft>;
+
+export const ApprovalStatus = z.enum(["pending", "processing", "in_review", "accepted", "rejected", "conflicted", "expired"]);
+export type ApprovalStatus = z.infer<typeof ApprovalStatus>;
+export interface AgentApproval {
+  id: string;
+  runId: string;
+  agentId: string;
+  digest: string;
+  expiresAt: string;
+  state: ApprovalStatus;
+  draft: AgentDraft;
+  reference: string | null;
+  review?: { changeId: string; key: string | null };
+}
+
+export const DecideAgentApproval = z.strictObject({
+  agentId: AgentId, digest: z.string().regex(/^[a-f0-9]{64}$/), decision: z.enum(["confirm", "reject"]),
+});
+export type DecideAgentApproval = z.infer<typeof DecideAgentApproval>;
