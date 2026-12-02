@@ -1,4 +1,5 @@
 import { RouteFooter } from "../chat/ChatBits";
+import { CopyReply } from "../chat/TranscriptActions";
 import { Link } from "react-router";
 import { Icon } from "../components/Icon";
 import { exactTime } from "../shell/time";
@@ -81,6 +82,7 @@ export function AnswerCard({ message, conversationId }: { message: Message; conv
       {meta?.rejectedToolCalls.length ? <p className="answer-note">Nexus blocked an attempt to use {meta.rejectedToolCalls.join(", ")}: Ask is read-only.</p> : null}
       {meta ? <p className="answer-scope">{meta.scopeNote}</p> : null}
       <RouteFooter meta={meta} />
+      <CopyReply message={message} />
     </article>
   );
 }

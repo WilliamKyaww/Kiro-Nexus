@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Conversation copy and Markdown export (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Copy a completed reply or an individual fenced code block from the reply. Open **Conversation actions** to choose a message or download the transcript. The Markdown includes recorded citations, evidence qualifiers, fixture labels and the saved state of Edit outcomes. Copy offers selectable text when clipboard access is denied.
+
+Two formatter tests and two Edge journeys verified keyboard use, two code blocks with blank lines and Unicode, a downloaded cited answer and clipboard fallback in the 390 px dock with AI off.
+
 ### First-send admission (verified by Codex (GPT 6.2 Sol), 2 December 2026)
 
 Home, Chat and the dock validate a first question before saving its conversation. Ask and Edit explain the three-character minimum and retain the draft. Chat accepts a one-character message. A first send writes the prompt and pending reply together. Retrying after a lost response opens the already accepted turn. A provider refusal after acceptance appears in that turn.

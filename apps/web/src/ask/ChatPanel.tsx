@@ -72,7 +72,11 @@ export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HT
   const triggerButton = <button ref={trigger} className="btn chat-dock-btn" type="button" aria-label="Chat panel" aria-expanded={opened}
     onClick={() => { setMounted(true); setOpened(!opened); }}><Icon name="panel" /><span className="chat-dock-label">Chat beside page</span><kbd className="chat-dock-kbd">Ctrl J</kbd></button>;
   return <>{slot ? createPortal(triggerButton, slot) : null}
-    {mounted && createPortal(<dialog className="chat-panel" ref={dialog} aria-label="Chat panel" onCancel={e => { e.preventDefault(); close(); }}>
+    {mounted && createPortal(<dialog className="chat-panel" ref={dialog} aria-label="Chat panel" onCancel={(e) => {
+      if (e.target !== e.currentTarget || e.defaultPrevented) return;
+      e.preventDefault();
+      close();
+    }}>
       <header className="chat-head"><select aria-label="Conversation" value={id} onChange={e => setId(e.target.value)}>
         <option value="">New chat</option>
         {id && !conversations.data?.conversations.some(c => c.id === id) && <option value={id}>Current conversation</option>}

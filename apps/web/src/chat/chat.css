@@ -100,3 +100,14 @@ body:has(.review-bar) .chat-layout { height: calc(100dvh - var(--topbar-h) - var
   .chat-scroll-area .conversation { padding: 16px 14px 0; }
 }
 .chat-usage { margin: -12px 0 16px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Transcript controls are shared by Chat and the dock. */
+.transcript-actions { color: var(--ink-2); font-size: 12px; }
+.transcript-actions > summary { cursor: pointer; width: fit-content; padding-block: 4px; }
+.transcript-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.transcript-controls > select { max-width: 100%; min-width: 0; }
+.transcript-copy { margin-top: 8px; }
+.transcript-copy > .muted, .transcript-code > .muted { margin-inline-start: 6px; }
+.transcript-code { margin-block: 10px; min-width: 0; }
+.transcript-code > pre { overflow-x: auto; }
+.transcript-copy-text { display: block; min-height: 8rem; width: 100%; }

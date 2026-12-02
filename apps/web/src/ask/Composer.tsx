@@ -6,6 +6,7 @@ import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { useAsk, useAskStatus, type AskMode } from "./ask";
+import { TranscriptActions } from "../chat/TranscriptActions";
 import { ModelPicker } from "../chat/ChatBits";
 import { setChatPrefs, useChatPrefs } from "../chat/chatPrefs";
 
@@ -145,6 +146,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
       </div>
       {fieldError ? <p id={fieldId + "-error"} className="error" role="alert">{fieldError}</p>
         : ask.error ? <ErrorNote error={ask.error} /> : null}
+      {conversationId ? <TranscriptActions key={conversationId} id={conversationId} /> : null}
     </form>
   );
 }
