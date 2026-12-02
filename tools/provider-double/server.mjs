@@ -27,6 +27,7 @@
 // Usage: node tools/provider-double/server.mjs [port]
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
+import { fixtureAgentCheck } from "./agent-check.mjs";
 
 // Same wording as the product's status labels (apps/web/src/format.ts).
 const STATUS_TEXT = { todo: "to do", in_progress: "in progress", done: "done" };
@@ -350,6 +351,7 @@ export function handleChat(body) {
   if (wantsTools && body.tools.some((t) => t.function?.name === "ping")) return reply({ tool_calls: [toolCall("ping", { value: "nexus" }, 1)] });
   if (schemaName === "probe") return reply({ content: JSON.stringify({ ok: true }) });
   if (variant === "plain") return reply({ content: "Here is a friendly answer without any structure." });
+  if (schemaName === "nexus_agent_check") return reply({ content: JSON.stringify(fixtureAgentCheck(body, variant)) });
   if (variant === "unsure") return schemaName === "final_answer" ? reply({ content: JSON.stringify(UNSURE) }) : reply({ tool_calls: [toolCall("final_answer", UNSURE, 1)] });
   if (schemaName === "final_answer") return reply({ content: JSON.stringify(structuredAnswer(body, variant)) });
   if (wantsTools) return reply(agentStep(body, variant));

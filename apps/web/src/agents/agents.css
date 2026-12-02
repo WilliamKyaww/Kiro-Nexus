@@ -128,6 +128,47 @@
   color: var(--bad);
 }
 
+.agents-check {
+  grid-column: 1 / -1;
+  max-width: 65ch;
+  padding-block-start: 0.875rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.agents-check h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.agents-check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.agents-check > .btn {
+  margin-block: 0.75rem;
+}
+
+.agents-findings {
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.agents-findings ul {
+  padding-inline-start: 1rem;
+}
+
+.agents-findings p {
+  margin-block: 0.625rem 0.25rem;
+}
+
+.agents-findings a {
+  text-decoration: underline;
+}
+
 @media (max-width: 520px) {
   .agents-row {
     grid-template-columns: minmax(0, 1fr);

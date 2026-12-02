@@ -32,3 +32,18 @@ export const AgentsFile = z.strictObject({
 export type AgentsFile = z.infer<typeof AgentsFile>;
 
 export const UpdateAgent = AgentFields.extend({ baseRevision: AgentRevision });
+
+export const RunAgentCheck = z.strictObject({ baseRevision: AgentRevision });
+
+export type AgentCitation =
+  | { kind: "note"; label: string; path: string }
+  | { kind: "issue"; label: string; key: string }
+  | { kind: "event"; label: string; id: string; month: string };
+
+export type AgentCheck =
+  | { status: "empty"; reason: "no-sources" | "no-evidence" }
+  | {
+    status: "complete";
+    findings: Array<{ text: string; citations: AgentCitation[] }>;
+    model: { provider: string; id: string; fixture: boolean };
+  };

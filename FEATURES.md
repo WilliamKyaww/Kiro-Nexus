@@ -19,6 +19,19 @@ The five API cases in `agents-http.test.ts` and the Edge `agents.spec.ts`
 journey verified these behaviours. Edge captures at desktop width and 390 px
 were inspected. See the [implementation checklist](.kiro/specs/mausbot-inspired/tasks.md).
 
+### Scoped agent checks (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Check** on an agent and choose **Run check** to send bounded excerpts
+from its selected workspace sources to the chosen model. Results link to the
+actual notes, issues or calendar events. Nexus validates citation IDs against
+the supplied sources. It skips notes awaiting review and uses accepted issue
+values. A check does not change the workspace records. No matching evidence,
+no available model and a rejected response have distinct outcomes.
+
+The four `check.test.ts` cases exercised the provider double, including scoped
+input, invalid citations and a workspace switch in flight. The Edge
+`agent-check.spec.ts` journey opened the cited issue at 390 px.
+
 ### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
 
 On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat

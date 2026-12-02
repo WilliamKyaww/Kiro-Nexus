@@ -5,6 +5,7 @@ import { api } from "../api";
 import { Icon } from "../components/Icon";
 import { useKeys } from "../keys/keys";
 import { AgentEditor, DeleteAgentDialog, SOURCE_LABEL, modelLabel, errorMessage } from "./AgentDialogs";
+import { AgentCheckPanel } from "./AgentCheckPanel";
 import "./agents.css";
 
 export function AgentsPage({ workspaceId }: { workspaceId: string }) {
@@ -15,6 +16,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
   const keys = useKeys();
   const [editing, setEditing] = useState<AgentProfile | "new" | null>(null);
   const [deleting, setDeleting] = useState<AgentProfile | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey });
@@ -58,9 +60,11 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                   </dl>
                 </div>
                 <div className="agents-actions">
+                  <button type="button" className="btn" aria-label={"Check " + agent.name} aria-expanded={checking === agent.id} onClick={() => setChecking(checking === agent.id ? null : agent.id)}>Check</button>
                   <button type="button" className="btn" aria-label={"Edit " + agent.name} onClick={() => setEditing(agent)}>Edit</button>
                   <button type="button" className="btn" aria-label={"Delete " + agent.name} onClick={() => setDeleting(agent)}>Delete</button>
                 </div>
+                {checking === agent.id && <AgentCheckPanel key={agent.revision} agent={agent} query={query} onClose={() => setChecking(null)} />}
               </li>
             );
           })}
