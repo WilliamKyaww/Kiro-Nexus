@@ -12,6 +12,11 @@ not features.
 - Repeated submission returns the original run. **Stop** cancels active or queued work. On restart, a saved answer retains its run ID and unfinished work shows an interruption.
 - Seven Edge checks with an isolated profile and provider double verified the 390 px dock, duplicate admission, Stop, storage failure and three crash boundaries. Six existing first-send, replay and correction Edge checks also passed. [T01 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
 
+### Scoped tool receipts and sources (verified by Codex, 2 December 2026)
+
+- An agent run gets tools for its selected sources. The timetable is opt-in and returns the workspace owner's entries. The reply links to verified sources and **Run details** shows the tool outcomes and record counts.
+- The Edge provider double verified an accepted issue deadline and the linked class, timetable revocation, unsettled notes, private agent-context paths, cancellation on workspace switch and a version-one database migration. [T02 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AgentRunSummary } from "@nexus/schema";
+import type { AgentRunCitation, AgentRunDetails as RunDetails } from "@nexus/schema";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { api } from "../api";
@@ -47,13 +47,34 @@ function Running({ message }: { message: Message }) {
   );
 }
 
+function sourceLink(source: AgentRunCitation) {
+  const encode = encodeURIComponent;
+  switch (source.kind) {
+    case "note": return `/notes?path=${encode(source.path)}${source.headingSlug ? `&heading=${encode(source.headingSlug)}` : ""}`;
+    case "issue": return `/issues/${encode(source.key)}`;
+    case "event": return `/calendar?month=${encode(source.month)}&event=${encode(source.id)}`;
+    case "timetable": return `/timetable?date=${encode(source.date)}&entry=${encode(source.id)}`;
+  }
+}
+
+const TOOL_LABEL: Record<string, string> = {
+  "nexus.notes.search": "Search notes", "nexus.notes.read": "Read note section", "nexus.issues.query": "Read issues",
+  "nexus.calendar.list": "Read calendar", "nexus.timetable.list": "Read timetable", unavailable: "Unavailable tool",
+};
+
 function AgentRunDetails({ runId }: { runId: string }) {
   const [open, setOpen] = useState(false);
-  const run = useQuery({ queryKey: ["agent-run", runId], queryFn: () => api.get<AgentRunSummary>(`/agent-runs/${runId}`), enabled: open, retry: false });
+  const run = useQuery({ queryKey: ["agent-run", runId], queryFn: () => api.get<RunDetails>(`/agent-runs/${runId}`), enabled: open, retry: false });
   return <details className="agent-run-details" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Run details</summary>
     {run.isError ? <ErrorNote error={run.error} /> : run.data
-      ? <p><span className="agent-run-status">{run.data.status}</span> · <span>{run.data.runId}</span></p>
+      ? <><p><span className="agent-run-status">{run.data.status}</span> · <span>{run.data.runId}</span></p>
+        {run.data.tools.length ? <ul aria-label="Tools used">{run.data.tools.map((tool, index) => (
+          <li key={index}>{TOOL_LABEL[tool.tool] ?? tool.tool} · {tool.status === "succeeded" ? `${tool.count} ${tool.count === 1 ? "record" : "records"}` : tool.status}
+            {tool.citations.length ? <ul>{tool.citations.map((citation, i) => <li key={i}><Link to={sourceLink(citation)}>{citation.label}</Link></li>)}</ul> : null}
+          </li>
+        ))}</ul> : null}
+      </>
       : open ? <p role="status">Loading run…</p> : null}
   </details>;
 }
@@ -144,6 +165,12 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
             ) : null}
             {m.role === "assistant" && m.status === "running" ? <Running message={m} /> : null}
             {m.role === "assistant" && m.status === "complete" ? (m.authority === "chat" || (!m.answer && m.text) ? <ChatReply message={m} /> : <AnswerCard message={m} conversationId={c.id} />) : null}
+            {m.role === "assistant" && m.status === "complete" && m.authority === "agent" ? <>
+              {m.meta?.scopeNote && m.meta.scopeNote !== "Read-only agent run" ? <p className="answer-note">{m.meta.scopeNote}</p> : null}
+              {m.agentSources?.length ? <ul className="row" aria-label="Answer sources">{m.agentSources.map(({ handle, target }) => (
+                <li key={handle}><Link className="chip" to={sourceLink(target)}>{handle} · {target.label}</Link></li>
+              ))}</ul> : null}
+            </> : null}
             {m.role === "assistant" && m.status === "complete" && m.chatTools ? <ChatToolCards message={m} conversation={c} question={userTurn(i)?.text ?? null} latest={i === c.messages.length - 1} /> : null}
             {m.role === "assistant" && (m.status === "failed" || m.status === "cancelled") ? (
               <div className={m.status === "failed" ? "error" : "notice"} role={m.status === "failed" ? "alert" : "note"}>

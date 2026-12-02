@@ -1402,3 +1402,19 @@ opened and returned its Markdown after the corrupt store was refused.
 nine ordinary package smoke checks. The fixture is built into the smoke
 test's temporary directory. The release archive contains the normal app.
 [Task evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-0--storage-and-compatibility) · [SQLite locking mode](https://sqlite.org/pragma.html#pragma_locking_mode)
+
+## DEC-093: Record scoped tool results
+
+2 December 2026 (Codex, T02). Schema version 2 adds durable tool receipts.
+Retain the original version-one database as a profile-local backup before
+running the migration. Each receipt records the actual operation, outcome,
+count and permitted source references. Provider arguments and raw results
+stay in the active run. Summary events carry run identifiers and status.
+
+Apply the selected agent's grant before offering tools and while dispatching
+them. Omit unsettled notes and the agent context tree from note tools. Project
+accepted issue fields and limit the timetable to `me`. Attach a source link
+only to a handle issued by a successful read in the current run. Keep the
+receiving route pinned once a model requests tools. If the selected route
+cannot use tools, send a text-only request without workspace records and show
+that limitation with the answer.

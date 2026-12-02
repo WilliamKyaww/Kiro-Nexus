@@ -80,6 +80,13 @@ export class SearchIndex {
     return runSearch(this.index, this.docs, query, limit);
   }
 
+  searchScoped(query: string, limit: number, allowed: (path: string) => boolean): SearchResult[] {
+    const docs = new Map([...this.docs].filter(([, doc]) => allowed(doc.path)));
+    const index = SearchIndex.fresh();
+    index.addAll([...docs.values()]);
+    return runSearch(index, docs, query, limit);
+  }
+
   /**
    * Search notes given as text rather than as the files on disk (Ask uses this for the
    * accepted text of notes with edits awaiting review). Same options and fallback as search.

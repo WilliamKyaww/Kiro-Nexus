@@ -13,7 +13,7 @@ type CheckState =
 export function AgentCheckPanel({ agent, query, onClose }: { agent: AgentProfile; query: string; onClose: () => void }) {
   const [result, setResult] = useState<CheckState | null>(null);
   const running = result?.status === "running";
-  const sources = AGENT_SOURCES.filter((source) => agent.scope[source]).map((source) => SOURCE_LABEL[source]);
+  const sources = AGENT_SOURCES.filter((source) => source !== "timetable" && agent.scope[source]).map((source) => SOURCE_LABEL[source]);
   const run = async () => {
     if (running) return;
     setResult({ status: "running" });

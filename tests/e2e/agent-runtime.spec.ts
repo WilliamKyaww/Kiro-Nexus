@@ -20,7 +20,33 @@ let svc: Service | null;
 let double: ProviderDouble;
 const agentRequests = () => double.requests.filter(request => request.body.max_tokens === 1500);
 
-async function configure(modelId = defaultModel, faults: Record<string, string> = {}) {
+async function agentSummaries() {
+  const address = new URL(await launchUrl(svc!));
+  const launchCode = new URLSearchParams(address.hash.slice(1)).get("launch");
+  const session = await fetch(new URL("/api/v1/session", address), {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ launchCode }),
+  });
+  const { token } = await session.json();
+  const abort = new AbortController();
+  const stream = await fetch(new URL("/api/v1/events", address), { headers: { authorization: `Bearer ${token}` }, signal: abort.signal });
+  const events: Array<Record<string, unknown>> = [];
+  const collect = (async () => {
+    let buffer = "";
+    for await (const chunk of stream.body!.pipeThrough(new TextDecoderStream())) {
+      buffer += chunk;
+      for (let end = buffer.indexOf("\n\n"); end !== -1; end = buffer.indexOf("\n\n")) {
+        const line = buffer.slice(0, end).split("\n").find(value => value.startsWith("data: "));
+        buffer = buffer.slice(end + 2);
+        if (!line) continue;
+        const event = JSON.parse(line.slice(6));
+        if (event.type === "agent.run.updated") events.push(event);
+      }
+    }
+  })().catch(error => { if (!abort.signal.aborted) throw error; });
+  return { events, close: async () => { abort.abort(); await collect; } };
+}
+
+async function configure(modelId = defaultModel, faults: Record<string, string> = {}, grants: AgentProfile["scope"] = scope) {
   base = await tempDir("nexus-agent-runtime-");
   profile = join(base, "profile");
   workspace = join(base, "workspace");
@@ -34,7 +60,7 @@ async function configure(modelId = defaultModel, faults: Record<string, string> 
   expect(provider.status).toBe(201);
   const { providerId } = provider.body;
   const agent = await api("POST", `/agents?workspaceId=${opened.workspaceId}`, {
-    name, persona: "Track fictional lantern supplies.", scope, model: { providerId, modelId },
+    name, persona: "Track fictional lantern supplies.", scope: grants, model: { providerId, modelId },
   });
   expect(agent.status).toBe(201);
   const selected = agent.body as AgentProfile;
@@ -42,7 +68,7 @@ async function configure(modelId = defaultModel, faults: Record<string, string> 
     workspaceId: opened.workspaceId, workspaceRoot: opened.root, agentId: selected.id,
     agentRevision: selected.revision, requestId: ulid(), question,
   });
-  return { api, input, providerId };
+  return { api, input, providerId, selected };
 }
 
 async function crashAndReopen() {
@@ -89,6 +115,7 @@ test("Home retries one lost 202 and Chat and the narrow dock open the same run",
   expect((await api("POST", "/agent-runs", { ...request, question: "Different request" })).status).toBe(409);
   expect(double.requests).toHaveLength(count + 1);
   expect(double.requests.at(-1)?.body.max_tokens).toBe(1500);
+  expect(double.requests.at(-1)?.body.tools).toBeUndefined();
   expect(await readdir(join(workspace, ".nexus", "conversations"))).toEqual([`${conversationId}.json`]);
   expect(JSON.parse(await readFile(join(workspace, ".nexus", "conversations", `${conversationId}.json`), "utf8")).messages)
     .toMatchObject([{ authority: "agent", runId }, { authority: "agent", runId, text: answer }]);
@@ -96,6 +123,7 @@ test("Home retries one lost 202 and Chat and the narrow dock open the same run",
   await page.reload();
   await page.getByText("Run details", { exact: true }).click();
   await expect(page.getByText(runId, { exact: true })).toBeVisible();
+  await expect(page.getByText("This model could not use workspace tools.")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("agent-chat.png") });
 
   const sections = page.getByRole("navigation", { name: "Sections" });
@@ -215,4 +243,132 @@ test("a damaged operational store leaves the workspace and its notes available",
   expect(refused.body.error.details.reason).toBe("execution-store-unavailable");
   expect(await readFile(file, "utf8")).toBe(damaged);
   expect(agentRequests()).toHaveLength(0);
+});
+
+test("answers with scoped issue and timetable sources, and removes the timetable after revocation", async ({ page }) => {
+  const model = "nexus-test-double-agent";
+  const { api, input, providerId, selected } = await configure(model, { NEXUS_TEST_CLOCK: "2026-12-02T08:00:00Z" }, { notes: false, issues: true, calendar: false, timetable: true });
+  expect((await api("POST", `/key-providers/${providerId}/models/test`, { modelId: model })).status).toBe(200);
+  await writeFile(join(workspace, ".nexus", "timetable.json"), JSON.stringify({ schemaVersion: 1, modules: [], entries: [] }));
+  const classEntry = { title: "Lantern design class", kind: "lecture", weekday: 3, start: "15:00", end: "16:00" };
+  const classSlot = await api("POST", "/timetable/entries", classEntry);
+  expect(classSlot.status).toBe(201);
+  expect((await api("POST", "/timetable/entries", { ...classEntry, title: "Fictional other-owner sentinel", owner: "Another student", start: "11:00" })).status).toBe(201);
+  const baselineDue = (await api("GET", "/issues/NEX-1")).body.due;
+  expect((await api("POST", "/review/demo", {})).status).toBe(200);
+
+  const fields = input("What is due before my next class?");
+  const started = await api("POST", "/agent-runs", fields);
+  expect(started.status).toBe(202);
+  const { runId, conversationId } = started.body;
+  await expect.poll(async () => (await api("GET", `/agent-runs/${runId}`)).body.status).toBe("succeeded");
+  const receipt = (await api("GET", `/agent-runs/${runId}`)).body;
+  expect(receipt.tools).toMatchObject([
+    { tool: "nexus.issues.query", status: "succeeded", count: 1, citations: [{ kind: "issue", key: "NEX-1" }] },
+    { tool: "nexus.timetable.list", status: "succeeded", count: 1, citations: [{ kind: "timetable", id: classSlot.body.id, date: "2026-12-02" }] },
+  ]);
+  expect(receipt.tools).toHaveLength(2);
+  const calls = agentRequests();
+  const supplied = calls.at(-1)!.body.messages as Array<{ role: string; content: string }>;
+  const issues = supplied.filter(message => message.role === "tool").map(message => JSON.parse(message.content)).find(data => data.issues).issues;
+  expect(issues[0].due).toEqual(baselineDue);
+  expect(JSON.stringify(supplied)).not.toMatch(/proposedPendingReview|Fictional other-owner sentinel/);
+
+  const address = new URL(await launchUrl(svc!));
+  address.pathname = `/c/${conversationId}`;
+  await page.goto(address.toString());
+  await expect(page.getByRole("article", { name: "Answer" })).toContainText("is due before Lantern design class at 15:00");
+  await expect(page.getByRole("article", { name: "Answer" })).not.toContainText("S999");
+  const sources = page.getByRole("list", { name: "Answer sources" });
+  await expect(sources.getByRole("link", { name: /NEX-1/ })).toHaveAttribute("href", "/issues/NEX-1");
+  await sources.getByRole("link", { name: /Lantern design class/ }).click();
+  await expect(page.getByRole("dialog", { name: "Lantern design class" })).toBeVisible();
+
+  const edited = await api("PATCH", `/agents/${selected.id}?workspaceId=${fields.workspaceId}`, {
+    name, persona: selected.persona, model: selected.model, scope: { ...selected.scope, timetable: false }, baseRevision: selected.revision,
+  });
+  expect(edited.status).toBe(200);
+  const summaries = await agentSummaries();
+  let next: Awaited<ReturnType<typeof api>>;
+  try {
+    next = await api("POST", "/agent-runs", { ...input(fields.question), agentRevision: edited.body.revision });
+    expect(next.status).toBe(202);
+    await expect.poll(() => summaries.events.find(event => event.runId === next.body.runId && event.status === "succeeded")).toBeDefined();
+    expect(summaries.events.map(event => Object.keys(event).sort())).toEqual(Array.from({ length: 3 }, () =>
+      ["agentId", "conversationId", "createdAt", "runId", "status", "type", "updatedAt"]));
+    const answer = (await api("GET", `/conversations/${next.body.conversationId}`)).body.messages[1];
+    expect(answer.text).toContain("The timetable is unavailable.");
+    expect(answer.agentSources).toHaveLength(1);
+  } finally { await summaries.close(); }
+  const afterRevocation = agentRequests().slice(calls.length);
+  expect(afterRevocation.flatMap(request => request.body.tools ?? [])).not.toContainEqual(expect.objectContaining({ function: expect.objectContaining({ name: "list_timetable" }) }));
+  expect(JSON.stringify(afterRevocation)).not.toContain("Lantern design class");
+  expect((await api("GET", `/agent-runs/${next.body.runId}`)).body.tools).toMatchObject([
+    { tool: "nexus.issues.query", status: "succeeded" }, { tool: "unavailable", status: "refused", count: 0, citations: [] },
+  ]);
+});
+
+test("accepted note search hides unsettled notes and flat memory and skill files", async () => {
+  const model = "nexus-test-double-agent";
+  const { api, input, providerId } = await configure(model);
+  expect((await api("POST", `/key-providers/${providerId}/models/test`, { modelId: model })).status).toBe(200);
+  await mkdir(join(workspace, "Agent context", "Memory"), { recursive: true });
+  await mkdir(join(workspace, "Agent context", "Skills"), { recursive: true });
+  await writeFile(join(workspace, "Agent context", "Memory", "Agent-secret.md"), "# Lantern memory sentinel");
+  await writeFile(join(workspace, "Agent context", "Skills", "Lantern-secret.md"), "# Lantern skill sentinel");
+  await writeFile(join(workspace, "Lantern.md"), "# Lantern supplies\n\nPaper and card.");
+  await expect.poll(async () => (await api("GET", "/search?q=lantern")).body.results.map((result: { path: string }) => result.path).sort())
+    .toEqual(["Agent context/Memory/Agent-secret.md", "Agent context/Skills/Lantern-secret.md", "Lantern.md"]);
+  expect((await api("POST", "/review/demo", {})).status).toBe(200);
+  const started = await api("POST", "/agent-runs", input("Check lantern privacy"));
+  expect(started.status).toBe(202);
+  const { runId } = started.body;
+  await expect.poll(async () => (await api("GET", `/agent-runs/${runId}`)).body.status).toBe("succeeded");
+  const receipts = (await api("GET", `/agent-runs/${runId}`)).body.tools;
+  expect(receipts).toMatchObject([
+    { tool: "nexus.notes.search", count: 1 },
+    { tool: "nexus.notes.read", status: "refused", count: 0 },
+    { tool: "nexus.notes.read", status: "refused", count: 0 },
+    { tool: "nexus.notes.read", status: "refused", count: 0 },
+    { tool: "unavailable", status: "refused", count: 0 },
+  ]);
+  const inputToProvider = JSON.stringify(agentRequests());
+  expect(inputToProvider).toContain("Lantern supplies");
+  expect(inputToProvider).not.toMatch(/Lantern-secret|Agent-secret|sentinel|Hein builds|kickoff\.md|unregistered_test_operation/);
+});
+
+test("switching the workspace during a tool read prevents its result reaching the provider", async () => {
+  const model = "nexus-test-double-agent";
+  const { api, input, providerId } = await configure(model, { NEXUS_FAULT_DELAY: "agent:before-tool-receipt:5000" }, { notes: false, issues: true, calendar: false });
+  expect((await api("POST", `/key-providers/${providerId}/models/test`, { modelId: model })).status).toBe(200);
+  const started = await api("POST", "/agent-runs", input("What is due before my next class?"));
+  expect(started.status).toBe(202);
+  await expect.poll(() => agentRequests().length).toBe(1);
+  const other = join(base, "other");
+  await mkdir(other);
+  expect((await api("POST", "/workspace/open", { path: other })).status).toBe(200);
+  expect((await api("GET", `/agent-runs/${started.body.runId}`)).status).toBe(404);
+  expect(agentRequests()).toHaveLength(1);
+  expect((await api("POST", "/workspace/open", { path: workspace })).status).toBe(200);
+  expect((await api("GET", `/agent-runs/${started.body.runId}`)).body).toMatchObject({ status: "interrupted", tools: [] });
+});
+
+test("a version-one operational store migrates with its receipt and a readable backup", async () => {
+  const { api, input } = await configure();
+  const fields = input("Find the lantern order");
+  const { body: run } = await api("POST", "/agent-runs", fields);
+  await expect.poll(async () => (await api("GET", `/agent-runs/${run.runId}`)).body.status).toBe("succeeded");
+  await svc!.stop();
+  const path = join(profile, "agent-runtime.sqlite");
+  const old = new DatabaseSync(path);
+  try { old.exec("DROP TABLE tool_receipts; PRAGMA user_version = 1"); } finally { old.close(); }
+  svc = await startService(profile, workspace, [], { NEXUS_VAULT_PROTECTION: "file" });
+  const reopened = await apiSession(svc);
+  expect((await reopened("POST", "/agent-runs", fields)).body).toMatchObject({ runId: run.runId, status: "succeeded" });
+  expect((await reopened("GET", `/agent-runs/${run.runId}`)).body.tools).toEqual([]);
+  const backup = new DatabaseSync(`${path}.v1.bak`, { readOnly: true });
+  try {
+    expect(backup.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
+    expect(backup.prepare("SELECT runId FROM runs").get()).toMatchObject({ runId: run.runId });
+  } finally { backup.close(); }
 });

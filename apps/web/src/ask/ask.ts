@@ -2,7 +2,7 @@
 import { useRef, useSyncExternalStore } from "react";
 import { ulid } from "ulid";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ChangeView, StartAgentRun } from "@nexus/schema";
+import type { AgentAnswerSource, ChangeView, StartAgentRun } from "@nexus/schema";
 import { ApiError, api } from "../api";
 
 export interface Citation {
@@ -30,6 +30,7 @@ export interface Message {
   /** The run's authority. Absent in older conversations, whose turns were all Ask turns. */
   authority?: "ask" | "edit" | "chat" | "agent";
   agent?: { id: string; name: string; revision: string };
+  agentSources?: AgentAnswerSource[];
   /** Edit turns only: what the run proposed for review. */
   edit?: EditOutcome | null;
   /** A correction's turns: the rejected change they correct (R6-5). */

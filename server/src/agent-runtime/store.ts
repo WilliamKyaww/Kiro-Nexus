@@ -1,7 +1,7 @@
-import { closeSync, lstatSync, openSync, realpathSync } from "node:fs";
+import { closeSync, constants, copyFileSync, lstatSync, openSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { AgentRunStatus, AgentRunSummary, StartAgentRun } from "@nexus/schema";
+import { AgentToolReceipt, type AgentRunStatus, type AgentRunSummary, type StartAgentRun } from "@nexus/schema";
 import { isNodeError, NexusError } from "../errors";
 import { newId, type WorkspaceService } from "../workspace/service";
 
@@ -32,7 +32,14 @@ const schema = `
     status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed','cancelled','interrupted')),
     startedAt TEXT NOT NULL, finishedAt TEXT, PRIMARY KEY(runId, logical)
   ) STRICT, WITHOUT ROWID;
-  PRAGMA user_version = 1;
+`;
+
+const toolReceipts = `
+  CREATE TABLE tool_receipts (
+    runId TEXT NOT NULL REFERENCES runs(runId), logical INTEGER NOT NULL, receipt TEXT NOT NULL,
+    PRIMARY KEY(runId, logical)
+  ) STRICT, WITHOUT ROWID;
+  PRAGMA user_version = 2;
 `;
 
 function regularFile(path: string) {
@@ -60,20 +67,27 @@ export class AgentRunStore {
     if (!exists && !established) closeSync(openSync(marker, "wx", 0o600));
     const init = !exists && !established;
     closeSync(openSync(file, init ? "wx" : "r+", 0o600));
-    return new AgentRunStore(new sqlite.DatabaseSync(file), init);
+    return new AgentRunStore(new sqlite.DatabaseSync(file), file, init);
   }
 
-  private constructor(db: DatabaseSync, init: boolean) {
+  private constructor(db: DatabaseSync, file: string, init: boolean) {
     this.db = db;
     try {
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA synchronous = FULL");
       this.transaction(() => {
-        if (init) this.db.exec(schema);
-        if (this.db.prepare("PRAGMA user_version").get()?.user_version !== 1) throw new Error("Unsupported execution schema.");
+        const version = this.db.prepare("PRAGMA user_version").get()?.user_version;
+        if (!init && version !== 1 && version !== 2) throw new Error("Unsupported execution schema.");
         if (this.db.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") throw new Error("Damaged execution store.");
+        if (init) this.db.exec(schema + toolReceipts);
+        else if (version === 1) {
+          const backup = `${file}.v1.bak`;
+          if (!regularFile(backup)) copyFileSync(file, backup, constants.COPYFILE_EXCL);
+          this.db.exec(toolReceipts);
+        }
         this.db.prepare("SELECT runId FROM runs LIMIT 0");
         this.db.prepare("SELECT runId FROM steps LIMIT 0");
         this.db.prepare("SELECT id FROM workspace_bindings LIMIT 0");
+        this.db.prepare("SELECT receipt FROM tool_receipts LIMIT 0");
       }, "EXCLUSIVE");
     } catch (error) {
       this.db.close();
@@ -157,6 +171,15 @@ export class AgentRunStore {
 
   forgetUnadmitted(run: Run) {
     this.db.prepare("DELETE FROM runs WHERE runId = ? AND status = 'queued'").run(run.runId);
+  }
+
+  saveToolReceipt(run: Run, logical: number, receipt: AgentToolReceipt) {
+    this.db.prepare("INSERT INTO tool_receipts VALUES (?, ?, ?)").run(run.runId, logical, JSON.stringify(receipt));
+  }
+
+  toolReceipts(run: Run): AgentToolReceipt[] {
+    return this.db.prepare("SELECT receipt FROM tool_receipts WHERE runId = ? ORDER BY logical").all(run.runId)
+      .map(row => AgentToolReceipt.parse(JSON.parse(String(row.receipt))));
   }
 }
 

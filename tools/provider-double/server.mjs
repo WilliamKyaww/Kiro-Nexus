@@ -357,11 +357,40 @@ export function handleChat(body) {
     return reply({ content: JSON.stringify({ markdown: "# Workspace review\n\n## Procedure\n\n1. " + firstStep + "\n2. Verify the result against the cited issue." }) });
   }
   if (schemaName === "nexus_agent_check" || schemaName === "nexus_agent_check_with_drafts") return reply({ content: JSON.stringify(fixtureAgentCheck(body, variant)) });
+  if (variant === "agent") return reply(personalAgentStep(body));
   if (variant === "unsure") return schemaName === "final_answer" ? reply({ content: JSON.stringify(UNSURE) }) : reply({ tool_calls: [toolCall("final_answer", UNSURE, 1)] });
   if (schemaName === "final_answer") return reply({ content: JSON.stringify(structuredAnswer(body, variant)) });
   if (wantsTools && body.tools.some((t) => t.function?.name === "propose_note")) return reply(chatStep(body));
   if (wantsTools) return reply(agentStep(body, variant));
   return reply({ content: "Fixture reply." });
+}
+
+function personalAgentStep(body) {
+  const messages = body.messages ?? [];
+  const question = parseJson(contentText(messages.find(m => m.role === "user")))?.question ?? "";
+  const reads = messages.filter(m => m.role === "tool").map(m => parseJson(m.content) ?? {});
+  if (!reads.length) {
+    if (question.includes("lantern privacy")) return { tool_calls: [
+      toolCall("search_notes", { query: "lantern" }, 1),
+      toolCall("read_note_section", { path: "Agent context\\Skills\\Lantern-secret.md" }, 2),
+      toolCall("read_note_section", { path: "Agent context/Memory/Agent-secret.md" }, 3),
+      toolCall("read_note_section", { path: "meetings/2026-11-24 kickoff.md" }, 4),
+      toolCall("unregistered_test_operation", {}, 5),
+    ] };
+    return { tool_calls: [
+      toolCall("query_issues", { keys: ["NEX-1"] }, 1),
+      toolCall("list_timetable", { days: 7, classesOnly: true }, 2),
+      toolCall("query_issues", { keys: ["NEX-1"] }, 3),
+    ] };
+  }
+  const issue = reads.find(read => read.issues?.[0]);
+  const timetable = reads.find(read => read.slots?.[0]);
+  if (!issue) return { content: "Checked the permitted notes. [S999]" };
+  const pastDue = issue.issues[0];
+  const nextClass = timetable?.slots[0];
+  return { content: nextClass
+    ? `${pastDue.key} ${pastDue.title} is due before ${nextClass.title} at ${nextClass.start}. [${issue.sources[0].handle}] [${timetable.sources[0].handle}] [S999]`
+    : `${pastDue.key} ${pastDue.title} is open. The timetable is unavailable. [${issue.sources[0].handle}] [S999]` };
 }
 
 /**

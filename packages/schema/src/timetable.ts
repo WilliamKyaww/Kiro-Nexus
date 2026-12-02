@@ -2,6 +2,7 @@
 // workspace. Classes and personal blocks repeat every week on a weekday, between optional dates.
 // Each entry has an owner, so a team's workspace can hold everyone's week.
 import { z } from "zod";
+import { weekdayOf } from "./time";
 
 const ulid = "[0-9A-HJKMNP-TV-Z]{26}";
 export const TimetableEntryId = z.string().regex(new RegExp(`^tte_${ulid}$`), "Expected a tte_ ID");
@@ -63,6 +64,9 @@ export const TimetableEntry = z.strictObject({
   updatedAt: z.string(),
 }).refine((e) => minutes(e.end) > minutes(e.start), { message: "The end must be after the start", path: ["end"] });
 export type TimetableEntry = z.infer<typeof TimetableEntry>;
+
+export const appliesOn = (entry: Pick<TimetableEntry, "weekday" | "from" | "until">, date: string) =>
+  entry.weekday === weekdayOf(date) && (!entry.from || entry.from <= date) && (!entry.until || entry.until >= date);
 
 export const TimetableFile = z.strictObject({
   schemaVersion: z.literal(1),

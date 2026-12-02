@@ -52,6 +52,22 @@ export function TimetablePage() {
   });
   const modules = useMemo(() => new Map((data.data?.modules ?? []).map((m) => [m.id, m])), [data.data]);
   const refresh = () => client.invalidateQueries({ queryKey: timetableKey });
+  const linkedEntry = params.get("entry");
+  useEffect(() => {
+    if (linkedEntry && data.data?.entries.some(entry => entry.id === linkedEntry && entry.owner === person && appliesOn(entry, anchor))) {
+      setSelected(linkedEntry);
+      const day = dates.indexOf(anchor);
+      if (day >= 0) setMobileDay(day);
+    }
+  }, [linkedEntry, data.data, person, anchor]);
+  const closeEntry = () => {
+    setSelected(null);
+    if (linkedEntry) {
+      const next = new URLSearchParams(params);
+      next.delete("entry");
+      setParams(next, { replace: true });
+    }
+  };
 
   // The person's entries, narrowed by the category and module chips. Full schedule adds the
   // calendar's events beside them.
@@ -267,7 +283,7 @@ export function TimetablePage() {
 
       {selectedEntry ? (
         <EntryDetails entry={selectedEntry} module={selectedEntry.moduleId ? modules.get(selectedEntry.moduleId) ?? null : null}
-          onClose={() => setSelected(null)} onEdit={() => { setDialog({ entry: selectedEntry, weekday: selectedEntry.weekday, start: selectedEntry.start }); setSelected(null); }} onDelete={() => void remove(selectedEntry)} />
+          onClose={closeEntry} onEdit={() => { setDialog({ entry: selectedEntry, weekday: selectedEntry.weekday, start: selectedEntry.start }); closeEntry(); }} onDelete={() => void remove(selectedEntry)} />
       ) : null}
       <EntryDialog open={!!dialog} entry={dialog?.entry ?? null} weekday={dialog?.weekday ?? 1} start={dialog?.start ?? "09:00"} owner={person}
         modules={data.data?.modules ?? []} owners={owners} onClose={() => setDialog(null)} onSaved={(text) => { setMessage(text); void refresh(); }} />

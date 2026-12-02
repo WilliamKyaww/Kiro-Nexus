@@ -30,7 +30,7 @@ export function agentRuntimeRoutes(state: AppState) {
       return reply.code(202).send(runSummary(run));
     });
     app.get("/api/v1/agent-runs/:id", async request => {
-      return runSummary(await worker.status(rc.parse(RunParams, request.params).id));
+      return worker.details(rc.parse(RunParams, request.params).id);
     });
     app.post("/api/v1/agent-runs/:id/cancel", async request => {
       return runSummary(await worker.cancel(rc.parse(RunParams, request.params).id));
