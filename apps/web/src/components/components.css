@@ -68,10 +68,11 @@
 .callout-warn { border-color: var(--bad-line); background: var(--bad-soft); }
 
 /* ---------- Empty state ---------- */
-.empty { display: grid; justify-items: center; gap: 6px; margin: 24px auto; padding: 36px 24px; max-width: 520px; border: 1px dashed var(--line-2); border-radius: 14px; text-align: center; }
-.empty > .i { width: 28px; height: 28px; color: var(--ink-3); }
-.empty h2 { margin: 6px 0 0; font-size: 16px; }
-.empty p { margin: 0; color: var(--ink-3); }
+/* Named empty-panel, not empty: the calendar's day cells use .empty for days without items. */
+.empty-panel { display: grid; justify-items: center; gap: 6px; margin: 24px auto; padding: 36px 24px; max-width: 520px; border: 1px dashed var(--line-2); border-radius: 14px; text-align: center; }
+.empty-panel > .i { width: 28px; height: 28px; color: var(--ink-3); }
+.empty-panel h2 { margin: 6px 0 0; font-size: 16px; }
+.empty-panel p { margin: 0; color: var(--ink-3); }
 .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 
 /* ---------- Stats ---------- */

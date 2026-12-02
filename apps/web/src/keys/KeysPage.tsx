@@ -168,7 +168,7 @@ export function KeysPage() {
               {!providers.length ? <li className="empty-row muted">No provider matches.</li> : null}
             </ul>
           ) : (
-            <div className="empty">
+            <div className="empty-panel">
               <Icon name="key" />
               <h2>No keys yet</h2>
               <p>Add a free key from Google AI Studio, Groq or OpenRouter, or import a <code>.env</code> file. Nexus tries them in order and moves on when one is rate limited.</p>

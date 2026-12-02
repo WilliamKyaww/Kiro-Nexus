@@ -235,7 +235,7 @@ export function CalendarPage() {
             <button type="button" className="btn" aria-keyshortcuts="T" onClick={nav.reset} disabled={view === "month" ? month === monthOf(today) && date === today : date === today}>Today</button>
             <button type="button" className="icon-btn icon-btn-line" aria-label={`Next ${view}`} onClick={() => nav.move(1)}><Icon name="chevron-right" /></button>
             <input className="cal-jump" type="date" aria-label="Go to date" value={newDate} onChange={(event) => nav.selectDate(event.target.value)} />
-            <h2 id="month-h" className="cal-title" aria-live="polite">{period}</h2>
+            <h2 id="month-h" className="cal-title" aria-live="polite" data-tip={`Dates and times in ${tz}, the workspace's zone`}>{period}</h2>
           </div>
         ) : (
           <div className="cal-nav cal-nav-agenda">
@@ -261,11 +261,10 @@ export function CalendarPage() {
         </div>
       </header>
       <CalendarFilters projects={projects.data?.projects ?? []} projectId={projectId} entries={entries} category={category} update={go} />
-      <p className="cal-zone">
-        Events and dated issues are shown in the workspace time zone ({tz}).
-        {loading ? " Loading schedule…" : view === "month" && datedThisMonth === 0
-          ? filtered ? " No items match these filters." : " Nothing is scheduled this month." : ""}
-      </p>
+      {/* Only when there is something to say; the zone is in the title's hover tip (nexus-refresh). */}
+      {loading || (view === "month" && datedThisMonth === 0) ? (
+        <p className="cal-zone">{loading ? "Loading schedule…" : filtered ? "No items match these filters." : "Nothing is scheduled this month."}</p>
+      ) : null}
       {issues.error ? <ErrorNote error={issues.error} /> : null}
       {events.error ? <ErrorNote error={events.error} /> : null}
       {missingEvent ? (
@@ -341,7 +340,6 @@ export function CalendarPage() {
           filtered={filtered} loading={loading} />
       )}
       {timed ? <p className="cal-move-note" role="status">{moveNote}</p> : null}
-      <p className="cal-foot">Due dates set here and on the board are the same date on the same issue.</p>
       {dialog ? (
         <EventDialog key={dialog.event?.id ?? "new"} event={dialog.event} defaultDate={dialog.date ?? newDate} defaultStart={dialog.start}
           defaultProject={dialog.issue?.projectId ?? (projectsById.has(projectId) ? projectId : undefined)} defaultIssue={dialog.issue} timeZone={tz}
