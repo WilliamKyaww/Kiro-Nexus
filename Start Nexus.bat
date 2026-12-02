@@ -2,6 +2,7 @@
 rem One-click start for the Nexus web app on Windows.
 rem   - checks for a supported Node.js (24.14 or newer in the 24 line, or 26 and later);
 rem   - installs the pinned dependencies the first time, and again when package-lock.json changes;
+rem   - stops a Nexus that is already running for the same profile, so the new build takes over;
 rem   - builds, starts the local service and opens your browser (npm start).
 rem Your notes stay in the workspace folder you choose. Extra arguments go to the launcher,
 rem for example:  "Start Nexus.bat" --workspace "C:\path\to\folder"
@@ -34,6 +35,10 @@ if errorlevel 1 (
     exit /b 1
   )
 )
+
+rem Close the Nexus that is already running for this profile (from an earlier window, or one left
+rem running in the background), so this start uses the code just built and holds the workspace.
+node scripts/stop.mjs %*
 
 call npm start -- %*
 if errorlevel 1 (

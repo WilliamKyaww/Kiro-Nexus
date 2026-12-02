@@ -59,6 +59,13 @@ export const Message = z.object({
   }).nullable().optional(),
   // Added in the R6 repairs: the rejected change a correction turn corrects (R6-5).
   correctionOf: z.string().max(60).optional(),
+  // Added on 2 December (DEC-055): what a chat turn's tools did. A request to read the workspace,
+  // notes it drafted for the user to create, and what it read once allowed.
+  chatTools: z.object({
+    accessRequest: z.object({ reason: z.string() }).nullable(),
+    proposedNotes: z.array(z.object({ path: z.string(), content: z.string(), summary: z.string().nullable() })),
+    read: z.array(z.string()),
+  }).nullable().optional(),
 });
 export const Conversation = z.object({
   schemaVersion: z.literal(1),
@@ -67,6 +74,8 @@ export const Conversation = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   messages: z.array(Message),
+  // Added on 2 December (DEC-055): whether the user let Chat read this workspace in this conversation.
+  access: z.object({ workspace: z.boolean(), at: z.string() }).optional(),
 });
 export type Conversation = z.infer<typeof Conversation>;
 export type Message = z.infer<typeof Message>;

@@ -101,3 +101,12 @@ export function thumbFailures(backgrounds: string[]): string[] {
   if (saved.palette === undefined) delete root.dataset.palette; else root.dataset.palette = saved.palette;
   return out;
 }
+
+/** New issue on a board: the popup over the board (2 December), then back to the board. */
+export async function createIssueOnBoard(page: import("@playwright/test").Page, title: string): Promise<void> {
+  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByRole("textbox", { name: "New issue" }).fill(title);
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.waitFor({ state: "hidden" });
+}

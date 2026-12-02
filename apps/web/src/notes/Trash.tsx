@@ -5,6 +5,7 @@ import { api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { drafts } from "./drafts";
 import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
 
 export function TrashNote({ workspaceId, path, revision, disabled }: { workspaceId: string; path: string; revision: string; disabled: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -38,39 +39,103 @@ export function TrashNote({ workspaceId, path, revision, disabled }: { workspace
 }
 
 interface TrashEntry { id: string; path: string; deletedAt: string }
-export function TrashList({ workspaceId }: { workspaceId: string }) {
+const DAY = 86_400_000;
+
+/**
+ * Recently deleted and the archive (Will, 2 December), each a list behind an icon in the file
+ * toolbar. A deleted note stays 30 days, then is forgotten; "Delete now" forgets it at once,
+ * after asking. An archived note stays until it is restored.
+ */
+export function TrashList({ workspaceId, bin = "trash" }: { workspaceId: string; bin?: "trash" | "archive" }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const navigate = useNavigate();
   const client = useQueryClient();
-  const list = useQuery({ queryKey: ["trash", workspaceId], enabled: open, queryFn: () => api.get<{ entries: TrashEntry[] }>("/trash") });
+  const title = bin === "trash" ? "Recently deleted" : "Archive";
+  const list = useQuery({ queryKey: [bin, workspaceId], enabled: open, queryFn: () => api.get<{ entries: TrashEntry[]; keepDays?: number }>(`/${bin}`) });
   const restore = useMutation({
     mutationFn: (entry: TrashEntry) => {
       if (drafts.get(workspaceId, entry.path)) throw new Error("A draft still uses this path. Resolve it before restoring.");
-      return api.post<{ path: string }>("/trash/restore", { workspaceId, id: entry.id });
+      return api.post<{ path: string }>(`/${bin}/restore`, { workspaceId, id: entry.id });
     },
     onSuccess: result => {
       dialog.current?.close();
-      void client.invalidateQueries({ queryKey: ["trash"] });
+      void client.invalidateQueries({ queryKey: [bin] });
       void client.invalidateQueries({ queryKey: ["notes"] });
       navigate(notePathParam(result.path));
     },
   });
+  const purge = useMutation({
+    mutationFn: (entry: TrashEntry) => api.post<{ path: string }>("/trash/purge", { workspaceId, id: entry.id }),
+    onSuccess: () => { setConfirming(null); void client.invalidateQueries({ queryKey: ["trash"] }); },
+  });
+  const keep = list.data?.keepDays ?? 30;
+  const left = (entry: TrashEntry) => Math.max(1, Math.ceil((Date.parse(entry.deletedAt) + keep * DAY - Date.now()) / DAY));
   return <>
-    <button type="button" className="note-icon" aria-label="Trash" title="Trash" disabled={workspaceId === "none"} onClick={() => {
-      restore.reset(); setOpen(true); dialog.current?.showModal();
-    }}><Icon name="trash" /></button>
-    <dialog ref={dialog} className="folder-dialog" aria-labelledby="trash-list-title" onClose={() => setOpen(false)}>
-      <h2 id="trash-list-title">Trash</h2>
-      {list.isPending && <p role="status">Loading trash…</p>}
+    <button type="button" className="note-icon" aria-label={title} title={title} disabled={workspaceId === "none"} onClick={() => {
+      restore.reset(); purge.reset(); setConfirming(null); setOpen(true); dialog.current?.showModal();
+    }}><Icon name={bin === "trash" ? "trash" : "archive"} /></button>
+    <dialog ref={dialog} className="folder-dialog bin-dialog" aria-labelledby={`${bin}-list-title`} onClose={() => setOpen(false)}>
+      <h2 id={`${bin}-list-title`}>{title}</h2>
+      <p className="bin-lede">{bin === "trash" ? `Deleted notes stay here for ${keep} days, then are gone for good.` : "Archived notes are out of the file list, search and graph, and stay here until you restore them."}</p>
+      {list.isPending && <p role="status">Loading…</p>}
       {list.error && <ErrorNote error={list.error} />}
-      {list.data?.entries.length === 0 && <p>The trash is empty.</p>}
-      {list.data?.entries.map(entry => <div className="trash-entry" key={entry.id}>
-        <span>{entry.path}</span><small>{new Date(entry.deletedAt).toLocaleString("en-GB")}</small>
-        <button className="btn" disabled={restore.isPending} aria-label={`Restore ${entry.path}`} onClick={() => restore.mutate(entry)}>Restore</button>
-      </div>)}
+      {list.data?.entries.length === 0 && <p className="bin-empty">{bin === "trash" ? "Nothing was deleted recently." : "The archive is empty."}</p>}
+      {list.data?.entries.length ? <ul className="bin-list">{list.data.entries.map(entry => <li className="trash-entry" key={entry.id}>
+        <span className="bin-main"><span className="bin-path">{entry.path}</span>
+          <small>{bin === "trash" ? `${left(entry)} day${left(entry) === 1 ? "" : "s"} left` : `Archived ${new Date(entry.deletedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}</small></span>
+        {confirming === entry.id ? <>
+          <button className="btn btn-sm btn-danger" disabled={purge.isPending} onClick={() => purge.mutate(entry)}>Delete for good</button>
+          <button className="btn btn-sm btn-ghost" onClick={() => setConfirming(null)}>Keep</button>
+        </> : <>
+          <button className="btn btn-sm" disabled={restore.isPending} aria-label={`Restore ${entry.path}`} onClick={() => restore.mutate(entry)}>Restore</button>
+          {bin === "trash" ? <button className="btn btn-sm btn-ghost" aria-label={`Delete ${entry.path} now`} onClick={() => setConfirming(entry.id)}>Delete now</button> : null}
+        </>}
+      </li>)}</ul> : null}
       {restore.error && <ErrorNote error={restore.error} />}
-      <button className="btn" disabled={restore.isPending} onClick={() => dialog.current?.close()}>Close</button>
+      {purge.error && <ErrorNote error={purge.error} />}
+      <div className="folder-actions"><button className="btn" disabled={restore.isPending} onClick={() => dialog.current?.close()}>Close</button></div>
     </dialog>
   </>;
+}
+
+/**
+ * Delete or archive a note from the file list's right-click menu (Will, 2 December). Delete asks
+ * first and moves the note to Recently deleted; Archive moves it to the archive at once. Both
+ * refuse an unsaved draft and a note with a change awaiting review (the server checks that).
+ */
+export function useNoteBins(workspaceId: string, current: string | null) {
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [asking, setAsking] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
+  const move = useMutation({
+    mutationFn: async ({ path, bin }: { path: string; bin: "trash" | "archive" }) => {
+      if (drafts.get(workspaceId, path)) throw new Error("Save or discard the draft first.");
+      const note = await api.get<{ revision: string }>(`/notes/content?path=${encodeURIComponent(path)}`);
+      await api.post(`/${bin}`, { workspaceId, path, revision: note.revision });
+      return { path, bin };
+    },
+    onSuccess: ({ path, bin }) => {
+      setAsking(null);
+      setSaid(`${path.replace(/.md$/i, "")} ${bin === "trash" ? "moved to Recently deleted" : "archived"}.`);
+      void client.invalidateQueries({ queryKey: ["notes"] });
+      void client.invalidateQueries({ queryKey: [bin] });
+      void client.invalidateQueries({ queryKey: ["recent-notes"] });
+      if (path === current) navigate("/notes", { replace: true });
+    },
+    onError: (e) => setSaid(e instanceof Error ? e.message : "That did not work."),
+  });
+  const confirmDialog = (
+    <Modal open={!!asking} onClose={() => { setAsking(null); move.reset(); }} title={asking ? `Delete ${asking.split("/").pop()!.replace(/.md$/i, "")}?` : "Delete note"} className="danger-dialog"
+      footer={<>
+        <button type="button" className="btn btn-ghost" onClick={() => { setAsking(null); move.reset(); }}>Cancel</button>
+        <button type="button" className="btn btn-danger" disabled={move.isPending} onClick={() => asking && move.mutate({ path: asking, bin: "trash" })}>Delete</button>
+      </>}>
+      <p><strong>{asking}</strong> moves to Recently deleted, where you can restore it for 30 days.</p>
+      {move.error ? <ErrorNote error={move.error} /> : null}
+    </Modal>
+  );
+  return { askDelete: (path: string) => { move.reset(); setAsking(path); }, archive: (path: string) => move.mutate({ path, bin: "archive" }), said, confirmDialog };
 }

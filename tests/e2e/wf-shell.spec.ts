@@ -2,7 +2,7 @@
 // workspace, search from anywhere (Ctrl+K), recent notes and note times, and the shell's New
 // menu, workspace switcher and Projects list. Fictional data only: temporary copies of the sample.
 import { cp, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
 
@@ -63,8 +63,15 @@ test.describe("with no workspace open", () => {
     await expect(page).toHaveURL(/\/settings$/);
     await page.getByRole("group", { name: "Mode" }).getByRole("radio", { name: /Dark/ }).check();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // One category at a time (2 December); Editing needs a workspace, so it is not offered.
+    const categories = page.getByRole("navigation", { name: "Settings sections" });
+    await expect(categories.getByRole("link")).toHaveText(["Appearance", "Workspace", "AI", "Reminders"]);
+    await categories.getByRole("link", { name: "AI" }).click();
     await expect(page.getByRole("form", { name: "Add a provider" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Mode" })).toHaveCount(0);
+    await categories.getByRole("link", { name: "Workspace" }).click();
     await expect(page.locator("#settings-workspace")).toContainText("No workspace is open");
+    await categories.getByRole("link", { name: "Reminders" }).click();
     await expect(page.locator("#reminders")).toContainText("No workspace is open");
     await expect(page.getByRole("form", { name: "Reminder settings" })).toHaveCount(0);
   });
@@ -267,6 +274,8 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await newButton.click();
     await page.getByRole("menuitem", { name: "New issue" }).click();
     await expect(page).toHaveURL(/\/projects\/NEX(\?new=issue)?$/);
+    await expect(page.getByRole("dialog", { name: "New issue" })).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await newButton.click();
     await page.getByRole("menuitem", { name: "New event" }).click();
@@ -286,15 +295,15 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     const firstName = (await api("GET", "/workspace")).body.workspace.name as string;
     await page.goto(await launchUrl(svc));
 
-    const projects = page.getByRole("navigation", { name: "Projects" });
-    await projects.getByRole("link", { name: "Nexus hackathon NEX" }).click();
+    await sections(page).getByRole("link", { name: "Projects", exact: true }).click();
+    await page.getByRole("list", { name: "Boards" }).getByRole("link", { name: /Nexus hackathon/ }).click();
     await expect(page).toHaveURL(/\/projects\/NEX$/);
 
     const switcher = sections(page).getByRole("button", { name: `Workspace: ${firstName}` });
     await expect(switcher).toHaveAttribute("aria-haspopup", "menu");
     await switcher.click();
     const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem")).toHaveText([/^second/, "Open another folder…"]);
+    await expect(menu.getByRole("menuitem")).toHaveText([/^second/, "Open another folder…", "Manage workspaces…"]);
     await expect(menu.getByRole("menuitem").first()).toContainText(second);
     await menu.getByRole("menuitem", { name: /^second/ }).click();
     await expect(sections(page).getByRole("button", { name: "Workspace: Fictional second team" })).toBeVisible();
@@ -302,9 +311,20 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     expect((await api("GET", "/workspace")).body.workspace.root).toBe(second);
 
     await sections(page).getByRole("button", { name: "Workspace: Fictional second team" }).click();
+    // Open another folder… is a popup, as Manuscript's (2 December): choose a folder in Nexus's
+    // own folder browser (a browser tab cannot learn a picked folder's path), then open it.
     await page.getByRole("menuitem", { name: "Open another folder…" }).click();
-    await expect(page).toHaveURL(/\/workspace$/);
-    await expect(page.getByLabel("Folder path")).toBeFocused();
+    const dialog = page.getByRole("dialog", { name: "Open folder as workspace" });
+    await expect(dialog.getByLabel("Or type its path")).toBeFocused();
+    await dialog.getByRole("button", { name: "Choose a folder…" }).click();
+    const listing = dialog.getByRole("list", { name: /^Folders in / });
+    await expect(listing.getByRole("button", { name: /Nexus workspace/ })).toHaveCount(2);
+    await listing.getByRole("button", { name: new RegExp(`^${basename(first)}`) }).click();
+    await dialog.getByRole("button", { name: "Use this folder" }).click();
+    await expect(dialog.getByLabel("Or type its path")).toHaveValue(first);
+    await dialog.getByRole("button", { name: "Open", exact: true }).click();
+    await expect(sections(page).getByRole("button", { name: `Workspace: ${firstName}` })).toBeVisible();
+    expect((await api("GET", "/workspace")).body.workspace.root).toBe(first);
   });
 
   test("at 390 px the shell stays usable: search, New, the lists behind one button and the Dark mode switch", async ({ page }) => {
@@ -322,7 +342,6 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("navigation", { name: "Recent notes" }).getByRole("link")).toHaveText(["Kickoff, 24 November 2026"]);
-    await expect(page.getByRole("navigation", { name: "Projects" }).getByRole("link")).toHaveText(["Nexus hackathon NEX"]);
     await page.keyboard.press("Escape"); // UI port: close the drawer again before the rest of the checks
     await expect(page.getByRole("navigation", { name: "Recent notes" })).toBeHidden();
     await page.getByRole("switch", { name: "Dark mode" }).scrollIntoViewIfNeeded();

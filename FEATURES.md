@@ -6,6 +6,63 @@ not features.
 
 ## Product behaviour
 
+### Will's second 2 December round (verified by Claude Code, 2 December 2026)
+
+**Shell and pages.**
+- The side bar holds only pages. Its Projects list is gone (boards are on Projects and in each
+  board's switcher), and the chat button moved off it.
+- "Chat beside page" is an icon in the header of note and project pages only: Notes, Graph,
+  Projects, a board and an issue. Home and Chat have their own composer, and Settings and the
+  other pages have none.
+- Every page header stays in place while the page scrolls, including the Agenda with its
+  filters and an issue's title.
+- Hover tips stay inside the window.
+- Modal dialogs sit on a dimmed, blurred page with a clear edge.
+
+**Notes.**
+- The tabs are quieter, with close buttons that show on hover.
+- The file tree has full-strength names, bolder folders, visible indent guides and a clear
+  highlight on the open note.
+- The search box keeps clear of the bookmarks and the tree.
+- The editor has no box and a wider page (100 characters).
+- With autosave on there is no Save button; Ctrl+S still keeps a version.
+- A note's right-click menu has Archive and Delete…. Delete asks first, and Recently deleted
+  keeps a note for 30 days, with Delete now. The Archive list restores (DEC-056).
+
+**Boards and issues.**
+- New issue is a popup over the board, as Temporal's New task: title, description, checklist,
+  board, status, priority, due date and time, assignee and labels, then Ctrl+Enter. The board
+  stays where it is.
+- A card's Edit and Delete show on hover; Delete asks first (DEC-056).
+- Each board on Projects has a ⋯ menu: open, open as a list, show on the calendar, archive and
+  delete.
+
+**Settings, timetable and workspaces.**
+- Settings shows one category at a time (Appearance, Workspace, Editing, AI, Reminders) with a
+  large title, chosen from a list beside it. `/settings#reminders` opens that category.
+- The timetable's top is one tight row, so the week gets the height.
+- "Open folder as workspace" is a popup with Choose a folder… or a typed path. In a browser
+  tab, Choose a folder… browses the computer's folders through the service, marking Nexus
+  workspaces and Obsidian vaults (DEC-054).
+
+**Chat.**
+- The model picker lists only models that can answer: a working key, a chat model, and not
+  failing its last test. A pinned model that stops working goes back to Auto.
+- Chat drafts notes that only the user's click creates, and reads the workspace only after the
+  user allows it for the conversation. `html` and `svg` blocks have a sandboxed preview
+  (DEC-055).
+
+**Start Nexus.bat** stops a Nexus already running for the same profile before starting.
+
+Checks:
+- `npm test` (config moved to `config/vitest.config.ts`, DEC-053), with new tests in
+  `lifecycle.test.ts` (issue create fields and delete), `trash.test.ts` (archive, 30 days,
+  purge) and `chat-tools.test.ts` (2).
+- New Edge journeys: `refresh.spec.ts` "2 December" (the popup, card delete, note archive and
+  delete) and `keys-page.spec.ts` "Chat: drafts a note…".
+- The full Edge suite (counts in STATE.md).
+- Screenshots in `.tmp/refresh/batch1/` and `.tmp/refresh/batch2/`.
+
 ### Archive, restore and delete a board (verified by Claude Code, 2 December 2026)
 
 In a board's **Board actions** menu:

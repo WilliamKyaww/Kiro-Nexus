@@ -359,8 +359,31 @@ export function handleChat(body) {
   if (schemaName === "nexus_agent_check" || schemaName === "nexus_agent_check_with_drafts") return reply({ content: JSON.stringify(fixtureAgentCheck(body, variant)) });
   if (variant === "unsure") return schemaName === "final_answer" ? reply({ content: JSON.stringify(UNSURE) }) : reply({ tool_calls: [toolCall("final_answer", UNSURE, 1)] });
   if (schemaName === "final_answer") return reply({ content: JSON.stringify(structuredAnswer(body, variant)) });
+  if (wantsTools && body.tools.some((t) => t.function?.name === "propose_note")) return reply(chatStep(body));
   if (wantsTools) return reply(agentStep(body, variant));
   return reply({ content: "Fixture reply." });
+}
+
+/**
+ * Chat with tools (DEC-055): draft a note when asked for one; otherwise ask to read the workspace,
+ * or, once allowed, search it; then answer in words.
+ */
+function chatStep(body) {
+  const messages = body.messages ?? [];
+  const names = new Set(body.tools.map((t) => t.function?.name));
+  const question = contentText([...messages].reverse().find((m) => m.role === "user")).toLowerCase();
+  const results = messages.filter((m) => m.role === "tool").map((m) => parseJson(m.content) ?? {});
+  const called = messages.filter((m) => m.role === "assistant").flatMap((m) => m.tool_calls ?? []).map((c) => c.function?.name);
+  const n = called.length + 1;
+  if (!results.length) {
+    if (/\b(note|file|markdown)\b/.test(question)) return { tool_calls: [toolCall("propose_note", { path: "Fixture note.md", content: "# Fixture note\n\nDrafted by the test double.", summary: "A fixture note." }, n)] };
+    if (names.has("request_workspace_access")) return { tool_calls: [toolCall("request_workspace_access", { reason: "To read your notes about this." }, n)] };
+    if (names.has("search_notes")) return { tool_calls: [toolCall("search_notes", { query: question.replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/).slice(-3).join(" ") || "kickoff", limit: 3 }, n)] };
+  }
+  const found = results.flatMap((r) => r.results ?? []).map((r) => r.path).filter(Boolean);
+  if (called.includes("search_notes")) return { content: found.length ? "Fixture reply from your notes: " + found[0] + "." : "Fixture reply: nothing in your notes matched." };
+  if (called.includes("propose_note")) return { content: "Here is a draft note for you to create." };
+  return { content: "Fixture reply." };
 }
 
 function streamReply(res, model, content, usage) {

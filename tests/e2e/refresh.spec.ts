@@ -21,7 +21,8 @@ test("autosave: a note saves after typing stops, history keeps it, and the switc
   await editor.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.type("\nSecond line");
-  // No Save pressed: the file catches up on its own.
+  // There is no Save button to press: the file catches up on its own.
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await expect.poll(() => readFile(join(base, "ws", "Auto.md"), "utf8"), { timeout: 8000 }).toContain("Second line");
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
 
@@ -32,6 +33,7 @@ test("autosave: a note saves after typing stops, history keeps it, and the switc
 
   // Settings → Editing → Save automatically off: typing stays a draft.
   await sections(page).getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Editing" }).click();
   const toggle = page.getByRole("switch", { name: "Save automatically" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
@@ -43,6 +45,7 @@ test("autosave: a note saves after typing stops, history keeps it, and the switc
   await page.waitForTimeout(2500);
   expect(await readFile(join(base, "ws", "Auto.md"), "utf8")).not.toContain("Third line");
   await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
 });
 
 test("timetable: the sample week, a class added from a slot, filters, the person switcher and Full schedule", async ({ page }) => {
@@ -124,8 +127,8 @@ test("extras: ? lists the shortcuts, today's note opens from Ctrl+K, a card open
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 
-  // A card's peek shows the issue in a panel; "Open full page" leaves for its page.
-  await page.getByRole("button", { name: "Peek at NEX-1" }).click();
+  // A card's Edit shows the issue in a panel; "Open full page" leaves for its page.
+  await page.getByRole("button", { name: "Edit NEX-1" }).click();
   const peek = page.getByRole("dialog", { name: "Issue NEX-1" });
   await expect(peek.getByRole("heading", { name: "NEX-1 Build calendar view" })).toBeVisible();
   await peek.getByRole("button", { name: "Open full page" }).click();
@@ -451,7 +454,9 @@ test("boards: archive hides a board and its issues from the side bar, switcher a
   await api("POST", "/projects", { key: "FIC", name: "Fictional side project" });
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.goto(await launchUrl(svc));
-  const rail = page.getByRole("navigation", { name: "Projects" });
+  // Boards are listed on Projects; the side bar holds only pages (2 December).
+  await page.goto(`http://127.0.0.1:${svc.port}/projects`);
+  const rail = page.getByRole("list", { name: "Boards" });
   await expect(rail.getByRole("link", { name: /Nexus hackathon/ })).toBeVisible();
 
   // Archive NEX from its board menu.
@@ -483,4 +488,63 @@ test("boards: archive hides a board and its issues from the side bar, switcher a
   await remove.click();
   await expect(page).toHaveURL(/\/projects$/);
   expect(((await api("GET", "/projects")).body.projects as Array<{ key: string }>).map((p) => p.key)).toEqual(["NEX"]);
+});
+
+test("2 December: New issue is a popup that keeps the board; a card deletes after asking; a note archives, deletes to Recently deleted and is deleted for good", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
+
+  // New issue: title, priority and a checklist item, then Ctrl+Enter; the board stays put.
+  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  await dialog.getByRole("textbox", { name: "New issue" }).fill("Fictional poster");
+  await dialog.getByLabel("Priority").selectOption("high");
+  await dialog.getByRole("textbox", { name: "New checklist item" }).fill("Draft the layout");
+  await dialog.getByRole("textbox", { name: "New checklist item" }).press("Enter");
+  await expect(dialog.getByRole("button", { name: "Remove Draft the layout" })).toBeVisible();
+  await dialog.getByRole("textbox", { name: "New issue" }).press("Control+Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/projects\/NEX$/);
+  await expect(page.locator(".board-announce")).toHaveText("NEX-2 created in To do.");
+  expect((await api("GET", "/issues/NEX-2")).body).toMatchObject({ priority: "high", checklist: [{ text: "Draft the layout", done: false }] });
+
+  // A card's Delete asks first; Cancel keeps it.
+  await page.getByTestId("card-NEX-2").hover();
+  await page.getByRole("button", { name: "Delete NEX-2" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete NEX-2?" });
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("card-NEX-2")).toBeVisible();
+  await page.getByRole("button", { name: "Delete NEX-2" }).click();
+  await confirm.getByRole("button", { name: "Delete issue" }).click();
+  await expect(page.getByTestId("card-NEX-2")).toHaveCount(0);
+  expect((await api("GET", "/issues/NEX-2")).status).toBe(404);
+
+  // A note's right-click menu: Archive takes it out of the list until it is restored.
+  await api("POST", "/notes", { path: "Birch.md", content: "# Birch\n\nFictional" });
+  await api("POST", "/notes", { path: "Rowan.md", content: "# Rowan\n\nFictional" });
+  await page.goto(`http://127.0.0.1:${svc.port}/notes`);
+  const files = page.getByRole("list", { name: "Note files", exact: true });
+  await files.getByTitle("Birch.md", { exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(files.getByTitle("Birch.md", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  const archive = page.getByRole("dialog", { name: "Archive", exact: true });
+  await archive.getByRole("button", { name: "Restore Birch.md" }).click();
+  await expect(files.getByTitle("Birch.md", { exact: true })).toHaveAttribute("aria-current", "page");
+
+  // Delete asks first, then the note waits 30 days in Recently deleted; Delete now ends that.
+  await files.getByTitle("Rowan.md", { exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await page.getByRole("dialog", { name: "Delete Rowan?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(files.getByTitle("Rowan.md", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Recently deleted", exact: true }).click();
+  const bin = page.getByRole("dialog", { name: "Recently deleted", exact: true });
+  await expect(bin).toContainText("30 days left");
+  await bin.getByRole("button", { name: "Delete Rowan.md now" }).click();
+  await bin.getByRole("button", { name: "Delete for good" }).click();
+  await expect(bin).toContainText("Nothing was deleted recently.");
+  expect((await api("GET", "/trash")).body.entries).toEqual([]);
 });

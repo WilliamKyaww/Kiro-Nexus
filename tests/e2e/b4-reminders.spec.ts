@@ -106,7 +106,7 @@ test("Settings change the timing, and an old or foreign reminder link explains i
   const ws = join(base, "ws");
   svc = await startService(join(base, "profile"), ws, ["--init-sample"], { NEXUS_TEST_CLOCK: NOW });
   await page.goto(await launchUrl(svc));
-  await page.goto(`http://127.0.0.1:${svc.port}/settings`);
+  await page.goto(`http://127.0.0.1:${svc.port}/settings#reminders`);
   const form = page.getByRole("form", { name: "Reminder settings" });
   await form.getByLabel("Time on an all-day due date").fill("07:30");
   await form.getByRole("button", { name: "Save reminder settings" }).click();

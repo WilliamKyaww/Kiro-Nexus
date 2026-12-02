@@ -7,7 +7,8 @@ import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { MenuButton, type MenuEntry } from "./Menu";
 import { Icon } from "../components/Icon";
-import { focusFirstField } from "./pages";
+import { useState } from "react";
+import { OpenFolderDialog } from "./OpenFolderDialog";
 
 /** The folder's own name, from a Windows or POSIX path. */
 export const folderName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
@@ -37,11 +38,15 @@ export function WorkspaceMenu({ view }: { view: WorkspaceView | undefined }) {
     key: r.path, label: folderName(r.path), detail: r.path, title: r.path, onSelect: () => open.mutate(r.path),
   }));
   if (items.length) items.push({ key: "sep", separator: true });
-  items.push({ key: "other", label: "Open another folder…", onSelect: () => navigate("/workspace", { state: focusFirstField }) });
+  // As Manuscript's vault switcher: a clear popup to choose or type a folder (2 December).
+  const [choosing, setChoosing] = useState(false);
+  items.push({ key: "other", label: "Open another folder…", onSelect: () => setChoosing(true) });
+  items.push({ key: "manage", label: "Manage workspaces…", onSelect: () => navigate("/workspace") });
   const name = open.isPending ? "Opening…" : !view ? "…" : ws ? ws.name : "none open";
   // The tile shows the workspace's first letter, or a folder while none is open.
   const initial = ws ? Array.from(ws.name.trim())[0]?.toLocaleUpperCase("en-GB") : undefined;
-  return (
+  return (<>
+    <OpenFolderDialog open={choosing} onClose={() => setChoosing(false)} initialPath={ws?.root ? ws.root.replace(/[\\/][^\\/]+[\\/]?$/, "") || null : null} />
     <MenuButton
       className="workspace-switch"
       menuClassName="workspace-menu"
@@ -57,5 +62,5 @@ export function WorkspaceMenu({ view }: { view: WorkspaceView | undefined }) {
       </>}
       items={items}
     />
-  );
+  </>);
 }

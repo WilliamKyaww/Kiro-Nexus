@@ -261,6 +261,14 @@ export function askRoutes(state: AppState) {
       const c = await store().get(id(request));
       return { ...c, revision: conversationRevision(c), activeRun: [...runs.entries()].find(([, r]) => r.conversationId === c.id)?.[0] ?? null };
     });
+    // Let Chat read this workspace in this conversation, or stop it (DEC-055). Reading only: the
+    // read tools cannot write, and a drafted note is created only by the user's own click.
+    app.post("/api/v1/conversations/:id/access", async (request) => {
+      const body = rc.parse(z.strictObject({ workspace: z.boolean() }), request.body);
+      const at = new Date().toISOString();
+      await store().update(id(request), (c) => { c.access = { workspace: body.workspace, at }; });
+      return { workspace: body.workspace, at };
+    });
     app.post("/api/v1/ask-runs/:id/cancel", async (request) => {
       const run = runs.get(id(request));
       if (run) run.controller.abort();
@@ -454,6 +462,9 @@ async function startChat(state: AppState, service: WorkspaceService, conversatio
   const runId = options.runId ?? newId("run");
   const { pending, previous } = await recordTurn(conversations, conversationId, question, "chat", runId, options);
   const history = chatHistory(previous);
+  // Read access is the user's choice for this conversation (DEC-055); without it, no read tools.
+  const allowed = (await conversations.get(conversationId)).access?.workspace === true;
+  const workspace = allowed ? readOnlyWorkspace(service, searchIndexFor(state), requireEngine(state)) : null;
   const controller = new AbortController();
   runs.set(runId, { controller, conversationId, activity: "Starting" });
   state.publish({ type: "ask.progress", runId, conversationId, activity: "Starting" });
@@ -471,9 +482,9 @@ async function startChat(state: AppState, service: WorkspaceService, conversatio
         const wait = Math.max(0, 100 - (Date.now() - last));
         timer = setTimeout(flush, wait);
       };
-      const r = await runChat(state, { question, history, route, signal: controller.signal, onDelta, onProgress: (activity) => state.publish({ type: "ask.progress", runId, conversationId, activity }) });
+      const r = await runChat(state, { question, history, route, workspace, signal: controller.signal, onDelta, onProgress: (activity) => state.publish({ type: "ask.progress", runId, conversationId, activity }) });
       if (timer) { clearTimeout(timer); flush(); }
-      update = { status: "complete", text: r.text, meta: r.meta };
+      update = { status: "complete", text: r.text, meta: r.meta, chatTools: r.tools };
     } catch (e) {
       const err = e instanceof NexusError ? { code: e.code, message: e.message } : describeProviderError(e, ctx);
       update = { status: err.code === "CANCELLED" ? "cancelled" : "failed", error: err.code === "CANCELLED" ? { code: "CANCELLED", message: "You cancelled this question." } : err };

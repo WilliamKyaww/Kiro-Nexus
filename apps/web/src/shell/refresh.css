@@ -47,13 +47,6 @@
   .sidebar-quick .keys kbd { padding: 1px 4px; font-size: 10.5px; }
   .sidebar-quick .new-btn { width: 32px; min-height: 32px; padding: 0; border-radius: 8px; }
   .sidebar-quick .new-btn .new-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .sidebar-chat { margin: 0 0 6px; }
-  .chat-dock-btn { justify-content: flex-start; width: 100%; height: 30px; min-height: 30px; padding: 0 10px; border-color: transparent; background: transparent; color: var(--ink-2); font-weight: 500; }
-  .chat-dock-btn:hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--ink); }
-  .chat-dock-btn[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
-  .chat-dock-btn .i { color: var(--ink-3); }
-  .chat-dock-label { flex: 1; text-align: left; }
-  .chat-dock-kbd { padding: 1px 4px; font-size: 10.5px; }
   .nav-block { margin-top: 2px; }
   .nav-group-label { margin: 14px 10px 4px; color: var(--ink-3); font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
   .nav a { height: 30px; padding: 0 10px; border-radius: 7px; font-size: 13.5px; }
@@ -77,16 +70,15 @@
   .app.rail .sidebar { align-items: stretch; padding: 10px 8px; }
   .app.rail .sidebar-brand { flex-direction: column; gap: 6px; padding: 0; }
   .app.rail .brand-name, .app.rail .nav-group-label, .app.rail .sidebar-lists, .app.rail .keys,
-  .app.rail .workspace-switch > .i, .app.rail .chat-dock-kbd, .app.rail .theme-switch-track, .app.rail .badge { display: none; }
+  .app.rail .workspace-switch > .i, .app.rail .theme-switch-track, .app.rail .badge { display: none; }
   /* Names stay for assistive technology and the tooltips; only the text is hidden. */
-  .app.rail .nav-text, .app.rail .search-text, .app.rail .ws-text, .app.rail .chat-dock-label, .app.rail .theme-switch-label, .app.rail .status-text {
+  .app.rail .nav-text, .app.rail .search-text, .app.rail .ws-text, .app.rail .theme-switch-label, .app.rail .status-text {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .app.rail .workspace-switch { justify-content: center; padding: 6px 0; }
   .app.rail .sidebar-quick { flex-direction: column; }
   .app.rail .sidebar-quick .search { flex: none; justify-content: center; padding: 0; }
   .app.rail .sidebar-quick .new-btn { width: 100%; }
-  .app.rail .chat-dock-btn { justify-content: center; padding: 0; }
   .app.rail .nav a { justify-content: center; padding: 0; }
   .app.rail .nav-block { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
   .app.rail .nav-block:first-child { border-top: 0; }
@@ -105,8 +97,6 @@
 
 /* On narrow screens the chat dock's trigger is an icon in the top bar; its name stays "Chat panel". */
 @media (max-width: 900px) {
-  .topbar .chat-dock-label, .topbar .chat-dock-kbd { display: none; }
-  .topbar .chat-dock-btn { width: 34px; padding: 0; }
 }
 .chat-slot { display: contents; }
 @media (min-width: 901px) {
@@ -116,8 +106,9 @@
 
 /* ---------- Hover tips (Tooltips.tsx) ---------- */
 .hover-tip { position: fixed; z-index: 1000; width: max-content; max-width: 280px; padding: 5px 9px; border: 1px solid rgb(255 255 255 / 0.06); border-radius: 7px; background: #23252f; color: #f4f5f9; font-size: 12px; font-weight: 550; line-height: 1.35; box-shadow: 0 8px 24px -6px rgb(10 12 20 / 0.35); pointer-events: none; animation: hover-tip-in 0.12s ease-out; }
-.hover-tip-top { transform: translate(-50%, -100%); }
-.hover-tip-bottom { transform: translate(-50%, 0); }
+/* Tooltips.tsx sets the left edge, kept inside the window. */
+.hover-tip-top { transform: translate(0, -100%); }
+.hover-tip-bottom { transform: none; }
 .hover-tip-right { transform: translate(0, -50%); }
 [data-theme="dark"] .hover-tip { border-color: rgb(255 255 255 / 0.1); background: #2c2f3b; }
 @keyframes hover-tip-in { from { opacity: 0; } to { opacity: 1; } }
@@ -126,3 +117,14 @@
 /* ---------- Quiet scrollbars, and no sideways scrolling in the side bar (2 December) ---------- */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink-3) 45%, transparent) transparent; }
 .sidebar, .sidebar-lists, .sidebar-sections { overflow-x: hidden; }
+
+/* ---------- The chat beside the page (Will, 2 December): its button is an icon in the page's own
+   header, and the dock's header is a quiet conversation picker with icon actions. ---------- */
+.chat-slot { display: contents; }
+.chat-dock-btn { flex: none; color: var(--ink-3); }
+.chat-dock-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink, var(--accent)); }
+.chat-head { gap: 2px; padding: 8px 8px 8px 10px; }
+.chat-pick { position: relative; display: flex; flex: 1; min-width: 0; }
+.chat-pick select { width: 100%; min-height: 30px; padding: 0 26px 0 8px; border-color: transparent; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; appearance: none; text-overflow: ellipsis; }
+.chat-pick select:hover { background: var(--hover); }
+.chat-pick-chev { position: absolute; top: 50%; right: 8px; width: 14px; height: 14px; color: var(--ink-3); pointer-events: none; transform: translateY(-50%); }

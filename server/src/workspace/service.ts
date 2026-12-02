@@ -691,7 +691,7 @@ export class WorkspaceService {
    */
   async createIssue(input: {
     projectId: string; title: string; description?: string; status?: Issue["status"]; priority?: Issue["priority"];
-    assignee?: string | null; due?: Issue["due"]; noteLinks?: NoteLink[];
+    assignee?: string | null; due?: Issue["due"]; labels?: string[]; checklist?: Issue["checklist"]; noteLinks?: NoteLink[];
   }): Promise<IssueView> {
     return this.exclusive(async () => {
       const project = this.projects.projects.find((p) => p.id === input.projectId);
@@ -708,6 +708,7 @@ export class WorkspaceService {
         description: input.description ?? "", status, priority: input.priority ?? "medium",
         ...(input.assignee ? { assignee: input.assignee } : {}),
         due: input.due ?? null, rank: this.endOfColumnRank(project.id, status, String(n).padStart(8, "0")), noteLinks: input.noteLinks ?? [],
+        ...(input.labels?.length ? { labels: input.labels } : {}), ...(input.checklist?.length ? { checklist: input.checklist } : {}),
         createdAt: t, updatedAt: t, revision: 1,
       };
       await this.writeCollectionUnlocked("issues", IssuesFile, { ...this.issues, issues: [...this.issues.issues, issue] });
@@ -715,6 +716,21 @@ export class WorkspaceService {
       await this.writeCollectionUnlocked("projects", ProjectsFile, { ...this.projects, projects });
       await this.recordActivityUnlocked([activityEntry(issue, t, { action: "created" }, newId("act"))]);
       return this.viewIssue(issue);
+    });
+  }
+
+  /**
+   * Delete an issue (Will, 2 December) against the revision the user saw. Its key is never given
+   * to another issue: the project's counter has already moved past it. The activity log keeps its
+   * history, and links to it read as missing. The route refuses while a change to it awaits review.
+   */
+  async deleteIssue(key: string, baseRevision: number): Promise<{ key: string }> {
+    return this.exclusive(async () => {
+      const issue = this.issues.issues.find((i) => i.key === key);
+      if (!issue) throw new NexusError("NOT_FOUND", `${key} is not in this workspace.`);
+      if (issue.revision !== baseRevision) throw new NexusError("REVISION_MISMATCH", `${key} changed since you opened it. Look again before deleting it.`);
+      await this.writeCollectionUnlocked("issues", IssuesFile, { ...this.issues, issues: this.issues.issues.filter((i) => i.id !== issue.id) });
+      return { key };
     });
   }
 

@@ -28,6 +28,8 @@ import { Modal } from "../components/Modal";
 import { MenuButton } from "../shell/Menu";
 import { ArchiveBoardDialog, DeleteBoardDialog, useBoardLifecycle } from "../issues/BoardLifecycle";
 import { IssuePage } from "./IssuePage";
+import { NewIssueDialog } from "../issues/NewIssueDialog";
+import { ChatBesidePage } from "../ask/chatSlot";
 import { linkLabel } from "../review/IssuePending";
 import { useOpenChanges } from "../review/review";
 import "../issues/issues.css";
@@ -68,17 +70,14 @@ export function BoardPage() {
     else next.set("view", view);
     setParams(next);
   };
-  const [title, setTitle] = useState("");
-  const newIssue = useRef<HTMLInputElement>(null);
-  const create = useMutation({
-    mutationFn: () => api.post<IssueView>("/issues", { projectId: project!.id, title: title.trim() }),
-    onSuccess: (issue) => { void client.invalidateQueries({ queryKey: ["issues"] }); navigate(`/issues/${issue.key}`); },
-  });
-  // `/projects/<key>?new=issue` (the shell's New menu) focuses the create form, once.
+  // New issue opens a popup over the board, as Temporal's New task; the board stays put and
+  // says what was made (Will, 2 December). `/projects/<key>?new=issue` (the shell's New menu)
+  // opens it once.
+  const [creating, setCreating] = useState(false);
   const wantsNew = params.get("new") === "issue";
   useEffect(() => {
     if (!wantsNew || !project) return;
-    newIssue.current?.focus();
+    setCreating(true);
     setParams((p) => { const next = new URLSearchParams(p); next.delete("new"); return next; }, { replace: true });
   }, [wantsNew, project, setParams]);
   const list = issues.data?.issues ?? [];
@@ -128,11 +127,10 @@ export function BoardPage() {
             </>
           ) : null}
         </div>
-        <form className="board-new" onSubmit={(e) => { e.preventDefault(); create.mutate(); }} aria-label="Create an issue">
-          <label>New issue<input ref={newIssue} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Write the judge instructions" required /></label>
-          <button type="submit" disabled={create.isPending || !project}>Create issue</button>
-          {create.error ? <ErrorNote error={create.error} /> : null}
-        </form>
+        <div className="board-new">
+          <ChatBesidePage />
+          <button type="button" className="btn btn-primary" disabled={!project} onClick={() => setCreating(true)} data-tip="A new issue on this board"><Icon name="plus" />New issue</button>
+        </div>
         {/* The live region sits at the right of the tabs, so a move's sentence never shifts the board. */}
         <div className="board-tabs-row">
           <div className="board-tabs" role="group" aria-label="View">
@@ -160,6 +158,9 @@ export function BoardPage() {
             canReorder={canReorder} status={filters.status} onMove={changeStatus} busy={field.isPending} />
         : <Backlog projectKey={key} issues={filters.matching} changes={changes} onMove={changeStatus} busy={field.isPending} />}
       <IssuePeek />
+      <NewIssueDialog open={creating} onClose={() => setCreating(false)} projectId={project?.id}
+        onCreated={(made) => setAnnounce(made.projectKey === project?.key ? `${made.key} created in ${statusLabel[made.status]}.` : `${made.key} created on ${made.projectKey}.`)} />
+      <DeleteIssue />
       {project ? <>
         <ArchiveBoardDialog project={project} issues={list.length} open={boardDialog === "archive"} onClose={() => setBoardDialog(null)} onArchived={() => navigate("/projects")} />
         <DeleteBoardDialog project={project} issues={list.length} open={boardDialog === "delete"} onClose={() => setBoardDialog(null)} onDeleted={() => navigate("/projects")} />
@@ -363,8 +364,6 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
           <span className="key" aria-hidden="true">{issue.key}</span>
         </span>
         <span className="card-top-end">
-          <button type="button" className="icon-btn card-peek" aria-label={`Peek at ${issue.key}`} title="Open in a panel"
-            onClick={() => window.dispatchEvent(new CustomEvent("nexus:peek-issue", { detail: issue.key }))}><Icon name="panel" /></button>
           <AssigneeBadge name={issue.assignee} />
         </span>
       </div>
@@ -387,6 +386,13 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
           </select>
         </span>
         <button type="button" className="card-due" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>Change due date</button>
+        {/* Edit and Delete, as Temporal's cards (Will, 2 December): quiet until the card is hovered. */}
+        <span className="card-tools">
+          <button type="button" className="icon-btn" aria-label={`Edit ${issue.key}`}
+            onClick={() => window.dispatchEvent(new CustomEvent("nexus:peek-issue", { detail: issue.key }))}><Icon name="edit" /></button>
+          <button type="button" className="icon-btn card-delete" aria-label={`Delete ${issue.key}`}
+            onClick={() => window.dispatchEvent(new CustomEvent("nexus:delete-issue", { detail: issue }))}><Icon name="trash" /></button>
+        </span>
       </div>
       {editing ? <DueDateEditor issue={issue} pendingReview={due.proposed !== null} onDone={() => setEditing(false)} /> : null}
     </article>
@@ -441,6 +447,32 @@ function IssuePeek() {
     <Modal open={!!key} onClose={() => setKey(null)} title={key ? `Issue ${key}` : "Issue"} wide className="issue-peek"
       footer={key ? <button type="button" className="btn" onClick={() => { const k = key; setKey(null); navigate(`/issues/${encodeURIComponent(k)}`); }}>Open full page</button> : null}>
       {key ? <IssuePage issueKey={key} /> : null}
+    </Modal>
+  );
+}
+
+/** Delete an issue, after asking (Will, 2 December). Refused while a change to it awaits review. */
+function DeleteIssue() {
+  const [issue, setIssue] = useState<Issue | null>(null);
+  const client = useQueryClient();
+  useEffect(() => {
+    const onDelete = (e: Event) => { const i = (e as CustomEvent<Issue>).detail; if (i?.key) setIssue(i); };
+    window.addEventListener("nexus:delete-issue", onDelete);
+    return () => window.removeEventListener("nexus:delete-issue", onDelete);
+  }, []);
+  const remove = useMutation({
+    mutationFn: (i: Issue) => api.post<{ key: string }>(`/issues/${encodeURIComponent(i.key)}/delete`, { baseRevision: i.revision }),
+    onSuccess: () => { setIssue(null); void client.invalidateQueries({ queryKey: ["issues"] }); void client.invalidateQueries({ queryKey: ["projects"] }); },
+  });
+  const close = () => { setIssue(null); remove.reset(); };
+  return (
+    <Modal open={!!issue} onClose={close} title={issue ? `Delete ${issue.key}?` : "Delete issue"} className="danger-dialog"
+      footer={<>
+        <button type="button" className="btn btn-ghost" onClick={close}>Cancel</button>
+        <button type="button" className="btn btn-danger" disabled={remove.isPending} onClick={() => issue && remove.mutate(issue)}>Delete issue</button>
+      </>}>
+      {issue ? <p><strong>{issue.key} {issue.title}</strong> is deleted from this board. This cannot be undone; its key is not used again.</p> : null}
+      {remove.error ? <ErrorNote error={remove.error} /> : null}
     </Modal>
   );
 }

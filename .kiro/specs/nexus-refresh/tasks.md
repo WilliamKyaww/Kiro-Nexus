@@ -111,6 +111,22 @@ Listed in value order in the plan; each becomes a task here when started.
   - the board switcher and board menu (`aa17687`), and a sticky board header (`1dda57f`).
   The Ask composer's "request was not valid" bug went to Codex's `codex/assistant` round,
   which owns the chat code.
+- [x] **Will's second round (2 December, late morning).**
+  - **Shell and pages:** the side bar holds pages only; the chat button sits in note and
+    project page headers; every header stays in place, Agenda included; hover tips stay in
+    the window; modal popups sit on a blurred page.
+  - **Notes:** quiet tabs, a high-contrast tree, a wider editor with no box, no Save button
+    with autosave, and Archive and Delete… with Recently deleted for 30 days (DEC-056).
+  - **Boards and issues:** New issue in a popup that keeps the board; Edit and Delete on cards;
+    a ⋯ menu per board on Projects.
+  - **Settings, timetable and workspaces:** one Settings category at a time; a shorter
+    timetable top; Open folder as workspace with a folder browser (DEC-054).
+  - **Chat:** the picker lists only usable models; Chat drafts notes for the user to create and
+    reads the workspace only after Allow, with a sandboxed page preview (DEC-055).
+  - **Tooling:** `npm test` uses `config/vitest.config.ts` (DEC-053); Start Nexus.bat stops a
+    running Nexus first.
+
+  Checks are in FEATURES.md and STATE.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

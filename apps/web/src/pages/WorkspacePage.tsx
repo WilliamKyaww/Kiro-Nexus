@@ -8,6 +8,8 @@ import { Icon } from "../components/Icon";
 import { wantsFirstField } from "../shell/pages";
 import { exactTime, relativeTime, useNow } from "../shell/time";
 import "../shell/shell.css";
+import { FolderBrowser } from "../shell/OpenFolderDialog";
+import { Modal } from "../components/Modal";
 
 /** Open a folder, copy the sample or reopen a recent one, in Settings-like groups (UI port, stream E). */
 export function WorkspacePage() {
@@ -31,8 +33,12 @@ export function WorkspacePage() {
   const open = useMutation({ mutationFn: (p: string) => api.post("/workspace/open", { path: p }), onSuccess: done });
   const sample = useMutation({ mutationFn: (p: string) => api.post("/workspace/sample", { targetPath: p }), onSuccess: done });
   const ws = workspace.data?.workspace;
+  // Browse: the system's folder picker on the desktop; in a browser tab, Nexus's own folder
+  // browser, since a page cannot learn a picked folder's path (DEC-054).
+  const [browsing, setBrowsing] = useState(false);
   const browse = async () => {
-    const picked = await window.nexusNative?.pickWorkspaceFolder();
+    if (!window.nexusNative) { setBrowsing(true); return; }
+    const picked = await window.nexusNative.pickWorkspaceFolder();
     if (picked) setPath(picked);
   };
   // An unavailable section, or "Open another folder…", lands here with focus in the first field
@@ -58,12 +64,16 @@ export function WorkspacePage() {
           <label>Folder path<input ref={firstField} value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus" required /></label>
           <p className="set-hint">Nexus stores notes as .md files and project data in a .nexus folder inside it.</p>
           <div className="ws-actions">
-            {window.nexusNative ? <button type="button" className="btn" onClick={() => void browse()}>Browse…</button> : null}
+            <button type="button" className="btn" onClick={() => void browse()}><Icon name="folder" />Browse…</button>
             <button type="submit" className="btn btn-primary" disabled={open.isPending}>Open</button>
           </div>
           {open.error ? <ErrorNote error={open.error} /> : null}
         </form>
       </section>
+
+      <Modal open={browsing} onClose={() => setBrowsing(false)} title="Choose a folder" className="open-folder-dialog">
+        <FolderBrowser start={ws?.root ?? null} onPick={(p) => { setPath(p); setBrowsing(false); }} />
+      </Modal>
 
       <section className="set-group" aria-labelledby="ws-sample-h">
         <form className="ws-form" onSubmit={(e: FormEvent) => { e.preventDefault(); sample.mutate(sampleValue.trim()); }} aria-label="Copy the sample workspace">

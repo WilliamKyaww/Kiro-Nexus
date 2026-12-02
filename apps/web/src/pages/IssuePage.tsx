@@ -21,6 +21,7 @@ import { DueDateNotes } from "../issues/DueDateEditor";
 import { IssueOrganisation } from "../issues/IssueOrganisation";
 import { describeDue, dueFromInput, dueInputValue } from "../issues/dueEdit";
 import "../issues/issues.css";
+import { ChatBesidePage } from "../ask/chatSlot";
 
 /**
  * The title is a one-line field drawn as the heading's text, so it wraps like one. Enter saves,
@@ -169,6 +170,7 @@ export function IssuePage({ issueKey }: { issueKey?: string } = {}) {
               <Link to={`/projects/${i.projectKey}`}>{projectName}</Link><Icon name="chevron-right" />
               <strong aria-current="page">{i.key}</strong>
             </p>
+            <div className="issue-head-actions"><ChatBesidePage /></div>
             {/* The heading names the saved issue; the title field beside it is drawn as its text. */}
             <div className="issue-title">
               <h1 id="issue-h"><span className="issue-key">{i.key}</span><span className="visually-hidden"> {i.title}</span></h1>

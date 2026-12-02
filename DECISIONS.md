@@ -1311,3 +1311,69 @@ the Playwright specs and lost the `@nexus/schema` aliases.
 - `npm test` and `npm run test:review` pass `--config config/vitest.config.ts`.
 - The review-test hook looks there first.
 - `.tmp/vitest.config.ts` is no longer needed.
+
+## DEC-054: A browser tab browses for a workspace folder through the service
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "Allow the user to browse through a
+computer to find a workspace (vault), similar to Manuscript. Make it a clear and minimalistic
+popup").
+- **The popup.** "Open folder as workspace" offers Choose a folder… or a typed path, as
+  Manuscript's "Open folder as vault". It opens from the workspace switcher; the Workspace page's
+  Browse… uses the same browser.
+- **Desktop.** Choose a folder… is the system's folder picker, as before.
+- **Browser.** A page cannot learn the path of a folder picked with the system's picker. So
+  `GET /api/v1/folders?path=` lists one folder's subfolders, plus Home, Documents, Desktop and the
+  drives.
+  - It lists names only: no file is listed or read.
+  - Hidden and system folders are left out.
+  - It says which folders are already a Nexus workspace or an Obsidian vault.
+  - Like every API route it needs the session, and the request log records no paths.
+
+## DEC-055: Chat's tools, with the user's permission
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "our models don't have the tools to
+build markdown/artifacts … a permission system where if the user asks file creation or some
+tool call … if the user allows permission the LLM will have access to the documents knowledge
+base vault").
+- **Drafting a note.** Chat can call `propose_note` with a path and Markdown. Nothing is written.
+  The reply shows the note with Create note, and only the user's click creates it, through the
+  ordinary note API.
+  - The path is made safe first: it must be relative and end in `.md`, with no hidden or parent
+    folders.
+  - The review engine has no note-creation operation. Adding one, with undo and crash recovery,
+    was judged too risky two days before submission. A note the user creates with one click is
+    their own action.
+- **Reading the workspace.** Chat cannot read the workspace until the user allows it for that
+  conversation.
+  - The model calls `request_workspace_access`, and the reply shows a permission card.
+  - Allow sets `access.workspace` on the conversation and asks the question again.
+  - From then on, Chat turns there get the Ask tools: `search_notes`, `read_note_section` and
+    `query_issues`. They read and never write.
+  - The access line on the conversation turns it off.
+- **When tools are offered.** A reply that calls tools cannot stream. So Chat offers its tools
+  only when access is on, or when the message asks for a note or file or mentions the user's
+  notes or workspace. Other turns stream as plain chat, as before.
+- **Pages.** An `html` or `svg` code block in a reply has Code and Preview. Preview shows it in a
+  frame sandboxed with no permissions: no scripts, forms or access to Nexus. The page's own
+  security policy applies, so inline styles and outside images do not load.
+- **Edit mode is unchanged.** It still proposes reviewed changes to existing notes and issues.
+
+## DEC-056: Issues and notes can be deleted; notes can be archived
+
+2 December 2026 (Claude Code, Opus 5.5, at Will's request: "delete button for project tasks too";
+"When a note is right clicked there should also be a delete option … Ask user to confirm when
+deleting notes. Be able to archive too, see archive notes somewhere and check recently deleted
+(30 days) too").
+- **Issues.** A card's Delete asks first.
+  - `POST /issues/:key/delete` checks the revision and is refused while a change to the issue
+    awaits review.
+  - The key is never reused.
+  - New issues come from a popup over the board, as Temporal's New task. The board stays where
+    it is, and creation accepts labels and a checklist.
+- **Notes.** A note's right-click menu has Archive and Delete….
+  - Delete asks first and moves the note to the trash, now shown as Recently deleted. An entry
+    there is removed for good 30 days after deletion, or at once with Delete now, which also asks.
+  - Archive moves the note to `.nexus/archive/`, out of the tree, search and graph, until it is
+    restored.
+  - Both use the trash's record format and its restore rules. Both are refused while a change
+    to the note awaits review.

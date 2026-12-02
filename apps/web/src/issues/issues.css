@@ -282,3 +282,44 @@
   .issue-page .pending-change { grid-template-columns: minmax(0, 1fr); }
   .pending-change-actions { grid-row: auto; grid-column: 1; }
 }
+
+/* ---------- New issue in a popup (Will, 2 December): the title, description and checklist on
+   the left, the properties in a panel on the right, as Temporal's new-task dialog. ---------- */
+.new-issue-dialog.modal-wide { width: min(920px, calc(100vw - 32px)); }
+.new-issue-dialog .modal-body { padding: 6px 20px 18px; }
+.new-issue { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+.ni-main { display: grid; gap: 16px; min-width: 0; }
+.ni-title input { width: 100%; padding: 4px 0; border: 0; border-radius: 0; background: transparent; color: var(--ink); font: 700 22px/1.3 var(--font-display); letter-spacing: -0.01em; box-shadow: none; }
+.ni-title input:focus, .ni-title input:focus-visible { outline: none; box-shadow: none; }
+.ni-title input::placeholder { color: var(--ink-3); }
+.ni-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.ni-field legend { margin-bottom: 6px; padding: 0; }
+.ni-field textarea { min-height: 96px; resize: vertical; font-weight: 400; }
+.ni-checklist ul { display: grid; gap: 2px; margin: 0 0 4px; padding: 0; list-style: none; }
+.ni-checklist li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 2px 0 6px; border-radius: 6px; font-weight: 400; }
+.ni-checklist li:hover { background: var(--hover); }
+.ni-checklist li .icon-btn { width: 24px; height: 24px; margin-left: auto; opacity: 0.6; }
+.ni-check-box { width: 14px; height: 14px; flex: none; border: 1.5px solid var(--control-line); border-radius: 4px; }
+.ni-add-check { display: flex; align-items: center; gap: 6px; padding-left: 6px; color: var(--ink-3); }
+.ni-add-check input { flex: 1; min-width: 0; border-color: transparent; background: transparent; font-weight: 400; }
+.ni-add-check input:hover { border-color: var(--line); }
+.ni-props { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); }
+.ni-props label { display: grid; gap: 5px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.ni-props select, .ni-props input { width: 100%; min-width: 0; font-weight: 400; }
+.ni-due { display: grid; grid-template-columns: minmax(0, 1fr) 108px; gap: 6px; align-items: end; }
+.ni-note { margin: -6px 0 0; color: var(--ink-3); font-size: 12px; }
+.ni-error { grid-column: 1 / -1; }
+.ni-hint { margin-right: auto; align-self: center; color: var(--ink-3); font-size: 12px; }
+.ni-hint kbd { padding: 1px 5px; font-size: 11px; }
+@media (max-width: 760px) { .new-issue { grid-template-columns: minmax(0, 1fr); } .ni-hint { display: none; } }
+
+/* The board's New issue button, at the right of its title row. */
+.board-new { align-items: center; gap: 6px; }
+
+/* Edit and Delete on a card: quiet until the card is hovered or focused (2 December). */
+.card-tools { display: inline-flex; gap: 2px; margin-left: auto; opacity: 0; transition: opacity 0.12s; }
+.card:hover .card-tools, .card:focus-within .card-tools { opacity: 1; }
+.card-tools .icon-btn { width: 26px; height: 26px; }
+.card-tools .icon-btn .i { width: 14px; height: 14px; }
+.card-tools .card-delete:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+@media (hover: none) { .card-tools { opacity: 1; } }

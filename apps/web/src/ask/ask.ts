@@ -33,10 +33,13 @@ export interface Message {
   edit?: EditOutcome | null;
   /** A correction's turns: the rejected change they correct (R6-5). */
   correctionOf?: string;
+  /** Chat turns (DEC-055): a request to read the workspace, notes drafted for the user, what was read. */
+  chatTools?: ChatTools | null;
 }
+export interface ChatTools { accessRequest: { reason: string } | null; proposedNotes: Array<{ path: string; content: string; summary: string | null }>; read: string[] }
 export interface EditChange { changeId: string; kind: ChangeView["kind"]; summary: string; recordKey: string | null; file: string; state: string; dependsOn: string[] }
 export interface EditOutcome { reviewRunId: string | null; phase: string | null; changes: EditChange[]; failedFiles: Array<{ path: string; error: string | null }> }
-export interface Conversation { id: string; title: string; createdAt: string; updatedAt: string; messages: Message[]; activeRun: string | null; revision?: string }
+export interface Conversation { id: string; title: string; createdAt: string; updatedAt: string; messages: Message[]; activeRun: string | null; revision?: string; access?: { workspace: boolean; at: string } }
 export interface AskStatus {
   available: boolean; reason: string | null; message: string | null;
   profile: null | { id: string; name: string; model: string; receivingHost: string; fixture: boolean };

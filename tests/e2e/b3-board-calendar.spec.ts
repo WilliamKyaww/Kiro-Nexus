@@ -3,7 +3,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { launchUrl, startService, tempDir, type Service } from "./support";
+import { launchUrl, startService, tempDir, type Service, createIssueOnBoard } from "./support";
 
 let base: string;
 let ws: string;
@@ -35,11 +35,9 @@ test("board: create, drag, keyboard move, priority and due date, kept after a re
   await expect(column(page, "in_progress")).toContainText("NEX-1 Build calendar view");
   await expect(page.getByText("AI is off")).toHaveCount(0); // nothing here depends on AI
 
-  // Create an issue from the board; it opens, and appears in To do.
-  await page.getByRole("textbox", { name: "New issue" }).fill("Write the judge instructions");
-  await page.getByRole("button", { name: "Create issue" }).click();
-  await expect(page.getByRole("heading", { name: "NEX-2 Write the judge instructions" })).toBeVisible();
-  await go(page, "/projects/NEX");
+  // Create an issue from the board's popup; the board says so, and it appears in To do.
+  await createIssueOnBoard(page, "Write the judge instructions");
+  await expect(page.locator(".board-announce")).toHaveText("NEX-2 created in To do.");
   await expect(column(page, "todo")).toContainText("NEX-2 Write the judge instructions");
 
   // Drag to In progress.

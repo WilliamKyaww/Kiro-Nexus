@@ -52,3 +52,26 @@ it("deletes a board and its issues only with its key typed and nothing of it awa
   expect((await api.get("/issues")).body.issues).toEqual([]);
   expect((await api.get("/issues/NEX-1")).status).toBe(404);
 });
+
+it("creates an issue with labels and a checklist, and deletes one only against its revision and with nothing awaiting review", async () => {
+  const [nex] = await projects();
+  const made = await api.post("/issues", {
+    projectId: nex!.id, title: "Fictional poster", priority: "high", labels: ["design"],
+    checklist: [{ id: "5b1f0a52-6a43-4d55-9c39-0f3d1f9f2a11", text: "Draft", done: false }],
+  });
+  expect(made.status).toBe(201);
+  expect(made.body).toMatchObject({ key: "NEX-2", priority: "high", labels: ["design"], checklist: [{ text: "Draft", done: false }] });
+
+  expect((await api.post("/issues/NEX-2/delete", { baseRevision: 99 })).status).toBe(409);
+  expect((await api.post("/issues/NEX-2/delete", { baseRevision: 1 })).body).toEqual({ key: "NEX-2" });
+  expect((await api.get("/issues/NEX-2")).status).toBe(404);
+  // Its key is not given to the next issue.
+  expect((await api.post("/issues", { projectId: nex!.id, title: "Fictional follow-up" })).body.key).toBe("NEX-3");
+
+  // The fixed demo proposes a change to NEX-1: it cannot be deleted while that waits.
+  await api.post("/review/demo");
+  const nex1 = (await api.get("/issues/NEX-1")).body;
+  const blocked = await api.post("/issues/NEX-1/delete", { baseRevision: nex1.revision });
+  expect(blocked.status).toBe(409);
+  expect(blocked.body.error.message).toContain("awaits review");
+});

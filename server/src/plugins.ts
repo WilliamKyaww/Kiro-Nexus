@@ -14,6 +14,8 @@ import { installReview, reviewRoutes } from "./review";
 import { installReminders, reminderRoutes } from "./scheduler";
 import { timetableRoutes } from "./timetable";
 import { projectLifecycleRoutes } from "./projects/lifecycle";
+import { folderRoutes } from "./workspace/folders";
+import { previewRoutes } from "./ask/preview";
 import type { AppState } from "./state";
 
 export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx: RouteContext) => void> {
@@ -26,6 +28,8 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     agentRoutes(state),
     // Archive, restore and delete a board (DEC-052).
     projectLifecycleRoutes(state),
+    folderRoutes(),
+    previewRoutes(),
   ];
 }
 

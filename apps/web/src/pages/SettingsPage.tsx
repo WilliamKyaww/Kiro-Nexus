@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import type { ReminderSettings, WorkspaceView } from "@nexus/schema";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
-import { Icon } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
 import { notificationsKey, useNotifications } from "../notifications/notifications";
 import { AppearanceSettings } from "../theme/AppearanceSettings";
 import { Toggle } from "../components/Toggle";
@@ -35,6 +35,16 @@ async function storeKey(profileId: string, key: string): Promise<void> {
   await api.put(`/providers/${encodeURIComponent(profileId)}/session-key`, { key });
 }
 
+/** Settings' categories. One shows at a time, chosen from the list beside it and kept in the URL's
+ *  hash, so a link such as /settings#reminders opens that category (Will, 2 December). */
+const CATEGORIES: Array<{ id: string; label: string; icon: IconName; needsWorkspace?: boolean }> = [
+  { id: "appearance", label: "Appearance", icon: "sun" },
+  { id: "settings-workspace", label: "Workspace", icon: "folder" },
+  { id: "settings-editing", label: "Editing", icon: "edit", needsWorkspace: true },
+  { id: "settings-ai", label: "AI", icon: "sparkle" },
+  { id: "reminders", label: "Reminders", icon: "bell" },
+];
+
 /**
  * Settings, as the wireframe's: centred at 860 px, one group per subject, each with its heading
  * (UI port, stream E). Appearance and providers belong to the profile; the workspace and
@@ -49,6 +59,9 @@ export function SettingsPage() {
   const ws = workspace.data?.workspace ?? null;
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: providersKey }), client.invalidateQueries({ queryKey: ["ask", "status"] })]);
   const [message, setMessage] = useState<string | null>(null);
+  const location = useLocation();
+  const available = CATEGORIES.filter((c) => !c.needsWorkspace || ws);
+  const current = available.find((c) => c.id === location.hash.slice(1)) ?? available[0]!;
 
   const test = useMutation({
     mutationFn: (id: string) => api.post<{ profile: ProviderView }>(`/providers/${encodeURIComponent(id)}/test`),
@@ -70,19 +83,20 @@ export function SettingsPage() {
         </div>
       </header>
 
-      {/* A section list beside the settings, Linear-style (2 December): it stays in view while the
-          page scrolls, on wide screens only. */}
+      <div className="settings-layout">
+      {/* The categories, Linear-style: choosing one shows only its settings (2 December). */}
       <nav className="settings-nav" aria-label="Settings sections">
-        <a href="#appearance"><Icon name="sun" />Appearance</a>
-        <a href="#settings-workspace"><Icon name="folder" />Workspace</a>
-        {ws ? <a href="#settings-editing"><Icon name="edit" />Editing</a> : null}
-        <a href="#settings-ai"><Icon name="sparkle" />AI</a>
-        <a href="#reminders"><Icon name="bell" />Reminders</a>
+        {available.map((c) => (
+          <Link key={c.id} to={{ hash: c.id }} replace aria-current={c.id === current.id ? "page" : undefined}>
+            <Icon name={c.icon} /><span>{c.label}</span>
+          </Link>
+        ))}
       </nav>
+      <div className="settings-body">
 
-      <AppearanceSettings />
+      {current.id === "appearance" ? <AppearanceSettings /> : null}
 
-      <section className="set-group" aria-labelledby="settings-workspace-h" id="settings-workspace">
+      {current.id === "settings-workspace" ? <section className="set-group" aria-labelledby="settings-workspace-h" id="settings-workspace">
         <h2 id="settings-workspace-h">Workspace</h2>
         {ws ? (
           <dl className="set-list">
@@ -92,11 +106,11 @@ export function SettingsPage() {
           </dl>
         ) : <p className="set-intro">No workspace is open.</p>}
         <p className="set-foot"><Link className="link" to="/workspace">{ws ? "Change workspace" : "Open a workspace"}</Link></p>
-      </section>
+      </section> : null}
 
-      {ws ? <EditingSettings workspaceId={ws.workspaceId} /> : null}
+      {ws && current.id === "settings-editing" ? <EditingSettings workspaceId={ws.workspaceId} /> : null}
 
-      <section className="set-group" aria-labelledby="settings-ai-h" id="settings-ai">
+      {current.id === "settings-ai" ? <section className="set-group" aria-labelledby="settings-ai-h" id="settings-ai">
         <h2 id="settings-ai-h">AI provider</h2>
         <p className="set-intro"><strong>Keys and the fallback chain live on the <Link className="link" to="/keys">Keys page</Link>.</strong> This form adds one custom provider with one model and key.</p>
         <p className="set-intro">
@@ -120,14 +134,16 @@ export function SettingsPage() {
           <div className="empty-state"><p><strong>No provider yet.</strong> AI is off.</p></div>
         ) : null}
         {providers.data ? <AddProvider templates={providers.data.templates} onAdded={(text) => { setMessage(text); void refresh(); }} testAfter={(id) => test.mutate(id)} /> : null}
-      </section>
+      </section> : null}
 
-      {ws ? <RemindersSettings /> : workspace.isSuccess ? (
+      {current.id !== "reminders" ? null : ws ? <RemindersSettings /> : workspace.isSuccess ? (
         <section className="set-group" aria-labelledby="reminders-h" id="reminders">
           <h2 id="reminders-h">Reminders</h2>
           <p className="set-intro">No workspace is open. Reminder settings belong to a workspace, so open one to change them.</p>
         </section>
       ) : null}
+      </div>
+      </div>
     </section>
   );
 }

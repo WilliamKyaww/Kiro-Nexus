@@ -135,8 +135,8 @@
 .issue-peek .issue-page { max-width: none; }
 .issue-peek .crumbs { display: none; }
 .card-top-end { display: inline-flex; align-items: center; gap: 4px; }
-.card-peek { width: 24px; height: 24px; opacity: 0; transition: opacity 0.12s; }
-.card:hover .card-peek, .card:focus-within .card-peek { opacity: 1; }
+
+
 
 /* ---------- Undo the last board move (D6) ---------- */
 .undo-toast { position: fixed; right: 24px; bottom: calc(var(--review-bar-h, 0px) + 20px); z-index: 30; display: flex; align-items: center; gap: 10px; max-width: min(480px, calc(100vw - 48px)); padding: 7px 6px 7px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; }
@@ -148,14 +148,20 @@
    in place while the page scrolls. The header reaches over the panel's padding, so content never
    shows around it. ---------- */
 @media (min-width: 901px) {
-  .panel > .page > .view-head:first-child, .panel > .page > .page-head:first-child, .panel > .page > .cal-head:first-child,
-  .panel > .page > .board-top:first-child {
+  /* The header may follow a visually hidden page title (Calendar). The calendar's month, week and
+     day views fit the window and do not scroll, so only its agenda needs this. */
+  .panel > :is(.page, .agents-page) > :is(.view-head, .page-head, .board-top):is(:first-child, .sr-only + *),
+  .panel > .calendar-page.is-agenda > .cal-head {
     position: sticky; top: 0; z-index: 25;
     margin-top: -28px; margin-left: -40px; margin-right: -40px;
     padding-top: 24px; padding-left: 40px; padding-right: 40px; padding-bottom: 12px;
     background: var(--panel);
   }
+  .panel > .calendar-page.is-agenda > .cal-head .cal-filters { flex-basis: 100%; margin-bottom: 0; }
+  /* An issue's crumbs and title stay in view above its form. */
+  .issue-page .issue-head { position: sticky; top: 0; z-index: 20; padding-top: 10px; padding-bottom: 8px; background: var(--panel); }
 }
+.cal-head .cal-filters { flex-basis: 100%; margin-bottom: 0; }
 
 /* ---------- Home as Temporal's dashboard (Will, 2 December) ---------- */
 .home .home-hero { align-items: flex-start; margin-bottom: 20px; }
@@ -242,15 +248,24 @@
 .board-switch-gap { display: inline-block; width: 15px; }
 .board-page .title-row .board-switch, .board-page .title-row .board-more { color: var(--ink-3); }
 
-/* ---------- Settings: a section list in the margin (2 December) ---------- */
-.settings-nav { display: none; }
-@media (min-width: 1320px) {
-  .settings-nav { position: sticky; top: 110px; float: left; display: grid; gap: 2px; width: 168px; margin-left: -200px; }
-  .settings-nav a { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 0 10px; border-radius: 8px; color: var(--ink-2); font-size: 13.5px; font-weight: 550; text-decoration: none; }
-  .settings-nav a:hover { background: var(--hover); color: var(--ink); }
-  .settings-nav a .i { width: 15px; height: 15px; color: var(--ink-3); }
+/* ---------- Settings: one category at a time (Will, 2 December). The categories are a list
+   beside the settings; the chosen one has a large title and only its own options. ---------- */
+.settings.page { max-width: 64rem; }
+.settings-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; gap: 36px; }
+.settings-nav { position: sticky; top: 100px; display: grid; gap: 2px; }
+.settings-nav a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 9px; color: var(--ink-2); font-size: 14.5px; font-weight: 550; text-decoration: none; transition: background-color 0.12s, color 0.12s; }
+.settings-nav a:hover { background: var(--hover); color: var(--ink); }
+.settings-nav a .i { width: 17px; height: 17px; color: var(--ink-3); }
+.settings-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
+.settings-nav a[aria-current="page"] .i { color: var(--accent-icon, var(--accent-ink)); }
+.settings-body { min-width: 0; }
+.settings-body > .set-group, .settings-body > section { margin-top: 0; padding-top: 0; border-top: 0; }
+.settings-body > .set-group > h2, .settings-body > section > h2 { margin: 0 0 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--ink); font: 700 26px/1.2 var(--font-display); letter-spacing: -0.015em; }
+@media (max-width: 900px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .settings-nav { position: static; display: flex; overflow-x: auto; gap: 4px; scrollbar-width: none; }
+  .settings-nav a { flex: none; min-height: 32px; padding: 0 11px; font-size: 13.5px; }
 }
-.settings .set-group { scroll-margin-top: 110px; }
 
 /* Projects: progress per project (2 December). */
 .proj-progress { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -286,3 +301,14 @@
 .project-rows li.project-archived { display: flex; align-items: center; gap: 10px; }
 .project-rows li.project-archived > .row { flex: 1; min-width: 0; opacity: 0.75; }
 .board-archived { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; }
+
+/* The chat button beside an issue's crumbs (2 December). */
+.issue-head { position: relative; }
+.issue-head-actions { position: absolute; top: 0; right: 0; display: flex; gap: 4px; }
+@media (min-width: 901px) { .issue-head-actions { top: 20px; } }
+
+/* Each board's ⋯ menu on Projects (2 December). The row keeps its bottom rule across the button. */
+.project-rows li.project-row { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.project-rows li.project-row:last-child { border-bottom: 0; }
+.project-rows li.project-row > .row { flex: 1; min-width: 0; border-bottom: 0; }
+.project-rows li.project-row .project-more { margin-right: 10px; }

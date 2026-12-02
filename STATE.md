@@ -61,8 +61,23 @@
     **Evidence on `d42f9f7`:** full Edge suite 194 passed, 4 skipped, none failed or flaky;
     675 unit tests; secret scan clean. The Windows package was rebuilt from it and passed
     `npm run package:smoke` (9 of 9).
-  - **Next:** Will records the demo. Both Codex branches are merged, so their worktrees
-    (`Kiro-Nexus-mausbot`, `Kiro-Nexus-assistant`) can be removed when Will chooses.
+  - **Pushed and tidied (2 December).** `main` was pushed to `origin` at Will's request. Both
+    Codex worktrees were removed; their branches remain locally, fully merged.
+  - **Will's second round (2 December, late morning).** At Will's request:
+    - The `vitest.config.ts` deletion was committed, with the configuration tracked as
+      `config/vitest.config.ts` (`08892a6`, DEC-053).
+    - Start Nexus.bat stops a running Nexus first.
+    - The shell, notes, boards, settings, timetable and workspace popups were reworked.
+    - New issue became a popup.
+    - Issues and notes can be deleted, and notes archived, with Recently deleted kept for 30
+      days (DEC-056).
+    - Workspaces can be browsed for (DEC-054).
+    - Chat drafts notes, and reads the workspace only after Allow (DEC-055).
+    - The model picker lists only usable models.
+
+    Details are in FEATURES.md.
+    **Evidence on this commit:** full Edge suite 196 passed, 4 skipped, none failed; 679 unit tests; typecheck and the secret scan clean.
+  - **Next:** Will records the demo.
 
 - **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). The workspace agent roster is verified. Typecheck, build, all 635 Vitest tests, the Edge roster journey and the secret scan passed. A read-only scoped check is verified through the provider double. All 639 Vitest tests and both Edge Agents journeys passed. Markdown memory and skill selection are verified across restart. All 640 Vitest tests passed on the two-worker rerun. Opt-in scheduled check-ins, action rules and persisted drafts are verified. All 643 Vitest tests and four Edge Agents journeys passed. Teaching from a pasted exchange or written steps is verified. All 644 Vitest tests and the Edge teaching journey passed. The review hand-off is verified (DEC-071). All six tasks are complete. Final checks passed with 647 Vitest tests, six Edge Agents journeys, typecheck, build and the secret scan. AI verification used the local provider double.
 

@@ -140,8 +140,12 @@ export const CreateIssueRequest = z.strictObject({
   priority: IssuePriority.optional(),
   assignee: z.string().trim().min(1).max(80).nullable().optional(),
   due: Due.optional(),
+  labels: IssueLabels.optional(),
+  checklist: IssueChecklist.optional(),
   noteLinks: z.array(NoteLink).max(50).optional(),
 });
+/** Delete an issue (Will, 2 December): against the revision the user saw. */
+export const DeleteIssueRequest = z.strictObject({ baseRevision: z.number().int().positive() });
 export const IssuePatch = z.strictObject({
   title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(20_000).optional(),

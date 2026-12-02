@@ -14,6 +14,7 @@ import { connectionPath } from "../graph/traversal";
 import { GraphSide } from "../graph/GraphSide";
 import { layoutGraph, type Point } from "../graph/layout";
 import { buildModel, summary, visibleItems, type GraphItem } from "../graph/model";
+import { ChatBesidePage } from "../ask/chatSlot";
 
 /** Below this width the drawing is turned to portrait, so it fills a phone screen. */
 const NARROW = "(max-width: 640px)";
@@ -106,6 +107,7 @@ export function GraphPage() {
             <button type="button" className="btn graph-list-button" aria-pressed={asList} onClick={() => setAsList((v) => !v)}>Show as list</button>
           </div>
         ) : null}
+        <ChatBesidePage />
       </header>
       {graph.error ? <ErrorNote error={graph.error} /> : null}
       {graph.isPending ? <p className="muted" role="status">Loading the graph…</p> : null}

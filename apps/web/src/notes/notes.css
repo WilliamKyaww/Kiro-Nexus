@@ -1,5 +1,5 @@
 /* Notes (UI port, phase 2, stream F): the wireframe's three panes on an edge-to-edge panel.
-   Files at 220 px, the note in the middle under a sticky note bar with the document at a 68ch
+   Files at 220 px, the note in the middle under a sticky note bar with the document at a 100ch
    measure, and the details at 264 px. At 1180 px the details move under the note as tiles; at
    900 px the panes stack and the file tree becomes a bounded scrolling list. Tokens only
    (styles.css); every rule is scoped to the notes page, so other screens keep theirs. */
@@ -49,7 +49,7 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .note-tabs [role="tab"] .i { flex: none; width: 13px; height: 13px; color: var(--ink-3); }
 .note-tabs .close-tab { width: 24px; height: 25px; }
 .note-tabs :focus-visible { outline-offset: -2px; }
-.file-bookmarks { padding: 2px 6px; font-size: 12px; }
+.file-bookmarks { flex: none; padding: 2px 6px; font-size: 12px; }
 .file-bookmarks summary { cursor: pointer; }
 .file-bookmarks .i { width: 13px; margin-inline: 3px 5px; vertical-align: -4px; }
 .file-bookmarks ul { max-height: 7rem; overflow: auto; margin: 4px 0; padding: 0 0 0 12px; list-style: none; }
@@ -78,7 +78,9 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .folder-picker .btn { justify-content: flex-start; overflow-wrap: anywhere; }
 .note-rename { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .note-rename input { flex: 1 1 9rem; min-width: 0; }
-.note-search { display: grid; gap: 6px; margin: 0 4px; min-height: 0; }
+/* Never shrinks under the bookmarks or the tree (it overlapped them in a short window), and keeps
+   clear space below it (Will, 2 December). */
+.note-search { display: grid; flex: none; gap: 6px; margin: 2px 4px 8px; }
 .note-search-field { position: relative; display: block; }
 .note-search-field > .i { position: absolute; top: 50%; left: 10px; width: 14px; height: 14px; color: var(--ink-3); pointer-events: none; transform: translateY(-50%); }
 .note-search-field > input { width: 100%; padding-left: 30px; font-size: 13px; }
@@ -145,7 +147,7 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .note-edited { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .note-edited time { text-decoration: underline dotted var(--line-3); text-underline-offset: 3px; cursor: help; }
 
-/* The document: the wireframe's reading type at a 68ch measure, notices in the same column. */
+/* The document: the wireframe's reading type at a 100ch measure, notices in the same column. */
 .doc-wrap { padding: 27px 34px 44px; }
 .split-view { padding: 0 0 44px; }
 .split-view .doc-col { max-width: none; width: 100%; }
@@ -157,7 +159,8 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .split-view .note-source { align-content: start; }
 .split-view .note-source .edit-surface { grid-row: 1; }
 .split-view .note-source .selection-format { grid-row: 2; }
-.doc-col { max-width: 74ch; margin: 0 auto; font-size: 15px; }
+/* Wider than a book column, so a laptop screen is not mostly margin (Will, 2 December). */
+.doc-col { max-width: 100ch; margin: 0 auto; font-size: 15px; }
 .doc-col > :not(.note-doc) { font-size: 14px; }
 .doc-col > :first-child { margin-top: 0; }
 .doc-col > .note-panes { margin-top: 4px; }
@@ -253,7 +256,6 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .live-markdown .cm-content { min-width: 0; padding: 0; font: 15px/1.68 var(--font); caret-color: var(--focus); }
 .live-markdown .cm-line { padding: 0; }
 .live-markdown .cm-editor.cm-focused { outline: none; }
-.live-markdown:focus-within { outline: 1px solid var(--accent-line); outline-offset: 4px; border-radius: 2px; }
 .live-markdown .live-heading, .live-markdown .live-strong { font-weight: 700; }
 .live-markdown .live-heading { color: var(--ink); }
 .live-markdown .live-h1 { font: 650 26px/1.25 var(--font-display); }
@@ -429,3 +431,49 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .live-markdown .live-hr { display: inline-block; width: 100%; height: 1px; vertical-align: middle; background: var(--line-strong); }
 .live-markdown .cm-content { max-width: none; }
 @media (max-width: 900px) { .notes .note-empty { min-height: 55dvh; } .note-empty-body { margin-bottom: 0; } }
+
+/* ---------- Quieter tabs, as Manuscript (Will, 2 December): the open note's tab is a raised
+   panel joined to the page; others are plain text until hovered. A tab's close button is small and
+   shows only while the tab is hovered (or the button has keyboard focus). ---------- */
+.note-tabs, .note-tabs [role="tablist"] { gap: 1px; }
+.note-tab { align-self: flex-end; height: 31px; padding-right: 3px; border-bottom: 0; border-radius: 7px 7px 0 0; color: var(--ink-3); transition: background-color 0.12s, color 0.12s; }
+.note-tab:hover { background: var(--hover); color: var(--ink-2); }
+.note-tab[data-active="true"] { background: var(--panel); color: var(--ink); box-shadow: inset 1px 0 0 var(--line), inset -1px 0 0 var(--line), inset 0 1px 0 var(--line); }
+.note-tabs [role="tab"] { padding: 3px 6px 3px 10px; font-size: 12.5px; }
+.note-tab[data-active="true"] [role="tab"] { font-weight: 550; }
+.note-tabs .close-tab { width: 18px; height: 18px; min-height: 0; border-radius: 4px; opacity: 0; transition: opacity 0.12s; }
+.note-tabs .close-tab .i { width: 11px; height: 11px; }
+.note-tab:hover .close-tab, .note-tabs .close-tab:focus-visible { opacity: 1; }
+.note-tabs > .note-icon { width: 26px; height: 26px; }
+.note-tabs > .note-icon .i { width: 14px; height: 14px; }
+.note-tab-bar { align-items: flex-end; padding-top: 4px; }
+.note-tab-bar .note-tab-actions { align-self: center; }
+
+/* ---------- A file tree you can read at a glance, as Obsidian's (Will, 2 December): the files
+   panel is a distinct surface, names are full-strength ink, folders are bolder than notes, the
+   indent guides are visible and the open note stands out. ---------- */
+.notes { --notes-rail: var(--rail); }
+.notes .files { border-right-color: var(--line-strong); }
+.notes .files .tree a, .notes .files .folder { color: var(--ink); font-size: 13.5px; }
+.notes .files .tree a .i { opacity: 0.7; }
+.notes .files .folder { font-weight: 620; }
+.notes .files .folder > .i { color: var(--ink-3); }
+.notes .files .tree details > ul { background-image: linear-gradient(var(--line-strong), var(--line-strong)); }
+.notes .files .tree a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); font-weight: 600; }
+.notes .files .tree a[aria-current="page"] .i { opacity: 1; }
+
+/* Delete in a note's right-click menu (2 December). */
+.note-context button.is-danger { color: var(--bad); }
+.note-context button.is-danger .i { color: var(--bad); }
+.note-context button.is-danger:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--bad) 12%, transparent); }
+
+/* Recently deleted and the archive (2 December). */
+.bin-dialog { width: min(520px, 92vw); }
+.bin-lede { margin: 4px 0 12px; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+.bin-empty { color: var(--ink-3); font-size: 13px; }
+.bin-list { display: grid; gap: 2px; max-height: 50vh; overflow: auto; margin: 0 0 12px; padding: 0; list-style: none; }
+.bin-list .trash-entry { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; }
+.bin-list .trash-entry:hover { background: var(--hover); }
+.bin-main { display: grid; flex: 1; min-width: 0; }
+.bin-path { overflow: hidden; color: var(--ink); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+.bin-main small { color: var(--ink-3); font-size: 12px; }

@@ -24,6 +24,7 @@ import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPa
 import { useNotifications } from "./notifications/notifications";
 import { setProgress, setStream } from "./ask/ask";
 import { ChatPanel } from "./ask/ChatPanel";
+import { ChatSlotContext } from "./ask/chatSlot";
 import { DesktopWebPane } from "./notes/DesktopWebPane";
 import { extraShell } from "./slices";
 import { ThemeSwitch } from "./theme/ThemeSwitch";
@@ -247,12 +248,12 @@ function Shell() {
   const main = sections.filter((s) => s.to !== "/settings");
   const foot = sections.filter((s) => s.to === "/settings");
 
-  const showChatDock = !!ws && !location.pathname.startsWith("/c/") && location.pathname !== "/chat";
-  // The chat trigger's place: the side bar, or the top bar on a narrow screen. The ChatPanel itself
-  // is rendered once, below, so its state survives a resize.
-  const [topSlot, setTopSlot] = useState<HTMLElement | null>(null);
-  const [sideSlot, setSideSlot] = useState<HTMLElement | null>(null);
-  const chatDock = showChatDock ? <span className="chat-slot" ref={narrow ? setTopSlot : setSideSlot} /> : null;
+  // The chat beside the page: one ChatPanel for the shell, so its conversation and draft survive
+  // moving between pages. Its button sits in the page's own header (ChatBesidePage), never in the
+  // side bar, and only on note and project pages: Notes, Graph, Projects, a board and an issue.
+  // Home and Chat have their own composer; Settings and the rest need none (Will, 2 December).
+  const chatHere = !!ws && /^\/(notes|graph|projects|issues)(\/|$)/.test(location.pathname);
+  const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
   // The sections in Manuscript-style groups; group labels are not links, so the Sections links
   // keep their order and names.
   const groups = main.reduce<Array<{ group: string | undefined; items: PageEntry[] }>>((out, s) => {
@@ -274,7 +275,6 @@ function Shell() {
             <span className="brand"><span className="brand-mark" aria-hidden="true" />Nexus</span>
             <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />
             <div className="top-actions">
-              {chatDock}
               <ThemeSwitch />
               {ws ? <NewMenu /> : null}
             </div>
@@ -298,7 +298,6 @@ function Shell() {
                   {ws ? <NewMenu /> : null}
                 </div>
               ) : null}
-              {!narrow && chatDock ? <div className="sidebar-chat">{chatDock}</div> : null}
               {noWorkspace ? <p className="needs-workspace" id="needs-workspace"><Icon name="lock" />{NEEDS_WORKSPACE}</p> : null}
               {groups.map((g, i) => (
                 <div key={i} className="nav-block">
@@ -323,7 +322,8 @@ function Shell() {
         {/* Its own key prefix: the desktop web pane below is a sibling keyed by the same workspace
             ID, and two siblings with one key made React mount a new chat on every render, each
             adding a trigger to the side bar (Electron only, where the web pane exists). */}
-        {showChatDock ? <ChatPanel key={`chat:${ws!.workspaceId}`} workspaceId={ws!.workspaceId} slot={narrow ? topSlot : sideSlot} /> : null}
+        {ws ? <ChatPanel key={`chat:${ws.workspaceId}`} workspaceId={ws.workspaceId} slot={chatSlot} enabled={chatHere} /> : null}
+        <ChatSlotContext.Provider value={setChatSlot}>
         <main id="main" className="panel" tabIndex={-1}>
           {needsWorkspace ? <Navigate to="/workspace" replace /> : (
             <Routes>
@@ -347,6 +347,7 @@ function Shell() {
             </Routes>
           )}
         </main>
+        </ChatSlotContext.Provider>
         {ws && window.nexusWeb && <DesktopWebPane key={`web:${ws.workspaceId}`} workspaceId={ws.workspaceId} />}
       </div>
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}

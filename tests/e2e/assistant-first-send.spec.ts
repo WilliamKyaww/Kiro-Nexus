@@ -94,6 +94,7 @@ test.describe("first-send admission", () => {
   });
 
   test("dock rejects a route disabled since render and keeps the draft", async ({ page }) => {
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes", exact: true }).click();
     await page.getByRole("button", { name: "Chat panel" }).click();
     const dock = page.getByRole("dialog", { name: "Chat panel" });
     const composer = dock.getByRole("form", { name: "Ask about your notes and projects" });

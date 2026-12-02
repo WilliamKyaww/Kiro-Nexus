@@ -91,7 +91,8 @@ export function createApp(options: AppOptions): FastifyInstance {
     if (!reply.hasHeader("content-security-policy")) reply.header("content-security-policy", CSP);
     reply.header("x-content-type-options", "nosniff");
     reply.header("referrer-policy", "no-referrer");
-    reply.header("x-frame-options", "DENY");
+    // Only a chat page preview may be framed, and only by Nexus itself (DEC-055).
+    reply.header("x-frame-options", request.url.startsWith("/preview/") ? "SAMEORIGIN" : "DENY");
     reply.header("cross-origin-opener-policy", "same-origin");
     reply.header("cross-origin-resource-policy", "same-origin");
     if (request.url.startsWith("/api/") || request.url === "/" || !request.url.includes(".")) reply.header("cache-control", "no-store");

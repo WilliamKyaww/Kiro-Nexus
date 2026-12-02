@@ -14,5 +14,5 @@ if (!res?.ok) {
   console.error("Could not reach the Nexus service.");
   process.exit(1);
 }
-for (let i = 0; i < 50 && isAlive(info.pid); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 150 && isAlive(info.pid); i++) await new Promise((r) => setTimeout(r, 100));
 console.log(isAlive(info.pid) ? "Shutdown requested; the service is still closing." : "Nexus stopped.");

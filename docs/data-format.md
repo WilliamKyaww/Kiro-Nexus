@@ -14,7 +14,9 @@ without Nexus. The authoritative schemas are the Zod definitions in
     calendar.json         calendar events
     reminders.json        reminder settings
     activity.json         manual issue changes (a log, not a source of truth)
-    conversations/        Ask and Edit conversations
+    conversations/        Ask, Edit and Chat conversations
+    trash/                notes in Recently deleted (30 days)
+    archive/              archived notes (until restored)
     *.json.bak            previous good copy, written before each change
     state/                reminder state and any in-flight manual note relocation
     reviews/<runId>.json  change-review journal (B5)
@@ -63,7 +65,16 @@ relative path, deletion time and byte revision, then moves the Markdown file
 to `<id>.md` in the same private directory. The ordinary note index, graph and
 Ask exclude this directory. Restore checks the payload revision, recreates
 the original filename exclusively and reconciles interrupted restores when
-the trash is next read. Entries have no automatic expiry.
+the trash is next read. The trash is shown as "Recently deleted": an entry is
+removed for good 30 days after its deletion time, when the trash is next read,
+and `POST /trash/purge` with `{ workspaceId, id }` removes one at once
+(DEC-056).
+
+Archiving a note (DEC-056) uses the same record format in `.nexus/archive/`,
+with `arch_` IDs: `POST /archive` takes `{ workspaceId, path, revision }`,
+`GET /archive` lists entries and `POST /archive/restore` takes
+`{ workspaceId, id }`. Archived notes have no expiry. Both moves are refused
+while a change to the note awaits review.
 
 - **IDs** are a type prefix plus a ULID, for example
   `iss_01KAR5Y3S2M8Q4K7Y2C9X5V6B3`. An ID is never reused. Issue keys such
@@ -120,6 +131,13 @@ conflict. An intervening issue creation does not invalidate the rename.
     `projects.json`, so a crash between the two leaves an empty board, never orphaned issues.
   - Activity entries, calendar links and note mentions of the deleted issues stay as written
     (links show as unavailable).
+
+### Deleting an issue (DEC-056)
+
+`POST /issues/:key/delete` takes `{ baseRevision }` and removes the issue from `issues.json`. It is
+refused while a change to the issue awaits review, and a stale revision is a conflict. The key is
+never reused: the project's counter has already passed it. Activity entries and note mentions stay
+as written. `POST /issues` also accepts `labels` and `checklist`, as a patch does.
   - A later project may reuse the key.
 
 ## `issues.json`
@@ -423,3 +441,16 @@ One record per reminder occurrence, shared by every surface (DEC-009):
   takeover is logged.
 - If another program happens to reuse the old pid, Nexus refuses to open the
   workspace and tells you which file to delete.
+
+## Conversations: Chat's tools and read access (DEC-055)
+
+A conversation file in `.nexus/conversations/` may carry `access: { workspace, at }`. It is the
+user's choice, made with Allow on a chat reply or turned off from the conversation, and set by
+`POST /conversations/:id/access` with `{ workspace }`. While it is true, Chat turns in that
+conversation may read notes and issues through the read-only Ask tools.
+
+A Chat answer may carry `chatTools`:
+- `accessRequest: { reason } | null`: the model asked to read the workspace.
+- `proposedNotes: [{ path, content, summary }]`: notes it drafted. Nothing is written. A note is
+  created only when the user chooses Create, through the ordinary `POST /notes`.
+- `read: string[]`: what it read once allowed: note paths and searches.

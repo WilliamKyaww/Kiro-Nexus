@@ -15,6 +15,7 @@ const PATHS = {
   fit: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />,
   target: <><circle cx="12" cy="12" r="6" /><path d="M12 3v3m0 12v3M3 12h3m12 0h3" /></>,
   paperclip: <path d="m9 14 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9a5 5 0 0 1 7 7l-8 8" />,
+  archive: <><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-10M10 12.5h4" /></>,
   trash: <path d="M4 6h16m-10 0V4h4v2M6 6l1 14h10l1-14m-8 4v6m4-6v6" />,
   sort: <path d="M8 19V5m-3 3 3-3 3 3m5-3v14m-3-3 3 3 3-3" />,
   expand: <path d="m8 9 4-4 4 4m-8 6 4 4 4-4" />,

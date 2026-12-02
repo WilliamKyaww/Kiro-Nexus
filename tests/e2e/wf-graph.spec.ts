@@ -240,6 +240,9 @@ test("filters hide issues and unlinked notes; hover and focus show the side pane
   // Tab reaches the nodes, in note then issue order, and the side panel follows.
   await expect(side(page)).toHaveAttribute("aria-live", "polite");
   await page.getByRole("button", { name: "Show as list" }).focus();
+  // The header's chat button comes next (2 December), then the graph's own controls.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Chat panel" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("searchbox", { name: "Find in graph" })).toBeFocused();
   await page.keyboard.press("Tab");

@@ -11,6 +11,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { changeUrl, useReviewActions } from "../review/review";
 import { ChatReply } from "../chat/ChatBits";
+import { ChatToolCards, WorkspaceAccess } from "../chat/ChatToolCards";
 import { useChatPrefs } from "../chat/chatPrefs";
 
 function Running({ message }: { message: Message }) {
@@ -105,6 +106,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
       <h1 id="conv-h">{c.title}</h1></>}
       {inChat ? <h1 id="conv-h" className="chat-title">{c.title}</h1> : null}
       {inChat ? <UsageLine messages={c.messages} /> : null}
+      {c.access?.workspace ? <WorkspaceAccess conversation={c} /> : null}
       <ol className="transcript">
         {c.messages.map((m, i) => (
           <li key={m.id} className={`turn ${m.role}${m.authority === "edit" ? " edit-turn" : ""}`}>
@@ -118,6 +120,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
             ) : null}
             {m.role === "assistant" && m.status === "running" ? <Running message={m} /> : null}
             {m.role === "assistant" && m.status === "complete" ? (m.authority === "chat" || (!m.answer && m.text) ? <ChatReply message={m} /> : <AnswerCard message={m} conversationId={c.id} />) : null}
+            {m.role === "assistant" && m.status === "complete" && m.chatTools ? <ChatToolCards message={m} conversation={c} question={userTurn(i)?.text ?? null} latest={i === c.messages.length - 1} /> : null}
             {m.role === "assistant" && (m.status === "failed" || m.status === "cancelled") ? (
               <div className={m.status === "failed" ? "error" : "notice"} role={m.status === "failed" ? "alert" : "note"}>
                 <p>{m.status === "cancelled" ? "Cancelled." : m.correctionOf ? "The correction did not finish." : "This question could not be answered."} {m.error?.message}</p>
@@ -130,7 +133,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
                     const turn = userTurn(i);
                     retry.mutate({ question: turn?.text ?? "", conversationId: c.id, mode: turn?.authority ?? "ask", route: prefs.route }, { onSuccess: () => void client.invalidateQueries({ queryKey: ["conversation", c.id] }) });
                   }} />
-                {m.error?.code === "PROVIDER_AUTH" ? <> <Link className="link" to="/settings">Check the key in Settings</Link> · <Link className="link" to="/keys">Open Keys</Link></> : null}
+                {m.error?.code === "PROVIDER_AUTH" ? <> <Link className="link" to="/settings#settings-ai">Check the key in Settings</Link> · <Link className="link" to="/keys">Open Keys</Link></> : null}
               </div>
             ) : null}
             {m.role === "assistant" && m.status !== "running" ? <EditCard message={m} conversationId={c.id} /> : null}

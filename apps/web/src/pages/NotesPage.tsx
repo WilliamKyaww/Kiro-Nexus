@@ -23,7 +23,7 @@ import { NewFolder } from "../notes/NewFolder";
 import { OutgoingLinks } from "../notes/OutgoingLinks";
 import { RenameNote } from "../notes/RenameNote";
 import { MoveNote } from "../notes/MoveNote";
-import { TrashList, TrashNote } from "../notes/Trash";
+import { TrashList, TrashNote, useNoteBins } from "../notes/Trash";
 import { drafts } from "../notes/drafts";
 import { dailyTemplate, fillTemplate, templateName, templatePaths, templateValues } from "../notes/templates";
 import { maskFrontMatter, readFrontMatter } from "../notes/frontMatter";
@@ -33,6 +33,7 @@ import { revealAboveBar } from "../review/reveal";
 import { BackToConversation } from "../ask/BackToConversation";
 import { checkCitedSection, resolveHeadingParam, type HeadingAlias, type HeadingRef } from "../notes/headings";
 import { NoteEdited } from "../shell/NoteEdited";
+import { ChatBesidePage } from "../ask/chatSlot";
 const LiveMarkdownEditor = lazy(() => import("../notes/LiveMarkdownEditor"));
 
 const EMPTY_PATHS: string[] = [];
@@ -102,6 +103,7 @@ export function NotesPage() {
     setParams(next, { replace: true });
   };
 
+  const bins = useNoteBins(wsId, path);
   return (
     <div className={`notes view-flush${path || file ? " has-note" : ""}${path && !file && showDetails ? " has-details" : ""}${path && !file && focusNote ? " note-focus" : ""}`}>
       {/* Rendered here, not in the keyed file tree: the tree remounts when the workspace loads,
@@ -113,6 +115,7 @@ export function NotesPage() {
           folders={folders} current={file || path} withDrafts={withDrafts} onNewNote={newNote}
           bookmarks={preferences.data?.bookmarks ?? EMPTY_PATHS} bookmarksBusy={preferencesBusy}
           setBookmark={(path, checked) => savePreference({ kind: "bookmark", path, checked })}
+          onArchive={bins.archive} onDelete={bins.askDelete}
           onNewFolder={parent => setFolderRequest({ parent, workspaceId: wsId })} toolbarStart={<>
             <button className="note-icon" type="button" aria-label="New note" title="New note" onClick={() => newNote()}><Icon name="plus" /></button>
             <NewFolder key={wsId} workspaceId={wsId} current={path} folders={folders}
@@ -120,11 +123,14 @@ export function NotesPage() {
           </>} toolbarEnd={<>
             <label className="note-icon file-attachments" title="Attachments"><input type="checkbox" checked={showFiles}
               onChange={e => setShowFiles(e.target.checked)} /><Icon name="paperclip" /><span className="visually-hidden">Attachments</span></label>
+            <TrashList key={`archive:${wsId}`} workspaceId={wsId} bin="archive" />
             <TrashList key={`trash:${wsId}`} workspaceId={wsId} />
           </>} aboveTree={<>
             <NoteSearch />
             {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Create one below.</p>}
           </>} />
+        {bins.said ? <p className="file-feedback" role="status">{bins.said}</p> : null}
+        {bins.confirmDialog}
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
         {(preferenceChange.error || preferences.error) && <ErrorNote error={preferenceChange.error ?? preferences.error} />}
@@ -138,7 +144,11 @@ export function NotesPage() {
         focusNote={focusNote} toggleFocus={() => setFocusNote(value => !value)}
         live={pendingEditor?.live ?? preferences.data?.live ?? false} liveBusy={preferencesBusy}
         changeLive={value => savePreference({ kind: "editor", live: value })} autosave={preferences.data?.autosave === true} /> : (
-        <section className="note-empty"><NoteTabs key={wsId} workspace={wsId} current={null} notes={paths} onNew={() => newNote()} />
+        <section className="note-empty">
+          <div className="note-tab-bar">
+            <NoteTabs key={wsId} workspace={wsId} current={null} notes={paths} onNew={() => newNote()} />
+            <div className="note-tab-actions"><ChatBesidePage /></div>
+          </div>
           {/* As Manuscript's empty editor: what to do next, as two quiet actions. */}
           <div className="note-empty-body">
             <h2>No note is open</h2>
@@ -418,6 +428,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
           <div className="note-tab-bar">
             <NoteTabs workspace={wsId} current={path} notes={allNotes} onNew={newNote} />
             <div className="note-tab-actions">
+              <ChatBesidePage />
               <button type="button" className="note-icon note-focus-toggle" aria-label="Focus on note" title="Focus on note"
                 aria-pressed={focusNote} aria-controls="sidebar" onClick={toggleFocus}><Icon name="fit" /></button>
               <button type="button" className="note-icon" aria-label="Note details" title="Note details"
@@ -440,7 +451,9 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
                 <button type="button" data-tip="Markdown beside its preview" aria-pressed={mode === "split"} onClick={() => { setMode("split"); setShowSaved(false); }}><Icon name="split" />Split</button>
                 <button type="button" data-tip="The note as it reads" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}><Icon name="eye" />Preview</button>
               </div>
-              <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} data-tip="Save now and keep a version (Ctrl+S)" onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
+              {/* With autosave on there is nothing to press: the note saves as you pause, and Ctrl+S still
+                  keeps a version (Will, 2 December). The button returns when autosave is off. */}
+              {!autosave ? <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} data-tip="Save now and keep a version (Ctrl+S)" onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button> : null}
             </div>
           </div>
         </div>

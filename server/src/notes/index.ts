@@ -7,7 +7,7 @@ import { NexusError } from "../errors";
 import { z } from "zod";
 import { requireEngine } from "../review";
 import { relocateNote } from "../workspace/relocate";
-import { readTrashUnlocked, restoreNote, trashNote } from "../workspace/trash";
+import { readTrashUnlocked, restoreNote, trashNote, purgeNote, TRASH_DAYS } from "../workspace/trash";
 import { listAttachments, openAttachment, previewLimit, treeTimes } from "../workspace/attachments";
 import { noteHistory, restoreVersion } from "../workspace/history";
 import { previewMerge, confirmMerge } from "../workspace/merge";
@@ -96,7 +96,28 @@ export function notesRoutes(state: AppState) {
     });
     app.get("/api/v1/trash", async () => {
       const service = state.requireService();
-      return { entries: await service.exclusive(() => readTrashUnlocked(service.root)) };
+      return { entries: await service.exclusive(() => readTrashUnlocked(service.root)), keepDays: TRASH_DAYS };
+    });
+    // Delete for good, before the 30 days are up (Will, 2 December).
+    app.post("/api/v1/trash/purge", async request => {
+      const b = z.strictObject({ workspaceId: z.string(), id: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose an entry from Recently deleted.");
+      return purgeNote(state.requireService(), b.data.workspaceId, b.data.id);
+    });
+    // The archive (Will, 2 December): a note leaves the tree, search and graph, and stays until restored.
+    app.get("/api/v1/archive", async () => {
+      const service = state.requireService();
+      return { entries: await service.exclusive(() => readTrashUnlocked(service.root, "archive")) };
+    });
+    app.post("/api/v1/archive", async request => {
+      const b = z.strictObject({ workspaceId: z.string(), path: z.string(), revision: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose a saved note.");
+      return trashNote(state.requireService(), requireEngine(state), b.data.workspaceId, b.data.path, b.data.revision, "archive");
+    });
+    app.post("/api/v1/archive/restore", async request => {
+      const b = z.strictObject({ workspaceId: z.string(), id: z.string() }).safeParse(request.body);
+      if (!b.success) throw new NexusError("VALIDATION", "Choose an entry from the archive.");
+      return restoreNote(state.requireService(), b.data.workspaceId, b.data.id, "archive");
     });
     app.post("/api/v1/trash", async request => {
       const b = z.strictObject({ workspaceId: z.string(), path: z.string(), revision: z.string() }).safeParse(request.body);

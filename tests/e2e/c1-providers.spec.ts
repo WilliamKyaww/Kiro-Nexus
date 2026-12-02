@@ -33,6 +33,8 @@ async function filesContaining(dir: string, needle: string): Promise<string[]> {
 
 async function addProvider(page: Page, model = "nexus-test-double") {
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Settings" }).click();
+  // Settings shows one category at a time (2 December).
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "AI", exact: true }).click();
   const form = page.getByRole("form", { name: "Add a provider" });
   await form.getByLabel("Name").fill("Local test double");
   await form.getByLabel("Base URL").fill(double.baseUrl);
@@ -95,6 +97,7 @@ test("Electron: the key is encrypted in the vault, survives a relaunch, and neve
   app = await launch();
   win = await app.firstWindow();
   await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Settings" }).click();
+  await win.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "AI", exact: true }).click();
   card = win.getByRole("listitem", { name: "Provider Local test double" });
   await expect(card).toContainText("Key saved, protected by Windows");
   await card.getByRole("button", { name: "Test" }).click();

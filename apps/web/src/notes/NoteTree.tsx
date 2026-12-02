@@ -45,7 +45,7 @@ function initiallyOpen(folder: HTMLDetailsElement | null) {
   if (folder) folder.open = true;
 }
 
-export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder }: {
+export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder, onArchive, onDelete }: {
   paths: readonly string[];
   folders: readonly string[];
   files: readonly string[];
@@ -59,6 +59,9 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
   aboveTree: ReactNode;
   onNewNote: (folder: string) => void;
   onNewFolder: (parent: string) => void;
+  /** Archive a note, or ask before moving it to Recently deleted (2 December). */
+  onArchive?: (path: string) => void;
+  onDelete?: (path: string) => void;
 }) {
   const [order, setOrder] = useState<TreeOrder>("name-asc"), [options, setOptions] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -192,6 +195,11 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
         try { await navigator.clipboard.writeText(context.path); setFeedback("Relative path copied."); }
         catch { setFeedback(`Relative path is ${context.path}`); }
       }}>Copy relative path</ContextAction>
+      {!context.folder && paths.includes(context.path) && (onArchive || onDelete) ? <>
+        <hr />
+        {onArchive ? <ContextAction icon="archive" onClick={() => { setContext(null); onArchive(context.path); }}>Archive</ContextAction> : null}
+        {onDelete ? <ContextAction icon="trash" danger onClick={() => { setContext(null); onDelete(context.path); }}>Delete…</ContextAction> : null}
+      </> : null}
     </ContextActions>}
   </>;
 }

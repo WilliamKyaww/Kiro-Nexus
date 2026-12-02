@@ -55,6 +55,8 @@ async function setUp(page: Page): Promise<{ ws: string; profile: string }> {
   svc = await startService(profile, ws, ["--init-sample"]);
   await page.goto(await launchUrl(svc));
   await nav(page, "Settings");
+  // Settings shows one category at a time (2 December).
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "AI", exact: true }).click();
   const form = page.getByRole("form", { name: "Add a provider" });
   await form.getByLabel("Name").fill("Local test double");
   await form.getByLabel("Base URL").fill(double.baseUrl);

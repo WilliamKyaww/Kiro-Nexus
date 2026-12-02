@@ -51,7 +51,7 @@ test("copies a real grounded answer and exports its citations to a Markdown file
     expect(bytes).not.toContain("nexus-fake-e2e-transcript-key");
 
     const id = new URL(page.url()).pathname.split("/").at(-1)!;
-    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Home", exact: true }).click();
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes", exact: true }).click();
     await page.getByRole("button", { name: "Chat panel" }).click({ timeout: 10000 });
     const dock = page.getByRole("dialog", { name: "Chat panel" });
     await dock.getByRole("combobox", { name: "Conversation", exact: true }).selectOption(id);
@@ -101,6 +101,9 @@ test("copies both fenced blocks from a saved AI-off chat at 390 px and falls bac
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width: 390, height: 850 });
     await page.goto(await launchUrl(service));
+    // The chat beside the page lives in a page's header; Home has its own composer (2 December).
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes", exact: true }).click();
     await page.getByRole("button", { name: "Chat panel" }).click();
     const dock = page.getByRole("dialog", { name: "Chat panel" });
     await dock.getByRole("combobox", { name: "Conversation", exact: true }).selectOption(created.id);

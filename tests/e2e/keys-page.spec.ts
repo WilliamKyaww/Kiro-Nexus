@@ -157,3 +157,28 @@ test("Chat: Auto falls back past a rate-limited key, names the route, and the si
   await list.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(list).toContainText("No conversations yet.");
 });
+
+test("Chat: drafts a note that only the user's click creates, and reads the workspace only after Allow (DEC-055)", async ({ page }) => {
+  await seed();
+  await page.goto(await launchUrl(svc!));
+  await sections(page).getByRole("link", { name: "Chat", exact: true }).click();
+  await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("textbox").first().fill("Please create a note about the hackathon");
+  await page.keyboard.press("Enter");
+  const draft = page.getByRole("region", { name: "Drafted note Fixture note.md" });
+  await expect(draft).toContainText("Drafted by the test double.");
+  await expect(stat(join(base, "ws", "Fixture note.md"))).rejects.toThrow();
+  await draft.getByRole("button", { name: "Create note" }).click();
+  await expect(draft).toContainText("Created");
+  expect(await readFile(join(base, "ws", "Fixture note.md"), "utf8")).toBe("# Fixture note\n\nDrafted by the test double.");
+
+  // A question about the workspace asks first; Allow reads it and asks again.
+  await page.goto(`http://127.0.0.1:${svc!.port}/chat`);
+  await page.getByRole("textbox").first().fill("What do my notes say about the kickoff?");
+  await page.keyboard.press("Enter");
+  const card = page.getByRole("region", { name: "Permission to read your workspace" });
+  await expect(card).toContainText("To read your notes about this.");
+  await card.getByRole("button", { name: "Allow and ask again" }).click();
+  await expect(page.getByRole("article", { name: "Answer" }).last()).toContainText("Fixture reply from your notes:");
+  await expect(page.getByRole("status").filter({ hasText: "Chat can read this workspace" })).toBeVisible();
+});

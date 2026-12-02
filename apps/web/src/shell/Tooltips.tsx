@@ -4,7 +4,7 @@
 // - each item of the collapsed side bar, from its name, shown to the right.
 // Elements with a `title` keep the browser's own tip, so nothing shows twice, and the page is
 // never changed: names found by tests and assistive technology stay as they are.
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 interface Tip { text: string; x: number; y: number; side: "top" | "bottom" | "right" }
 
@@ -69,6 +69,16 @@ export function Tooltips() {
       window.removeEventListener("blur", hide);
     };
   }, []);
+  // A tip centred on a button near the window's edge would run off it (the note's Save button at
+  // the right edge, 2 December): measure it before it paints and keep it 8 px inside the window.
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !tip) return;
+    const w = el.offsetWidth, edge = 8;
+    const wanted = tip.side === "right" ? tip.x : tip.x - w / 2;
+    el.style.left = Math.max(edge, Math.min(wanted, window.innerWidth - w - edge)) + "px";
+  }, [tip]);
   if (!tip) return null;
-  return <div className={`hover-tip hover-tip-${tip.side}`} style={{ left: tip.x, top: tip.y }} aria-hidden="true">{tip.text}</div>;
+  return <div ref={box} className={`hover-tip hover-tip-${tip.side}`} style={{ left: tip.x, top: tip.y }} aria-hidden="true">{tip.text}</div>;
 }

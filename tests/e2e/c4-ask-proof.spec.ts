@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { startProviderDouble, type ProviderDouble } from "../../tools/provider-double/server.mjs";
 import { evaluateTurn } from "../../scripts/live-ask-check.mjs";
-import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
+import { apiSession, launchUrl, startService, tempDir, type Service, createIssueOnBoard } from "./support";
 
 /** The live check's acceptance for one turn, applied to the stored conversation (shared logic). */
 async function journeyChecks(ws: string, turn: 1 | 2): Promise<string[]> {
@@ -51,6 +51,8 @@ const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "
 
 async function addProvider(page: Page, name: string, model: string, expected: RegExp = /Tool calling: Yes/) {
   await nav(page, "Settings");
+  // Settings shows one category at a time (2 December).
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "AI", exact: true }).click();
   const form = page.getByRole("form", { name: "Add a provider" });
   await form.getByLabel("Name").fill(name);
   await form.getByLabel("Base URL").fill(double.baseUrl);
@@ -176,9 +178,8 @@ test("the kickoff question is answered from both sources, citations open and ret
   // Create the missing issue by hand, then ask again in the same conversation.
   await nav(page, "Projects");
   await page.getByRole("link", { name: /NEX Nexus hackathon/ }).click();
-  await page.getByRole("textbox", { name: "New issue" }).fill("Write the judge instructions");
-  await page.getByRole("button", { name: "Create issue" }).click();
-  await expect(page.getByRole("heading", { name: "NEX-2 Write the judge instructions" })).toBeVisible();
+  await createIssueOnBoard(page, "Write the judge instructions");
+  await expect(page.getByRole("link", { name: "NEX-2 Write the judge instructions" })).toBeVisible();
   const afterManual = await workspaceHashes(ws);
   await page.goto(conversationUrl);
   await page.getByRole("textbox", { name: "Ask about your notes and projects" }).fill(QUESTION);

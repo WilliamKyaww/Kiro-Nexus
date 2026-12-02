@@ -2,7 +2,7 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { launchUrl, startService, tempDir, type Service } from "./support";
+import { launchUrl, startService, tempDir, type Service, createIssueOnBoard } from "./support";
 
 let base: string;
 let svc: Service | null = null;
@@ -51,8 +51,9 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
   await page.getByLabel("Key").fill("NEX");
   await page.getByLabel("Name").fill("Nexus hackathon");
   await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("textbox", { name: "New issue" }).fill("Write the judge instructions");
-  await page.getByRole("button", { name: "Create issue" }).click();
+  // New issue is a popup over the board; the board stays, and the card opens the issue.
+  await createIssueOnBoard(page, "Write the judge instructions");
+  await page.getByRole("link", { name: "NEX-1 Write the judge instructions" }).click();
   await expect(page.getByRole("heading", { name: "NEX-1 Write the judge instructions" })).toBeVisible();
   await page.getByLabel("Status").selectOption("in_progress");
   await page.getByLabel("Due date").fill("2026-12-03");

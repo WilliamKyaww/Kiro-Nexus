@@ -35,7 +35,7 @@ test("Electron opens a read-only text attachment beside the workspace tree", asy
 });
 
 async function launch(profile: string, workspace: string): Promise<ElectronApplication> {
-  const env = { ...process.env, NEXUS_PROFILE_DIR: profile, NEXUS_WORKSPACE: workspace } as Record<string, string>;
+  const env = { ...process.env, NEXUS_PROFILE_DIR: profile, NEXUS_WORKSPACE: workspace, NEXUS_AUTOSAVE_DEFAULT: "off" } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;
   return electron.launch({ executablePath: electronPath, args: [mainEntry], env, timeout: 60_000 });
 }
@@ -102,7 +102,7 @@ test("desktop app refuses a workspace the browser service already holds, and say
   }
 });
 
-test("the chat trigger stays single in the desktop side bar across pages", async () => {
+test("the chat trigger stays single in the desktop page header across pages", async () => {
   const ws = join(base, "ws");
   await mkdir(ws);
   const app = await launch(join(base, "profile"), ws);
@@ -110,9 +110,10 @@ test("the chat trigger stays single in the desktop side bar across pages", async
     const win = await app.firstWindow();
     await expect(win.getByRole("heading", { name: "What do you need?" })).toBeVisible({ timeout: 30_000 });
     const sections = win.getByRole("navigation", { name: "Sections" });
-    for (const name of ["Notes", "Projects", "Calendar", "Timetable", "Home"]) {
+    // The button sits in the header of note and project pages only (2 December).
+    for (const name of ["Notes", "Projects", "Calendar", "Graph", "Home", "Settings", "Notes"]) {
       await sections.getByRole("link", { name, exact: true }).click();
-      await expect(win.getByRole("button", { name: "Chat panel" })).toHaveCount(1);
+      await expect(win.getByRole("button", { name: "Chat panel" })).toHaveCount(["Notes", "Projects", "Graph"].includes(name) ? 1 : 0);
     }
   } finally { await app.close(); }
 });

@@ -58,10 +58,10 @@ export function ContextActions({ at, label, dismiss, children }: {
   </div>;
 }
 
-export function ContextAction({ children, icon, hint, disabled, onClick }: {
-  children: ReactNode; icon?: IconName; hint?: string; disabled?: boolean; onClick: () => void;
+export function ContextAction({ children, icon, hint, disabled, danger, onClick }: {
+  children: ReactNode; icon?: IconName; hint?: string; disabled?: boolean; danger?: boolean; onClick: () => void;
 }) {
-  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onClick}>
+  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onClick} className={danger ? "is-danger" : undefined}>
     {icon && <Icon name={icon} />}<span>{children}</span>{hint && <kbd>{hint}</kbd>}
   </button>;
 }

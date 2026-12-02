@@ -4,8 +4,10 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Issue, Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
-import { useBoardLifecycle } from "../issues/BoardLifecycle";
+import { ArchiveBoardDialog, DeleteBoardDialog, useBoardLifecycle } from "../issues/BoardLifecycle";
+import { MenuButton } from "../shell/Menu";
 import { Icon } from "../components/Icon";
+import { ChatBesidePage } from "../ask/chatSlot";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -40,6 +42,9 @@ export function ProjectsPage() {
   const list = all.filter((p) => !p.archivedAt);
   const archivedList = all.filter((p) => p.archivedAt);
   const { archive } = useBoardLifecycle();
+  // Each board's ⋯ menu, as Temporal's project list (Will, 2 December).
+  const [dialog, setDialog] = useState<{ kind: "archive" | "delete"; project: Project } | null>(null);
+  const issueCount = (projectId: string) => issues.data?.issues.filter((i) => i.projectId === projectId).length ?? 0;
   const counts = (projectId: string) => {
     if (!issues.data) return null;
     const mine = issues.data.issues.filter((i) => i.projectId === projectId);
@@ -53,12 +58,13 @@ export function ProjectsPage() {
           <h1 id="projects-h">Projects</h1>
           {projects.isSuccess && list.length ? <p className="sub">{plural(list.length, "project", "projects")} in this workspace</p> : null}
         </div>
+        <ChatBesidePage />
       </header>
       {projects.error ? <ErrorNote error={projects.error} /> : null}
       {list.length ? (
-        <ul className="rows-boxed project-rows">
+        <ul className="rows-boxed project-rows" aria-label="Boards">
           {list.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="project-row">
               <Link className="row" to={`/projects/${p.key}`}>
                 <span className="proj-tile" aria-hidden="true">{p.key.charAt(0)}</span>
                 <span className="row-main">
@@ -74,10 +80,22 @@ export function ProjectsPage() {
                 })()}
                 <Icon name="chevron-right" className="row-go" />
               </Link>
+              <MenuButton className="icon-btn project-more" ariaLabel={`${p.key} actions`} label={<Icon name="more" />}
+                items={[
+                  { key: "open", label: "Open board", onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}`) },
+                  { key: "list", label: "Open as a list (Backlog)", onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}?view=backlog`) },
+                  { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(p.id)}`) },
+                  { key: "sep", separator: true },
+                  { key: "archive", label: "Archive board…", onSelect: () => setDialog({ kind: "archive", project: p }) },
+                  { key: "delete", label: <span className="menu-danger">Delete board…</span>, onSelect: () => setDialog({ kind: "delete", project: p }) },
+                ]} />
             </li>
           ))}
         </ul>
       ) : null}
+      {dialog ? (dialog.kind === "archive"
+        ? <ArchiveBoardDialog project={dialog.project} issues={issueCount(dialog.project.id)} open onClose={() => setDialog(null)} onArchived={() => undefined} />
+        : <DeleteBoardDialog project={dialog.project} issues={issueCount(dialog.project.id)} open onClose={() => setDialog(null)} onDeleted={() => undefined} />) : null}
       {projects.isSuccess && list.length === 0 ? <div className="empty-state"><p>{archivedList.length ? "Every project is archived." : "No projects yet."}</p></div> : null}
       {archivedList.length ? (
         <section className="set-group projects-archived" id="archived" aria-labelledby="projects-archived-h">

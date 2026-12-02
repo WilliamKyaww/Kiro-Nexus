@@ -259,8 +259,9 @@ export function CalendarPage() {
           <button type="button" className="btn btn-primary" aria-keyshortcuts="E" data-tip="New event (E)" ref={newButton} onClick={() => newEvent(newDate)} disabled={!writable}
             aria-describedby={events.data && !writable ? "calendar-problems-h" : undefined}><Icon name="plus" />New event</button>
         </div>
+        {/* Inside the header, so the filters stay with it while the agenda scrolls (Will, 2 December). */}
+        <CalendarFilters projects={projects.data?.projects ?? []} projectId={projectId} entries={entries} category={category} update={go} />
       </header>
-      <CalendarFilters projects={projects.data?.projects ?? []} projectId={projectId} entries={entries} category={category} update={go} />
       {/* Only when there is something to say; the zone is in the title's hover tip (nexus-refresh). */}
       {loading || (view === "month" && datedThisMonth === 0) ? (
         <p className="cal-zone">{loading ? "Loading schedule…" : filtered ? "No items match these filters." : "Nothing is scheduled this month."}</p>

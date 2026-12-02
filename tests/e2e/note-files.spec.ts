@@ -257,8 +257,9 @@ test("trash a linked note, restart, refuse an occupied path and restore exact by
   expect(await readFile(join(ws, path), "utf8")).toBe("Replacement");
   const replacement = (await api("GET", "/notes/content?path=" + encodeURIComponent(path))).body;
   await api("POST", "/trash", { workspaceId, path, revision: replacement.revision });
-  await page.getByRole("button", { name: "Trash", exact: true }).click();
-  const list = page.getByRole("dialog", { name: "Trash", exact: true });
+  // The trash is "Recently deleted" (2 December).
+  await page.getByRole("button", { name: "Recently deleted", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "Recently deleted", exact: true });
   await list.getByRole("button", { name: "Restore Field/Moss.md" }).last().click();
   await expect(page.getByTitle(path, { exact: true })).toHaveAttribute("aria-current", "page");
   expect(await readFile(join(ws, path), "utf8")).toBe(content);
