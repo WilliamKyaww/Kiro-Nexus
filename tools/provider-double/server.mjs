@@ -370,6 +370,10 @@ function personalAgentStep(body) {
   const question = parseJson(contentText(messages.find(m => m.role === "user")))?.question ?? "";
   const reads = messages.filter(m => m.role === "tool").map(m => parseJson(m.content) ?? {});
   if (!reads.length) {
+    if (question.includes("capability dispatch")) return { tool_calls: [
+      toolCall("query_issues", { keys: ["NEX-1"] }, 1),
+      toolCall("draft_issue", { project: "NEX", title: "Draft from the capability check" }, 2),
+    ] };
     if (question.includes("draft the lantern task")) return { tool_calls: [
       toolCall("draft_issue", { project: "NEX", title: "Count paper lanterns", description: "Check the boxes in the fictional stockroom.", priority: "high" }, 1),
       toolCall("preview_event", { title: "Review lantern supplies", date: "2026-12-03", start: "15:00", end: "15:30", reminder: false }, 2),
@@ -389,6 +393,7 @@ function personalAgentStep(body) {
       toolCall("query_issues", { keys: ["NEX-1"] }, 3),
     ] };
   }
+  if (question.includes("capability dispatch")) return { content: reads.some(read => read.approvalId) ? "The draft is ready." : "The issue was read. The draft operation is unavailable." };
   if (reads.some(read => read.approvalId)) return { content: "The drafts are ready for your decision in Nexus." };
   const issue = reads.find(read => read.issues?.[0]);
   const timetable = reads.find(read => read.slots?.[0]);

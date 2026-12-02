@@ -487,3 +487,74 @@ test("uses the Chat note-draft gesture and saves the exact Markdown only on crea
   await expect(page.getByRole("link", { name: "Open note" })).toBeVisible();
   expect(await readFile(target, "utf8")).toBe("# Lantern stock\n\nTwelve paper lanterns.\n");
 });
+
+test("Capabilities inspects an installed skill and revokes one write while an open run keeps reading", async ({ page }, testInfo) => {
+  const { api, input, selected, providerId } = await configure("nexus-test-double-agent", { NEXUS_FAULT_DELAY: "agent:before-tool-receipt:3500" }, { notes: false, issues: true, calendar: false });
+  expect((await api("POST", `/key-providers/${providerId}/models/test`, { modelId: "nexus-test-double-agent" })).status).toBe(200);
+  const fields = input("Run capability dispatch");
+  const ws = new URLSearchParams({ workspaceId: fields.workspaceId, workspaceRoot: fields.workspaceRoot });
+  const endpoint = `/agents/${selected.id}/capabilities?${ws}`;
+  const viewPath = `/capabilities?${ws}&agentId=${selected.id}`;
+  expect((await api("POST", `/agents/${selected.id}/context/skills?workspaceId=${fields.workspaceId}`, {
+    name: "Lantern inventory", content: "# Lantern inventory\n\nCount the paper lanterns before the meeting.",
+  })).status).toBe(201);
+
+  await page.goto(await launchUrl(svc!));
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Capabilities" })).toBeVisible();
+  await page.locator("body").press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search notes, issues and pages" });
+  await palette.getByRole("combobox").fill("Capabilities");
+  await palette.getByRole("option", { name: /Capabilities/ }).click();
+  await expect(page.getByRole("heading", { name: "Capabilities", exact: true })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search skills" }).fill("inventory");
+  const skill = page.getByRole("button", { name: /Lantern inventory/ });
+  await skill.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/Count the paper lanterns before/)).toBeVisible();
+  await page.getByRole("switch", { name: "Enable Lantern inventory" }).click();
+  await expect(page.getByRole("switch", { name: "Enable Lantern inventory" })).toBeChecked();
+  await page.screenshot({ path: testInfo.outputPath("capabilities-skills-light.png") });
+
+  await page.getByRole("button", { name: "Tools", exact: true }).click();
+  const group = page.getByRole("button", { name: /Issues.*enabled/ });
+  await group.click();
+  const read = page.getByRole("switch", { name: "Enable read issues" });
+  const write = page.getByRole("switch", { name: "Enable draft issue", exact: true });
+  await expect(read).toBeChecked();
+  await expect(write).toBeChecked();
+  expect((await api("GET", viewPath)).body.revision).toBeNull();
+
+  const run = await api("POST", "/agent-runs", fields);
+  expect(run.status).toBe(202);
+  await expect.poll(() => agentRequests().length).toBe(1);
+  await write.click();
+  await expect(write).not.toBeChecked();
+  await expect(read).toBeChecked();
+  expect((await api("PATCH", endpoint, { id: "nexus.issues.query", enabled: false, baseRevision: null })).body.error.code).toBe("REVISION_MISMATCH");
+  const listed = (await api("GET", `/capabilities/tools/nexus.issues.draft?${ws}&agentId=${selected.id}`)).body;
+  expect(listed).toMatchObject({ effect: "draft", enabled: false });
+  const inspect = async (runId: string) => {
+    await expect.poll(async () => (await api("GET", `/agent-runs/${runId}`)).body.status).toBe("succeeded");
+    const result = (await api("GET", `/agent-runs/${runId}`)).body;
+    expect(result.tools).toMatchObject([{ tool: "nexus.issues.query", status: "succeeded" }, { tool: "unavailable", status: "refused" }]);
+    expect(result.approvals).toEqual([]);
+  };
+  await inspect(run.body.runId);
+  const next = await api("POST", "/agent-runs", { ...input(fields.question), conversationId: run.body.conversationId });
+  expect(next.status).toBe(202);
+  await inspect(next.body.runId);
+  expect(JSON.stringify(agentRequests().at(-1)?.body.tools)).not.toContain('"name":"draft_issue"');
+
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Back to tools" })).toBeVisible();
+  await expect(group).toBeHidden();
+  expect(await page.locator(".capability-page").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("capabilities-tools-dark-390.png") });
+  await page.getByRole("button", { name: "Back to tools" }).click();
+  await expect(group).toBeFocused();
+  await group.click();
+  expect((await api("PATCH", `/key-providers/${providerId}`, { enabled: false })).status).toBe(200);
+  await expect(page.getByText(/AI is off for this agent/)).toBeVisible();
+});

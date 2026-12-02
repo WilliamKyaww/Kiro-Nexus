@@ -18,7 +18,8 @@ export interface PageEntry {
 export const sections: PageEntry[] = [
   { to: "/", label: "Home", end: true, needsWorkspace: true, icon: "home" },
   { to: "/chat", label: "Chat", needsWorkspace: true, icon: "chat" },
-  { to: "/agents", label: "Agents", needsWorkspace: true, icon: "sparkle" },
+  { to: "/agents", label: "Agents", needsWorkspace: true, icon: "sparkle", group: "Agent tools" },
+  { to: "/capabilities", label: "Capabilities", needsWorkspace: true, icon: "shield", group: "Agent tools" },
   { to: "/notes", label: "Notes", needsWorkspace: true, icon: "note", group: "Knowledge" },
   { to: "/graph", label: "Graph", needsWorkspace: true, icon: "graph", group: "Knowledge" },
   { to: "/projects", label: "Projects", needsWorkspace: true, icon: "board", group: "Plan" },

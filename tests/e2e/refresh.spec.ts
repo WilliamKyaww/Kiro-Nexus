@@ -417,9 +417,9 @@ test("keys: outside a text field, / searches and 1 to 9 open the side bar's sect
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.goto(await launchUrl(svc));
   await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
-  await page.locator("body").press("4"); // Home, Chat, Agents, Notes
+  await page.locator("body").press("5"); // Home, Chat, Agents, Capabilities, Notes
   await expect(page).toHaveURL(/\/notes$/);
-  await page.locator("body").press("8"); // … Graph, Projects, Calendar, Timetable
+  await page.locator("body").press("9"); // … Graph, Projects, Calendar, Timetable
   await expect(page).toHaveURL(/\/timetable$/);
   await page.locator("body").press("/");
   await expect(page.getByRole("dialog", { name: "Search notes, issues and pages" })).toBeVisible();

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "./app";
 import { appearanceRoutes } from "./appearance";
 import { agentRuntimeRoutes, installAgentRuntime } from "./agent-runtime/routes";
+import { capabilityRoutes } from "./agent-runtime/capabilities";
 import { agentRoutes, installAgentSchedules } from "./agents";
 import { correctionRoutes } from "./ask/correction";
 import { askRoutes, settleInterruptedRuns } from "./ask/routes";
@@ -28,6 +29,7 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     timetableRoutes(state),
     agentRoutes(state),
     agentRuntimeRoutes(state),
+    capabilityRoutes(state),
     // Archive, restore and delete a board (DEC-052).
     projectLifecycleRoutes(state),
     folderRoutes(),

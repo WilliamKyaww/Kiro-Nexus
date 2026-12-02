@@ -22,6 +22,7 @@ import { canonical } from "../util/json";
 import { newId, type WorkspaceService } from "../workspace/service";
 import type { AgentRunStore, Run } from "./store";
 import type { ToolResult } from "./workspace-tools";
+import { capabilitySettings, permitsTool } from "./policy";
 
 export const IssueDraftArgs = z.strictObject({ project: z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/i), title: z.string().trim().min(1).max(200),
   description: z.string().max(5000).default(""), priority: z.enum(["low", "medium", "high", "urgent"]).default("medium") });
@@ -32,7 +33,7 @@ export const EventDraftArgs = z.strictObject({ title: z.string().trim().min(1).m
 export const NoteDraftArgs = z.strictObject({ path: z.string().max(300), content: z.string().min(1).max(12_000) });
 
 const digestOf = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
-const sourceOf = (draft: AgentDraft) => draft.kind === "event.create" ? "calendar" : draft.kind === "note.create" ? "notes" : "issues";
+const toolOf = { "event.create": "nexus.calendar.preview", "note.create": "nexus.notes.draft", "issue.create": "nexus.issues.draft", "issue.status": "nexus.issues.draft_status" } as const;
 const noDraft = (message: string): ToolResult => ({ data: { error: message }, citations: [], refused: true });
 const changed = () => new NexusError("CONFLICT", "The destination or agent changed after this preview. Ask for a new draft.");
 const expiry = 10 * 60_000;
@@ -43,7 +44,8 @@ export class AgentApprovals {
   constructor(private readonly state: AppState) {}
 
   draftTools(service: WorkspaceService, run: Run, store: AgentRunStore) {
-    const keep = (draft: AgentDraft, id = newId("apr")): ToolResult => {
+    const keep = async (draft: AgentDraft, id = newId("apr")): Promise<ToolResult> => {
+      draft.grantRevision = (await capabilitySettings(service, run.agentId)).revision;
       const encoded = JSON.stringify(draft);
       if (encoded !== redactSecrets(encoded, aiContext(this.state).deps.known?.())) return noDraft("The draft contained a credential.");
       if (store.approvalsFor(run.runId).length >= 4) return noDraft("This run has reached its draft limit.");
@@ -126,7 +128,8 @@ export class AgentApprovals {
     const { id, draft } = approval;
     const guard = async () => {
       const agent = (await readAgentProfiles(service)).find(candidate => candidate.id === run.agentId);
-      if (this.state.service !== service || !agent || agent.revision !== run.agentRevision || agent.scope[sourceOf(draft)] !== true) throw changed();
+      const grant = await capabilitySettings(service, run.agentId);
+      if (this.state.service !== service || !agent || agent.revision !== run.agentRevision || grant.revision !== (draft.grantRevision ?? null) || !permitsTool(agent, toolOf[draft.kind], grant)) throw changed();
       if (Date.parse(approval.expiresAt) <= clock.now().getTime()) throw new NexusError("CONFLICT", "This approval expired. Ask for a new draft.");
     };
     if (Date.parse(approval.expiresAt) <= clock.now().getTime()) {

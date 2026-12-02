@@ -213,7 +213,7 @@ export class AgentRunWorker {
 
   private async answer(agent: AgentProfile, current: () => Promise<AgentProfile>, tools: ReturnType<typeof toolRegistry>, question: string, earlierQuestions: Array<string | undefined>, signal: AbortSignal) {
     const { deps } = aiContext(this.state);
-    const configured = tools.config(agent);
+    const configured = await tools.config(agent);
     const chosen = this.model(agent);
     const toolReady = () => chosen ? usableFor(deps.store.model(chosen.providerId, chosen.modelId), "tools") : deps.store.candidates("tools").length > 0;
     let offered = configured.length && toolReady() ? configured : undefined;
@@ -228,7 +228,9 @@ export class AgentRunWorker {
     let context = MAX_TOOL_CONTEXT;
     let result: RoutedResult;
     for (let steps = 1; steps <= MAX_STEPS; steps++) {
-      await current();
+      const profile = await current();
+      if (offered) offered = await tools.config(profile);
+      if (offered?.length === 0) offered = undefined;
       try {
         result = await routeChat(deps, { messages, tools: offered, signal, timeoutMs: 60_000, maxTokens: 1500 }, { route: pinned, purpose: "agent-run" });
       } catch (error) {

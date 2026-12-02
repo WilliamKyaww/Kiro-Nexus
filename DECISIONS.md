@@ -1430,3 +1430,12 @@ and the normal collection lock. An accepted note uses the existing Create
 gesture. The profile records a processing intent before the filesystem write.
 Recovery recognises a matching domain effect and records its receipt.
 Unresolved effects become conflicts for the user to inspect.
+
+## DEC-095: Let agents narrow individual tool grants
+
+2 December 2026 (Codex, T04). Capabilities uses the existing Agent Context
+selection for installed skills. Tool settings in `.nexus/agent-capabilities.json`
+are versioned per agent and narrow the source groups already granted in its
+profile. Nexus rechecks them when it offers and dispatches operations. A grant
+change invalidates an outstanding local approval's settings revision. The hub
+keeps installed details and permission controls usable while AI is off.

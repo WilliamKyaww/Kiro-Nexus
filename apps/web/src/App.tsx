@@ -20,6 +20,7 @@ import { TimetablePage } from "./timetable/TimetablePage";
 import { ShortcutsSheet } from "./shell/Shortcuts";
 import { Tooltips } from "./shell/Tooltips";
 import { AgentsPage } from "./agents/AgentsPage";
+import { CapabilitiesPage } from "./capabilities/CapabilitiesPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { setProgress, setStream } from "./ask/ask";
@@ -90,6 +91,10 @@ function useLiveUpdates(): boolean {
         void client.invalidateQueries({ queryKey: ["note"] });
         // Wireframe features (design, "Shared seams"): events, reminders, activity and the graph.
         for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all", "timetable"]) void client.invalidateQueries({ queryKey: [key] });
+        if (event.path === ".nexus/agents.json") {
+          void client.invalidateQueries({ queryKey: ["agent-roster"] });
+          void client.invalidateQueries({ queryKey: ["capabilities"] });
+        }
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
         void client.invalidateQueries({ queryKey: ["trash"] });
@@ -103,6 +108,7 @@ function useLiveUpdates(): boolean {
     }
     if (event.type === "keys.changed") {
       for (const key of ["keys", "providers", "usage"]) void client.invalidateQueries({ queryKey: [key] });
+      void client.invalidateQueries({ queryKey: ["capabilities"] });
       void client.invalidateQueries({ queryKey: ["ask", "status"] });
     }
     if (event.type === "conversations.changed") void client.invalidateQueries({ queryKey: ["conversations"] });
@@ -338,6 +344,7 @@ function Shell() {
               <Route path="/workspace" element={<WorkspacePage />} />
               <Route path="/chat" element={<ChatPage />} />
               <Route path="/agents" element={ws && <AgentsPage key={ws.workspaceId} workspaceId={ws.workspaceId} />} />
+              <Route path="/capabilities" element={ws && <CapabilitiesPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
               <Route path="/c/:id" element={<ChatPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/graph" element={<GraphPage />} />

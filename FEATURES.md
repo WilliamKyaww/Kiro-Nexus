@@ -22,6 +22,11 @@ not features.
 - A named agent can draft an issue, propose a status, preview a zoned calendar event or draft a Markdown note. The user can review the fields and see the original approval receipt in Chat.
 - An isolated provider-double journey verified the existing journal's Reject path and one calendar event across concurrent confirmation and process restart. Changed and expired previews were refused. [T03 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
 
+### Installed capabilities (verified by Codex, 2 December 2026)
+
+- Capabilities lists a workspace agent's installed skills and tools. Select a skill to read its Markdown or change its selection. Select a tool group to inspect individual operations, their effects and the required scope.
+- The Edge provider double verified that disabling Draft issue refused the next dispatch while Read issues remained available. Keyboard access, the 390 px detail view, both themes and AI-off settings were checked. [T04 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-2--capabilities-and-external-skills)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

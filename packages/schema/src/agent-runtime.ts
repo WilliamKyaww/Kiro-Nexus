@@ -49,13 +49,14 @@ export interface AgentRunDetails extends AgentRunSummary {
 }
 
 export const AgentApprovalId = z.string().regex(/^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+const GrantRevision = AgentRevision.nullable().optional();
 export const AgentDraft = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("issue.create"), projectId: z.string(), projectKey: z.string(), projectName: z.string(),
+  z.object({ kind: z.literal("issue.create"), grantRevision: GrantRevision, projectId: z.string(), projectKey: z.string(), projectName: z.string(),
     title: z.string(), description: z.string(), priority: z.enum(["low", "medium", "high", "urgent"]) }),
-  z.object({ kind: z.literal("issue.status"), issueId: z.string(), key: z.string(), title: z.string(), baseRevision: z.number(),
+  z.object({ kind: z.literal("issue.status"), grantRevision: GrantRevision, issueId: z.string(), key: z.string(), title: z.string(), baseRevision: z.number(),
     before: z.enum(["todo", "in_progress", "done"]), after: z.enum(["todo", "in_progress", "done"]) }),
-  z.object({ kind: z.literal("event.create"), eventId: z.string(), zone: z.string(), event: CreateEventRequest }),
-  z.object({ kind: z.literal("note.create"), path: z.string(), content: z.string() }),
+  z.object({ kind: z.literal("event.create"), grantRevision: GrantRevision, eventId: z.string(), zone: z.string(), event: CreateEventRequest }),
+  z.object({ kind: z.literal("note.create"), grantRevision: GrantRevision, path: z.string(), content: z.string() }),
 ]);
 export type AgentDraft = z.infer<typeof AgentDraft>;
 
