@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Read-only runs with a named agent (verified by Codex, 2 December 2026)
+
+- **Agent** in the Home, Chat and dock composer selects a workspace agent. Runs use that profile's model and selected sources. The transcript shows the agent name and links to its durable status through **Run details**.
+- Repeated submission returns the original run. **Stop** cancels active or queued work. On restart, a saved answer retains its run ID and unfinished work shows an interruption.
+- Seven Edge checks with an isolated profile and provider double verified the 390 px dock, duplicate admission, Stop, storage failure and three crash boundaries. Six existing first-send, replay and correction Edge checks also passed. [T01 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

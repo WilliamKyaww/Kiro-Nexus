@@ -50,7 +50,8 @@ export const Message = z.object({
   }).nullable(),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
   // Added in run 4 (Edit mode). Older files have neither field: those turns were Ask turns.
-  authority: z.enum(["ask", "edit", "chat"]).optional(),
+  authority: z.enum(["ask", "edit", "chat", "agent"]).optional(),
+  agent: z.object({ id: z.string(), revision: z.string(), name: z.string() }).optional(),
   edit: z.object({
     reviewRunId: z.string().nullable(),
     phase: z.string().nullable(),

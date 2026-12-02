@@ -1,0 +1,164 @@
+import { closeSync, lstatSync, openSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import type { AgentRunStatus, AgentRunSummary, StartAgentRun } from "@nexus/schema";
+import { isNodeError, NexusError } from "../errors";
+import { newId, type WorkspaceService } from "../workspace/service";
+
+export type Run = AgentRunSummary & {
+  binding: string;
+  requestId: string;
+  fingerprint: string;
+  agentRevision: string;
+  agentName: string;
+  first: number;
+  question: string | null;
+};
+
+const schema = `
+  CREATE TABLE workspace_bindings (
+    id TEXT PRIMARY KEY, workspace TEXT NOT NULL, root TEXT NOT NULL, UNIQUE(workspace, root)
+  ) STRICT;
+  CREATE TABLE runs (
+    runId TEXT PRIMARY KEY, binding TEXT NOT NULL REFERENCES workspace_bindings(id),
+    requestId TEXT NOT NULL, fingerprint TEXT NOT NULL, conversationId TEXT NOT NULL,
+    agentId TEXT NOT NULL, agentRevision TEXT NOT NULL, agentName TEXT NOT NULL, first INTEGER NOT NULL CHECK(first IN (0, 1)), question TEXT,
+    status TEXT NOT NULL CHECK(status IN ('queued','running','succeeded','failed','cancelled','interrupted')),
+    createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, UNIQUE(binding, requestId)
+  ) STRICT;
+  CREATE INDEX runs_pending ON runs(binding, status);
+  CREATE TABLE steps (
+    runId TEXT NOT NULL REFERENCES runs(runId), logical INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('running','succeeded','failed','cancelled','interrupted')),
+    startedAt TEXT NOT NULL, finishedAt TEXT, PRIMARY KEY(runId, logical)
+  ) STRICT, WITHOUT ROWID;
+  PRAGMA user_version = 1;
+`;
+
+function regularFile(path: string) {
+  try {
+    if (!lstatSync(path).isFile()) throw new Error("Expected a regular profile file.");
+    return true;
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+export class AgentRunStore {
+  private readonly db: DatabaseSync;
+
+  static open(profile: string, create: boolean, sqlite: typeof import("node:sqlite")) {
+    const file = join(profile, "agent-runtime.sqlite");
+    const marker = join(profile, "agent-runtime.initialised");
+    const exists = regularFile(file);
+    const established = regularFile(marker);
+    if (!exists && !established && !create) return null;
+
+    // Reserve first creation separately so a lost database in an established profile cannot be
+    // mistaken for a fresh install. An interrupted initialisation leaves an explicit failure.
+    if (!exists && !established) closeSync(openSync(marker, "wx", 0o600));
+    const init = !exists && !established;
+    closeSync(openSync(file, init ? "wx" : "r+", 0o600));
+    return new AgentRunStore(new sqlite.DatabaseSync(file), init);
+  }
+
+  private constructor(db: DatabaseSync, init: boolean) {
+    this.db = db;
+    try {
+      this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA synchronous = FULL");
+      this.transaction(() => {
+        if (init) this.db.exec(schema);
+        if (this.db.prepare("PRAGMA user_version").get()?.user_version !== 1) throw new Error("Unsupported execution schema.");
+        if (this.db.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") throw new Error("Damaged execution store.");
+        this.db.prepare("SELECT runId FROM runs LIMIT 0");
+        this.db.prepare("SELECT runId FROM steps LIMIT 0");
+        this.db.prepare("SELECT id FROM workspace_bindings LIMIT 0");
+      }, "EXCLUSIVE");
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
+  }
+
+  close() { this.db.close(); }
+
+  private transaction<T>(write: () => T, mode: "IMMEDIATE" | "EXCLUSIVE" = "IMMEDIATE"): T {
+    this.db.exec(`BEGIN ${mode}`);
+    try {
+      const result = write();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  binding(service: WorkspaceService, create = false): string | null {
+    const root = realpathSync.native(service.root);
+    const workspace = service.manifest.workspaceId;
+    const existing = this.db.prepare("SELECT id FROM workspace_bindings WHERE workspace = ? AND root = ?").get(workspace, root);
+    if (existing) return String(existing.id);
+    if (!create) return null;
+    const id = newId("bind");
+    this.db.prepare("INSERT INTO workspace_bindings VALUES (?, ?, ?)").run(id, workspace, root);
+    return id;
+  }
+
+  byRequest(binding: string, id: string): Run | null {
+    return this.row("SELECT * FROM runs WHERE binding = ? AND requestId = ?", binding, id);
+  }
+
+  byId(binding: string, id: string): Run | null {
+    return this.row("SELECT * FROM runs WHERE binding = ? AND runId = ?", binding, id);
+  }
+
+  private row(sql: string, ...values: string[]): Run | null {
+    return (this.db.prepare(sql).get(...values) as unknown as Run | undefined) ?? null;
+  }
+
+  pending(binding: string): Run[] {
+    return this.db.prepare("SELECT * FROM runs WHERE binding = ? AND status IN ('queued','running') ORDER BY createdAt, runId")
+      .all(binding) as unknown as Run[];
+  }
+
+  reserve(binding: string, fields: StartAgentRun, agentName: string, conversationId: string, fingerprint: string): Run {
+    const at = new Date().toISOString();
+    const run: Run = { runId: newId("run"), binding, requestId: fields.requestId, fingerprint, conversationId,
+      agentId: fields.agentId, agentRevision: fields.agentRevision, agentName, first: fields.conversationId ? 0 : 1,
+      question: fields.question, status: "queued", createdAt: at, updatedAt: at };
+    this.db.prepare(`INSERT INTO runs (runId, binding, requestId, fingerprint, conversationId, agentId, agentRevision, agentName, first, question, status, createdAt, updatedAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(run.runId, binding, run.requestId, fingerprint, conversationId, run.agentId, run.agentRevision, agentName, run.first, run.question, run.status, at, at);
+    return run;
+  }
+
+  claim(run: Run): boolean {
+    return this.transaction(() => {
+      const at = new Date().toISOString();
+      const result = this.db.prepare("UPDATE runs SET status = 'running', question = NULL, updatedAt = ? WHERE runId = ? AND status = 'queued'").run(at, run.runId);
+      if (result.changes === 0) return false;
+      this.db.prepare("INSERT INTO steps VALUES (?, 1, 'running', ?, NULL)").run(run.runId, at);
+      return true;
+    });
+  }
+
+  finish(run: Run, status: Exclude<AgentRunStatus, "queued" | "running">): Run {
+    return this.transaction(() => {
+      const at = new Date().toISOString();
+      const updated = this.db.prepare("UPDATE runs SET status = ?, question = NULL, updatedAt = ? WHERE runId = ? AND status IN ('queued','running')").run(status, at, run.runId);
+      if (updated.changes) this.db.prepare("UPDATE steps SET status = ?, finishedAt = ? WHERE runId = ? AND status = 'running'").run(status, at, run.runId);
+      const saved = this.byId(run.binding, run.runId);
+      if (!saved) throw new NexusError("NOT_FOUND", "This agent run no longer exists.");
+      return saved;
+    });
+  }
+
+  forgetUnadmitted(run: Run) {
+    this.db.prepare("DELETE FROM runs WHERE runId = ? AND status = 'queued'").run(run.runId);
+  }
+}
+
+export const runSummary = ({ runId, conversationId, agentId, status, createdAt, updatedAt }: Run): AgentRunSummary =>
+  ({ runId, conversationId, agentId, status, createdAt, updatedAt });

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AgentRunSummary } from "@nexus/schema";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { api } from "../api";
 import { Icon } from "../components/Icon";
 import { AnswerCard } from "../ask/AnswerCard";
 import { Composer, type ComposerOptions } from "../ask/Composer";
@@ -17,23 +19,43 @@ import { useChatPrefs } from "../chat/chatPrefs";
 function Running({ message }: { message: Message }) {
   const activity = useProgress(message.runId);
   const streamed = useStream(message.runId);
+  const agent = message.authority === "agent";
+  const [stopError, setStopError] = useState<unknown>();
+  const stop = () => {
+    if (!message.runId) return;
+    setStopError(undefined);
+    void cancelRun(message.runId, agent).catch(setStopError);
+  };
   if (streamed) {
     return (
       <article className="chat-reply is-streaming" aria-label="Answer" aria-busy="true">
         <div className="chat-reply-body md"><ReactMarkdown remarkPlugins={[remarkGfm]}>{streamed}</ReactMarkdown></div>
         <div className="running" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" /> <span className="running-text">Writing…</span>
-          <button type="button" className="btn btn-sm" onClick={() => message.runId && void cancelRun(message.runId)}><Icon name="stop" /> Stop</button>
+          <button type="button" className="btn btn-sm" onClick={stop}><Icon name="stop" /> Stop</button>
         </div>
+        {stopError ? <ErrorNote error={stopError} /> : null}
       </article>
     );
   }
   return (
     <div className="running" role="status" aria-live="polite">
       <span className="spinner" aria-hidden="true" /> <span className="running-text">{activity ?? "Working…"}</span>
-      <button type="button" className="btn" onClick={() => message.runId && void cancelRun(message.runId)}>Cancel</button>
+      <button type="button" className="btn" onClick={stop}>{agent ? "Stop" : "Cancel"}</button>
+      {stopError ? <ErrorNote error={stopError} /> : null}
     </div>
   );
+}
+
+function AgentRunDetails({ runId }: { runId: string }) {
+  const [open, setOpen] = useState(false);
+  const run = useQuery({ queryKey: ["agent-run", runId], queryFn: () => api.get<AgentRunSummary>(`/agent-runs/${runId}`), enabled: open, retry: false });
+  return <details className="agent-run-details" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Run details</summary>
+    {run.isError ? <ErrorNote error={run.error} /> : run.data
+      ? <p><span className="agent-run-status">{run.data.status}</span> · <span>{run.data.runId}</span></p>
+      : open ? <p role="status">Loading run…</p> : null}
+  </details>;
 }
 
 /**
@@ -98,6 +120,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
   if (!conversation.data) return <section className="page conversation" aria-busy="true"><p className="muted">Loading conversation…</p></section>;
   const c = conversation.data;
   const busy = c.messages.some((m) => m.status === "running");
+  const lastAgent = c.messages.at(-1)?.agent?.id;
   const userTurn = (index: number) => [...c.messages.slice(0, index)].reverse().find((m) => m.role === "user");
 
   return (
@@ -115,6 +138,7 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
             {m.role === "user" ? (
               <div className="msg-user">
                 {m.authority === "edit" ? <span className="ask-tag" aria-hidden="true">Edit</span> : null}
+                {m.agent ? <span className="ask-tag agent-turn-label">{m.agent.name}</span> : null}
                 <p className="question"><span className="sr-only">{m.authority === "edit" ? "You asked Nexus to edit:" : "You asked:"} </span>{m.text}</p>
               </div>
             ) : null}
@@ -124,25 +148,27 @@ export function ConversationSurface({ id, inPanel = false, inChat = false, onRev
             {m.role === "assistant" && (m.status === "failed" || m.status === "cancelled") ? (
               <div className={m.status === "failed" ? "error" : "notice"} role={m.status === "failed" ? "alert" : "note"}>
                 <p>{m.status === "cancelled" ? "Cancelled." : m.correctionOf ? "The correction did not finish." : "This question could not be answered."} {m.error?.message}</p>
-                <RetryButton message={m} edit={userTurn(i)?.authority === "edit"} disabled={busy || retry.isPending || correction.isPending}
+                {m.authority !== "agent" && <RetryButton message={m} edit={userTurn(i)?.authority === "edit"} disabled={busy || retry.isPending || correction.isPending}
                   onRetry={() => {
                     if (m.correctionOf) {
                       correction.mutate({ changeId: m.correctionOf, action: "retry" }, { onSuccess: () => void client.invalidateQueries({ queryKey: ["conversation", c.id] }) });
                       return;
                     }
                     const turn = userTurn(i);
+                    if (turn?.authority === "agent") return;
                     retry.mutate({ question: turn?.text ?? "", conversationId: c.id, mode: turn?.authority ?? "ask", route: prefs.route }, { onSuccess: () => void client.invalidateQueries({ queryKey: ["conversation", c.id] }) });
-                  }} />
+                  }} />}
                 {m.error?.code === "PROVIDER_AUTH" ? <> <Link className="link" to="/settings#settings-ai">Check the key in Settings</Link> · <Link className="link" to="/keys">Open Keys</Link></> : null}
               </div>
             ) : null}
+            {m.authority === "agent" && m.role === "assistant" && m.runId ? <AgentRunDetails runId={m.runId} /> : null}
             {m.role === "assistant" && m.status !== "running" ? <EditCard message={m} conversationId={c.id} /> : null}
           </li>
         ))}
       </ol>
       <div ref={endRef} />
-      <Composer conversationId={c.id} busy={busy} {...composer} />
-      {inChat ? null : <p className="convo-hint">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Edit proposes changes that you accept or reject one at a time.</p>}
+      <Composer conversationId={c.id} busy={busy} initialAgentId={lastAgent} {...composer} />
+      {inChat || lastAgent ? null : <p className="convo-hint">Nexus reads your last few questions here to understand a follow-up, then checks the workspace again for every answer. Edit proposes changes that you accept or reject one at a time.</p>}
     </section>
   );
 }

@@ -259,7 +259,8 @@ export function askRoutes(state: AppState) {
 
     app.get("/api/v1/conversations/:id", async (request) => {
       const c = await store().get(id(request));
-      return { ...c, revision: conversationRevision(c), activeRun: [...runs.entries()].find(([, r]) => r.conversationId === c.id)?.[0] ?? null };
+      return { ...c, revision: conversationRevision(c), activeRun: [...runs.entries()].find(([, r]) => r.conversationId === c.id)?.[0]
+        ?? c.messages.find((m) => m.authority === "agent" && m.status === "running")?.runId ?? null };
     });
     // Let Chat read this workspace in this conversation, or stop it (DEC-055). Reading only: the
     // read tools cannot write, and a drafted note is created only by the user's own click.
@@ -301,6 +302,9 @@ export function askRoutes(state: AppState) {
         }
         if (source.authority === "edit" || answer.authority === "edit" || source.correctionOf || answer.correctionOf || answer.edit) {
           throw new NexusError("VALIDATION", "Edit requests and corrections use their own retry controls.");
+        }
+        if (source.authority === "agent" || answer.authority === "agent") {
+          throw new NexusError("VALIDATION", "Send a new message with the agent selected to revisit this run.");
         }
         const mode = source.authority ?? "ask";
         const input = rc.parse(AskRequest, { question: question ?? source.text, mode, route });
@@ -429,13 +433,14 @@ function requireRevision(c: Conversation, revision: string) {
 }
 
 /** Save both messages as one update, including the initial creation when supplied. */
-async function recordTurn(store: ConversationStore, id: string, question: string, authority: "ask" | "edit" | "chat", runId: string, options: RunOptions) {
+export async function recordTurn(store: ConversationStore, id: string, question: string, authority: NonNullable<Conversation["messages"][number]["authority"]>, runId: string, options: RunOptions & { agent?: Conversation["messages"][number]["agent"]; verify?: () => void }) {
   const at = new Date().toISOString();
   // Corrections keep their binding so the existing retry still targets the same change.
   const bound = options.correction ? { correctionOf: options.correction.changeId } : {};
-  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority, ...bound };
+  const pending = { id: newId("msg"), role: "assistant" as const, at, runId, text: null, status: "running" as const, answer: null, meta: null, error: null, authority, ...bound, ...(options.agent ? { agent: options.agent } : {}) };
   let previous: Conversation["messages"] = [];
   const append = (c: Conversation) => {
+    options.verify?.();
     const replay = options.replay;
     if (replay) {
       replay.verifyWorkspace();
