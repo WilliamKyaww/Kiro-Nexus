@@ -377,6 +377,21 @@ Added in run 6 (PRD-081, DEC-028). The user chooses Light, Dark or Match system 
 > work panel is flush with a hairline. Filters are pills with visually hidden labels. Eight data
 > hues name modules and categories, never actions; personal timetable blocks are hatched. Home is
 > a dashboard. The top bar and drawer below remain for 900 px and narrower.
+>
+> **Amended on 2 December 2026 (Will's UI round, DEC-051).**
+> - **Colour.** The default palettes and data hues are more saturated (Temporal-bright),
+>   lines are subtler, and the side bar has no border. Every accent keeps white text at 4.5:1.
+> - **Hover tips.** Icon-only controls and the collapsed rail show a short styled tip; text
+>   buttons carry one where it adds a key or a consequence.
+> - **Sticky headers.** A page's header (title, actions, and on a board its tabs and filters)
+>   stays in place while the page scrolls.
+> - **Pages that fit the window.** The calendar's month, week and day, and the timetable, are the
+>   window's height. Their grids scroll inside; a busy month day says "+N more".
+> - **Notes, as Manuscript's.** The editor has no box and a wider column, and opens on live preview
+>   (bullets and checkboxes in place of their Markdown). An empty Notes page offers Create a note
+>   and Go to a note.
+> - **Home, as Temporal's dashboard.** A greeting for the hour, a summary sentence, then cards for
+>   the next class, today's tasks, what is upcoming, this week and the week at a glance.
 
 The shell is a grid of a 236px sidebar and a fluid column under a 52px top bar. The work panel sits 10px in from the right and bottom edges, with a Hairline border and 12px corners, so it reads as a sheet laid on the shell. Views have 28px of padding at the top, 36px at the sides and 44px at the bottom, with the title on the left and its controls on the right.
 

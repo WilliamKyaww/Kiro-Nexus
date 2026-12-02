@@ -101,10 +101,12 @@ items. See [verified features](FEATURES.md) for the checks and limitations.
 ### A five-minute walkthrough (fictional sample)
 
 1. **Home.**
-   - Today's classes from the timetable, what is due and progress, all from
-     the sample's files.
-   - Press `?` for every shortcut. Ctrl+K searches pages, notes and issues and
-     also runs actions: type "today" to open today's note.
+   - A greeting for the hour and a summary of the day, then the next class,
+     today's tasks (tick one off, or add one for today), what is upcoming and
+     the week at a glance, all from the sample's files.
+   - Press `?` for every shortcut. Ctrl+K (or `/`) searches pages, notes and
+     issues and also runs actions: type "today" to open today's note. Keys 1
+     to 9 open the side bar's sections.
 2. **Notes.**
    - Open *meetings / 2026-11-24 kickoff*.
    - Create a note of your own with a few `##` headings and type: it saves by
@@ -128,8 +130,9 @@ items. See [verified features](FEATURES.md) for the checks and limitations.
    event with **New event**, then drag it to another day or time, or drag its
    bottom edge to change its end.
 5. **Timetable.** A fictional student's week of classes and personal blocks.
-   **Full schedule** adds calendar events and due dates. Select an empty slot
-   to add a class, or drag a block to move it.
+   **Full schedule** adds calendar events and due dates, and **Fit week** shows
+   the whole week without scrolling. Select an empty slot to add a class, or
+   drag a block to move it.
 6. **Review.**
    - On **Home**, select **Apply demo changes (fixed, not AI)**.
    - Accept the ticked checklist item on the note page.
