@@ -141,10 +141,9 @@ export function NotificationsPage() {
       <header className="view-head">
         <div className="notif-title">
           <h1 id="notifications-h">Notifications</h1>
-          <p className="sub">
-            Nexus delivers reminders only while it is running. Reminders that come due while it is closed are listed
-            once, under “While you were away”, the next time it opens. A date that is still awaiting review never
-            triggers a reminder. <Link className="link" to="/settings#reminders">Reminder settings</Link>
+          {/* One line; the details are in its tip (2 December: fewer helper sentences). */}
+          <p className="sub" data-tip="Reminders that come due while Nexus is closed are listed once, under “While you were away”, the next time it opens. A date still awaiting review never triggers one.">
+            Reminders arrive while Nexus is running. <Link className="link" to="/settings#reminders">Reminder settings</Link>
           </p>
         </div>
         <div className="notif-test">

@@ -241,3 +241,36 @@
 .board-switch-item .i { width: 15px; height: 15px; color: var(--accent-ink); }
 .board-switch-gap { display: inline-block; width: 15px; }
 .board-page .title-row .board-switch, .board-page .title-row .board-more { color: var(--ink-3); }
+
+/* ---------- Settings: a section list in the margin (2 December) ---------- */
+.settings-nav { display: none; }
+@media (min-width: 1320px) {
+  .settings-nav { position: sticky; top: 110px; float: left; display: grid; gap: 2px; width: 168px; margin-left: -200px; }
+  .settings-nav a { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 0 10px; border-radius: 8px; color: var(--ink-2); font-size: 13.5px; font-weight: 550; text-decoration: none; }
+  .settings-nav a:hover { background: var(--hover); color: var(--ink); }
+  .settings-nav a .i { width: 15px; height: 15px; color: var(--ink-3); }
+}
+.settings .set-group { scroll-margin-top: 110px; }
+
+/* Projects: progress per project (2 December). */
+.proj-progress { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.proj-bar { display: block; width: 120px; height: 6px; overflow: hidden; border-radius: 3px; background: var(--sunk); }
+.proj-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.proj-pct { min-width: 34px; text-align: right; }
+@media (max-width: 720px) { .proj-bar { width: 60px; } }
+
+/* ---------- An issue's labels and checklist, quieter (2 December) ---------- */
+.issue-organisation .issue-labels li { gap: 4px; padding: 2px 4px 2px 10px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.issue-organisation .issue-labels .link-button { padding: 0 6px; border-radius: 999px; color: var(--accent-ink); font-size: 11.5px; text-decoration: none; opacity: 0.7; }
+.issue-organisation .issue-labels .link-button:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); opacity: 1; }
+.issue-add-item input { min-height: 34px; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 8px; background: transparent; }
+.issue-add-item input:focus { border-style: solid; border-color: var(--accent-line); }
+.issue-add-item .btn { min-height: 34px; border-color: transparent; background: var(--sunk); }
+.issue-checklist li { padding: 2px 4px; border-radius: 8px; }
+.issue-checklist li:hover { background: var(--hover); }
+.issue-checklist input:not([type="checkbox"]) { min-height: 30px; padding: 0 6px; border-color: transparent; background: transparent; }
+.issue-checklist input:not([type="checkbox"]):focus { border-color: var(--accent-line); background: var(--surface); }
+.issue-checklist li:has(input[type="checkbox"]:checked) input:not([type="checkbox"]) { color: var(--ink-3); text-decoration: line-through; }
+.issue-checklist input[type="checkbox"] { accent-color: var(--accent); }
+.issue-checklist .link-button { opacity: 0; }
+.issue-checklist li:hover .link-button, .issue-checklist li:focus-within .link-button { opacity: 1; }

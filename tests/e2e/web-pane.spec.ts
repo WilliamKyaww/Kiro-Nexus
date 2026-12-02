@@ -92,7 +92,8 @@ test("isolated desktop web pane keeps the note, handles restrictions and dispose
   const base = await tempDir("nexus-web-pane-"), ws = join(base, "vault");
   await mkdir(ws);
   await writeFile(join(ws, "Guide.md"), "# Guide\n\n[Field guide](https://field.example.test/guide)");
-  const env = { ...process.env, NEXUS_PROFILE_DIR: join(base, "profile"), NEXUS_WORKSPACE: ws } as Record<string, string>;
+  // The plain editor, as in the browser tests (DEC-051): this test reads the field's value.
+  const env = { ...process.env, NEXUS_PROFILE_DIR: join(base, "profile"), NEXUS_WORKSPACE: ws, NEXUS_LIVE_DEFAULT: "off" } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ executablePath: createRequire(import.meta.url)("electron") as string, args: [resolve("apps/desktop/dist/main.cjs")], env });
   try {

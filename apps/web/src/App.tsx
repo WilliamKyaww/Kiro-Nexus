@@ -170,10 +170,22 @@ function Shell() {
     const goTo = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "o";
     const onKey = (e: KeyboardEvent) => { if (isPaletteShortcut(e) || goTo(e)) { e.preventDefault(); setPaletteOpen(true); } };
     const onAsk = () => setPaletteOpen(true);
+    // As Temporal's: outside a text field, "/" searches and 1 to 9 open the side bar's sections
+    // in order (Settings is the last section, so 9 reaches the ninth of the rest).
+    const onPlainKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest("dialog[open], [role='menu']"))) return;
+      if (e.key === "/") { e.preventDefault(); setPaletteOpen(true); return; }
+      const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
+      const target = n ? sections.filter((s) => s.to !== "/settings")[n - 1] : undefined;
+      if (target) { e.preventDefault(); navigate(target.to); }
+    };
+    window.addEventListener("keydown", onPlainKey);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("nexus:palette", onAsk);
-    return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("nexus:palette", onAsk); };
-  }, []);
+    return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("keydown", onPlainKey); window.removeEventListener("nexus:palette", onAsk); };
+  }, [navigate]);
   const toWorkspace = (e: ReactMouseEvent) => { e.preventDefault(); navigate("/workspace", { state: focusFirstField }); };
 
   // The drawer: the menu button opens it and focus moves in; Escape, the scrim and choosing a

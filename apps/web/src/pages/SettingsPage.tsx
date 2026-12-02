@@ -70,6 +70,16 @@ export function SettingsPage() {
         </div>
       </header>
 
+      {/* A section list beside the settings, Linear-style (2 December): it stays in view while the
+          page scrolls, on wide screens only. */}
+      <nav className="settings-nav" aria-label="Settings sections">
+        <a href="#appearance"><Icon name="sun" />Appearance</a>
+        <a href="#settings-workspace"><Icon name="folder" />Workspace</a>
+        {ws ? <a href="#settings-editing"><Icon name="edit" />Editing</a> : null}
+        <a href="#settings-ai"><Icon name="sparkle" />AI</a>
+        <a href="#reminders"><Icon name="bell" />Reminders</a>
+      </nav>
+
       <AppearanceSettings />
 
       <section className="set-group" aria-labelledby="settings-workspace-h" id="settings-workspace">
@@ -86,7 +96,7 @@ export function SettingsPage() {
 
       {ws ? <EditingSettings workspaceId={ws.workspaceId} /> : null}
 
-      <section className="set-group" aria-labelledby="settings-ai-h">
+      <section className="set-group" aria-labelledby="settings-ai-h" id="settings-ai">
         <h2 id="settings-ai-h">AI provider</h2>
         <p className="set-intro"><strong>Keys and the fallback chain live on the <Link className="link" to="/keys">Keys page</Link>.</strong> This form adds one custom provider with one model and key.</p>
         <p className="set-intro">

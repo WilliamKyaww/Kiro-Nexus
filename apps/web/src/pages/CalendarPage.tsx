@@ -232,7 +232,7 @@ export function CalendarPage() {
         {view !== "agenda" ? (
           <div className="cal-nav">
             <button type="button" className="icon-btn icon-btn-line" aria-label={`Previous ${view}`} onClick={() => nav.move(-1)}><Icon name="chevron-left" /></button>
-            <button type="button" className="btn" aria-keyshortcuts="T" onClick={nav.reset} disabled={view === "month" ? month === monthOf(today) && date === today : date === today}>Today</button>
+            <button type="button" className="btn" aria-keyshortcuts="T" data-tip="Back to today (T)" onClick={nav.reset} disabled={view === "month" ? month === monthOf(today) && date === today : date === today}>Today</button>
             <button type="button" className="icon-btn icon-btn-line" aria-label={`Next ${view}`} onClick={() => nav.move(1)}><Icon name="chevron-right" /></button>
             <input className="cal-jump" type="date" aria-label="Go to date" value={newDate} onChange={(event) => nav.selectDate(event.target.value)} />
             <h2 id="month-h" className="cal-title" aria-live="polite" data-tip={`Dates and times in ${tz}, the workspace's zone`}>{period}</h2>
@@ -251,12 +251,12 @@ export function CalendarPage() {
             {anyProposed ? <span className="lg lg-proposed">Proposed date</span> : null}
           </div>
           <div className="segmented" role="group" aria-label="Calendar view">
-            <button type="button" aria-keyshortcuts="M" aria-pressed={view === "month"} onClick={() => nav.selectView("month")}>Month</button>
-            <button type="button" aria-keyshortcuts="W" aria-pressed={view === "week"} onClick={() => nav.selectView("week")}>Week</button>
-            <button type="button" aria-keyshortcuts="D" aria-pressed={view === "day"} onClick={() => nav.selectView("day")}>Day</button>
-            <button type="button" aria-pressed={view === "agenda"} onClick={() => nav.selectView("agenda")}>Agenda</button>
+            <button type="button" aria-keyshortcuts="M" data-tip="The whole month (M)" aria-pressed={view === "month"} onClick={() => nav.selectView("month")}>Month</button>
+            <button type="button" aria-keyshortcuts="W" data-tip="Seven days by the hour (W)" aria-pressed={view === "week"} onClick={() => nav.selectView("week")}>Week</button>
+            <button type="button" aria-keyshortcuts="D" data-tip="One day by the hour (D)" aria-pressed={view === "day"} onClick={() => nav.selectView("day")}>Day</button>
+            <button type="button" data-tip="Everything coming up, as a list" aria-pressed={view === "agenda"} onClick={() => nav.selectView("agenda")}>Agenda</button>
           </div>
-          <button type="button" className="btn btn-primary" aria-keyshortcuts="E" ref={newButton} onClick={() => newEvent(newDate)} disabled={!writable}
+          <button type="button" className="btn btn-primary" aria-keyshortcuts="E" data-tip="New event (E)" ref={newButton} onClick={() => newEvent(newDate)} disabled={!writable}
             aria-describedby={events.data && !writable ? "calendar-problems-h" : undefined}><Icon name="plus" />New event</button>
         </div>
       </header>

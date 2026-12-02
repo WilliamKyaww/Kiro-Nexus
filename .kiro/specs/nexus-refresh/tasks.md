@@ -100,6 +100,17 @@ Listed in value order in the plan; each becomes a task here when started.
   - The README walkthrough rewritten for the redesign.
   - Full Edge suite on `67b74ba`: 175 passed, 4 skipped.
   - The package rebuilt from it; `package:smoke` 9 of 9.
+- [x] **Will's UI round (2 December, early morning).** Each group was committed with its checks:
+  - colours, hover tips, a gear for Settings, menus that are never cut off, sticky page
+    headers (`1aa1e4b`);
+  - Manuscript-style notes: live preview by default with bullets and checkboxes, no editing
+    box, the empty "No note is open" page, a new-note dialog, Ctrl+O (`a874a1d`, DEC-051);
+  - a Temporal-style calendar that fits the window (`028b282`);
+  - Fit week on the timetable, with its header kept in place (`22703a3`);
+  - Home as Temporal's dashboard, with greetings for every hour (`ccd880e`);
+  - the board switcher and board menu (`aa17687`), and a sticky board header (`1dda57f`).
+  The Ask composer's "request was not valid" bug went to Codex's `codex/assistant` round,
+  which owns the chat code.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
-  list view (D2); event colours and single-occurrence edits (D4); archive, and undo for
-  deletes and other edits (D6).
+  list view (D2); event colours and single-occurrence edits (D4); archive, delete, and undo for
+  deletes and other edits (D6), including archiving or deleting a board.

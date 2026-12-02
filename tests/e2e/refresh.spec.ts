@@ -408,3 +408,19 @@ test("board: Switch board lists every project and offers New project; Board acti
   await page.getByRole("menuitem", { name: /New project/ }).click();
   await expect(page.getByRole("form", { name: "Create a project" }).getByLabel("Key")).toBeFocused();
 });
+
+test("keys: outside a text field, / searches and 1 to 9 open the side bar's sections in order", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(await launchUrl(svc));
+  await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
+  await page.locator("body").press("4"); // Home, Chat, Agents, Notes
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.locator("body").press("8"); // … Graph, Projects, Calendar, Timetable
+  await expect(page).toHaveURL(/\/timetable$/);
+  await page.locator("body").press("/");
+  await expect(page.getByRole("dialog", { name: "Search notes, issues and pages" })).toBeVisible();
+  // Typing a digit in the search box types it.
+  await page.keyboard.type("1");
+  await expect(page).toHaveURL(/\/timetable$/);
+});

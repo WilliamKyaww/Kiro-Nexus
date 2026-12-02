@@ -436,11 +436,11 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
                 </label>
               ) : null}
               <div className="seg" role="group" aria-label="View">
-                <button type="button" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}><Icon name="edit" />Edit</button>
-                <button type="button" aria-pressed={mode === "split"} onClick={() => { setMode("split"); setShowSaved(false); }}><Icon name="split" />Split</button>
-                <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}><Icon name="eye" />Preview</button>
+                <button type="button" data-tip="Write the note" aria-pressed={mode === "edit"} onClick={() => { setMode("edit"); setShowSaved(false); if (heading) setParams({ path }); }}><Icon name="edit" />Edit</button>
+                <button type="button" data-tip="Markdown beside its preview" aria-pressed={mode === "split"} onClick={() => { setMode("split"); setShowSaved(false); }}><Icon name="split" />Split</button>
+                <button type="button" data-tip="The note as it reads" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}><Icon name="eye" />Preview</button>
               </div>
-              <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
+              <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} data-tip="Save now and keep a version (Ctrl+S)" onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
             </div>
           </div>
         </div>

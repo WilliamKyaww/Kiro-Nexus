@@ -29,7 +29,20 @@
     - Two shell tests still listed the navigation without the new Agents entry. Their
       expectations were updated, and both pass.
     - One Electron theme test failed under load, then passed alone three times.
-  - **Next:** Will records the demo.
+  - **Will's UI round (2 December, 03:00 onwards).**
+    - Brighter colours and hover tips (`1aa1e4b`).
+    - Manuscript-style notes with live preview by default (`a874a1d`, DEC-051).
+    - A calendar that fits the window (`028b282`).
+    - Fit week on the timetable (`22703a3`).
+    - Home as Temporal's dashboard (`ccd880e`).
+    - The board switcher and menu, and a sticky board header (`aa17687`, `1dda57f`).
+    - Polish: Settings' section list, project progress bars, a shorter Notifications intro.
+    Details are in FEATURES.md and the nexus-refresh checklist.
+  - **Parallel work:** Codex (GPT 6.2 Astra, then Sol) is on `codex/assistant` in
+    `Kiro-Nexus-assistant`: the conversation harness, deep research and artifacts. It owns the
+    chat and Ask code for that round, including the "request was not valid" bug. DEC-090 to
+    DEC-109 are reserved for it.
+  - **Next:** Will records the demo, and merges `codex/assistant` when Codex is done.
 
 - **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). The workspace agent roster is verified. Typecheck, build, all 635 Vitest tests, the Edge roster journey and the secret scan passed. A read-only scoped check is verified through the provider double. All 639 Vitest tests and both Edge Agents journeys passed. Markdown memory and skill selection are verified across restart. All 640 Vitest tests passed on the two-worker rerun. Opt-in scheduled check-ins, action rules and persisted drafts are verified. All 643 Vitest tests and four Edge Agents journeys passed. Teaching from a pasted exchange or written steps is verified. All 644 Vitest tests and the Edge teaching journey passed. The review hand-off is verified (DEC-071). All six tasks are complete. Final checks passed with 647 Vitest tests, six Edge Agents journeys, typecheck, build and the secret scan. AI verification used the local provider double.
 

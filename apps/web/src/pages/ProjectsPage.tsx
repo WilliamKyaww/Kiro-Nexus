@@ -60,6 +60,13 @@ export function ProjectsPage() {
                   <strong><span className="key-chip">{p.key}</span> {p.name}</strong>
                   {counts(p.id) ? <small>{counts(p.id)}</small> : null}
                 </span>
+                {/* Done against all, as Linear's project list (2 December); the count above says it in words. */}
+                {(() => {
+                  const mine = issues.data?.issues.filter((i) => i.projectId === p.id) ?? [];
+                  if (!mine.length) return null;
+                  const pct = Math.round((mine.filter((i) => i.status === "done").length / mine.length) * 100);
+                  return <span className="proj-progress" aria-hidden="true"><span className="proj-bar"><span style={{ width: `${pct}%` }} /></span><span className="proj-pct">{pct}%</span></span>;
+                })()}
                 <Icon name="chevron-right" className="row-go" />
               </Link>
             </li>

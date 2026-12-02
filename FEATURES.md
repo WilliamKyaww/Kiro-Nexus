@@ -6,6 +6,28 @@ not features.
 
 ## Product behaviour
 
+### The 2 December UI round (verified by Claude Code, 2 December 2026)
+
+**Look.** Brighter, more saturated palettes and data hues (every accent keeps white text at
+4.5:1). Hover tips on icon-only buttons and on the collapsed side bar. A gear for Settings.
+Menus opened from the side bar are no longer covered by the page. Page headers stay in place
+while a page scrolls.
+
+**Notes.** They open on live preview (DEC-051): Markdown marks hide away from the cursor, dashes
+are bullets and task boxes are checkboxes that edit the Markdown. There's no box around the
+text. With no note open, the page offers Create a note (a dialog) and Go to a note (Ctrl+O).
+
+**Pages.**
+- The calendar's month, week and day fit the window.
+- The timetable's Fit week shows the whole week without scrolling.
+- Home is a Temporal-style dashboard: a greeting for each hour, a summary of the day, Next
+  class, Today's tasks (tick off or add), Upcoming tabs, This week and a week overview.
+- A board has Switch board and Board actions.
+
+Checks: the `refresh.spec.ts` journeys "notes", "timetable: Fit week", "home" and "board:
+Switch", plus the appearance contrast check, `HomeDashboard.test.ts`, and the notes, calendar,
+board, shell and Electron specs named in each commit.
+
 ### Workspace agent roster (verified by Codex (GPT 6.2 Sol), 2 December 2026)
 
 Open **Agents** to create, edit and delete named profiles in the current workspace.

@@ -156,14 +156,14 @@ export function TimetablePage() {
       <header className="tt-head">
         <div className="tt-nav">
           <button type="button" className="icon-btn icon-btn-line" onClick={() => go(addDays(anchor, -7))} aria-label="Previous week"><Icon name="chevron-left" /></button>
-          <button type="button" className="btn" onClick={() => go(today)} disabled={dates.includes(today)}>This week</button>
+          <button type="button" className="btn" data-tip="Back to the current week" onClick={() => go(today)} disabled={dates.includes(today)}>This week</button>
           <button type="button" className="icon-btn icon-btn-line" onClick={() => go(addDays(anchor, 7))} aria-label="Next week"><Icon name="chevron-right" /></button>
           <h1 id="tt-h">{rangeTitle(dates)}</h1>
         </div>
         <div className="tt-actions">
           <div className="seg" role="group" aria-label="Show">
-            <button type="button" aria-pressed={!full} onClick={() => setShow("classes")}><Icon name="timetable" /> Timetable only</button>
-            <button type="button" aria-pressed={full} onClick={() => setShow("full")}><Icon name="calendar" /> Full schedule</button>
+            <button type="button" data-tip="Classes and personal blocks only" aria-pressed={!full} onClick={() => setShow("classes")}><Icon name="timetable" /> Timetable only</button>
+            <button type="button" data-tip="Add calendar events and issue due dates" aria-pressed={full} onClick={() => setShow("full")}><Icon name="calendar" /> Full schedule</button>
           </div>
           <label className={`fpill tt-person${person !== "me" ? " is-set" : ""}`}><span className="visually-hidden">Whose timetable</span>
             <select value={person} onChange={(e) => setPerson(e.target.value)}>
@@ -173,7 +173,7 @@ export function TimetablePage() {
           </label>
           <button type="button" className={`btn${fit ? " is-on" : ""}`} aria-pressed={fit} onClick={toggleFit}
             data-tip={fit ? "Back to the scrolling view" : "The whole week on screen, without scrolling"}><Icon name="fit" />Fit week</button>
-          <button type="button" className="btn" onClick={() => setModulesOpen(true)}>Modules</button>
+          <button type="button" className="btn" data-tip="Module codes, names and colours" onClick={() => setModulesOpen(true)}>Modules</button>
           <button type="button" className="btn btn-primary" onClick={() => setDialog({ entry: null, weekday: dates.includes(today) ? ((dates.indexOf(today) + 1)) : 1, start: "09:00" })}><Icon name="plus" /> Add class</button>
         </div>
       </header>

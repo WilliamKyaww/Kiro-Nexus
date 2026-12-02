@@ -96,11 +96,11 @@ export function KeysPage() {
           <p className="sub">Free-provider keys, one fallback chain. {data ? <>Stored {data.storage === "os-protected" ? "encrypted and protected by Windows" : "encrypted with a local key file"}, outside your workspace.</> : null}</p>
         </div>
         <div className="page-actions">
-          <button type="button" className="btn" onClick={() => void checkAll()} disabled={checking || !data?.providers.length}><Icon name="refresh" className={checking ? "spin" : undefined} /> Check all</button>
-          <button type="button" className="btn" onClick={() => setImporting(true)}><Icon name="upload" /> Import .env</button>
-          <button type="button" className="btn" onClick={() => setConfirmExport("json")} disabled={!data?.providers.length}><Icon name="download" /> Export</button>
-          <button type="button" className="btn" onClick={() => setConfirmExport("env")} disabled={!data?.providers.length}><Icon name="download" /> Download .env</button>
-          <button type="button" className="btn btn-primary" onClick={() => setAdding({ provider: null, catalogue: null })}><Icon name="plus" /> Add key</button>
+          <button type="button" className="btn" data-tip="Test every switched-on key" onClick={() => void checkAll()} disabled={checking || !data?.providers.length}><Icon name="refresh" className={checking ? "spin" : undefined} /> Check all</button>
+          <button type="button" className="btn" data-tip="Add many keys at once from a .env file" onClick={() => setImporting(true)}><Icon name="upload" /> Import .env</button>
+          <button type="button" className="btn" data-tip="Copy every key as JSON (asks first)" onClick={() => setConfirmExport("json")} disabled={!data?.providers.length}><Icon name="download" /> Export</button>
+          <button type="button" className="btn" data-tip="Save every key as a .env file (asks first)" onClick={() => setConfirmExport("env")} disabled={!data?.providers.length}><Icon name="download" /> Download .env</button>
+          <button type="button" className="btn btn-primary" data-tip="Add a key from a free provider" onClick={() => setAdding({ provider: null, catalogue: null })}><Icon name="plus" /> Add key</button>
         </div>
       </header>
 
