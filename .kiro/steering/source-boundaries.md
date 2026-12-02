@@ -75,3 +75,28 @@ For the nexus-refresh increment Will allowed Claude Code to:
 
 Their source code, configuration, prompts, assets and history remain off limits. Nexus's
 provider catalogue is written from the providers' public documentation.
+
+## Will's permission of 2 December 2026 (mausbot-inspired)
+
+Will identified MausBot / OpenMausBot (formerly OpenGrokBot), xAI's Grok
+Bot, Claude Duet, OpenAI Dots, Meta Muse, Hermes Agent and OpenClaw as
+references for personal agents that work between conversations. For xAI,
+the intended reference is Grok Bot, distinct from the @grok reply bot
+on X and the Grok Build coding agent. Treat Will's feature summaries and
+release dates as leads to check against official public sources.
+
+Codex (GPT 6.2 Sol) may consult official product pages, announcements,
+help centres and public documentation, as well as public news coverage,
+reviews, tutorials and demo videos. For MausBot, Hermes Agent and
+OpenClaw this includes their websites, documentation sites and the
+README as rendered on GitHub, as product documentation. No accounts
+or sign-ins are authorised. Ask Will for screenshots when the evidence
+requires signing in. Keep any screenshots private under
+`.tmp/ui-reference/mausbot/private/` in the MausBot worktree.
+
+The research covers visible behaviour. Do not clone, download, open,
+read, search, index or copy the products' source code, configuration,
+prompts, skill files, assets or data. Re-implement relevant behaviour
+in fresh Nexus code. Use fictional data and the local provider test
+double for verification. Real API keys and live checks are outside
+this permission.

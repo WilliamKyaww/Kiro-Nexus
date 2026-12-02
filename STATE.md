@@ -1,5 +1,7 @@
 # State
 
+- **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). Next is the workspace agent roster.
+
 - **Nexus refresh (1 December 2026, Claude Code, Opus 5.5).** Will asked for FreeLLMAPI's key
   management and Playground, a Manuscript- and Temporal-style redesign with autosave, a personal
   timetable and the remaining features. The [nexus-refresh checklist](.kiro/specs/nexus-refresh/tasks.md)
