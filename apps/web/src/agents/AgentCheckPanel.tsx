@@ -1,21 +1,14 @@
 import { useState } from "react";
-import { Link } from "react-router";
-import { AGENT_SOURCES, type AgentCheck, type AgentCitation, type AgentProfile } from "@nexus/schema";
-import { api, notePathParam } from "../api";
+import { AGENT_SOURCES, type AgentCheck, type AgentProfile } from "@nexus/schema";
+import { api } from "../api";
+import { AgentCheckOutput } from "./AgentCheckOutput";
+import { AgentSchedulePanel } from "./AgentSchedulePanel";
 import { errorMessage, SOURCE_LABEL } from "./AgentDialogs";
 
 type CheckState =
   | { status: "running" }
   | { status: "failed"; message: string }
   | AgentCheck;
-
-function citationPath(citation: AgentCitation): string {
-  switch (citation.kind) {
-    case "note": return notePathParam(citation.path);
-    case "issue": return "/issues/" + encodeURIComponent(citation.key);
-    case "event": return "/calendar?" + new URLSearchParams({ month: citation.month, event: citation.id }).toString();
-  }
-}
 
 export function AgentCheckPanel({ agent, query, onClose }: { agent: AgentProfile; query: string; onClose: () => void }) {
   const [result, setResult] = useState<CheckState | null>(null);
@@ -43,26 +36,8 @@ export function AgentCheckPanel({ agent, query, onClose }: { agent: AgentProfile
       <button type="button" className="btn btn-primary" disabled={running || !sources.length} onClick={() => void run()}>Run check</button>
       {result?.status === "running" && <p role="status">Checking workspace sources…</p>}
       {result?.status === "failed" && <p role="alert" className="agents-error">{result.message}</p>}
-      {result?.status === "empty" && <p role="status">{result.reason === "no-sources" ? "No workspace sources are selected." : "No recent notes, open issues or upcoming events matched this agent’s scope."}</p>}
-      {result?.status === "complete" && (
-        <div aria-live="polite">
-          <p className="sub">Answered by {result.model.provider} · {result.model.id}{result.model.fixture ? " (test fixture)" : ""}</p>
-          {result.findings.length === 0 ? <p>Nothing needs your attention.</p> : (
-            <ul className="agents-findings">
-              {result.findings.map((finding, index) => (
-                <li key={index}>
-                  <p>{finding.text}</p>
-                  <ul aria-label="Sources">
-                    {finding.citations.map((citation) => (
-                      <li key={citationPath(citation)}><Link to={citationPath(citation)}>{citation.label}</Link></li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      {(result?.status === "empty" || result?.status === "complete") && <AgentCheckOutput result={result} />}
+      <AgentSchedulePanel agent={agent} query={query} />
     </section>
   );
 }

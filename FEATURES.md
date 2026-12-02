@@ -44,6 +44,19 @@ skills. The provider-double test verified that it received no unselected
 skills or memory from another agent. The Edge `agent-context.spec.ts`
 journey verified the Markdown on disk, restart and a second memory save.
 
+### Scheduled agent check-ins (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+Open **Check → Scheduled check-ins** to choose a frequency and a read-and-report
+or draft rule. Enable or pause the schedule, or run a check-in immediately.
+Check-ins run while the workspace is open. The most recent result remains
+visible after a restart. A missed interval advances to the next future slot.
+Findings and draft suggestions link to their sources. Draft mode can hold an
+issue status suggestion for review without changing the issue or review queue.
+
+Clock-driven tests verified a single run per slot, pause, restart, workspace
+switching and stale results after a rule change. Edge verified a draft run,
+an unchanged issue file and the settings at 390 px.
+
 ### Redesigned shell, dashboard, timetable and autosave (verified by Claude Code, 1 December 2026)
 
 On desktop the side bar runs the full height: brand, workspace, search (Ctrl+K), New, the chat

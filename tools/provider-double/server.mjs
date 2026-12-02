@@ -351,7 +351,7 @@ export function handleChat(body) {
   if (wantsTools && body.tools.some((t) => t.function?.name === "ping")) return reply({ tool_calls: [toolCall("ping", { value: "nexus" }, 1)] });
   if (schemaName === "probe") return reply({ content: JSON.stringify({ ok: true }) });
   if (variant === "plain") return reply({ content: "Here is a friendly answer without any structure." });
-  if (schemaName === "nexus_agent_check") return reply({ content: JSON.stringify(fixtureAgentCheck(body, variant)) });
+  if (schemaName === "nexus_agent_check" || schemaName === "nexus_agent_check_with_drafts") return reply({ content: JSON.stringify(fixtureAgentCheck(body, variant)) });
   if (variant === "unsure") return schemaName === "final_answer" ? reply({ content: JSON.stringify(UNSURE) }) : reply({ tool_calls: [toolCall("final_answer", UNSURE, 1)] });
   if (schemaName === "final_answer") return reply({ content: JSON.stringify(structuredAnswer(body, variant)) });
   if (wantsTools) return reply(agentStep(body, variant));

@@ -1,13 +1,15 @@
 import type { FastifyInstance } from "fastify";
-import { AgentFields, AgentId, AgentRevision, AgentsFile, RunAgentCheck, UpdateAgent, type AgentModel, type AgentProfile } from "@nexus/schema";
+import { AgentFields, AgentId, AgentRevision, AgentsFile, RunAgentCheck, UpdateAgent, type AgentCheckRule, type AgentModel, type AgentProfile } from "@nexus/schema";
 import { z } from "zod";
 import { parseBody } from "../app";
 import { NexusError, isNodeError } from "../errors";
 import { aiContext } from "../providers";
+import { clock } from "../scheduler";
 import type { AppState } from "../state";
 import { newId, type WorkspaceService } from "../workspace/service";
 import { checkEvidence, requestCheck } from "./check";
 import { readCheckContext, registerAgentContextRoutes } from "./context";
+import { installSchedules, registerScheduleRoutes } from "./schedules";
 
 const FILE = "agents.json";
 const DATA_PATH = ".nexus/agents.json";
@@ -89,14 +91,46 @@ async function currentAgent(state: AppState, service: WorkspaceService, id: stri
   return agents[checkRevision(agents, id, revision)]!;
 }
 
+const activeChecks = new WeakMap<WorkspaceService, Map<string, AbortController>>();
+
+async function runAgentCheck(state: AppState, service: WorkspaceService, id: string, revision: string, rule: AgentCheckRule, signal: AbortSignal) {
+  const checks = activeChecks.get(service) ?? new Map<string, AbortController>();
+  if (checks.has(id)) throw new NexusError("CONFLICT", "A workspace check is already running for this agent.");
+  const controller = new AbortController();
+  checks.set(id, controller);
+  activeChecks.set(service, checks);
+  const cancelled = AbortSignal.any([signal, controller.signal]);
+  try {
+    const { agent, evidence, context } = await service.exclusive(async () => {
+      const agent = await currentAgent(state, service, id, revision);
+      const evidence = await checkEvidence(state, service, agent, clock.now());
+      const context = evidence.length ? await readCheckContext(state, service, agent) : { memory: null, skills: [] };
+      return { agent, evidence, context };
+    });
+    await currentAgent(state, service, id, revision);
+    cancelled.throwIfAborted();
+    const result = await requestCheck(aiContext(state), agent, evidence, context, cancelled, rule);
+    await currentAgent(state, service, id, revision);
+    return result;
+  } catch (error) {
+    assertCurrentWorkspace(state, service);
+    throw error;
+  } finally {
+    checks.delete(id);
+  }
+}
+
+export function installAgentSchedules(state: AppState): void {
+  installSchedules(state, readAgentProfiles, (service, id, revision, rule, signal) => runAgentCheck(state, service, id, revision, rule, signal));
+}
+
 export function agentRoutes(state: AppState) {
-  const activeChecks = new WeakMap<WorkspaceService, Map<string, AbortController>>();
   state.onClose.push(async (service) => {
     for (const controller of activeChecks.get(service)?.values() ?? []) controller.abort();
   });
 
   return (app: FastifyInstance): void => {
-    registerAgentContextRoutes(app, state, async (query, params) => {
+    const target = async (query: unknown, params: unknown) => {
       const { workspaceId } = parseBody(WorkspaceQuery, query);
       const { id } = parseBody(Target, params);
       const service = openWorkspace(state, workspaceId);
@@ -104,7 +138,9 @@ export function agentRoutes(state: AppState) {
       assertCurrentWorkspace(state, service);
       if (!agent) throw new NexusError("NOT_FOUND", "This agent no longer exists. Reload the roster.");
       return { service, agent };
-    });
+    };
+    registerAgentContextRoutes(app, state, target);
+    registerScheduleRoutes(app, target);
 
     app.get("/api/v1/agents", async (request) => {
       const { workspaceId } = parseBody(WorkspaceQuery, request.query);
@@ -146,30 +182,13 @@ export function agentRoutes(state: AppState) {
       const service = openWorkspace(state, workspaceId);
       const { id } = parseBody(Target, request.params);
       const { baseRevision } = parseBody(RunAgentCheck, request.body);
-      const checks = activeChecks.get(service) ?? new Map<string, AbortController>();
-      if (checks.has(id)) throw new NexusError("CONFLICT", "A check is already running for this agent.");
       const controller = new AbortController();
-      checks.set(id, controller);
-      activeChecks.set(service, checks);
       const disconnect = () => { if (!reply.raw.writableEnded) controller.abort(); };
       reply.raw.once("close", disconnect);
       try {
-        const { agent, evidence, context } = await service.exclusive(async () => {
-          const agent = await currentAgent(state, service, id, baseRevision);
-          const evidence = await checkEvidence(state, service, agent);
-          const context = evidence.length ? await readCheckContext(state, service, agent) : { memory: null, skills: [] };
-          return { agent, evidence, context };
-        });
-        await currentAgent(state, service, id, baseRevision);
-        const result = await requestCheck(aiContext(state), agent, evidence, context, controller.signal);
-        await currentAgent(state, service, id, baseRevision);
-        return result;
-      } catch (error) {
-        assertCurrentWorkspace(state, service);
-        throw error;
+        return await runAgentCheck(state, service, id, baseRevision, "report", controller.signal);
       } finally {
         reply.raw.removeListener("close", disconnect);
-        checks.delete(id);
       }
     });
 

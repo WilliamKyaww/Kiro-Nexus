@@ -2,7 +2,7 @@
 import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "./app";
 import { appearanceRoutes } from "./appearance";
-import { agentRoutes } from "./agents";
+import { agentRoutes, installAgentSchedules } from "./agents";
 import { correctionRoutes } from "./ask/correction";
 import { askRoutes, settleInterruptedRuns } from "./ask/routes";
 import { calendarRoutes } from "./calendar";
@@ -36,4 +36,5 @@ export async function extraStartup(state: AppState): Promise<void> {
   await installProviders(state);
   state.onOpen.push(async (service) => { await settleInterruptedRuns(service); });
   installReminders(state);
+  installAgentSchedules(state);
 }

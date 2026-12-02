@@ -24,7 +24,9 @@ Use normal workspace note paths so the user can inspect and edit the files outsi
 
 ## Schedule and review
 
-Use an installer registered in `server/src/plugins.ts` with the existing workspace lifecycle. Keep scheduling opt-in, interval-based and single flight per agent. Record the latest slot and outcome so a restart cannot replay the same run. Advance missed slots while the service was down. Use Run now to invoke the same scoped check. Write results to the workspace only after current scope, rule and workspace identity checks.
+Use an installer registered in `server/src/plugins.ts` with the existing workspace lifecycle and clock. Schedules start paused. Choose 15 minutes, one hour, three hours or one day. `.nexus/agent-schedules.json` holds each cadence, the next due slot and the latest outcome. Claim a due slot before inference and advance missed slots when reopening a workspace. Run check-in now invokes the same scoped check and keeps its result. Pause, rule changes and workspace closure cancel in-flight work. Recheck workspace identity, the run ID and the agent revision before keeping a result.
+
+Read and report returns cited findings. Prepare suggestions for review can also keep cited draft suggestions. An issue status draft records the source issue, its accepted status and revision, and the suggested status. All other suggestions are advisory text. The check itself has no workspace edit tool.
 
 A scheduled suggestion is distinct from Nexus's existing tentative write. The current review engine prepares changes by journalling and writing through the workspace service immediately. The agent page must get a separate user action before calling that path. Recheck the target and current scope under the normal write path. Keep the existing review engine in charge of final acceptance or reversal.
 
