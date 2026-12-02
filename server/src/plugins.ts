@@ -6,6 +6,7 @@ import { agentRuntimeRoutes, installAgentRuntime } from "./agent-runtime/routes"
 import { capabilityRoutes } from "./agent-runtime/capabilities";
 import { agentJobRoutes, jobsFor } from "./agent-jobs/routes";
 import { agentNotificationRoutes, notificationsFor } from "./notifications/agent-routes";
+import { artifactRoutes, installArtifacts } from "./artifacts/routes";
 import { agentRoutes, installAgentSchedules } from "./agents";
 import { correctionRoutes } from "./ask/correction";
 import { askRoutes, settleInterruptedRuns } from "./ask/routes";
@@ -35,6 +36,7 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     capabilityRoutes(state),
     agentJobRoutes(state),
     agentNotificationRoutes(state),
+    artifactRoutes(state),
     skillRoutes(state),
     // Archive, restore and delete a board (DEC-052).
     projectLifecycleRoutes(state),
@@ -51,6 +53,7 @@ export async function extraStartup(state: AppState): Promise<void> {
   installReview(state);
   installNotes(state);
   recoverSkillInstalls(state);
+  installArtifacts(state);
   await installProviders(state);
   installAgentRuntime(state);
   state.onOpen.push(async (service) => { await settleInterruptedRuns(service); });

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { AgentProfile, AgentRunStatus, DecideAgentApproval, StartAgentRun } from "@nexus/schema";
 import { readAgentProfiles } from "../agents";
 import { readSelectedSkills } from "../agents/context";
+import { publishReport, readArtifacts } from "../artifacts/store";
 import { ConversationStore, type Message } from "../ask/conversations";
 import { admitConversation, recordTurn, releaseConversation } from "../ask/routes";
 import { NexusError } from "../errors";
@@ -216,8 +217,20 @@ export class AgentRunWorker {
     }
     if (store.approvalsFor(run.runId).length > 0) update.agentHasDrafts = true;
     await this.writeAnswer(service, run, update);
+    if (slotId && status === "succeeded" && update.text) {
+      const slot = store.jobs(run.binding).slot(slotId);
+      if (slot) await this.publishBrief(service, run, slot.jobId, update.text, update.agentSources).catch(() => {
+        this.state.log("artefacts: the brief remains in its conversation but could not be published");
+      });
+    }
     await faultDelay("agent:after-answer-commit");
     this.publish(store.finish(run, status));
+  }
+
+  private async publishBrief(service: WorkspaceService, run: Run, jobId: string, text: string, sources: Message["agentSources"], recovering = false) {
+    const citations = (sources ?? []).map(({ handle, target }) => `- ${handle} ${target.label.replace(/\r?\n/g, " ")}`).join("\n");
+    const markdown = `# Morning brief\n\n${text}\n${citations ? `\n## Sources\n\n${citations}\n` : ""}`;
+    return publishReport(service, markdown, { runId: run.runId, conversationId: run.conversationId, jobId }, () => { if (!recovering) this.verify(service); });
   }
 
   private async answer(service: WorkspaceService, agent: AgentProfile, current: () => Promise<AgentProfile>, tools: ReturnType<typeof toolRegistry>, question: string, earlierQuestions: Array<string | undefined>, signal: AbortSignal) {
@@ -310,9 +323,11 @@ export class AgentRunWorker {
   async details(id: string) {
     const service = this.state.requireService();
     const run = await this.status(id);
+    const file = await readArtifacts(service).catch(() => null);
     this.verify(service);
     const approvals = this.store!.approvalsFor(run.runId).map(item => this.approvals.view(item, service));
-    return { ...runSummary(run), tools: this.store!.toolReceipts(run), approvals };
+    const artifacts = (file?.entries ?? []).filter(item => item.workspaceId === service.manifest.workspaceId && item.runId === run.runId).map(({ id, title }) => ({ id, title }));
+    return { ...runSummary(run), tools: this.store!.toolReceipts(run), approvals, artifacts };
   }
 
   async decide(id: string, decision: DecideAgentApproval) {
@@ -338,6 +353,10 @@ export class AgentRunWorker {
         });
         const answer = conversation?.messages.find(m => m.runId === run.runId && m.role === "assistant");
         if (answer && answer.status !== "running") {
+          const slot = store.jobs(binding).pending().find(item => item.runId === run.runId);
+          if (slot && answer.status === "complete" && answer.text) {
+            await this.publishBrief(service, run, slot.jobId, answer.text, answer.agentSources, true).catch(() => this.state.log("artefacts: could not recover the report"));
+          }
           store.finish(run, answer.status === "complete" ? "succeeded" : answer.status === "cancelled" ? "cancelled"
             : answer.error?.code === "INTERRUPTED" ? "interrupted" : "failed");
           continue;

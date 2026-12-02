@@ -1472,3 +1472,13 @@ before opening its target. Desktop acknowledgements cite the attempt ID. An
 unconfirmed send becomes outcome unknown and needs an explicit resend.
 The execution receipt stays authoritative. Quiet hours defer desktop delivery.
 Native previews carry generic text. [Electron notification API](https://www.electronjs.org/docs/latest/api/notification)
+
+## DEC-099: Publish managed reports before exposing their references
+
+2 December 2026 (Codex, T08). Write a pending entry in the portable artefact
+manifest, then atomically publish the bounded Markdown payload. Commit the
+entry when its digest matches. On restart, use the saved conversation answer
+to finish a missing morning brief without another provider call. Workspace
+file references keep the original path and observed digest. The authenticated
+reader rechecks those bytes before preview or download. HTTPS links open on
+the user's click. The agent library and assistant F14 share the same format.

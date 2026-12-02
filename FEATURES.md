@@ -42,6 +42,11 @@ not features.
 - Notifications shows job results and local decisions alongside ordinary reminders. A receipt opens its job or conversation and shows desktop delivery separately.
 - An isolated Electron notification double verified quiet hours, one receipt across surfaces and restart, click-through, denial and unacknowledged delivery. Browser tests checked the offline status and a different workspace. [T07 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-3--jobs-and-a-unified-notification-feed)
 
+### Artefact library and morning brief reports (verified by Codex, 2 December 2026)
+
+- A morning brief publishes its Markdown and sources to **Artefacts**. The report links back to the run and scheduled job. The downloaded bytes match the recorded digest.
+- The library previews PDF and CSV references in place, opens HTTPS links on request and shows when an original file has changed or disappeared. Edge journeys verified two interrupted publications, source bytes and removal of a reference. [T08 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-4--artefacts-and-reusable-outputs)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

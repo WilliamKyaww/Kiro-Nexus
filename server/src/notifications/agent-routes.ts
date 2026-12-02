@@ -5,6 +5,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { workerFor } from "../agent-runtime/routes";
+import { readArtifacts } from "../artifacts/store";
 import type { RouteContext } from "../app";
 import { ConversationStore } from "../ask/conversations";
 import { NexusError } from "../errors";
@@ -102,18 +103,23 @@ class AgentNotifications {
     const db = await this.open(service);
     const item = db?.delivery.get(id);
     if (!item || !db) throw gone();
+    let artifactId: string | null = null;
     if (item.target.type === "run") {
       const run = db.store.byId(db.binding, item.target.runId);
       if (!run || run.conversationId !== item.target.conversationId) throw gone();
       if (item.target.approvalId && !db.store.approval(db.binding, item.target.approvalId)) throw gone();
       await new ConversationStore(service).get(run.conversationId);
+      if (item.kind === "brief") {
+        const file = await readArtifacts(service).catch(() => null);
+        artifactId = file?.entries.find(entry => entry.workspaceId === service.manifest.workspaceId && entry.runId === run.runId && entry.origin === "generated")?.id ?? null;
+      }
       if (this.state.service !== service) throw gone();
     } else if (db.store.jobs(db.binding).slot(item.target.slotId)?.jobId !== item.target.jobId) throw gone();
     if (mark && !item.readAt) {
       const now = clock.now().toISOString();
       if (db.delivery.read(id, now)) { item.readAt = now; this.changed(); }
     }
-    return { notification: this.display(item, db.delivery.preferences(), service), workspaceId: service.manifest.workspaceId };
+    return { notification: this.display(item, db.delivery.preferences(), service), workspaceId: service.manifest.workspaceId, artifactId };
   }
 
   async retry(id: string, confirmUnknown: boolean) {

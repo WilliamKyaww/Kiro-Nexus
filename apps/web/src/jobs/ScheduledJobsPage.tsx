@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ulid } from "ulid";
-import { AGENT_SOURCES, addDays, localDateOf, type AgentJob, type AgentJobView, type AgentProfile, type AgentSchedule, type JobHistoryEntry, type JobOccurrence, type WriteAgentJob } from "@nexus/schema";
+import { AGENT_SOURCES, addDays, localDateOf, type AgentJob, type AgentJobView, type AgentProfile, type AgentSchedule, type ArtifactEntry, type JobHistoryEntry, type JobOccurrence, type WriteAgentJob } from "@nexus/schema";
 import { SOURCE_LABEL } from "../agents/AgentDialogs";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
@@ -65,6 +65,8 @@ function JobEditor({ defaults, agents, endpoint, onClose, onSaved }: {
 function History({ job, query }: { job: AgentJob; query: string }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const history = useQuery({ queryKey: ["job-history", job.id, cursor], queryFn: () => api.get<{ entries: JobHistoryEntry[]; next: string | null }>(`/agent-jobs/${job.id}/runs?${query}${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`), refetchInterval: cursor ? false : 2000 });
+  const artefacts = useQuery({ queryKey: ["artefacts", query, "job", job.id], queryFn: () => api.get<{ entries: ArtifactEntry[] }>(`/artifacts?${query}&jobId=${job.id}`), enabled: job.kind === "morning_brief", retry: false });
+  const byRun = new Map(artefacts.data?.entries.map(entry => [entry.runId, entry.id]));
   return <div className="job-history">
     {history.isPending ? <p role="status">Loading history…</p> : null}
     {history.error ? <ErrorNote error={history.error} /> : null}
@@ -73,6 +75,7 @@ function History({ job, query }: { job: AgentJob; query: string }) {
       <strong>{outcome[entry.status]}</strong><span>{timeLabel(entry.intendedAt, job.timeZone)} · {entry.trigger === "manual" ? "Run now" : "Scheduled"}</span>
       {entry.detail ? <span>{entry.detail}</span> : null}
       {entry.conversationId ? <Link to={`/c/${entry.conversationId}`}>Open run</Link> : null}
+      {byRun.has(entry.runId) ? <Link to={`/artefacts?id=${byRun.get(entry.runId)}`}>Open report</Link> : null}
     </li>)}</ul>
     {history.data?.next ? <button className="btn btn-sm" type="button" onClick={() => setCursor(history.data?.next ?? null)}>Older runs</button> : null}
     {cursor ? <button className="btn btn-sm" type="button" onClick={() => setCursor(null)}>Latest runs</button> : null}

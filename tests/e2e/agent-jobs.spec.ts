@@ -1,4 +1,6 @@
-import { copyFile, cp, mkdir, readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { copyFile, cp, mkdir, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { _electron as electron, expect, test } from "@playwright/test";
@@ -6,6 +8,7 @@ import type { WriteAgentJob } from "@nexus/schema";
 import { ulid } from "ulid";
 import { startProviderDouble, type ProviderDouble } from "../../tools/provider-double/server.mjs";
 import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
+import { fictionalPdf } from "./pdf-fixture";
 
 const initial = "2026-12-02T08:00:00Z";
 const reminder: WriteAgentJob = { kind: "reminder", name: "Lantern reminder", agentId: null, prompt: "Count the paper lanterns.",
@@ -16,15 +19,15 @@ let workspace: string;
 let service: Service | null;
 let double: ProviderDouble | undefined;
 
-async function setup() {
+async function setup(env: Record<string, string> = {}) {
   root = await tempDir("nexus-agent-jobs-");
   profile = join(root, "profile");
   workspace = join(root, "workspace");
-  return connect(initial, true);
+  return connect(initial, true, env);
 }
 
-async function connect(now: string, sample = false) {
-  service = await startService(profile, workspace, sample ? ["--init-sample"] : [], { NEXUS_TEST_CLOCK: now, NEXUS_VAULT_PROTECTION: "file" });
+async function connect(now: string, sample = false, env: Record<string, string> = {}) {
+  service = await startService(profile, workspace, sample ? ["--init-sample"] : [], { NEXUS_TEST_CLOCK: now, NEXUS_VAULT_PROTECTION: "file", ...env });
   const api = await apiSession(service);
   const manifest = (await api("GET", "/workspace")).body.workspace;
   const query = new URLSearchParams({ workspaceId: manifest.workspaceId, workspaceRoot: manifest.root }).toString();
@@ -57,7 +60,7 @@ async function addAgent(api: Awaited<ReturnType<typeof apiSession>>, workspaceId
 }
 
 test.afterEach(async () => {
-  await service?.stop();
+  if (service?.child.exitCode === null && service.child.signalCode === null) await service.stop();
   service = null;
   await double?.close();
   double = undefined;
@@ -270,4 +273,111 @@ test("desktop notifications share one receipt, honour quiet hours and open the c
       }
     } finally { await app.close(); }
   }
+});
+
+test("recovers one generated report after payload commit and verifies its download and provenance", async ({ page }, testInfo) => {
+  const { api, create, workspaceId } = await setup({ NEXUS_FAULT_DELAY: "artifact:after-managed-payload:20000" });
+  const agent = await addAgent(api, workspaceId);
+  const { job } = await create({ ...reminder, kind: "morning_brief", agentId: agent.id, prompt: "", name: "Lantern morning brief" });
+  await clock("2026-12-02T08:01:00Z");
+  const manifest = join(workspace, ".nexus", "conversation-artifacts.json");
+  const pending = async () => JSON.parse(await readFile(manifest, "utf8").catch(() => "{}" )).pending;
+  await expect.poll(async () => (await pending())?.origin).toBe("generated");
+  const staged = await pending();
+  const payload = join(workspace, ".nexus", "artifacts", staged.id, "report.md");
+  await expect.poll(() => readFile(payload, "utf8").catch(() => "")).toContain("## Sources");
+  const exited = once(service!.child, "exit");
+  service!.child.kill("SIGKILL");
+  await exited;
+  const reopened = await connect("2026-12-02T08:02:00Z");
+  await expect.poll(async () => (await reopened.history(job.id))[0]?.status).toBe("succeeded");
+  const rows = (await reopened.api("GET", `/artifacts?${reopened.query}&origin=generated`)).body.entries;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ id: staged.id, runId: staged.runId, conversationId: staged.conversationId, jobId: job.id });
+  expect((await readdir(join(workspace, ".nexus", "artifacts")))).toEqual([staged.id]);
+  const address = new URL(await launchUrl(service!));
+  address.pathname = "/artefacts";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(address.toString());
+  await page.getByRole("button", { name: /Morning brief.*Generated report/ }).click();
+  await expect(page.getByLabel("Markdown preview")).toContainText("NEX-1");
+  await expect(page.getByRole("link", { name: "Open source run" })).toHaveAttribute("href", `/c/${staged.conversationId}`);
+  await page.getByLabel("Markdown preview").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("brief-artefact-390.png") });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const output = await download;
+  const bytes = await readFile((await output.path())!);
+  expect(bytes).toEqual(await readFile(payload));
+  expect(`sha256:${createHash("sha256").update(bytes).digest("hex")}`).toBe(rows[0].digest);
+  expect(double!.requests.filter(request => request.body.max_tokens === 1500)).toHaveLength(2);
+});
+
+test("recovers an uncommitted report without replaying inference or retaining its staging directory", async () => {
+  const { api, create, workspaceId } = await setup({ NEXUS_FAULT_DELAY: "artifact:before-managed-payload:20000" });
+  const agent = await addAgent(api, workspaceId);
+  await create({ ...reminder, kind: "morning_brief", agentId: agent.id, prompt: "" });
+  await clock("2026-12-02T08:01:00Z");
+  const parent = join(workspace, ".nexus", "artifacts");
+  await expect.poll(() => readdir(parent).catch(() => [])).toHaveLength(1);
+  const [staged] = await readdir(parent);
+  const exited = once(service!.child, "exit");
+  service!.child.kill("SIGKILL");
+  await exited;
+  const reopened = await connect("2026-12-02T08:02:00Z");
+  const response = await reopened.api("GET", `/artifacts?${reopened.query}`);
+  expect(response.body.entries).toHaveLength(1);
+  expect(response.body.entries[0].id).not.toBe(staged);
+  expect(await readdir(parent)).toEqual([response.body.entries[0].id]);
+  expect(double!.requests.filter(request => request.body.max_tokens === 1500)).toHaveLength(2);
+});
+
+test("references PDF and CSV in place and reports changed, missing, oversized and unsupported sources", async ({ page }) => {
+  const { api, query } = await setup();
+  const artifact = `/artifacts?${query}`;
+  const pdf = fictionalPdf();
+  const csv = "Item,Count\nPaper lantern,12\n";
+  await writeFile(join(workspace, "Lantern survey.pdf"), pdf);
+  await writeFile(join(workspace, "Lanterns.csv"), csv);
+  await writeFile(join(workspace, "Opaque.bin"), "Fictional bytes");
+  await writeFile(join(workspace, "Large.csv"), "x".repeat(1024 * 1024 + 1));
+  const add = async (title: string, path: string) => {
+    const response = await api("POST", artifact, { type: "file", title, path });
+    expect(response.status).toBe(201);
+    return response.body;
+  };
+  const pdfEntry = await add("Inspection", "Lantern survey.pdf");
+  const csvEntry = await add("Inspection", "Lanterns.csv");
+  const opaque = await add("Opaque file", "Opaque.bin");
+  const large = await add("Large list", "Large.csv");
+  expect(csvEntry.id).not.toBe(pdfEntry.id);
+  expect((await api("POST", artifact, { type: "file", title: "Unsafe", path: "../Lanterns.csv" })).status).toBe(400);
+  expect((await api("POST", artifact, { type: "link", title: "Unsafe", url: "javascript:alert(1)" })).status).toBe(400);
+  const link = await api("POST", artifact, { type: "link", title: "Fictional source", url: "https://example.test/lanterns" });
+  expect(link.status).toBe(201);
+  expect(await readFile(join(workspace, "Lantern survey.pdf"))).toEqual(pdf);
+  await expect(readdir(join(workspace, ".nexus", "artifacts"))).rejects.toMatchObject({ code: "ENOENT" });
+
+  const address = new URL(await launchUrl(service!));
+  address.pathname = "/artefacts";
+  address.searchParams.set("id", pdfEntry.id);
+  await page.goto(address.toString());
+  await expect(page.getByRole("img", { name: "PDF page 1" })).toBeVisible();
+  const open = async (id: string) => page.goto(`${address.origin}/artefacts?id=${id}`);
+  await open(csvEntry.id);
+  await expect(page.getByRole("table")).toContainText("Paper lantern");
+  await writeFile(join(workspace, "Lanterns.csv"), csv.replace("12", "18"));
+  await page.getByRole("button", { name: "Check source" }).click();
+  await expect(page.getByRole("alert")).toContainText("The source has changed");
+  await unlink(join(workspace, "Lantern survey.pdf"));
+  await open(pdfEntry.id);
+  await expect(page.getByRole("alert")).toContainText("The source file is missing");
+  await open(opaque.id);
+  await expect(page.getByText("Preview unavailable for this file type.")).toBeVisible();
+  await open(large.id);
+  await expect(page.getByText("This file is too large to preview.")).toBeVisible();
+  await open(link.body.id);
+  await expect(page.getByRole("link", { name: "Open link" })).toHaveAttribute("href", "https://example.test/lanterns");
+  expect((await api("DELETE", `/artifacts/${csvEntry.id}?${query}`)).status).toBe(200);
+  expect(await readFile(join(workspace, "Lanterns.csv"), "utf8")).toContain("18");
 });

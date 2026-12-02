@@ -79,6 +79,7 @@ function AgentRunDetails({ runId, hasDrafts }: { runId: string; hasDrafts: boole
             {tool.citations.length ? <ul>{tool.citations.map((citation, i) => <li key={i}><Link to={sourceLink(citation)}>{citation.label}</Link></li>)}</ul> : null}
           </li>
         ))}</ul> : null}
+        {run.data.artifacts.length ? <ul aria-label="Artefacts from this run">{run.data.artifacts.map(item => <li key={item.id}><Link to={`/artefacts?id=${item.id}`}>{item.title}</Link></li>)}</ul> : null}
       </>
       : open ? <p role="status">Loading run…</p> : null}
     </details>

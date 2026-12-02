@@ -22,6 +22,7 @@ import { Tooltips } from "./shell/Tooltips";
 import { AgentsPage } from "./agents/AgentsPage";
 import { CapabilitiesPage } from "./capabilities/CapabilitiesPage";
 import { ScheduledJobsPage } from "./jobs/ScheduledJobsPage";
+import { ArtifactsPage } from "./artifacts/ArtifactsPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
 import { useAgentNotifications } from "./notifications/AgentNotifications";
@@ -98,6 +99,10 @@ function useLiveUpdates(): boolean {
           void client.invalidateQueries({ queryKey: ["capabilities"] });
         }
         if (event.path === ".nexus/agent-schedules.json") void client.invalidateQueries({ queryKey: ["agent-jobs"] });
+        if (event.path === ".nexus/conversation-artifacts.json") {
+          void client.invalidateQueries({ queryKey: ["artefacts"] });
+          void client.invalidateQueries({ queryKey: ["agent-run"] });
+        }
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
         void client.invalidateQueries({ queryKey: ["trash"] });
@@ -356,6 +361,7 @@ function Shell() {
               <Route path="/agents" element={ws && <AgentsPage key={ws.workspaceId} workspaceId={ws.workspaceId} />} />
               <Route path="/capabilities" element={ws && <CapabilitiesPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
               <Route path="/scheduled-jobs" element={ws && <ScheduledJobsPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} timeZone={ws.timeZone} />} />
+              <Route path="/artefacts" element={ws && <ArtifactsPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
               <Route path="/c/:id" element={<ChatPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/graph" element={<GraphPage />} />

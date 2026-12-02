@@ -11,6 +11,7 @@ export interface PageEntry {
   needsWorkspace: boolean;
   /** Its icon in the side bar and the search dialog (UI port). */
   icon: IconName;
+  aliases?: string[];
   /** The side bar group it sits under (nexus-refresh); none for the first items. */
   group?: string;
 }
@@ -21,6 +22,7 @@ export const sections: PageEntry[] = [
   { to: "/agents", label: "Agents", needsWorkspace: true, icon: "sparkle", group: "Agent tools" },
   { to: "/capabilities", label: "Capabilities", needsWorkspace: true, icon: "shield", group: "Agent tools" },
   { to: "/scheduled-jobs", label: "Scheduled jobs", needsWorkspace: true, icon: "calendar", group: "Agent tools" },
+  { to: "/artefacts", label: "Artefacts", aliases: ["artifacts"], needsWorkspace: true, icon: "note", group: "Agent tools" },
   { to: "/notes", label: "Notes", needsWorkspace: true, icon: "note", group: "Knowledge" },
   { to: "/graph", label: "Graph", needsWorkspace: true, icon: "graph", group: "Knowledge" },
   { to: "/projects", label: "Projects", needsWorkspace: true, icon: "board", group: "Plan" },

@@ -46,6 +46,7 @@ export interface AgentRunSummary {
 export interface AgentRunDetails extends AgentRunSummary {
   tools: AgentToolReceipt[];
   approvals: AgentApproval[];
+  artifacts: Array<{ id: string; title: string }>;
 }
 
 export const AgentApprovalId = z.string().regex(/^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
