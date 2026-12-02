@@ -424,3 +424,23 @@ test("keys: outside a text field, / searches and 1 to 9 open the side bar's sect
   await page.keyboard.type("1");
   await expect(page).toHaveURL(/\/timetable$/);
 });
+
+test("calendar: a busy day in the month shows how many more it holds, and opens that day", async ({ page }) => {
+  svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
+  const api = await apiSession(svc);
+  for (let i = 0; i < 7; i++) {
+    await api("POST", "/events", { title: `Fictional meeting ${i + 1}`, reminder: false,
+      start: { dateTime: `2026-12-16T${String(9 + i).padStart(2, "0")}:00:00.000Z`, timeZone: "Europe/London" }, end: null });
+  }
+  await page.setViewportSize({ width: 1360, height: 800 });
+  await page.goto(await launchUrl(svc));
+  await page.goto(`http://127.0.0.1:${svc.port}/calendar?view=month&month=2026-12`);
+  const cell = page.locator('li.day[data-date="2026-12-16"]');
+  // Every event stays in the page; the ones the cell cannot show are counted.
+  await expect(cell.locator(".cal-event")).toHaveCount(7);
+  const more = cell.getByRole("button", { name: /^\+\d more$/ });
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(page).toHaveURL(/view=day/);
+  await expect(page).toHaveURL(/date=2026-12-16/);
+});

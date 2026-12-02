@@ -265,3 +265,5 @@ li.day.today { background: color-mix(in srgb, var(--accent-soft) 35%, var(--pane
   .calendar-page:is(.is-week, .is-day) .timetable-grid { flex: 0 1 auto; align-content: start; min-height: 0; overflow: auto; }
   .calendar-page:is(.is-week, .is-day) :is(.timetable-day-head, .timetable-corner) { position: sticky; top: 0; z-index: 4; background: var(--panel); }
 }
+.day-more { flex: none; align-self: flex-start; min-height: 20px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); font-size: 11.5px; font-weight: 650; cursor: pointer; }
+.day-more:hover { background: var(--hover); color: var(--ink); }

@@ -313,10 +313,10 @@ export function CalendarPage() {
                     : <span className="day-number" aria-hidden="true">{Number(day.date.slice(8))}</span>}
                   <span className="day-title" aria-hidden="true">{dayTitle(day.date)}</span>
                   {count ? (
-                    <ul className="day-items">
+                    <DayItems date={day.date} onMore={() => { const next = new URLSearchParams(params); next.set("view", "day"); next.set("date", day.date); setParams(next); }}>
                       {dayEvents.map((e) => <li key={e.id}><EventItem event={e} day={day.date} tz={tz} controls={controls} /></li>)}
                       {items.map((item) => <li key={`${item.issue.id}-${item.kind}`}><CalendarItem item={item} changes={changes} tz={tz} editors={editors} /></li>)}
-                    </ul>
+                    </DayItems>
                   ) : null}
                 </li>
               );
@@ -350,6 +350,32 @@ export function CalendarPage() {
           }} />
       ) : null}
     </section>
+  );
+}
+/**
+ * A month cell's items. Every item stays in the page; when the cell is too short to show them all
+ * (the month fits the window, 2 December), "+N more" counts the hidden ones and opens that day.
+ */
+function DayItems({ date, onMore, children }: { date: string; onMore: () => void; children: ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  const [hidden, setHidden] = useState(0);
+  useLayoutEffect(() => {
+    const ul = list.current;
+    if (!ul) return;
+    const count = () => {
+      const limit = ul.getBoundingClientRect().bottom + 1;
+      setHidden([...ul.children].filter((li) => li.getBoundingClientRect().bottom > limit).length);
+    };
+    count();
+    const ro = new ResizeObserver(count);
+    ro.observe(ul);
+    return () => ro.disconnect();
+  });
+  return (
+    <>
+      <ul className="day-items" ref={list}>{children}</ul>
+      {hidden > 0 ? <button type="button" className="day-more" onClick={onMore} data-tip={`Open ${dayTitle(date)}`}>+{hidden} more</button> : null}
+    </>
   );
 }
 /** Rows of calendar.json that Nexus cannot read in full: shown, and no write until they are fixed (Requirement 4.4). */
