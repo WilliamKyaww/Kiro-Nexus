@@ -22,7 +22,7 @@ export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HT
     setOpened(false);
     requestAnimationFrame(() => trigger.current?.focus());
   };
-  const drafts = useRef(new Map<string, string>());
+  const drafts = useRef(new Map<string, { text: string; mode?: "ask" | "chat" }>());
   const navigate = useNavigate();
   const conversations = useQuery({ queryKey: ["conversations", workspaceId], enabled: mounted,
     queryFn: () => api.get<{ conversations: Array<{ id: string; title: string }> }>("/conversations") });
@@ -50,7 +50,7 @@ export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HT
     const onDraft = (e: Event) => {
       const text = (e as CustomEvent<string>).detail;
       if (typeof text !== "string") return;
-      drafts.current.set("", text);
+      drafts.current.set("", { text });
       setId("");
       setDraftKey((k) => k + 1);
       setMounted(true);
@@ -68,7 +68,11 @@ export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HT
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const close = () => closeAndReturn();
-  const onDraft = (value: string) => drafts.current.set(id, value);
+  const draft = drafts.current.get(id);
+  const onDraft = (text: string, mode?: "ask" | "chat") => {
+    if (text) drafts.current.set(id, { text, mode: mode ?? drafts.current.get(id)?.mode });
+    else drafts.current.delete(id);
+  };
   const triggerButton = <button ref={trigger} className="btn chat-dock-btn" type="button" aria-label="Chat panel" aria-expanded={opened}
     onClick={() => { setMounted(true); setOpened(!opened); }}><Icon name="panel" /><span className="chat-dock-label">Chat beside page</span><kbd className="chat-dock-kbd">Ctrl J</kbd></button>;
   return <>{slot ? createPortal(triggerButton, slot) : null}
@@ -82,14 +86,18 @@ export function ChatPanel({ workspaceId, slot }: { workspaceId: string; slot: HT
         {id && !conversations.data?.conversations.some(c => c.id === id) && <option value={id}>Current conversation</option>}
         {conversations.data?.conversations.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
       </select>
-      {id && <button className="btn" onClick={() => { close(); navigate("/c/" + id, { state: { chatDraft: drafts.current.get(id) } }); }}>Expand chat</button>}
+      {id && <button className="btn" onClick={() => {
+        const current = drafts.current.get(id);
+        close();
+        navigate("/c/" + id, { state: { chatDraft: current?.text, chatDraftMode: current?.mode } });
+      }}>Expand chat</button>}
       <button className="btn" onClick={close}>Close chat</button></header>
       <div className="chat-scroll" onClick={e => {
         if ((e.target as Element).closest("a[href]") && window.matchMedia("(max-width: 900px)").matches) close();
       }}>
-        {id ? <ConversationSurface key={id} id={id} inPanel initialQuestion={drafts.current.get(id)} onDraft={onDraft}
+        {id ? <ConversationSurface key={id} id={id} inPanel initialQuestion={draft?.text} initialMode={draft?.mode} onDraft={onDraft}
           onReview={() => { if (window.matchMedia("(max-width: 900px)").matches) close(); }} /> :
-          <Composer key={draftKey} initialQuestion={drafts.current.get("")} onDraft={onDraft} onStarted={setId} />}
+          <Composer key={draftKey} initialQuestion={draft?.text} initialMode={draft?.mode} onDraft={onDraft} onStarted={setId} />}
       </div>
     </dialog>, document.body)}
   </>;

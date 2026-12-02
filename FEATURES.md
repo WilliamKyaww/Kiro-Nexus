@@ -6,6 +6,12 @@ not features.
 
 ## Product behaviour
 
+### Suggested follow-ups (verified by Codex (GPT 6.2 Sol), 2 December 2026)
+
+A finished Ask or Chat reply can offer up to two relevant follow-ups. Selecting one fills an editable draft in the reply's mode. The chips disappear while a draft exists. Expanding the dock carries the selected draft into full Chat without sending it.
+
+Three unit tests and eight Edge journeys covered cited and unconfirmed points, code, incomplete replies, a typed draft, keyboard focus and dock expansion. The provider double received no extra request when a suggestion was selected.
+
 ### Historical retry and edited resend (verified by Codex (GPT 6.2 Sol), 2 December 2026)
 
 In **Conversation actions**, select a settled Ask or Chat message, then choose **Regenerate** or **Edit and resend**. Select a model for that answer. The new exchange appends to the thread and uses the history before the selected question. Ask reads current workspace evidence. A stale transcript offers a reload and keeps the edited draft. Edit and corrections retain their existing retry controls.

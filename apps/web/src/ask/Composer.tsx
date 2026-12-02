@@ -5,7 +5,8 @@ import type { WorkspaceView } from "@nexus/schema";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
-import { useAsk, useAskStatus, type AskMode } from "./ask";
+import { useAsk, useAskStatus, useConversation, type AskMode } from "./ask";
+import { followUps, type FollowUp } from "../chat/followUps";
 import { TranscriptActions } from "../chat/TranscriptActions";
 import { ModelPicker } from "../chat/ChatBits";
 import { setChatPrefs, useChatPrefs } from "../chat/chatPrefs";
@@ -19,11 +20,23 @@ import { setChatPrefs, useChatPrefs } from "../chat/chatPrefs";
  */
 export interface ComposerOptions {
   conversationId?: string; busy?: boolean; initialQuestion?: string;
-  onStarted?: (id: string) => void; onDraft?: (text: string) => void;
+  onStarted?: (id: string) => void; onDraft?: (text: string, mode?: "ask" | "chat") => void;
+  initialMode?: "ask" | "chat";
   /** The chat page: the mode follows the chat settings, and Enter sends (Shift+Enter for a new line). */
   rememberMode?: boolean;
 }
-export function Composer({ conversationId, busy = false, onStarted, initialQuestion = "", onDraft, rememberMode = false }: ComposerOptions) {
+function SuggestedFollowUps({ id, draft, onChoose }: { id: string; draft: string; onChoose: (item: FollowUp) => void }) {
+  const conversation = useConversation(id).data;
+  const prompts = conversation ? followUps(conversation, draft) : [];
+  if (!prompts.length) return null;
+  return <div className="row" role="group" aria-label="Suggested follow-ups">
+    {prompts.map((item) => (
+      <button className="chip chip-button" type="button" key={item.label} title={item.prompt} onClick={() => onChoose(item)}>{item.label}</button>
+    ))}
+  </div>;
+}
+
+export function Composer({ conversationId, busy = false, onStarted, initialQuestion = "", onDraft, initialMode, rememberMode = false }: ComposerOptions) {
   const status = useAskStatus();
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
   const ask = useAsk();
@@ -34,8 +47,12 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
   const [fieldError, setFieldError] = useState<string | null>(null);
   const sending = useRef(false);
   const prefs = useChatPrefs();
-  const [mode, setModeState] = useState<AskMode>(rememberMode ? prefs.mode : "ask");
-  useEffect(() => { if (rememberMode) setModeState(prefs.mode); }, [rememberMode, prefs.mode]);
+  const [mode, setModeState] = useState<AskMode>(initialMode ?? (rememberMode ? prefs.mode : "ask"));
+  const lastPreference = useRef(prefs.mode);
+  useEffect(() => {
+    if (rememberMode && lastPreference.current !== prefs.mode) setModeState(prefs.mode);
+    lastPreference.current = prefs.mode;
+  }, [rememberMode, prefs.mode]);
   const setMode = (m: AskMode) => {
     setModeState(m);
     setFieldError(null);
@@ -111,6 +128,14 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
 
   return (
     <form className={compact ? "composer-form composer-form-compact" : "composer-form"} onSubmit={submit} aria-label="Ask about your notes and projects">
+      {conversationId && !busy && !ask.isPending && canSend ? (
+        <SuggestedFollowUps id={conversationId} draft={question} onChoose={(item) => {
+          setMode(item.mode);
+          setQuestion(item.prompt);
+          onDraft?.(item.prompt, item.mode);
+          field.current?.focus();
+        }} />
+      ) : null}
       <div className={compact ? "composer composer-compact" : "composer"}>
         <label htmlFor={fieldId} className="sr-only">{editing ? "Describe the changes for Nexus to propose" : "Ask about your notes and projects"}</label>
         <textarea id={fieldId} ref={field} rows={compact ? 1 : 3} value={question} onChange={(e) => {

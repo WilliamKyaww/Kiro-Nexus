@@ -103,6 +103,7 @@ export function ChatPage() {
   const showLeft = (v: boolean) => { setLeftOpen(v); if (!narrow) setChatPrefs({ left: v }); };
   const showRight = (v: boolean) => { setRightOpen(v); if (!narrow) setChatPrefs({ right: v }); };
   const draft = typeof state?.chatDraft === "string" ? state.chatDraft : "";
+  const draftMode = state?.chatDraftMode === "chat" || state?.chatDraftMode === "ask" ? state.chatDraftMode : undefined;
   return (
     <div className={`chat-layout view-flush${leftOpen ? " left-open" : ""}${rightOpen ? " right-open" : ""}`}>
       {leftOpen ? <ConversationList activeId={id ?? null} onHide={() => showLeft(false)} /> : null}
@@ -117,7 +118,7 @@ export function ChatPage() {
         </header>
         <div className="chat-scroll-area">
           {id ? (
-            <ConversationSurface key={id} id={id} inChat rememberMode initialQuestion={draft} />
+            <ConversationSurface key={id} id={id} inChat rememberMode initialQuestion={draft} initialMode={draftMode} />
           ) : (
             <div className="chat-new">
               <h1 className="chat-hello">What shall we work on?</h1>

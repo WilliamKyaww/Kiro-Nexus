@@ -49,6 +49,29 @@ test("copies a real grounded answer and exports its citations to a Markdown file
     expect(bytes).toContain(prompt);
     expect(bytes).toContain(clipboard);
     expect(bytes).not.toContain("nexus-fake-e2e-transcript-key");
+
+    const id = new URL(page.url()).pathname.split("/").at(-1)!;
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Home", exact: true }).click();
+    await page.getByRole("button", { name: "Chat panel" }).click({ timeout: 10000 });
+    const dock = page.getByRole("dialog", { name: "Chat panel" });
+    await dock.getByRole("combobox", { name: "Conversation", exact: true }).selectOption(id);
+    const chip = dock.getByRole("button", { name: "Explain the evidence" });
+    await expect(chip).toBeVisible();
+    const textbox = dock.getByRole("textbox", { name: "Ask about your notes and projects" });
+    await textbox.fill("Keep this draft");
+    await expect(chip).toHaveCount(0);
+    await expect(textbox).toHaveValue("Keep this draft");
+    await textbox.fill("");
+    const requests = double.requests.length;
+    await chip.focus();
+    await page.keyboard.press("Enter");
+    await expect(textbox).toBeFocused();
+    const suggested = await textbox.inputValue();
+    expect(suggested).toContain("Which sources support this finding");
+    expect(double.requests).toHaveLength(requests);
+    await dock.getByRole("button", { name: "Expand chat" }).click();
+    await expect(page.getByRole("textbox", { name: "Ask about your notes and projects" })).toHaveValue(suggested);
+    expect(double.requests).toHaveLength(requests);
   } finally {
     await service?.stop();
     await double.close();
