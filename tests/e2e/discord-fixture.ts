@@ -41,7 +41,7 @@ export async function discordDouble() {
     if (request.headers.authorization !== `Bot ${discordToken}`) { respond(401, { message: "Fictional token refused" }); return; }
     calls.push({ method: request.method ?? "", path });
     if (path === "/api/v10/users/@me") respond(200, { id: discordBot, username: "fictional-nexus", bot: true });
-    else if (path === "/api/v10/gateway/bot") respond(200, { url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}/gateway`, session_start_limit: { remaining: 100, reset_after: 5000 } });
+    else if (path === "/api/v10/gateway/bot") respond(200, { url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}/gateway`, session_start_limit: { remaining: 100, reset_after: 0 } });
     else if (path === `/api/v10/channels/${discordDm}`) respond(200, { id: discordDm, type: 1, recipients: [{ id: discordUser, username: "fictional-lantern" }] });
     else if (path === `/api/v10/channels/${discordGroup}`) respond(200, { id: discordGroup, type: 3, recipients: [{ id: discordUser, username: "fictional-lantern" }] });
     else if (path === `/api/v10/channels/${discordDm}/messages` && request.method === "POST") {

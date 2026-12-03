@@ -7,7 +7,7 @@ const Actor = z.object({ id: Snowflake, username: z.string().min(1).max(80), glo
 const Message = z.object({ id: Snowflake, channel_id: Snowflake, author: Actor, timestamp: z.iso.datetime({ offset: true }),
   content: z.string().max(8000), type: z.literal(0), guild_id: z.undefined().optional(), webhook_id: z.undefined().optional(), message_snapshots: z.undefined().optional() });
 const DM = z.object({ id: Snowflake, type: z.literal(1), recipients: z.array(Actor).min(1).max(2) });
-const GatewayUrl = z.object({ url: z.string().max(200), session_start_limit: z.object({ remaining: z.number().int().nonnegative(), reset_after: z.number().positive() }).optional() });
+const GatewayUrl = z.object({ url: z.string().max(200), session_start_limit: z.object({ remaining: z.number().int().nonnegative(), reset_after: z.number().nonnegative() }).optional() });
 const Session = z.object({ session_id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/), resume_gateway_url: z.string().max(200) });
 const Event = z.object({ op: z.number().int(), d: z.unknown(), t: z.string().nullish(), s: z.number().int().nonnegative().nullish() });
 const Hello = z.object({ heartbeat_interval: z.number().int().min(100).max(120_000) });
