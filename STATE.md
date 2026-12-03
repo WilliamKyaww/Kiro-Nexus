@@ -20,6 +20,13 @@
     - The zip passed `npm run package:smoke -- --agent-receipts` (12 of 12).
     - The installer's unpacked app passed the shared first run (9 of 9).
     - The installer was rebuilt (`Nexus-Setup-0.1.0-x64.exe`, 107.4 MB).
+  - **The worktree is gone (at Will's request).** The full suite passed again on `5955328`
+    (237 passed, 4 skipped). The merged branch was then deleted and its worktree
+    unregistered. The sibling folder `Kiro-Nexus-agentic-platform-expansion` now holds only
+    `.tmp\try`, the profile and workspace where Will's Discord bot is paired. It stays at that
+    path because the connection is bound to the workspace folder, and a copy needs a fresh
+    connection (DEC-100). Codex's evidence moved to `.tmp\agentic-evidence\` in `main`. A
+    web service left running from the T11 live pilot was stopped cleanly first.
   - **Still open.**
     - `npm run package:installer-smoke` did not run, because Nexus 0.1.0 is installed on
       Will's computer. It installs and removes its own copy, so it needs that copy
