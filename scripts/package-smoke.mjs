@@ -29,6 +29,11 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok }); console.lo
 
 const env = { ...process.env, NEXUS_PROFILE_DIR: profile };
 for (const k of ["ELECTRON_RUN_AS_NODE", "NEXUS_WORKSPACE", "NEXUS_SERVICE_ENTRY", "NEXUS_WEB_DIST", "NEXUS_SAMPLE_DIR", "NODE_PATH"]) delete env[k];
+const agentReceipts = process.argv.includes("--agent-receipts");
+if (agentReceipts) {
+  env.NEXUS_TEST_CLOCK = "2026-12-02T08:00:00Z";
+  env.NEXUS_E2E_NOTIFY_LOG = join(base, "native.jsonl");
+}
 let app;
 try {
   app = await electron.launch({ executablePath: exe, args: [], env, cwd: base, timeout: 60_000 });
@@ -36,7 +41,7 @@ try {
   check("runs from the unzipped copy", info.exe === exe && info.appPath === join(base, "Nexus-win32-x64", "resources", "app"), `${info.exe}, app ${info.appPath}`);
   check("name and version", info.name === "Nexus" && info.version === pkg.version, `${info.name} ${info.version}, Electron ${info.electron}`);
 
-  if (process.argv.includes("--agent-receipts")) {
+  if (agentReceipts) {
     const { checkAgentReceipts } = await import("./agent-receipt-smoke.mjs");
     await checkAgentReceipts(app, base, check);
   }
@@ -60,6 +65,27 @@ try {
   await win.getByText("Build calendar view").first().waitFor({ timeout: 15_000 });
   check("board shows NEX-1", true);
   await win.screenshot({ path: join(shots, "board.png") });
+
+  if (agentReceipts) {
+    const sections = win.getByRole("navigation", { name: "Sections" });
+    await sections.getByRole("link", { name: "Scheduled jobs" }).click();
+    await win.getByRole("button", { name: "Personal reminder", exact: true }).click();
+    const editor = win.getByRole("region", { name: "Personal reminder editor" });
+    await editor.getByLabel("Reminder text").fill("Count the fictional lanterns.");
+    await editor.getByLabel("Date", { exact: true }).fill("2026-12-02");
+    await editor.getByLabel("Local time").fill("08:01");
+    await editor.getByRole("button", { name: "Preview schedule" }).click();
+    await editor.getByRole("button", { name: "Save and enable" }).click();
+    await editor.waitFor({ state: "hidden" });
+    const info = JSON.parse(await readFile(join(profile, "service.json"), "utf8"));
+    const tick = await fetch(`http://127.0.0.1:${info.port}/api/v1/control/clock`, { method: "POST", body: JSON.stringify({ now: "2026-12-02T08:01:00Z" }),
+      headers: { authorization: `Bearer ${info.controlSecret}`, "content-type": "application/json" } });
+    if (!tick.ok) throw new Error("Could not advance the packaged test clock.");
+    await sections.getByRole("link", { name: /^Notifications/ }).click();
+    await win.getByTestId("agent-notification").getByText(/Count the fictional lanterns/).waitFor();
+    check("packaged service records an AI-off job notification", existsSync(join(profile, "agent-runtime.sqlite")));
+    await win.screenshot({ path: join(shots, "agent-notification.png") });
+  }
 
   check("workspace lock held while running", (await readdir(join(sample, ".nexus"))).includes("lock"));
   await app.close();

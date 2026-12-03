@@ -109,11 +109,22 @@ test("recovers a received private message and confirms tomorrow at 15:00 once", 
   expect((await api("DELETE", `${path}?${query}`)).status).toBe(200);
 });
 
-test("brief delivery retries 429 and keeps lost provider outcomes quiet across restart", async () => {
+test("brief delivery retries 429 and keeps lost provider outcomes quiet across restart", async ({ page }, testInfo) => {
   const { api, view, query, agent, path } = await setup({}, true);
-  const { body: saved } = await api("POST", `/agent-jobs?${query}`, { name: "Fictional morning brief", kind: "morning_brief", agentId: agent.id, prompt: "",
-    recurrence: { type: "daily" }, time: "08:01", timeZone: "Europe/London", destination: "telegram", enabled: true, baseRevision: null });
-  const job = saved.job;
+  const address = new URL(await launchUrl(svc!)); address.pathname = "/agents";
+  await page.goto(address.toString());
+  await page.getByRole("link", { name: "Schedule a morning brief for Fictional lantern assistant" }).click();
+  const editor = page.getByRole("region", { name: "Morning brief editor" });
+  await expect(editor.getByRole("combobox", { name: "Workspace agent" })).toHaveValue(agent.id);
+  await editor.getByLabel("Local time").fill("08:01");
+  await editor.getByLabel("Destination").selectOption("telegram");
+  await editor.getByRole("button", { name: "Preview schedule" }).click();
+  const preview = page.getByRole("region", { name: "Schedule preview" });
+  await expect(preview).toContainText("Paired Telegram chat · Europe/London");
+  await expect(preview).toContainText("can read issues");
+  await preview.getByRole("button", { name: "Save and enable" }).click();
+  await expect(editor).toBeHidden();
+  const job = (await api("GET", `/agent-jobs?${query}`)).body.jobs[0].job;
   const runs = () => provider!.requests.filter(request => request.body.max_tokens === 1500);
   telegram.settings.send = "rate";
   await tick("2026-12-02T08:01:00Z");
@@ -139,6 +150,22 @@ test("brief delivery retries 429 and keeps lost provider outcomes quiet across r
   expect(telegram.sent).toHaveLength(2);
   expect(runs()).toHaveLength(2);
   expect((await restarted.api("GET", `/artifacts?${query}&jobId=${job.id}`)).body.entries).toHaveLength(1);
+  const notifications = new URL(await launchUrl(svc!)); notifications.pathname = "/notifications";
+  await page.goto(notifications.toString());
+  const brief = page.getByTestId("agent-notification").filter({ hasText: "Morning brief is ready" });
+  await expect(brief).toContainText("Telegram · Delivered");
+  await brief.getByRole("link", { name: "Morning brief is ready" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${delivery.conversationId}$`));
+  await page.getByText("Run details", { exact: true }).click();
+  const report = page.getByRole("list", { name: "Artefacts from this run" }).getByRole("link", { name: "Morning brief" });
+  await report.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByLabel("Markdown preview")).toContainText("NEX-1");
+  await page.getByLabel("Markdown preview").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("pilot-telegram-brief-390.png") });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("Morning brief.md");
 });
 
 test("disconnected or switched workspaces stop pending Telegram delivery", async () => {
