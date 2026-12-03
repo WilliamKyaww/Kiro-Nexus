@@ -26,11 +26,21 @@ test("agents keep separate profiles, show a missing model and work at phone widt
     await page.getByRole("button", { name: "New agent" }).click();
     const create = page.getByRole("dialog", { name: "New agent" });
     await expect(create.getByText("No models are available.", { exact: false })).toBeVisible();
+    // A new agent is offered the first avatar no agent shows, and any of the twelve can be chosen (DEC-069).
+    await expect(create.getByRole("radio", { name: "Red" })).toBeChecked();
+    await expect(create.getByRole("group", { name: "Avatar" }).getByRole("radio")).toHaveCount(12);
+    await create.getByRole("radio", { name: "Teal" }).check();
+    // Each picture's name shows on hover, drawn inside the modal dialog so the dialog cannot cover it.
+    await create.getByRole("radio", { name: "Sky blue" }).hover();
+    await expect(create.locator(".hover-tip")).toHaveText("Sky blue");
     await create.getByLabel("Name").fill("Notes steward");
     await create.getByLabel("Persona").fill("Read fictional meeting decisions.");
     await create.getByRole("checkbox", { name: "Notes" }).check();
     await create.getByRole("button", { name: "Save agent" }).click();
     await expect(page.getByRole("heading", { name: "Notes steward" })).toBeVisible();
+    const avatar = (name: string) => page.getByRole("list", { name: "Workspace agents" }).getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { name }) }).locator("img.agent-avatar");
+    await expect(avatar("Notes steward")).toHaveAttribute("data-avatar", "teal");
 
     const key = await api("POST", "/keys", {
       custom: { name: "Fixture provider", baseUrl: provider.baseUrl, model: modelId },
@@ -38,6 +48,7 @@ test("agents keep separate profiles, show a missing model and work at phone widt
     });
     expect(key.status).toBe(201);
     await page.getByRole("button", { name: "New agent" }).click();
+    await expect(create.getByRole("radio", { name: "Red" })).toBeChecked();
     await create.getByLabel("Name").fill("Schedule scout");
     await create.getByLabel("Persona").fill("Track upcoming fictional deadlines.");
     await create.getByRole("checkbox", { name: "Issues" }).check();
@@ -49,8 +60,8 @@ test("agents keep separate profiles, show a missing model and work at phone widt
     const stored = await readFile(join(workspace, ".nexus", "agents.json"), "utf8");
     expect(stored).not.toContain(fixtureKey);
     expect(JSON.parse(stored).agents).toMatchObject([
-      { name: "Notes steward", model: null, scope: { notes: true, issues: false, calendar: false } },
-      { name: "Schedule scout", model: { providerId: key.body.providerId, modelId }, scope: { notes: false, issues: true, calendar: true } },
+      { name: "Notes steward", model: null, scope: { notes: true, issues: false, calendar: false }, avatar: "teal" },
+      { name: "Schedule scout", model: { providerId: key.body.providerId, modelId }, scope: { notes: false, issues: true, calendar: true }, avatar: "red" },
     ]);
     expect((await api("GET", "/keys")).body.routing.mode).toBe("auto");
     await mkdir(evidence, { recursive: true });
@@ -76,9 +87,12 @@ test("agents keep separate profiles, show a missing model and work at phone widt
     await expect(edit.getByRole("checkbox", { name: "Notes" })).not.toBeChecked();
     await page.screenshot({ path: join(evidence, "narrow-editor.png") });
     await edit.getByLabel("Model").selectOption("");
+    await expect(edit.getByRole("radio", { name: "Red" })).toBeChecked();
+    await edit.getByRole("radio", { name: "Violet" }).check();
     await edit.getByLabel("Name").fill("Diary scout");
     await edit.getByRole("button", { name: "Save agent" }).click();
     await expect(page.getByRole("heading", { name: "Diary scout" })).toBeVisible();
+    await expect(avatar("Diary scout")).toHaveAttribute("data-avatar", "violet");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({ path: join(evidence, "narrow.png") });
 
@@ -90,7 +104,7 @@ test("agents keep separate profiles, show a missing model and work at phone widt
     await remove.getByRole("button", { name: "Delete agent" }).click();
     await expect(page.getByRole("heading", { name: "Notes steward" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Diary scout" })).toBeVisible();
-    expect(JSON.parse(await readFile(join(workspace, ".nexus", "agents.json"), "utf8")).agents).toMatchObject([{ name: "Diary scout", model: null }]);
+    expect(JSON.parse(await readFile(join(workspace, ".nexus", "agents.json"), "utf8")).agents).toMatchObject([{ name: "Diary scout", model: null, avatar: "violet" }]);
   } finally {
     await service?.stop();
     await provider.close();

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { AGENT_SOURCES, type AgentProfile, type WorkspaceView } from "@nexus/schema";
+import { AgentAvatar } from "../agents/AgentAvatar";
 import { SOURCE_LABEL } from "../agents/AgentDialogs";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
@@ -187,6 +188,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
         {compact ? <div className="composer-chips">{chips}</div> : null}
         {agentMode && profiles.length > 0 ? <label className="row">
           Workspace agent
+          {agent ? <AgentAvatar agent={agent} size={24} /> : null}
           <select className="input input-sm agent-choice" value={agent?.id ?? ""} onChange={event => { setAgentId(event.target.value); ask.reset(); }} disabled={busy || ask.isPending}>
             <option value="">Choose an agent</option>
             {profiles.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}

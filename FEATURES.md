@@ -6,6 +6,55 @@ not features.
 
 ## Product behaviour
 
+### Avatars, Telegram and Discord marks, Messaging, Browse and the taskbar (verified by Claude Code, 3 December 2026)
+
+Will's evening round of 3 December, after he installed the overnight build.
+- **Agent avatars (DEC-069).** Will's twelve avatars show on the agent tiles, in the editor,
+  beside Chat's agent picker and on a Messaging connection. The editor offers all twelve, and
+  a new agent gets the first colour that no agent shows yet. An agent saved before avatars
+  shows the one its ID picks. Each colour's name shows on hover.
+- **Check's tip says "Check now" (DEC-067).** What a check sends is still in the button's
+  accessible description, the corner card and the result.
+- **Telegram and Discord marks (DEC-114).** The companies' own marks show on the Messaging
+  tabs, at the head of each platform's panel and on the Connectors cards.
+- **Messaging fills the centre.** The page is one centred column, up to 60 rem wide. The agent
+  and token fields sit side by side, 40 px tall.
+- **Browse opens where it was clicked (DEC-110, amended).** A popular repository's skills open
+  under its row, in view, and the button becomes **Hide**. A recommended skill's progress or
+  problem shows on its own card.
+- **Installable skills come first.** One collection used to open on 67 `.gemini/skills` copies
+  that Nexus cannot install. It now opens on skills Nexus can install.
+- **The taskbar shows the N (DEC-115).** Runs from the repository use their own Windows app
+  ID, so they no longer give the installed Nexus Electron's atom.
+- **Hover tips show inside dialogs.** A dialog's icon buttons and the avatar names have tips
+  there too.
+
+Checks:
+- Unit tests:
+  - avatar files, the ID fallback and the suggestion;
+  - the listing order;
+  - an HTTP test that keeps, changes and refuses avatars, and reads an agent saved without one;
+  - 771 unit tests in all.
+- Journeys:
+  - The agents journey chooses, saves and edits avatars, and reads a colour's name from its
+    tip inside the dialog. It first timed out, because the hover lift drew the picture over its
+    radio button. The radio button now stays on top.
+  - The skills journey opens a collection under its row, in view, and hides it.
+  - 32 agent, runtime and job journeys passed, then 14 for skills, checks, Telegram, Discord
+    and agents.
+- Screenshots on the fictional sample, with no keys, in light and dark
+  (`.tmp/visual/shots/`): the agents, the picker with a tip, both Messaging tabs, the
+  Connectors cards, Browse and Chat's agent picker. They showed the marks first drawn on an
+  accent square, from a clash with an unused class. That clash is fixed.
+- Live against GitHub: Browse opened `alirezarezvani/claude-skills`, the fifth collection,
+  under its row and in view. Before the order fix, its first 67 cards could not be installed.
+  Afterwards, it opened on installable skills.
+- The full Edge and Electron suite on this build: 244 passed and 4 skipped, in 10.6 minutes.
+- Typecheck clean, and the secret scan passed.
+- Not verified:
+  - the N on Will's own taskbar, which needs a restart of Nexus;
+  - installing the rebuilt installer over the existing copy.
+
 ### Agents draft timetable slots and changes to existing events (verified by Claude Code, 3 December 2026)
 
 Will asked for agents to add to and edit the calendar and the timetable (DEC-113).
@@ -122,7 +171,8 @@ Checks:
 Will's overnight round of 3 December (DEC-066 to DEC-068).
 - **Agents are tiles (DEC-067).** Each agent is a filled tile with its own coloured initial,
   so neighbouring agents stand apart. Its actions are icon buttons named by their hover tips:
-  Check, Check-ins, Memory and skills, Schedule a morning brief, Edit and Delete.
+  Check, Check-ins, Memory and skills, Schedule a morning brief, Edit and Delete. Since that
+  evening, avatars replace the initials (DEC-069), and Check's tip says only "Check now".
 - **One click checks.** Check runs at once; there is no second Run button. Its hover tip
   says what is sent and to which model. While it runs, a card at the bottom right says the
   same, and the result opens in the tile. A check keeps running on another page, and its

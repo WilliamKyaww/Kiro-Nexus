@@ -216,6 +216,10 @@ label > input, label > select, label > textarea { font-weight: 400; }
 
 /* ---------- Shared components ---------- */
 .i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+/* A messaging service's own mark (PlatformMark): its proportions kept inside a square. */
+.platform-mark { flex: none; object-fit: contain; user-select: none; }
+/* An agent's avatar (DEC-069). The art fills its square, so it keeps the logo's rounded square. */
+.agent-avatar { display: block; flex: none; border-radius: 26%; object-fit: cover; user-select: none; }
 /* The older icon class of the shell's first stream. */
 .shell-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 /* Segmented control: Ask and Edit, Source and Preview, Month and Agenda. .segmented is its older name. */
@@ -328,11 +332,6 @@ label > input, label > select, label > textarea { font-weight: 400; }
 .topbar { grid-column: 1 / -1; grid-row: 1; position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; min-width: 0; height: var(--topbar-h); padding: 0 12px 0 16px; background: var(--shell); }
 .menu-btn { display: none; }
 .brand { display: flex; align-items: center; gap: 9px; flex: none; width: calc(var(--sidebar-w) - 28px); color: var(--ink); font: 650 15px var(--font-display); letter-spacing: -0.01em; }
-/* The iris tile with two linked rings. */
-.brand-mark { position: relative; width: 24px; height: 24px; flex: none; border-radius: 7px; background: var(--accent); }
-.brand-mark::before, .brand-mark::after { content: ""; position: absolute; top: 7px; width: 10px; height: 10px; border: 2px solid var(--on-accent); border-radius: 50%; }
-.brand-mark::before { left: 4px; }
-.brand-mark::after { left: 10px; opacity: 0.7; }
 /* The search trigger; it opens the command palette. */
 .search { flex: 0 1 520px; min-width: 0; height: 34px; min-height: 34px; justify-content: flex-start; gap: 8px; padding: 0 6px 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--ink-3); font-size: 14px; font-weight: 400; text-align: left; transition: border-color 0.15s; }
 .search:hover:not(:disabled) { border-color: var(--line-2); background: var(--raised); color: var(--ink-2); }

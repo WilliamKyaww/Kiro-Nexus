@@ -1,17 +1,25 @@
 /* Messaging (Telegram and Discord). Surfaces are told apart by fill, never by an outline
    (DEC-057): the platform's panel is filled, and the preferences and deliveries on it are a step
    further. */
-.messaging-page { max-width: 72rem; margin-inline: auto; }
-.messaging-platforms { margin-block: 0 12px; }
-.messaging-panel { max-width: 42rem; padding: 18px 20px; border-radius: 12px; background: var(--fill-1); overflow-wrap: anywhere; }
-.messaging-panel h2 { margin: 0 0 12px; font-size: 16px; }
+/* One centred column, with the platform's panel as wide as it (Will, 3 December: "make the box
+   bigger and in the centre"). */
+.messaging-page { max-width: 60rem; margin-inline: auto; }
+.messaging-platforms { margin-block: 0 14px; }
+.messaging-platforms button { gap: 8px; height: 36px; min-height: 36px; padding: 0 16px; font-size: 14px; }
+.messaging-panel { padding: 24px 28px; border-radius: 14px; background: var(--fill-1); overflow-wrap: anywhere; }
+.messaging-panel-head { display: flex; align-items: center; gap: 14px; margin-block-end: 18px; }
+.messaging-panel-head h2 { margin: 0; font-size: 18px; }
+.messaging-panel-head .sub { margin: 2px 0 0; }
 .messaging-panel > p { color: var(--ink-2); }
-.messaging-form { display: grid; gap: 10px; max-width: 26rem; margin-block: 12px; }
-.messaging-form label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
+.messaging-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin-block: 16px 4px; }
+.messaging-form > :not(label), .messaging-form label:only-of-type { grid-column: 1 / -1; }
+.messaging-form label { display: grid; gap: 6px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
+.messaging-form .input { width: 100%; min-width: 0; height: 40px; }
 .messaging-form .btn { justify-self: start; }
 .messaging-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .messaging-meta dt { color: var(--ink-3); }
 .messaging-meta dd { margin: 0; overflow-wrap: anywhere; }
+.messaging-agent { display: inline-flex; align-items: center; gap: 8px; }
 .messaging-actions { margin-block-start: 14px; flex-wrap: wrap; }
 .messaging-pairing { display: grid; gap: 10px; justify-items: start; margin: 14px 0; }
 .messaging-pairing p { margin: 0; }
@@ -33,7 +41,8 @@
 .messaging-deliveries li p { margin: 0 0 4px; }
 .messaging-deliveries li .row { gap: 10px; flex-wrap: wrap; font-size: 13px; }
 @media (max-width: 640px) {
-  .messaging-panel { padding: 14px; }
+  .messaging-panel { padding: 16px; }
+  .messaging-form { grid-template-columns: minmax(0, 1fr); }
   .messaging-meta { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .messaging-meta dd + dt { margin-block-start: 6px; }
 }

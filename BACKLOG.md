@@ -100,6 +100,9 @@ pass on `e61a3d4` and run 4:
 - [ ] Reminders that fire while the app is closed.
 - [ ] Agent drafts that delete events or timetable slots, change repeating events, or edit
   existing slots. DEC-113 left these out.
+- [ ] An agent's avatar beside its answers in a conversation. DEC-069 shows it on the tiles,
+  in the editor, beside Chat's agent picker and on Messaging only.
+- [ ] Nexus's icon on the portable zip's `Nexus.exe`. Only the installer sets it (DEC-115).
 - [ ] Signed installers and macOS or Linux packages.
 
 Assistant conversation controls, research and artifact candidates are prioritised in the [assistant harness checklist](.kiro/specs/assistant-harness/tasks.md).

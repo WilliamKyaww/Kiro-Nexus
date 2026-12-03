@@ -1,5 +1,35 @@
 # State
 
+- **Will's evening round (3 December 2026, Claude Code, Opus 5.5).** Will installed the
+  overnight build, then asked for:
+  - a shorter Check tip;
+  - Telegram and Discord icons;
+  - a bigger, centred Messaging box;
+  - Nexus's icon on the taskbar;
+  - a working Browse for GitHub skills;
+  - his ChatGPT-made agent avatars, with a picker;
+  - the tech stack rule for planning agents.
+
+  The results:
+  - **Done.**
+    - Avatars (DEC-069).
+    - The marks and Messaging (DEC-114).
+    - Browse opens where it was clicked, with installable skills first (DEC-110, amended).
+    - The taskbar (DEC-115).
+    - The tip (DEC-067, amended).
+    - The rule, in `AGENTS.md`, a new `CLAUDE.md` and Kiro's tech steering (DEC-111, amended).
+
+    Details and checks are in FEATURES.md.
+  - **The full suite** on this build: 244 passed and 4 skipped, in 10.6 minutes. All 771 unit
+    tests passed.
+  - **On Will's machine.**
+    - The stray `Electron.lnk` that gave the installed Nexus Electron's atom was moved out of
+      the Start menu (DEC-115).
+    - The original avatars stay untracked in `Nexus Agent Avatars/` until Will decides
+      whether to commit them.
+  - **Next:** the further ideas Will will send after this batch, then his demo recording.
+    Still open: the installer smoke, and the live Telegram and Discord checks.
+
 - **Will's overnight round (3 December 2026, Claude Code, Opus 5.5).** Will asked, at 5:09 am,
   for clearer agents, icon buttons, one-click checks, big text boxes, a wider job editor, one
   look for every add button, a better way to import skills, a tech stack inventory and live

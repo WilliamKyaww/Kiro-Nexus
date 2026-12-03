@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { AGENT_SOURCES, type AgentContextView, type AgentProfile, type AgentSource, type CapabilityTool, type CapabilityView, type InstalledSkill } from "@nexus/schema";
 import { SOURCE_LABEL } from "../agents/AgentDialogs";
 import { api, notePathParam } from "../api";
+import { PlatformMark } from "../components/PlatformMark";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
@@ -149,7 +150,7 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
       {tab === "Connectors" ? <div className="cap-connectors">{(["telegram", "discord"] as const).map(platform => {
         const state = ({ telegram, discord })[platform];
         const connection = state.data?.connection;
-        return <section className="cap-external" aria-label={`${channelName[platform]} connector`} key={platform}><h2>{channelName[platform]}</h2>
+        return <section className="cap-external cap-connector" aria-label={`${channelName[platform]} connector`} key={platform}><h2><PlatformMark platform={platform} size={28} />{channelName[platform]}</h2>
           {state.error ? <ErrorNote error={state.error} /> : <p>{connection ? `${connection.username} · ${connection.peer ? "Private chat paired" : "Awaiting pairing"}` : "Connect a personal bot in Messaging."}</p>}
           <Link className="btn" to={`/messaging?platform=${platform}`}>Open {channelName[platform]} in Messaging</Link></section>;
       })}</div>

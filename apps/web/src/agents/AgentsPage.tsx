@@ -5,6 +5,7 @@ import { AGENT_SOURCES, type AgentProfile } from "@nexus/schema";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
 import { useKeys, type ProviderView } from "../keys/keys";
+import { AgentAvatar } from "./AgentAvatar";
 import { AgentEditor, DeleteAgentDialog, SOURCE_LABEL, modelLabel, errorMessage } from "./AgentDialogs";
 import { AgentCheckPanel } from "./AgentCheckPanel";
 import { AgentContextPanel } from "./AgentContextPanel";
@@ -13,13 +14,6 @@ import { checkKey, dismissCheck, startCheck, useCheckRuns } from "./checkRuns";
 import "./agents.css";
 
 type PanelKind = "context" | "check-ins";
-
-/** A stable colour for an agent's initial, from the six avatar tokens (white text passes 4.5:1). */
-function avatarTone(id: string): number {
-  let hash = 0;
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return (hash % 6) + 1;
-}
 
 /** What a check sends: the scope minus the timetable, which a check does not read. */
 export function checkSources(agent: AgentProfile): string {
@@ -94,11 +88,10 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
               ? `Check now: sends excerpts from ${sent} and saved agent context to ${model}. Nothing is changed.`
               : "Check now. No workspace sources are selected, so nothing is sent: choose them with Edit.";
             const open = (kind: PanelKind) => panel?.id === agent.id && panel.kind === kind;
-            const initial = Array.from(agent.name.trim())[0]?.toUpperCase() ?? "?";
             return (
               <li className="agent-tile" key={agent.id} ref={(el) => { if (el) tiles.current.set(agent.id, el); else tiles.current.delete(agent.id); }}>
                 <div className="agent-head">
-                  <span className="agent-avatar" style={{ background: `var(--avatar-${avatarTone(agent.id)})` }} aria-hidden="true">{initial}</span>
+                  <AgentAvatar agent={agent} size={48} />
                   <div className="agents-row-details">
                     <h2>{agent.name}</h2>
                     {agent.persona && <p className="agents-persona">{agent.persona}</p>}
@@ -110,7 +103,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
                   <div className="agents-actions agent-tools" role="group" aria-label={`Actions for ${agent.name}`}>
                     <button type="button" className={`agent-tool${run?.status === "running" ? " is-busy" : ""}`} aria-label={"Check " + agent.name}
                       aria-describedby={`agent-check-note-${agent.id}`} aria-busy={run?.status === "running" || undefined}
-                      data-tip={disclosure} disabled={run?.status === "running"}
+                      data-tip="Check now" disabled={run?.status === "running"}
                       onClick={() => startCheck(workspaceId, query, agent, sent, model)}>
                       <Icon name={run?.status === "running" ? "refresh" : "play"} />
                     </button>
@@ -140,6 +133,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
       ))}
       <AgentEditor
         editing={editing}
+        agents={agents}
         query={query}
         providers={providers}
         modelsLoading={keys.isPending}

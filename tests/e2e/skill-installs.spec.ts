@@ -182,9 +182,14 @@ test("a pasted hub link opens its skill, and starred collections browse a reposi
   await expect(listing).toContainText("1.2k");
   await expect(listing.getByRole("button", { name: "Preview lantern-round" })).toBeVisible();
   await listing.getByRole("button", { name: "Close this repository" }).click();
-  // Popular collections come from GitHub's search, most starred first.
+  // Popular collections come from GitHub's search, most starred first. Browse opens the repository
+  // under its own row, in view, and Hide closes it (Will, 3 December: Browse seemed to do nothing).
   await page.getByRole("button", { name: "Browse fictional/lantern-skills" }).click();
-  await expect(page.getByRole("region", { name: "Skills in fictional/lantern-skills" })).toBeVisible();
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Hide fictional/lantern-skills" }) });
+  await expect(row.getByRole("region", { name: "Skills in fictional/lantern-skills" })).toBeInViewport();
+  await expect(row.getByRole("button", { name: "Preview lantern-round" })).toBeVisible();
+  await row.getByRole("button", { name: "Hide fictional/lantern-skills" }).click();
+  await expect(page.getByRole("region", { name: "Skills in fictional/lantern-skills" })).toHaveCount(0);
   // Plain words filter the recommendations and search GitHub.
   await field.fill("no such skill");
   await expect(page.getByText("No recommended skills match.")).toBeVisible();

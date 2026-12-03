@@ -1638,6 +1638,9 @@ into an icon", and "Do we really need two buttons to check and confirm check for
   two-step check; they now open from the clock.
 - Supersedes the two-step disclosure of the mausbot check (T05): the disclosure stays, the
   extra click goes.
+- **Amended the same evening (Will: "Too much info here").** Check's hover tip now says only
+  "Check now". What it sends is still given in the button's accessible description, the
+  corner card and the result panel. Will's avatars replaced the coloured initials (DEC-069).
 
 ## DEC-068: Text boxes are big and cannot be resized by hand
 
@@ -1650,6 +1653,39 @@ resizable. Just make it big").
 - The agent editor is the wide dialog, so the persona box is the dialog's full width.
 - The Scheduled jobs editor fills the page's centred column instead of a narrow panel on the
   left.
+
+## DEC-069: Agents have avatars, chosen when they are made
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "ChatGPT Astra … created some agent
+avatars and I love it. Can we use those avatars please", and "when creating a new agent, allow
+the user to select the agent's colour/profile picture").
+- **Twelve avatars.** Will made them with ChatGPT: one hooded character in red, orange, amber,
+  lime, leaf green, teal, sky blue, blue, indigo, violet, rose pink and slate.
+- **Small copies ship.** Each original is a 1254 px PNG of 1.4 to 1.7 MB (18.8 MB in all).
+  Nexus ships 256 px WebP copies of 4.7 to 6.5 KB (71 KB in all), in
+  `apps/web/src/agents/avatars/`. The originals stay in Will's `Nexus Agent Avatars` folder,
+  outside Git, because Git would keep every byte of them for good.
+- **Chosen when made, and changeable.** The agent editor shows the chosen avatar beside the
+  name, with all twelve in a row below it. Each is a radio button named by its colour, so the
+  arrow keys move between them, and the colour's name shows on hover. A new agent is offered
+  the first colour that no agent shows yet.
+- **Hover tips now show inside dialogs.** A modal dialog sits in the browser's top layer,
+  above the page where the tips were drawn, so no tip had ever shown inside one. A tip for
+  something in a dialog is now drawn inside that dialog. Every dialog's icon buttons, such as
+  Close, get their tips too.
+- **Stored with the agent.** `avatar` is an optional field of the agent profile in
+  `.nexus/agents.json`, holding one of the twelve names. An agent saved before avatars has no
+  avatar field. Nexus then shows the avatar its ID picks, the same one every time, until the
+  agent is edited.
+- **Where they show.** They show on the agent tiles, in the agent editor, beside the Workspace
+  agent picker in Chat, and on the agent row of a Messaging connection. They are rounded
+  squares, because each picture has its own background. They replace DEC-067's coloured
+  initials.
+- **Not yet.** An agent's answers in a conversation do not show its avatar (BACKLOG).
+- **Checks.**
+  - Unit tests cover the files, the ID fallback and the suggestion.
+  - An HTTP test keeps, changes and refuses avatars, and reads an agent saved without one.
+  - The agents journey chooses, saves and edits an avatar, and hovers one for its name.
 
 ## DEC-092: Use profile-owned SQLite for agent execution
 
@@ -1831,6 +1867,17 @@ DEC-103 to DEC-109 are left for the agent platform's open tasks (X3 onwards).
 - **Still open.** ClawHub's read API as a second catalogue (X7). Skills with scripts or assets
   install as instructions only, and their other files stay upstream.
   [Guide](docs/agent-skills.md)
+- **Amended the same evening (Will: "I can't seem to browse GitHub skills. If I click it,
+  nothing happens").**
+  - **The listing opens where it was asked for.** Browse on a popular repository used to put
+    its skills at the top of the page, out of view. Now they open under that repository's row,
+    scrolled into view, and its button becomes **Hide**. The same applies to a recommended
+    skill's preview, a problem, and the "Reading…" status.
+  - **Installable skills come first.** A listing shows its first 120 skills. Folders that
+    begin with a dot sorted first, and Nexus does not install from them (each folder name must
+    start with a letter or digit). So one popular repository opened on 67 copies in
+    `.gemini/skills` that could not be installed. Skills Nexus can install now come first. A
+    copy it cannot install is left out when the same skill is listed from another folder.
 
 ## DEC-111: One as-built tech stack page, kept current with each change
 
@@ -1845,6 +1892,16 @@ use … make sure it's always written and documented in the relevant docs").
 - The audit found one unused direct dependency, `mdast-util-find-and-replace`, which the
   shared `packages/markdown` replaced (R7-14). It is no longer a direct dependency, and it
   remains installed through `remark-gfm`.
+- **Amended the same evening.** Will asked that the planning and implementing agents always
+  keep the page current, for the whole of development.
+  - `AGENTS.md` says so.
+  - A new `CLAUDE.md` says so for Claude Code and points to `AGENTS.md`.
+  - Kiro's tech steering (`.kiro/steering/tech.md`) now loads the page.
+  - A plan or spec that brings in a technology names it. The change that adds it updates the
+    page.
+  - The page now names each `@types` package. It counts tools that make committed work, such
+    as ChatGPT for the avatar art (DEC-069), and third-party images, such as the Telegram and
+    Discord marks (DEC-114).
 
 ## DEC-112: Agent tool calls go back with the provider's own fields
 
@@ -1911,3 +1968,50 @@ changes or roll back. This decision has its own commit, so reverting that commit
     full suite: 244 passed and 4 skipped.
   - Live, with copies of Will's keys: `gemini-flash-lite-latest` made both drafts and answered
     after one draft each. Both were confirmed in the UI and written.
+
+## DEC-114: Telegram and Discord show their own marks, and Messaging fills the centre
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Can we use telegram and discord app
+icons? Please search the web and download them as assets if necessary", and, of Messaging,
+"make the box bigger and in the centre. We're not saving space for other stuff on those pages,
+are we?").
+- **The companies' own marks**, in `apps/web/src/assets/brands/`.
+  - Telegram's logo is `Logo.svg` from the logo pack on its screenshots page. Only the drawing
+    program's comment, title and description were removed.
+  - Discord's symbol is the Blurple (`#5865F2`) SVG from its branding page, byte for byte.
+- **Used as each company asks.** Each mark sits beside the service's name: on the Messaging
+  tabs, at the head of each platform's panel, and on the Connectors cards in Capabilities. It
+  says where a connection goes, and nothing more.
+  - Telegram: "Just make sure people understand you're not representing Telegram officially."
+  - Discord: "Please do not edit, change, distort, recolor, or reconfigure the Discord logo".
+    Its symbol is for use "only when the Discord brand is clearly visible".
+  - Neither mark is recoloured, and neither stands for Nexus. The sources and terms are in
+    `docs/licences.md`.
+- **Messaging fills the centre.** The page is one centred column, up to 60 rem wide, and the
+  platform's panel is as wide as the column. The agent and token fields sit side by side,
+  40 px tall. On a phone they drop to one column.
+- **Connectors are cards.** Telegram and Discord sit side by side, each with its mark.
+- **A clash fixed on the way.** An unused rule for the old two-ring logo had the same class
+  name and drew the marks on an accent square. That rule is removed, and the marks use the
+  class `platform-mark`.
+
+## DEC-115: Development runs have their own Windows app ID, so the taskbar shows Nexus
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Can we change the icon in the
+taskbar too", with a screenshot of the installed Nexus showing Electron's atom).
+- **The cause.**
+  - Windows takes a taskbar button's icon from the Start menu shortcut with the same
+    AppUserModelID.
+  - Electron keeps a Start menu shortcut for the ID it shows notifications under.
+  - Runs from the repository used the installed app's ID, `nexus.desktop`. So Will's machine
+    had an `Electron.lnk` for that ID, pointing at the repository's `electron.exe`.
+  - Windows gave the installed Nexus that shortcut's atom.
+- **The fix.** Only the packaged app, from the zip or the installer, uses `nexus.desktop`, the
+  ID the installer's shortcuts carry. `npm run desktop` and the tests use `nexus.desktop.dev`.
+  Their notifications and taskbar buttons stay apart from the installed app's.
+- **On Will's machine.** The stray `Electron.lnk` was moved out of the Start menu into this
+  session's scratch folder, not deleted. The two `Nexus.lnk` shortcuts left both point at
+  `C:\Program Files\Nexus\Nexus.exe`. The N should show once Nexus restarts. That has not been
+  seen on his screen yet.
+- **Still open.** The portable zip's `Nexus.exe` keeps Electron's own icon. Only the
+  installer sets Nexus's icon on it (BACKLOG).

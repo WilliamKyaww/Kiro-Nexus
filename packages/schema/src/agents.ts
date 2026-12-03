@@ -9,11 +9,18 @@ export const AgentModel = z.strictObject({
 });
 export type AgentModel = z.infer<typeof AgentModel>;
 
+/** The agent avatars (Will, 3 December 2026; DEC-069), in the order the picker shows them. */
+export const AGENT_AVATARS = ["red", "orange", "amber", "lime", "leaf-green", "teal", "sky-blue", "blue", "indigo", "violet", "rose-pink", "slate"] as const;
+export const AgentAvatar = z.enum(AGENT_AVATARS);
+export type AgentAvatar = z.infer<typeof AgentAvatar>;
+
 export const AgentFields = z.strictObject({
   name: z.string().trim().min(1).max(80),
   persona: z.string().trim().max(4000),
   model: AgentModel.nullable(),
   scope: z.strictObject({ notes: z.boolean(), issues: z.boolean(), calendar: z.boolean(), timetable: z.boolean().optional() }),
+  // Absent on an agent saved before avatars: Nexus then shows the one its ID picks.
+  avatar: AgentAvatar.optional(),
 });
 export type AgentFields = z.infer<typeof AgentFields>;
 

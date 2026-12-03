@@ -12,6 +12,17 @@ Nexus's own code and documents are released under the MIT licence
 | Item | Location | Source | Licence |
 | --- | --- | --- | --- |
 | Impeccable skill 4.10.0 (Kiro dev tool) | `.kiro/skills/impeccable/` | <https://github.com/pbakaus/impeccable> via npm `impeccable` | Apache-2.0 (`.kiro/skills/impeccable/LICENSE`) |
+| Telegram logo | `apps/web/src/assets/brands/telegram.svg` | `Logo.svg` from the logo pack linked on <https://telegram.org/tour/screenshots>, with only the drawing program's comment, title and description removed | Telegram's trademark, not under Nexus's licence. The page asks: "Just make sure people understand you're not representing Telegram officially." Nexus shows it only beside the name Telegram, to say where a connection goes (DEC-114) |
+| Discord symbol (Blurple) | `apps/web/src/assets/brands/discord.svg` | <https://discord.com/branding>, unchanged | Discord's trademark, not under Nexus's licence. Used as the brand page allows: "Please do not edit, change, distort, recolor, or reconfigure the Discord logo". Use must not imply that Nexus is Discord or acts for it. Nexus shows it only beside the name Discord (DEC-114). See also the [Social SDK branding guidelines](https://docs.discord.com/developers/discord-social-sdk/design-guidelines/branding-guidelines) |
+
+Unlike the Impeccable skill, the two marks have no open licence. Nexus's MIT licence does not
+cover them, so they cannot be reused under it.
+
+## Art made for Nexus with an AI tool
+
+| Item | Location | How it was made | Licence |
+| --- | --- | --- | --- |
+| Agent avatars (12) | `apps/web/src/agents/avatars/*.webp` | Will made them with ChatGPT (OpenAI) on 3 December 2026. Nexus ships 256 px WebP copies; his 1254 px PNG originals stay outside Git (DEC-069) | Nexus's own work, under its MIT licence with the rest of the repository |
 
 ## Dev tools run but not committed
 
@@ -47,7 +58,9 @@ The initial packages came from the public npm registry on 24 November
 | `ulid` | 3.0.2 | MIT | Stable IDs |
 | `zod` | 4.6.7 | MIT | Schemas and validation |
 | `@playwright/test` (dev) | 1.65.1 | Apache-2.0 | E2E tests |
-| `@types/*` (dev) | see lockfile | MIT | Types |
+| `@types/node` (dev) | 24.19.2 | MIT | Node.js types |
+| `@types/react`, `@types/react-dom` (dev) | 19.3.0 | MIT | React types |
+| `@types/mdast` (dev) | 4.0.4 | MIT | Markdown syntax tree types |
 | `@vitejs/plugin-react` (dev) | 6.3.0 | MIT | Build |
 | `electron` (dev) | 45.4.1 | MIT | Desktop wrapper |
 | `electron-builder` (dev) | 26.18.0 | MIT | Windows installer (DEC-061) |

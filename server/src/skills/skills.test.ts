@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fairShares } from "../agents/context";
+import { listedSkillFiles } from "./catalogue";
 import { parseSkill, validateSkill } from "./import";
 import { detectLicence, LICENCE_FILE, openLicence } from "./licence";
 import { parseSkillLink } from "./links";
@@ -33,6 +34,23 @@ describe("skill links from hubs (DEC-110)", () => {
     "https://clawhub.ai/skills/kepano-obsidian-markdown", "-owner/repo", "owner/" + "r".repeat(120),
   ])("refuses %s", input => {
     expect(parseSkillLink(input)).toBeNull();
+  });
+});
+
+describe("repository listings", () => {
+  const blob = (path: string) => ({ path, type: "blob" });
+  it("lists installable skills first and leaves out copies in tool folders (3 December)", () => {
+    const tree = [
+      blob(".gemini/skills/changelog/SKILL.md"), blob(".claude/skills/changelog/SKILL.md"), blob(".claude/skills/only-here/SKILL.md"),
+      blob("engineering/changelog/SKILL.md"), blob("aaa/brief/SKILL.md"), blob("aaa/brief/README.md"),
+      { path: "engineering/changelog", type: "tree" },
+    ];
+    expect(listedSkillFiles(tree, "").map(entry => entry.path)).toEqual([
+      "aaa/brief/SKILL.md", "engineering/changelog/SKILL.md", ".claude/skills/only-here/SKILL.md",
+    ]);
+    // Within a folder, only that folder's skills are listed.
+    expect(listedSkillFiles(tree, "aaa").map(entry => entry.path)).toEqual(["aaa/brief/SKILL.md"]);
+    expect(listedSkillFiles(tree, ".claude/skills").map(entry => entry.path)).toEqual([".claude/skills/changelog/SKILL.md", ".claude/skills/only-here/SKILL.md"]);
   });
 });
 

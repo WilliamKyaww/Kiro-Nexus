@@ -81,6 +81,24 @@ async function inParallel<T, R>(items: T[], limit: number, work: (item: T) => Pr
   return results;
 }
 
+const installable = (path: string) => GitSkillSource.shape.path.safeParse(path).success;
+const skillFolder = (path: string) => (path.split("/").at(-2) ?? "").toLowerCase();
+
+/**
+ * The SKILL.md files a listing shows, in order. Some repositories keep skills in tool folders
+ * such as .claude/skills or .gemini/skills, which Nexus does not install from (each folder name
+ * must start with a letter or digit). Those sorted first, so a popular collection opened on 67
+ * skills Nexus could not install (Will, 3 December: Browse seemed to do nothing). So the skills
+ * Nexus can install come first, and a copy it cannot install is left out when the same skill is
+ * listed from another folder.
+ */
+export function listedSkillFiles<T extends Pick<TreeEntry, "path" | "type">>(entries: T[], prefix: string): T[] {
+  const files = entries.filter(entry => entry.type === "blob" && /(^|\/)SKILL\.md$/.test(entry.path) && (!prefix || entry.path.startsWith(prefix + "/")));
+  const available = new Set(files.filter(entry => installable(entry.path)).map(entry => skillFolder(entry.path)));
+  return files.filter(entry => installable(entry.path) || !available.has(skillFolder(entry.path)))
+    .sort((a, b) => Number(installable(b.path)) - Number(installable(a.path)) || a.path.localeCompare(b.path));
+}
+
 /** Lists the skills in a repository, or in one folder of it, from any link a hub gives. */
 export async function browseSkills(input: string): Promise<SkillRepositoryView> {
   const link = parseSkillLink(input);
@@ -96,8 +114,7 @@ export async function browseSkills(input: string): Promise<SkillRepositoryView> 
   const view = kept && Date.now() - kept.at < 10 * 60_000 ? kept.view : await (async () => {
     const entries = await wholeTree(link.owner, link.repository, tree, signal);
     if (!entries) throw new NexusError("VALIDATION", "This repository is too large to list. Paste a link to the skill’s folder instead.");
-    const found = entries.filter(entry => entry.type === "blob" && /(^|\/)SKILL\.md$/.test(entry.path)
-      && (!prefix || entry.path.startsWith(prefix + "/"))).sort((a, b) => a.path.localeCompare(b.path));
+    const found = listedSkillFiles(entries, prefix);
     const shown = found.slice(0, LIST_LIMIT);
     const skills = await inParallel(shown, 8, async (entry: TreeEntry): Promise<SkillListing> => {
       const folder = entry.path.split("/").at(-2) ?? link.repository;

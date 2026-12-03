@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { AGENT_SOURCES, type AgentFields, type AgentModel, type AgentProfile, type AgentSource } from "@nexus/schema";
+import { AGENT_AVATARS, AGENT_SOURCES, type AgentFields, type AgentModel, type AgentProfile, type AgentSource } from "@nexus/schema";
 import { api, ApiError } from "../api";
 import { Modal } from "../components/Modal";
 import type { ProviderView } from "../keys/keys";
+import { AgentAvatar } from "./AgentAvatar";
+import { AVATAR_LABEL, AVATAR_SRC, avatarOf, suggestAvatar } from "./avatars";
 
 export const SOURCE_LABEL: Record<AgentSource, string> = { notes: "Notes", issues: "Issues", calendar: "Calendar", timetable: "Timetable" };
 
@@ -29,6 +31,7 @@ interface DialogProps {
 
 export function AgentEditor({ editing, ...props }: DialogProps & {
   editing: AgentProfile | "new" | null;
+  agents: AgentProfile[];
   providers: ProviderView[];
   modelsLoading: boolean;
   modelsError: boolean;
@@ -51,18 +54,20 @@ export function AgentEditor({ editing, ...props }: DialogProps & {
 }
 
 function AgentForm({
-  profile, busy, setBusy, query, onClose, refresh, providers, modelsLoading, modelsError,
+  profile, agents, busy, setBusy, query, onClose, refresh, providers, modelsLoading, modelsError,
 }: DialogProps & {
   profile: AgentProfile | null;
+  agents: AgentProfile[];
   busy: boolean;
   setBusy: (busy: boolean) => void;
   providers: ProviderView[];
   modelsLoading: boolean;
   modelsError: boolean;
 }) {
+  // An agent keeps the avatar it shows; a new one is offered the first that no agent shows yet.
   const [fields, setFields] = useState<AgentFields>(() => profile ? {
-    name: profile.name, persona: profile.persona, model: profile.model, scope: profile.scope,
-  } : blank());
+    name: profile.name, persona: profile.persona, model: profile.model, scope: profile.scope, avatar: avatarOf(profile),
+  } : { ...blank(), avatar: suggestAvatar(agents) });
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const choices = providers.filter((provider) => provider.enabled).map((provider) => ({
@@ -97,10 +102,25 @@ function AgentForm({
 
   return (
     <form className="agents-form" onSubmit={save}>
-      <label className="agents-field">
-        <span>Name</span>
-        <input className="input" required autoFocus maxLength={80} value={fields.name} onChange={(event) => setFields({ ...fields, name: event.target.value })} />
-      </label>
+      <div className="agents-identity">
+        <AgentAvatar agent={{ id: profile?.id ?? "", avatar: fields.avatar }} size={60} />
+        <label className="agents-field">
+          <span>Name</span>
+          <input className="input" required autoFocus maxLength={80} value={fields.name} onChange={(event) => setFields({ ...fields, name: event.target.value })} />
+        </label>
+      </div>
+      <fieldset className="agents-avatars">
+        <legend>Avatar</legend>
+        <div className="agents-avatar-options">
+          {AGENT_AVATARS.map((avatar) => (
+            <label key={avatar} className="agents-avatar-option" data-tip={AVATAR_LABEL[avatar]}>
+              <input type="radio" name="agent-avatar" value={avatar} aria-label={AVATAR_LABEL[avatar]} checked={fields.avatar === avatar}
+                onChange={() => setFields({ ...fields, avatar })} />
+              <img className="agent-avatar" src={AVATAR_SRC[avatar]} alt="" width={44} height={44} draggable={false} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className="agents-field">
         <span>Persona</span>
         <textarea className="input textbox-lg" maxLength={4000} value={fields.persona} placeholder="For example: track open decisions and deadlines, and keep answers short." onChange={(event) => setFields({ ...fields, persona: event.target.value })} />

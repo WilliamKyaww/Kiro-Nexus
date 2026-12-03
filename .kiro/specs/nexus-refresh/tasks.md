@@ -192,6 +192,18 @@ Listed in value order in the plan; each becomes a task here when started.
   A repeated draft stays one draft (DEC-113). Checks: seven unit tests, four new journeys, 79
   related journeys, the full suite (244 passed, 4 skipped), 766 unit tests and a live run on
   Will's keys (see FEATURES.md).
+- [x] **Will's evening round (3 December).**
+  - Will's twelve avatars, chosen in the agent editor (DEC-069).
+  - A short Check tip (DEC-067).
+  - Telegram's and Discord's own marks, and a centred Messaging page (DEC-114).
+  - Browse opens under the clicked repository, with installable skills first (DEC-110).
+  - Runs from the repository keep their own Windows app ID, so the taskbar shows the N
+    (DEC-115).
+  - Hover tips inside dialogs.
+  - The tech stack rule for planning agents (DEC-111).
+
+  Checks: 771 unit tests, the agents and skills journeys, screenshots in both themes, a live
+  Browse on GitHub and the full suite (244 passed, 4 skipped). See FEATURES.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

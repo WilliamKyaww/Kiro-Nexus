@@ -2,7 +2,9 @@ import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { MessagingPlatform, type AgentProfile, type TelegramConnection, type TelegramDelivery, type TelegramPreferences } from "@nexus/schema";
+import { AgentAvatar } from "../agents/AgentAvatar";
 import { api } from "../api";
+import { PlatformMark } from "../components/PlatformMark";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
@@ -78,7 +80,7 @@ export function MessagingPage({ workspaceId, workspaceRoot }: { workspaceId: str
   return <section className="page messaging-page" aria-labelledby="messaging-heading">
     <header className="page-head"><div><h1 id="messaging-heading">Messaging</h1><p className="sub">Connect a bot to a private chat in this workspace.</p></div></header>
     <div className="seg messaging-platforms" role="group" aria-label="Messaging platform">
-      {MessagingPlatform.options.map(value => <button key={value} type="button" aria-pressed={value === platform} onClick={() => setParams(value === "telegram" ? {} : { platform: value })}>{channelName[value]}</button>)}
+      {MessagingPlatform.options.map(value => <button key={value} type="button" aria-pressed={value === platform} onClick={() => setParams(value === "telegram" ? {} : { platform: value })}><PlatformMark platform={value} />{channelName[value]}</button>)}
     </div>
     <MessagingPanel key={platform} workspaceId={workspaceId} workspaceRoot={workspaceRoot} platform={platform} />
   </section>;
@@ -105,8 +107,11 @@ function MessagingPanel({ workspaceId, workspaceRoot, platform }: { workspaceId:
   const connect = async (token: string, agentId: string) => { await api.post(`/connections?${query}`, { token, agentId }); await refresh(); };
   const reconnect = async (token: string) => { await api.post(`${base}/reconnect?${query}`, { token }); await refresh(); };
   const ready = connection?.status === "ready" || connection?.status === "connecting";
+  const replying = agents.find(agent => agent.id === connection?.agentId);
   return <section className="messaging-panel" aria-label={label}>
-      <h2>{label}</h2>
+      <div className="messaging-panel-head"><PlatformMark platform={platform} size={36} />
+        <div><h2>{label}</h2><p className="sub">{platform === "discord" ? "Message a workspace agent in a direct message on Discord, and get its replies, reminders and morning briefs there."
+          : "Message a workspace agent in a private Telegram chat, and get its replies, reminders and morning briefs there."}</p></div></div>
       {view.isPending ? <p role="status">Checking connection…</p> : null}
       {view.error || roster.error ? <ErrorNote error={view.error ?? roster.error} /> : null}
       {view.data && !connection ? <>
@@ -116,7 +121,7 @@ function MessagingPanel({ workspaceId, workspaceRoot, platform }: { workspaceId:
       </> : null}
       {connection ? <>
         <dl className="messaging-meta"><dt>Bot</dt><dd>@{connection.username}</dd><dt>Workspace</dt><dd>{view.data?.workspaceName}</dd>
-          <dt>Agent</dt><dd>{agents.find(agent => agent.id === connection.agentId)?.name ?? "Unavailable"}</dd><dt>Gateway</dt><dd role="status">{labels[connection.status]}</dd>
+          <dt>Agent</dt><dd>{replying ? <span className="messaging-agent"><AgentAvatar agent={replying} size={22} />{replying.name}</span> : "Unavailable"}</dd><dt>Gateway</dt><dd role="status">{labels[connection.status]}</dd>
           <dt>Token storage</dt><dd>{connection.credential === "os-protected" ? "OS-protected" : connection.credential === "session" ? "This service session" : "Token needed"}</dd>
           <dt>Private destination</dt><dd>{connection.peer ? `${connection.peer.name} · ${connection.peer.chatId}` : "Awaiting pairing"}</dd>
           {connection.lastContact ? <><dt>Last contact</dt><dd>{new Date(connection.lastContact).toLocaleString("en-GB")}</dd></> : null}</dl>

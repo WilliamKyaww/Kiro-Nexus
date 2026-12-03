@@ -1,7 +1,7 @@
 // The skills hub (Will, 3 December; DEC-110). Recommended skills, any repository a link names, and
 // starred collections on GitHub, all previewed at an exact commit before anything is saved. In the
 // desktop app a hub can open in the web pane, and Nexus offers the skill on the page it shows.
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -128,8 +128,15 @@ export function SkillPreviewDialog({ preview, query, onClose, onSaved }: {
 
 const CATEGORY_ICON: Record<string, IconName> = { "Notes and writing": "note", "Projects and planning": "board", "Research and review": "search" };
 
-function SkillCard({ title, description, meta, icon, installed, problem, busy, onPreview }: {
-  title: string; description: string; meta: ReactNode; icon: IconName; installed: boolean; problem?: string | null; busy: boolean; onPreview: () => void;
+/** Progress or a problem, shown beside the control that started it and scrolled into view. */
+function InView({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView({ block: "nearest" }); }, []);
+  return <div ref={ref} className="cap-status">{children}</div>;
+}
+
+function SkillCard({ title, description, meta, icon, installed, problem, busy, status, onPreview }: {
+  title: string; description: string; meta: ReactNode; icon: IconName; installed: boolean; problem?: string | null; busy: boolean; status?: ReactNode; onPreview: () => void;
 }) {
   return (
     <li className={`cap-card${problem ? " is-blocked" : ""}`}>
@@ -144,7 +151,45 @@ function SkillCard({ title, description, meta, icon, installed, problem, busy, o
         {problem ? null : <button type="button" className="btn btn-sm" disabled={busy} aria-label={`Preview ${title}`} onClick={onPreview}>Preview</button>}
       </div>
       {problem ? <p className="cap-card-problem">{problem}</p> : null}
+      {status}
     </li>
+  );
+}
+
+/** A repository's skills, opened from a link or from a collection's Browse button. */
+function RepositoryListing({ view, nested, installed, busy, statusFor, onPreview, onClose }: {
+  view: SkillRepositoryView; nested: boolean; installed: ReadonlySet<string>; busy: boolean;
+  statusFor: (path: string) => ReactNode; onPreview: (path: string) => void; onClose: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView({ block: "nearest" }); }, [view]);
+  const total = view.skills.length + view.more;
+  const Heading = nested ? "h3" : "h2";
+  return (
+    <section ref={ref} className="cap-section cap-repo" aria-label={`Skills in ${view.owner}/${view.repository}`}>
+      <div className="cap-section-head">
+        <div>
+          <Heading>{view.owner}/{view.repository}</Heading>
+          {view.description ? <p className="sub">{view.description}</p> : null}
+          <ul className="cap-facts">
+            {view.stars !== null ? <li><Icon name="star" />{compact.format(view.stars)}</li> : null}
+            <li><Icon name="shield" />{view.licence ?? "No repository licence"}</li>
+            <li>{total} {total === 1 ? "skill" : "skills"}</li>
+            <li title={view.commit}>{view.ref} at {view.commit.slice(0, 7)}</li>
+          </ul>
+        </div>
+        <button type="button" className="icon-btn" aria-label="Close this repository" onClick={onClose}><Icon name="x" /></button>
+      </div>
+      {view.skills.length ? (
+        <ul className="cap-cards">
+          {view.skills.map((skill) => (
+            <SkillCard key={skill.path} title={skill.name} description={skill.description ?? ""} meta={skill.path.split("/").slice(0, -1).join("/")} icon="bookmark"
+              installed={installed.has(skill.name)} problem={skill.problem} busy={busy} status={statusFor(skill.path)} onPreview={() => onPreview(skill.path)} />
+          ))}
+        </ul>
+      ) : <p className="cap-empty">No skills here. A skill is a folder that holds a SKILL.md file.</p>}
+      {view.more ? <p className="sub">And {view.more} more. Paste a link to one of its folders to see them.</p> : null}
+    </section>
   );
 }
 
@@ -182,7 +227,11 @@ export function SkillBrowser({ query, workspaceId, installed, onSaved }: {
   const [input, setInput] = useState("");
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
-  const [repository, setRepository] = useState<SkillRepositoryView | null>(null);
+  // Where things show: "find" is the search field at the top, "row:owner/name" a collection's row,
+  // and "card:…" one skill's card. A repository opens where it was asked for (Will, 3 December:
+  // Browse seemed to do nothing, because its result appeared at the top, out of view).
+  const [repository, setRepository] = useState<{ view: SkillRepositoryView; at: string } | null>(null);
+  const [origin, setOrigin] = useState("find");
   const [showing, setShowing] = useState<SkillPreview | null>(null);
   const [allCollections, setAllCollections] = useState(false);
   const paneUrl = useWebPaneSkill(workspaceId);
@@ -194,17 +243,19 @@ export function SkillBrowser({ query, workspaceId, installed, onSaved }: {
   });
   const preview = useMutation({ mutationFn: (source: GitSkillSource) => api.post<SkillPreview>(`/skill-installs/preview?${query}`, source), onSuccess: setShowing });
   const browse = useMutation({
-    mutationFn: (link: string) => api.post<SkillRepositoryView>("/skills/browse", { link }),
-    onSuccess: (view) => {
-      setRepository(view);
+    mutationFn: ({ link }: { link: string; at: string }) => api.post<SkillRepositoryView>("/skills/browse", { link }),
+    onSuccess: (view, { at }) => {
+      setRepository({ view, at });
       if (view.focus) preview.mutate({ owner: view.owner, repository: view.repository, ref: view.commit, path: view.focus });
     },
   });
+  const openRepository = (link: string, at: string) => { setOrigin(at); preview.reset(); browse.mutate({ link, at }); };
+  const previewSkill = (source: GitSkillSource, at: string) => { setOrigin(at); browse.reset(); preview.mutate(source); };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = input.trim();
     if (!text) return;
-    if (looksLikeLink(text)) browse.mutate(text);
+    if (looksLikeLink(text)) openRepository(text, "find");
     else { setSearch(text); setAllCollections(false); }
   };
   const needle = looksLikeLink(input) ? "" : input.trim().toLocaleLowerCase("en-GB");
@@ -213,6 +264,19 @@ export function SkillBrowser({ query, workspaceId, installed, onSaved }: {
   const recommended = entries.filter((entry) => (category === "All" || entry.category === category)
     && `${entry.title} ${entry.description} ${entry.name} ${entry.category}`.toLocaleLowerCase("en-GB").includes(needle));
   const busy = preview.isPending || browse.isPending;
+  const problem = browse.error ?? preview.error;
+  const statusAt = (at: string) => origin !== at ? null
+    : busy ? <InView><p role="status" className="sub">{browse.isPending ? "Reading the repository…" : "Verifying the source and revision…"}</p></InView>
+    : problem ? <InView><ErrorNote error={problem} /></InView>
+    : null;
+  const listingAt = (at: string) => {
+    if (repository?.at !== at) return null;
+    const { view } = repository;
+    const cardAt = (path: string) => `card:${view.owner}/${view.repository}/${path}`;
+    return <RepositoryListing view={view} nested={at !== "find"} installed={installed} busy={busy} statusFor={(path) => statusAt(cardAt(path))}
+      onPreview={(path) => previewSkill({ owner: view.owner, repository: view.repository, ref: view.commit, path }, cardAt(path))}
+      onClose={() => setRepository(null)} />;
+  };
 
   return (
     <div className="cap-hub">
@@ -230,40 +294,11 @@ export function SkillBrowser({ query, workspaceId, installed, onSaved }: {
         <div className="cap-pane-offer" role="status">
           <Icon name="panel" />
           <p>The web pane shows <strong>{paneUrl.replace(/^https:\/\/(www\.)?/, "")}</strong></p>
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => browse.mutate(paneUrl)}>Show its skills</button>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => openRepository(paneUrl, "find")}>Show its skills</button>
         </div>
       ) : null}
-      {busy ? <p role="status" className="sub">{browse.isPending ? "Reading the repository…" : "Verifying the source and revision…"}</p> : null}
-      {browse.error ? <ErrorNote error={browse.error} /> : null}
-      {preview.error ? <ErrorNote error={preview.error} /> : null}
-
-      {repository ? (
-        <section className="cap-section cap-repo" aria-label={`Skills in ${repository.owner}/${repository.repository}`}>
-          <div className="cap-section-head">
-            <div>
-              <h2>{repository.owner}/{repository.repository}</h2>
-              {repository.description ? <p className="sub">{repository.description}</p> : null}
-              <ul className="cap-facts">
-                {repository.stars !== null ? <li><Icon name="star" />{compact.format(repository.stars)}</li> : null}
-                <li><Icon name="shield" />{repository.licence ?? "No repository licence"}</li>
-                <li>{repository.skills.length + repository.more} {repository.skills.length + repository.more === 1 ? "skill" : "skills"}</li>
-                <li title={repository.commit}>{repository.ref} at {repository.commit.slice(0, 7)}</li>
-              </ul>
-            </div>
-            <button type="button" className="icon-btn" aria-label="Close this repository" onClick={() => setRepository(null)}><Icon name="x" /></button>
-          </div>
-          {repository.skills.length ? (
-            <ul className="cap-cards">
-              {repository.skills.map((skill) => (
-                <SkillCard key={skill.path} title={skill.name} description={skill.description ?? ""} meta={skill.path.split("/").slice(0, -1).join("/")} icon="bookmark"
-                  installed={installed.has(skill.name)} problem={skill.problem} busy={busy}
-                  onPreview={() => preview.mutate({ owner: repository.owner, repository: repository.repository, ref: repository.commit, path: skill.path })} />
-              ))}
-            </ul>
-          ) : <p className="cap-empty">No skills here. A skill is a folder that holds a SKILL.md file.</p>}
-          {repository.more ? <p className="sub">And {repository.more} more. Paste a link to one of its folders to see them.</p> : null}
-        </section>
-      ) : null}
+      {statusAt("find")}
+      {listingAt("find")}
 
       <section className="cap-section" aria-labelledby="cap-recommended">
         <div className="cap-section-head">
@@ -284,7 +319,7 @@ export function SkillBrowser({ query, workspaceId, installed, onSaved }: {
           <ul className="cap-cards">
             {recommended.map((entry) => (
               <SkillCard key={entry.id} title={entry.title} description={entry.description} icon={CATEGORY_ICON[entry.category] ?? "bookmark"} installed={installed.has(entry.name)} busy={busy}
-                meta={<>{entry.source.owner} · {entry.licence}</>} onPreview={() => preview.mutate(entry.source)} />
+                meta={<>{entry.source.owner} · {entry.licence}</>} status={statusAt(`card:${entry.id}`)} onPreview={() => previewSkill(entry.source, `card:${entry.id}`)} />
             ))}
           </ul>
         ) : null}
@@ -305,17 +340,29 @@ export function SkillBrowser({ query, workspaceId, installed, onSaved }: {
         {collections.data && !collections.data.collections.length ? <p className="cap-empty">GitHub found no tagged repositories for that search.</p> : null}
         {collections.data?.collections.length ? (
           <ul className="cap-collections">
-            {collections.data.collections.slice(0, allCollections ? undefined : 8).map((item) => (
-              <li key={`${item.owner}/${item.repository}`}>
-                <span className="cap-stars" title={`${item.stars} stars`}><Icon name="star" />{compact.format(item.stars)}</span>
-                <div className="cap-collection-text">
-                  <WebLink href={repositoryUrl(item.owner, item.repository)}>{item.owner}/{item.repository}</WebLink>
-                  {item.description ? <p>{item.description}</p> : null}
-                </div>
-                <span className="cap-collection-licence">{item.licence ?? "No licence"}</span>
-                <button type="button" className="btn btn-sm" disabled={busy} aria-label={`Browse ${item.owner}/${item.repository}`} onClick={() => browse.mutate(`${item.owner}/${item.repository}`)}>Browse</button>
-              </li>
-            ))}
+            {collections.data.collections.slice(0, allCollections ? undefined : 8).map((item) => {
+              const name = `${item.owner}/${item.repository}`;
+              const at = `row:${name}`;
+              const open = repository?.at === at;
+              const reading = browse.isPending && origin === at;
+              return (
+                <li key={name} className={`cap-collection${open ? " is-open" : ""}`}>
+                  <div className="cap-collection-row">
+                    <span className="cap-stars" title={`${item.stars} stars`}><Icon name="star" />{compact.format(item.stars)}</span>
+                    <div className="cap-collection-text">
+                      <WebLink href={repositoryUrl(item.owner, item.repository)}>{name}</WebLink>
+                      {item.description ? <p>{item.description}</p> : null}
+                    </div>
+                    <span className="cap-collection-licence">{item.licence ?? "No licence"}</span>
+                    {open
+                      ? <button type="button" className="btn btn-sm" aria-expanded="true" aria-label={`Hide ${name}`} onClick={() => setRepository(null)}>Hide</button>
+                      : <button type="button" className="btn btn-sm" aria-expanded="false" disabled={busy} aria-label={`Browse ${name}`} onClick={() => openRepository(name, at)}>{reading ? "Reading…" : "Browse"}</button>}
+                  </div>
+                  {statusAt(at)}
+                  {listingAt(at)}
+                </li>
+              );
+            })}
           </ul>
         ) : null}
         {!allCollections && (collections.data?.collections.length ?? 0) > 8 ? (

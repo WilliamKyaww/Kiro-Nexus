@@ -81,6 +81,26 @@ describe("workspace agent roster", () => {
     expect((await api.get(roster)).body.agents).toEqual([writes.find(({ status }) => status === 200)?.body]);
   });
 
+  it("keeps a chosen avatar, changes it on edit, refuses an unknown one and reads agents saved before avatars (DEC-069)", async () => {
+    const { api, roster, suffix } = await connect();
+    expect((await api.post(roster, { ...agent, avatar: "gold" })).body.error.code).toBe("VALIDATION");
+    const chosen = await api.post(roster, { ...agent, avatar: "teal" });
+    expect(chosen.status).toBe(201);
+    expect(chosen.body.avatar).toBe("teal");
+    const path = "/agents/" + chosen.body.id + suffix;
+    const changed = await api.patch(path, { ...agent, avatar: "rose-pink", baseRevision: chosen.body.revision });
+    expect(changed.body.avatar).toBe("rose-pink");
+    // An agent written before avatars has no field, and stays readable and editable.
+    const file = join(workspace, ".nexus", "agents.json");
+    const stored = JSON.parse(await readFile(file, "utf8"));
+    expect(stored.agents[0].avatar).toBe("rose-pink");
+    delete stored.agents[0].avatar;
+    await writeFile(file, JSON.stringify(stored, null, 2));
+    const older = (await api.get(roster)).body.agents[0];
+    expect(older).not.toHaveProperty("avatar");
+    expect((await api.patch(path, { ...agent, baseRevision: older.revision })).status).toBe(200);
+  });
+
   it.each(["", "{broken", '{"schemaVersion":9,"agents":[]}'])("preserves an invalid roster (%j)", async (contents) => {
     const { api, roster } = await connect();
     const path = join(workspace, ".nexus", "agents.json");

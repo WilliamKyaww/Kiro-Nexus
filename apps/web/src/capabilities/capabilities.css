@@ -104,7 +104,9 @@
 .cap-section-head h2 { margin: 0; font-size: 16px; }
 .cap-section-head .sub { margin: 4px 0 0; }
 .cap-section .cap-facts li { background: var(--fill-2); }
-.cap-repo .cap-section-head h2 { font-size: 18px; }
+.cap-repo .cap-section-head :is(h2, h3) { margin: 0; font-size: 18px; }
+.cap-status { min-width: 0; }
+.cap-status p { margin: 0; }
 .cap-empty { margin: 0; color: var(--ink-3); }
 .cap-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 14px; }
 .cap-chips button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--ink-2); font-weight: 550; cursor: pointer; }
@@ -128,8 +130,14 @@
 .cap-card.is-blocked .cap-card-mark { background: var(--fill-3); color: var(--ink-3); }
 
 .cap-collections { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.cap-collections li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; }
-.cap-collections li:nth-child(odd) { background: var(--fill-2); }
+.cap-collection { display: grid; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 10px; }
+.cap-collection:nth-child(odd), .cap-collection.is-open { background: var(--fill-2); }
+.cap-collection-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+/* A repository opened from its row: inside the row's fill, its cards a step further. */
+.cap-collection .cap-repo { padding: 12px 4px 4px; border-radius: 0; background: none; }
+.cap-collection .cap-repo .cap-facts li, .cap-collection .cap-card { background: var(--fill-3); }
+.cap-collection .cap-card .btn:not(.btn-primary) { background: color-mix(in srgb, var(--ink) 14%, var(--panel)); }
+.cap-collection .cap-card .btn:not(.btn-primary):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 20%, var(--panel)); }
 .cap-stars { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .cap-stars .i { width: 15px; height: 15px; color: var(--warn, var(--accent)); }
 .cap-collection-text { min-width: 0; }
@@ -162,6 +170,10 @@
 .cap-external, .cap-connectors > section { margin-block: 0 12px; padding: 14px 16px; border-radius: 12px; background: var(--fill-1); overflow-wrap: anywhere; }
 .cap-external:focus { outline: none; }
 .cap-external h2, .cap-external h3 { margin: 0 0 6px; font-size: 15px; }
+/* Telegram and Discord side by side, each named by its own mark (DEC-114). */
+.cap-connectors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 12px; }
+.cap-connectors > .cap-connector { margin: 0; padding: 18px 20px; }
+.cap-connector h2 { display: flex; align-items: center; gap: 10px; margin-block-end: 10px; font-size: 16px; }
 .cap-external > p { margin-block: 0 10px; color: var(--ink-2); }
 .cap-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 12px; margin-block-start: 14px; }
 .cap-diff h4 { margin-block: 0 4px; }
@@ -175,7 +187,7 @@ body:has(.desktop-web) .capability-page { margin-inline-end: calc(min(42vw, 540p
   .cap-back { display: inline-grid; margin-bottom: 8px; }
   .cap-search { margin-inline-start: 0; width: 100%; }
   .cap-find { flex-direction: column; align-items: stretch; }
-  .cap-collections li { grid-template-columns: minmax(0, 1fr) auto; }
+  .cap-collection-row { grid-template-columns: minmax(0, 1fr) auto; }
   .cap-stars, .cap-collection-licence { grid-row: 2; }
   .cap-section { padding: 14px; }
 }

@@ -4,9 +4,18 @@
 // - each item of the collapsed side bar, from its name, shown to the right.
 // Elements with a `title` keep the browser's own tip, so nothing shows twice, and the page is
 // never changed: names found by tests and assistive technology stay as they are.
+// A modal dialog sits in the browser's top layer, above everything else in the page, so the tip
+// for something inside one is drawn inside that dialog (3 December: the avatar names were hidden).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-interface Tip { text: string; x: number; y: number; side: "top" | "bottom" | "right" }
+interface Tip { text: string; x: number; y: number; side: "top" | "bottom" | "right"; host: HTMLDialogElement | null }
+
+function modalAround(el: HTMLElement): HTMLDialogElement | null {
+  const dialog = el.closest("dialog");
+  if (!dialog?.open) return null;
+  try { return dialog.matches(":modal") ? dialog : null; } catch { return dialog; }
+}
 
 const CANDIDATES = "[data-tip], button, a[href], [role='switch'], [role='tab']";
 
@@ -47,9 +56,10 @@ export function Tooltips() {
       timer = window.setTimeout(() => {
         if (!el.isConnected) return;
         const r = el.getBoundingClientRect();
-        if (found.rail) setTip({ text: found.text, x: r.right + 10, y: r.top + r.height / 2, side: "right" });
-        else if (r.top < 44) setTip({ text: found.text, x: r.left + r.width / 2, y: r.bottom + 8, side: "bottom" });
-        else setTip({ text: found.text, x: r.left + r.width / 2, y: r.top - 8, side: "top" });
+        const host = modalAround(el);
+        if (found.rail) setTip({ text: found.text, x: r.right + 10, y: r.top + r.height / 2, side: "right", host });
+        else if (r.top < 44) setTip({ text: found.text, x: r.left + r.width / 2, y: r.bottom + 8, side: "bottom", host });
+        else setTip({ text: found.text, x: r.left + r.width / 2, y: r.top - 8, side: "top", host });
       }, found.rail ? 120 : 450);
     };
     const out = (e: PointerEvent) => { if (current && !current.contains(e.relatedTarget as Node | null)) hide(); };
@@ -80,5 +90,6 @@ export function Tooltips() {
     el.style.left = Math.max(edge, Math.min(wanted, window.innerWidth - w - edge)) + "px";
   }, [tip]);
   if (!tip) return null;
-  return <div ref={box} className={`hover-tip hover-tip-${tip.side}`} style={{ left: tip.x, top: tip.y }} aria-hidden="true">{tip.text}</div>;
+  const node = <div ref={box} className={`hover-tip hover-tip-${tip.side}`} style={{ left: tip.x, top: tip.y }} aria-hidden="true">{tip.text}</div>;
+  return tip.host?.isConnected ? createPortal(node, tip.host) : node;
 }

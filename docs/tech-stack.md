@@ -12,8 +12,12 @@ repository on 3 December 2026 (Claude Code). Versions are the exact pins in
 - [The PRD's stack](PRD/techstack.md) has the original plan and the
   alternatives considered.
 
-**Keep it current.** A change that adds, removes or replaces a technology
-updates this page and `docs/licences.md` in the same commit (`AGENTS.md`).
+**Keep it current.** Every planning and implementing agent keeps this page
+current for the whole of development (Will, 3 December 2026, DEC-111). That
+covers Kiro, Codex, Claude Code and any other. A plan or spec that brings in
+a technology names it. The change that adds, removes or replaces one updates
+this page and `docs/licences.md` in the same commit (`AGENTS.md`,
+`CLAUDE.md`, `.kiro/steering/tech.md`).
 
 ## At a glance
 
@@ -34,7 +38,9 @@ updates this page and `docs/licences.md` in the same commit (`AGENTS.md`).
 
 - **TypeScript 7.0.2**, strict, everywhere. `npm run typecheck` runs
   `tsc --noEmit -p tsconfig.json`. Scripts in `scripts/` are plain ES-module
-  JavaScript (`.mjs`).
+  JavaScript (`.mjs`). Type packages, for development only: `@types/node`
+  24.19.2, `@types/react` and `@types/react-dom` 19.3.0, and `@types/mdast`
+  4.0.4.
 - **Node.js 24.14.0** runs development, the browser route (`npm start`) and
   the tests (DEC-013).
 - **Electron 45.4.1** runs the desktop app. Its bundled Node runs the same
@@ -66,6 +72,15 @@ Built by hand, with no library:
 - **Dates and time zones.** `Intl` with IANA zones (DEC-023). There is no date
   library.
 
+Images, imported through Vite:
+- **Agent avatars.** Twelve 256 px WebP files in `agents/avatars/`, copies
+  of Will's art (DEC-069).
+- **Telegram and Discord marks.** The companies' own SVGs in
+  `assets/brands/`, unchanged (DEC-114, and their terms in
+  [Licences](licences.md)).
+- **The Nexus logo.** `logo.png`, cut from `assets/brand/nexus-logo-source.png`
+  (DEC-065).
+
 ## Local service (`server`)
 
 | Package or module | Version | Use |
@@ -95,7 +110,9 @@ Electron 45.4.1 provides:
   permission is refused (`web-pane.ts`, `web-network.ts`, DEC-041). Skill hubs
   open here too (DEC-110);
 - `Notification` for reminders and agent jobs, with an AppUserModelID on
-  Windows;
+  Windows: `nexus.desktop` for the packaged app, and `nexus.desktop.dev` for
+  runs from the repository, so they never take over the installed app's
+  taskbar icon (DEC-115);
 - `nativeTheme`, `dialog`, `shell`, `clipboard`, a single-instance lock, and
   `contextBridge` in the preload;
 - `safeStorage`, used only to move keys out of the pre-DEC-045 `secrets.bin`
@@ -171,6 +188,10 @@ queries and by manual keyboard passes.
 - **Codex** (OpenAI) has implemented while Kiro credits are unavailable
   (DEC-039). **Claude Code** (Anthropic) did the work recorded under its
   name. Project records credit each tool separately.
+- **ChatGPT** (OpenAI, in its web app): Will made the agent avatars with it
+  (DEC-069). The 256 px WebP copies were made once, with .NET's
+  `System.Drawing` to resize and Microsoft Edge's WebP encoder. Neither is a
+  dependency.
 - `wireframe/` is the static design prototype, served by
   `scripts/serve-static.mjs`. `samples/` holds the fictional sample
   workspaces; `--init-sample` copies `samples/meeting-workspace`.
