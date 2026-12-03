@@ -30,7 +30,9 @@ recorded evidence describe reality; plans describe intent.
 
 Follow `.kiro/steering/source-boundaries.md`. In short, Verdanta Internal
 Tools (Manuscript, Temporal, freellmapi, Clockwork) are named inspirations
-only. Never open, search, index or copy them.
+only. Never open, search, index or copy their source. Since 3 December
+2026 (DEC-116) Manuscript and Temporal may be run and used as a person
+would, to see a feature; their source, bundles and assets stay off limits.
 
 ## Development loop
 

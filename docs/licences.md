@@ -126,3 +126,8 @@ None. The repository history before 24 November 2026 holds only a one-line
 `README.md`, which was later deleted. Nexus code is written fresh.
 Inspiration products named in the brief contributed no code, assets or
 configuration.
+
+Manuscript and Temporal, Will's own earlier tools, are inspirations in the same way. Since
+3 December 2026 (DEC-116) Claude Code may run them and copy what a person sees and does there,
+such as a graph's clusters or a class's pop-up. No code, bundle, asset or configuration of
+theirs is read or copied; Nexus's versions are written fresh.

@@ -76,6 +76,19 @@ For the nexus-refresh increment Will allowed Claude Code to:
 Their source code, configuration, prompts, assets and history remain off limits. Nexus's
 provider catalogue is written from the providers' public documentation.
 
+## Will's permission of 3 December 2026 (DEC-116)
+
+Will allowed Claude Code to "open Manuscript and Temporal and click around, see and test the
+features from there to copy here if they aren't added already", and asked: "please don't look
+at it's source code and copy, as I worked on those projects before this hackathon".
+
+- Run either app and use it as a person would: open its windows, click, type and look.
+- Use a copy of a fictional sample workspace or vault, or what Will already shows on screen.
+  Never change Will's real data in them.
+- Never open, read, search or copy their source, configuration, prompts, assets, packaged
+  bundles (`app.asar` and its JavaScript) or Git history.
+- Build Nexus's version fresh, with Nexus's own names, tokens, controls and code.
+
 ## Will's permission of 2 December 2026 (mausbot-inspired)
 
 Will identified MausBot / OpenMausBot (formerly OpenGrokBot), xAI's Grok
