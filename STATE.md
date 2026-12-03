@@ -22,7 +22,9 @@
   - **For Will to decide.** Should agents draft timetable entries and changes to existing
     events, as they already draft issues, events and notes? Each would be a new draft kind
     that he confirms.
-  - **Next:** the full suite on the final build.
+  - **The full suite on the final build (`7797315`).** 238 Edge and Electron journeys passed
+    and 4 were skipped. Two timed out while typechecks ran alongside (Chat's Auto fallback on
+    the Keys page, and R4-3's review bar); both passed when rerun alone on the same build.
 
 - **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
   Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was
