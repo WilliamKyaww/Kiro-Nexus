@@ -15,7 +15,14 @@
   - **Done: the tech stack inventory (DEC-111).** `docs/tech-stack.md` lists what Nexus uses,
     as built. The PRD's stack has "As built" notes, and `AGENTS.md` asks every change to keep
     the page current. One unused direct dependency was removed.
-  - **Next:** the live agent tests with Will's keys.
+  - **Done: live agent tests with Will's keys.** They found that every agent run calling a
+    tool failed on Gemini, the head of his chain. Fixed (DEC-112). Afterwards reads, drafts,
+    confirmations, a hub skill, the check, a scheduled brief and its artefact, and Chat's Edit
+    mode all passed live. Details are in FEATURES.md.
+  - **For Will to decide.** Should agents draft timetable entries and changes to existing
+    events, as they already draft issues, events and notes? Each would be a new draft kind
+    that he confirms.
+  - **Next:** the full suite on the final build.
 
 - **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
   Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was

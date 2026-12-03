@@ -24,6 +24,9 @@
 //   nexus-test-double-stray       corrects a different field, which Nexus refuses
 //   nexus-test-double-wide        corrects note lines and also ticks the line above, which Nexus refuses
 //   nexus-test-double-401 / -429 / -slow   failure modes
+//   nexus-test-double-signed      the personal agent, signing each tool call as Gemini does
+//                                 (extra_content.google.thought_signature); a request that sends
+//                                 a call back without it gets Google's 400, wrapped in an array
 // Usage: node tools/provider-double/server.mjs [port]
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
@@ -350,6 +353,14 @@ export function handleChat(body) {
   // Capability probes.
   if (wantsTools && body.tools.some((t) => t.function?.name === "ping")) return reply({ tool_calls: [toolCall("ping", { value: "nexus" }, 1)] });
   if (schemaName === "probe") return reply({ content: JSON.stringify({ ok: true }) });
+  if (variant === "signed") {
+    const echoed = (body.messages ?? []).filter((m) => m.role === "assistant").flatMap((m) => m.tool_calls ?? []);
+    if (echoed.some((call) => !String(call.extra_content?.google?.thought_signature ?? "").startsWith("fixture-signature-"))) {
+      return { status: 400, body: [{ error: { code: 400, message: "Function call is missing a thought_signature in functionCall parts.", status: "INVALID_ARGUMENT" } }] };
+    }
+    const step = wantsTools ? personalAgentStep(body) : { content: "Fixture reply." };
+    return reply(step.tool_calls ? { ...step, tool_calls: step.tool_calls.map((call) => ({ ...call, extra_content: { google: { thought_signature: `fixture-signature-${call.id}` } } })) } : step);
+  }
   if (variant === "plain") return reply({ content: "Here is a friendly answer without any structure." });
   if (schemaName === "nexus_agent_skill_draft") {
     const lesson = parseJson(contentText(body.messages?.at(-1)))?.source ?? "";

@@ -182,6 +182,11 @@ Listed in value order in the plan; each becomes a task here when started.
   built, and the PRD's stack has "As built" notes (DEC-111). Checks: each direct dependency's
   imports counted; typecheck, build, the shared package tests and the link journeys after
   removing the unused one.
+- [x] **Live agent tests and the Gemini signature fix (3 December).** With copies of Will's
+  keys and the fictional sample, agent reads, drafts, confirmations, a hub skill, the check,
+  a scheduled brief and Chat's Edit mode all passed on `gemini-flash-lite-latest`, after
+  fixing dropped thought signatures (DEC-112). Checks: a signed provider double, which fails
+  on the old worker, the 18 runtime journeys and the live harness (see FEATURES.md).
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

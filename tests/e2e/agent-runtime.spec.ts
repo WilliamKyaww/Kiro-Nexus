@@ -373,6 +373,24 @@ test("a version-one operational store migrates with its receipt and a readable b
   } finally { backup.close(); }
 });
 
+test("tool calls go back with the provider's own fields, so a Gemini-style signature survives", async () => {
+  const { api, input, providerId } = await configure("nexus-test-double-signed", {}, { notes: true, issues: true, calendar: false, timetable: true });
+  expect((await api("POST", `/key-providers/${providerId}/models/test`, { modelId: "nexus-test-double-signed" })).status).toBe(200);
+  const started = await api("POST", "/agent-runs", input("What is due this week?"));
+  expect(started.status).toBe(202);
+  await expect.poll(async () => (await api("GET", `/agent-runs/${started.body.runId}`)).body.status).toBe("succeeded");
+  type Echoed = { id: string; function: { arguments: string }; extra_content?: { google?: { thought_signature?: string } } };
+  type Sent = Array<{ role: string; tool_calls?: Echoed[] }>;
+  const followUp = double!.requests.map(request => request.body as { model?: string; messages?: Sent })
+    .filter(body => body.model === "nexus-test-double-signed" && body.messages?.some(message => message.role === "tool")).at(-1)!;
+  const echoed = followUp.messages!.filter(message => message.role === "assistant").flatMap(message => message.tool_calls ?? []);
+  // Each call keeps the signature it was issued with, and Nexus still sends its own IDs and no arguments.
+  expect(echoed.map(call => call.extra_content?.google?.thought_signature)).toEqual([
+    "fixture-signature-call_1_query_issues", "fixture-signature-call_2_list_timetable", "fixture-signature-call_3_query_issues",
+  ]);
+  expect(echoed.map(call => [call.id, call.function.arguments])).toEqual([["call_1_1", "{}"], ["call_1_2", "{}"], ["call_1_3", "{}"]]);
+});
+
 const DRAFT_MODEL = "nexus-test-double-agent";
 const DRAFT_CLOCK = "2026-12-02T08:00:00Z";
 const draftGrants = { notes: true, issues: true, calendar: true };

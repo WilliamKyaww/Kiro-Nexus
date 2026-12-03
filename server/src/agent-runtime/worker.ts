@@ -284,12 +284,16 @@ export class AgentRunWorker {
       if (calls.length > remaining || steps === MAX_STEPS) break;
       pinned = { providerId: result.route.providerId, modelId: result.route.modelId };
       // The next call needs the tool correlation IDs. Raw arguments can contain guessed private
-      // paths and are unnecessary after the tool has returned its scoped result.
+      // paths and are unnecessary after the tool has returned its scoped result. A provider's
+      // own fields on a call go back with it: Gemini refuses the next request (400) unless each
+      // call keeps its thought signature (`extra_content`).
       const descriptors = offered;
       const handled = calls.map((call, index) => ({ call, id: `call_${steps}_${index + 1}` }));
-      messages.push({ role: "assistant", content: null, tool_calls: handled.map(({ call, id }) => ({
-        type: "function", id, function: { name: descriptors.some(tool => tool.function.name === call.function.name) ? call.function.name : "unavailable", arguments: "{}" },
-      })) });
+      messages.push({ role: "assistant", content: null, tool_calls: handled.map(({ call, id }) => {
+        const { id: _issued, type: _type, function: _function, ...provider } = call;
+        return { ...provider, type: "function", id,
+          function: { name: descriptors.some(tool => tool.function.name === call.function.name) ? call.function.name : "unavailable", arguments: "{}" } };
+      }) });
       for (const { call, id } of handled) {
         const data = await tools.dispatch(call.function.name, call.function.arguments);
         context -= data.length + call.function.arguments.length;

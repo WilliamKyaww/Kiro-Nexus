@@ -1845,3 +1845,25 @@ use … make sure it's always written and documented in the relevant docs").
 - The audit found one unused direct dependency, `mdast-util-find-and-replace`, which the
   shared `packages/markdown` replaced (R7-14). It is no longer a direct dependency, and it
   remains installed through `remark-gfm`.
+
+## DEC-112: Agent tool calls go back with the provider's own fields
+
+3 December 2026 (Claude Code, Opus 5.5), found by the live agent tests with Will's keys.
+- **The fault.** Every agent run that called a tool failed on Google AI Studio's
+  `gemini-flash-lite-latest`, the first route in Will's chain, with "The provider refused the
+  request (400)". The agent worker rebuilds each tool call before sending it back. It kept
+  Nexus's own ID and blank arguments, but it also dropped Gemini's thought signature
+  (`extra_content`), which Gemini requires on every function call it made. A scheduled
+  morning brief failed the same way. Chat's own loops send the calls back whole, so Chat and
+  Edit were unaffected.
+- **The fix.** The worker keeps every provider field on a call except its ID, type and
+  function. Those stay as DEC-093's implementation chose: Nexus's own correlation IDs, the
+  offered tool's name or "unavailable", and no arguments. Guessed private paths still never
+  go back to the provider.
+- **Clearer refusals.** Google's OpenAI-compatible endpoint wraps an error in an array. Nexus
+  now reads the message from it, so a refusal says why.
+- **Checks.**
+  - A provider double signs its calls as Gemini does and refuses unsigned ones. Its journey
+    fails on the old worker and passes now.
+  - The privacy journey for guessed paths still passes, with all 18 agent runtime journeys.
+  - Live, with Will's keys: the agent tests recorded in FEATURES.md.

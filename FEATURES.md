@@ -6,6 +6,38 @@ not features.
 
 ## Product behaviour
 
+### Agents work end to end on Will's own keys (verified by Claude Code, 3 December 2026)
+
+Will asked for the agent to be tested with his configured keys: skills, scheduling, tool
+calls, artefacts, editing the workspace, the calendar, the board and the timetable. The test
+used a throwaway profile holding copies of his `providers.json`, `keys.vault.json` and
+`vault.key`, and the fictional sample workspace. Auto routing answered with Google AI Studio
+`gemini-flash-lite-latest`. Nothing was sent to Telegram or Discord.
+- **A fault found and fixed (DEC-112).** At first every agent run that called a tool failed
+  with a 400 from Gemini, because Nexus dropped Gemini's thought signatures. A scheduled
+  brief failed the same way. After the fix every step below passed.
+- **Reads.** The agent answered from the calendar, the timetable (17 entries) and the board,
+  citing them, in about 5 seconds.
+- **Drafts the user confirms.**
+  - An issue (Open for review, then accepted onto the board).
+  - A 30-minute event for the next day at 15:00 (on the calendar).
+  - A new note (in the workspace).
+  - NEX-1 moved to done (through review).
+- **A skill from the hub.** `status-report` previewed from GitHub, installed, switched on for
+  the agent and followed in its report.
+- **One-click check.** Six findings, each linked to a note, an issue or the new event.
+- **Scheduling.** A daily morning brief was saved, run at once (8 seconds) and published as
+  the "Morning brief" artefact. A one-off personal reminder was saved.
+- **Chat's Edit mode** proposed a line for the kickoff note, which was accepted.
+- **Not possible yet, by design.**
+  - Agents can read the timetable but not change it.
+  - Agents can add one-off events but not edit existing ones.
+  - Chat mode asks before it reads the workspace.
+
+Checks: the scratch harness in `.tmp/live-agents/`, its log (`out/log.json`) and its
+screenshots. The throwaway profile was deleted afterwards. The fix has its own journey and
+unit test (DEC-112).
+
 ### Skills hub: browse, paste any hub link, and agents get whole skills (verified by Claude Code, 3 December 2026)
 
 Will asked for a better way to import skills than a GitHub form, and whether Chromium could

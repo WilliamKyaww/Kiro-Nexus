@@ -79,6 +79,13 @@ describe("adapter and probes", () => {
     await expect(call("nexus-test-double-slow", { signal: AbortSignal.abort(), maxRetries: 0 })).rejects.toMatchObject({ kind: "cancelled" });
     await expect(chat({ baseUrl: "http://127.0.0.1:9/v1", model: "x", key: FAKE_KEY, messages: [], maxRetries: 0 })).rejects.toMatchObject({ kind: "network" });
   });
+
+  it("shows the provider's reason when Google wraps its error in an array", async () => {
+    const unsigned = { role: "assistant" as const, content: null, tool_calls: [{ id: "call_1", type: "function" as const, function: { name: "query_issues", arguments: "{}" } }] };
+    await expect(chat({ baseUrl: double.baseUrl, model: "nexus-test-double-signed", key: FAKE_KEY, maxRetries: 0,
+      messages: [{ role: "user", content: "hi" }, unsigned, { role: "tool", tool_call_id: "call_1", content: "{}" }] }))
+      .rejects.toMatchObject({ kind: "http", status: 400, message: expect.stringContaining("missing a thought_signature") });
+  });
 });
 
 describe("provider API in the real service", () => {

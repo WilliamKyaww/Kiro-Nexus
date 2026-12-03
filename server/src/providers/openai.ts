@@ -55,7 +55,9 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
 
 /** The provider's own error text, sanitised at the source: it may echo the key. */
 function providerMessage(body: unknown, key: string): string {
-  const msg = (body as { error?: { message?: unknown } })?.error?.message;
+  // Google's OpenAI-compatible endpoint wraps its error in an array.
+  const error = Array.isArray(body) ? body[0] : body;
+  const msg = (error as { error?: { message?: unknown } })?.error?.message;
   return typeof msg === "string" ? sanitiseDiagnostic(msg, { keys: [key], max: 300 }) : "";
 }
 
