@@ -1789,3 +1789,45 @@ confirmation and the standard direct-message intent. Delivery uses the
 authenticated REST message endpoint so a scheduled job can reach the paired
 DM after the original interaction has ended. The built-in WebSocket client
 adds no package dependency. [Discord Gateway](https://docs.discord.com/developers/events/gateway) · [Setup](docs/discord-pilot.md)
+
+## DEC-110: Find skills where people share them, and read them as the hubs write them
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Is there no way to embed skills
+importing better? Not just GitHub … Can we use Chromium if necessary? … How does Hermes do it").
+DEC-103 to DEC-109 are left for the agent platform's open tasks (X3 onwards).
+- **Every hub points to GitHub.** skills.sh, Agent Skills Hub and the Hermes marketplace list
+  skills, and each listing leads to a GitHub repository; none offers a shared download API.
+  Nexus keeps one transport, public GitHub, and accepts every common way of naming a skill:
+  repository, folder, file and raw links, skills.sh and Agent Skills Hub pages,
+  `npx skills add …`, `/plugin marketplace add …`, `git clone …` and `owner/repo[@skill]`.
+- **Browse, then preview.** A link lists every `SKILL.md` in the repository at one commit, with
+  its description and the reason any cannot be installed. Each opens the existing pinned
+  preview (DEC-096).
+- **Recommended and popular.** Nine recommended skills about notes, planning and review, from
+  Anthropic's public skills repositories, Obsidian's and an Azure sample, all MIT or
+  Apache-2.0 and pinned to a commit. Popular repositories come from GitHub search on the
+  `agent-skills` topic, narrowed to notes, planning, writing, productivity and meetings and
+  sorted by stars. Coding skills are not recommended: Nexus agents do not run code.
+- **Read skills as hubs write them.** Hub skills carry fields Nexus does not use (a `metadata`
+  block, a `compatibility` note, Claude Code tool names). Nexus reads the fields it uses and
+  lists the rest as ignored instead of refusing the skill. Unknown tools are ignored and never
+  granted. A compatibility note becomes a notice in the preview.
+- **Licences from the skill or its repository.** A declared open SPDX licence is accepted.
+  Otherwise the nearest `LICENSE`, `LICENCE` or `COPYING` file is read and recognised from its
+  text. A licence that is declared or found but not open is refused. With none, it stays
+  unknown, as before.
+- **Raw bytes, verified.** File bytes come from `raw.githubusercontent.com`, which does not
+  count against GitHub's 60 unauthenticated API requests an hour. Each file is checked against
+  the Git blob hash in the commit's tree, read in one recursive request where GitHub allows.
+- **Chromium: the web pane, not an embedded hub.** The desktop app already has a hardened web
+  pane (an isolated session behind Nexus's proxy, with every permission refused). Hub links
+  open there. While the pane shows a skill or a repository, Capabilities offers **Show its
+  skills**. Nexus does not make a hub's own page its skills screen. A remote page can break
+  (Will's screenshot of the Hermes desktop app showed "Page Not Found" there), and it cannot
+  be checked the way a pinned commit can.
+- **Agents get whole skills.** An agent's selected skills share 9,000 characters per run,
+  divided fairly, instead of 1,200 characters each, so a typical hub skill arrives whole. The
+  12,000-character install limit stays.
+- **Still open.** ClawHub's read API as a second catalogue (X7). Skills with scripts or assets
+  install as instructions only, and their other files stay upstream.
+  [Guide](docs/agent-skills.md)

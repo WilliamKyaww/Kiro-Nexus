@@ -7,7 +7,12 @@
   - **Done: the UI pass.** Agent tiles, one-click checks with a corner card, check-ins in
     their own panel, big text boxes and the add rule (DEC-066 to DEC-068). Details and checks
     are in FEATURES.md.
-  - **Next:** the skills hub, the tech stack inventory and the live agent tests.
+  - **Done: the skills hub (DEC-110).** Browse skills has recommended skills, popular GitHub
+    repositories and links to the hubs. A pasted hub link or install command opens its skills,
+    and hub skills install with their licences checked. In the desktop app, the web pane offers
+    the skills on the page it shows. Agents get whole skills. Details and checks are in
+    FEATURES.md.
+  - **Next:** the tech stack inventory and the live agent tests.
 
 - **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
   Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was

@@ -174,6 +174,10 @@ Listed in value order in the plan; each becomes a task here when started.
   be resized; the job editor is wide; every add or create button has the accent fill and a
   plus (DEC-066 to DEC-068). Checks: screenshots in both themes and at 390 px, 19 agent
   journeys, and the full suite (see FEATURES.md).
+- [x] **Skills hub (3 December).** Browse recommended skills and popular GitHub repositories,
+  paste a link from any hub, and preview and install with the licence checked. In the desktop
+  app, the web pane offers the skills on the page it shows. Agents get skills whole (DEC-110).
+  Checks: 33 unit tests, six journeys (one in Electron) and live GitHub (see FEATURES.md).
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

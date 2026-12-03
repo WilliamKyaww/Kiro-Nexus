@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { AGENT_SOURCES, type AgentContextView, type AgentProfile, type AgentSource, type CapabilityTool, type CapabilityView, type InstalledSkill } from "@nexus/schema";
@@ -8,31 +8,42 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
 import { channelName, useMessagingConnection } from "../messaging/MessagingPage";
-import { InstalledExternalSkill, SkillDiscovery, type InstalledSkillView } from "./SkillDiscovery";
+import { InstalledExternalSkill, SkillBrowser, SkillMarkdown, type InstalledSkillView } from "./SkillDiscovery";
 import "./capabilities.css";
 
 type Selection = { kind: "skill"; path: string } | { kind: "tools"; source: AgentSource };
 const skillName = (path: string) => path.split("/").at(-1)?.replace(/\.md$/i, "") ?? path;
+// An agent can use up to six skills at once (SaveAgentSkills).
+const SKILL_SLOTS = 6;
 
-function SkillDetails({ path, context, endpoint, refresh, imported }: {
-  path: string; context: AgentContextView; endpoint: string; refresh: () => Promise<unknown>; imported: boolean;
+function SkillDetails({ path, agent, context, remote, query, busy, onToggle, onSaved, onRemoved }: {
+  path: string; agent: AgentProfile; context: AgentContextView; remote: InstalledSkillView | undefined; query: string; busy: boolean;
+  onToggle: (path: string, enabled: boolean) => void; onSaved: (item: InstalledSkill) => Promise<void>; onRemoved: (preserved: boolean) => Promise<void>;
 }) {
   const skill = context.skills.find(item => item.path === path);
   const note = useQuery({ queryKey: ["note", path], queryFn: () => api.get<{ content: string }>(`/notes/content?${new URLSearchParams({ path })}`), enabled: skill?.available === true });
-  const change = useMutation({ mutationFn: (enabled: boolean) => {
-    const paths = new Set(context.skills.filter(item => item.selected).map(item => item.path));
-    if (enabled) paths.add(path); else paths.delete(path);
-    return api.put(endpoint, { paths: [...paths], baseRevision: context.selectionRevision });
-  }, onSuccess: refresh });
   if (!skill) return <p>This skill is unavailable.</p>;
+  const name = skillName(path);
+  const full = context.skills.filter(item => item.selected).length >= SKILL_SLOTS;
+  const open = skill.available ? <Link to={notePathParam(path)} className="btn btn-sm"><Icon name="note" />Open in Notes</Link> : null;
   return <>
-    <div className="cap-detail-head"><h2>{skillName(path)}</h2><Toggle label={`Enable ${skillName(path)}`} checked={skill.selected} disabled={change.isPending || (!skill.available && !skill.selected)} onChange={enabled => change.mutate(enabled)} /></div>
-    <dl className="cap-meta"><dt>Source</dt><dd>{imported ? "Imported GitHub Markdown" : "Workspace Markdown"}</dd><dt>Availability</dt><dd>{skill.available ? "Installed" : "Missing file"}</dd><dt>Selection</dt><dd>{skill.selected ? "Enabled for this agent" : "Disabled for this agent"}</dd></dl>
-    {skill.available ? <div className="row"><Link to={notePathParam(path)} className="btn btn-sm">Open in Notes</Link></div> : null}
+    <div className="cap-detail-head">
+      <div>
+        <h2>{name}</h2>
+        {remote ? <p className="cap-lede">{remote.metadata.description}</p> : null}
+      </div>
+      <Toggle label={`Enable ${name}`} checked={skill.selected} disabled={busy || (!skill.available && !skill.selected) || (!skill.selected && full)} onChange={enabled => onToggle(path, enabled)} />
+    </div>
+    <p className={`cap-state${skill.selected ? " is-on" : ""}`}>{!skill.available ? "The file is missing." : skill.selected ? `On for ${agent.name}.` : full ? `Off for ${agent.name}. It already uses six skills, the most an agent can.` : `Off for ${agent.name}.`}</p>
+    {remote
+      ? <InstalledExternalSkill key={remote.id} item={remote} query={query} onSaved={onSaved} onRemoved={onRemoved}>{open}</InstalledExternalSkill>
+      : <>
+        <ul className="cap-facts"><li><Icon name="edit" />Written in this workspace</li><li>{path}</li></ul>
+        {open ? <div className="row cap-installed-actions">{open}</div> : null}
+      </>}
     {note.isPending && skill.available ? <p role="status">Loading skill…</p> : null}
-    {note.data ? <pre className="cap-skill-text">{note.data.content}</pre> : null}
+    {note.data ? <SkillMarkdown text={note.data.content} /> : null}
     {note.error ? <ErrorNote error={note.error} /> : null}
-    {change.error ? <><ErrorNote error={change.error} /><button className="btn btn-sm" type="button" onClick={() => { change.reset(); void refresh(); }}>Reload selection</button></> : null}
   </>;
 }
 
@@ -62,7 +73,7 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
   const roster = useQuery({ queryKey: ["agent-roster", workspaceId, workspaceRoot], queryFn: () => api.get<{ agents: AgentProfile[] }>(`/agents?${rosterQuery}`), retry: false });
   const [chosen, choose] = useState("");
   const [tab, setTab] = useState<"Skills" | "Tools" | "Connectors">("Skills");
-  const [discover, setDiscover] = useState(false);
+  const [view, setView] = useState<"installed" | "browse">("installed");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -73,9 +84,9 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
   const agentId = active?.id ?? "";
   const workspaceQuery = new URLSearchParams({ workspaceId, workspaceRoot }).toString();
   const contextPath = `/agents/${agentId}/context`;
-  const context = useQuery({ queryKey: ["agent-context", rosterQuery, agentId], queryFn: () => api.get<AgentContextView>(`${contextPath}?${rosterQuery}`), enabled: !!active && tab === "Skills", retry: false });
-  const tools = useQuery({ queryKey: ["capabilities", workspaceId, workspaceRoot, agentId], queryFn: () => api.get<CapabilityView>(`/capabilities?${workspaceQuery}&agentId=${agentId}`), enabled: !!active && tab === "Tools", retry: false });
-  const external = useQuery({ queryKey: ["skill-installs", workspaceId, workspaceRoot], queryFn: () => api.get<{ installed: InstalledSkillView[] }>(`/skill-installs?${workspaceQuery}`), enabled: !!active && tab === "Skills", retry: false });
+  const context = useQuery({ queryKey: ["agent-context", rosterQuery, agentId], queryFn: () => api.get<AgentContextView>(`${contextPath}?${rosterQuery}`), enabled: !!active, retry: false });
+  const tools = useQuery({ queryKey: ["capabilities", workspaceId, workspaceRoot, agentId], queryFn: () => api.get<CapabilityView>(`/capabilities?${workspaceQuery}&agentId=${agentId}`), enabled: !!active, retry: false });
+  const external = useQuery({ queryKey: ["skill-installs", workspaceId, workspaceRoot], queryFn: () => api.get<{ installed: InstalledSkillView[] }>(`/skill-installs?${workspaceQuery}`), enabled: !!active, retry: false });
   const telegram = useMessagingConnection("telegram", workspaceId, workspaceRoot, tab === "Connectors");
   const discord = useMessagingConnection("discord", workspaceId, workspaceRoot, tab === "Connectors");
   useEffect(() => { if (selected) detail.current?.focus(); }, [selected]);
@@ -84,19 +95,36 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
   const open = (item: Selection, element: HTMLButtonElement) => { openFrom.current = element; setSelected(item); };
   const back = () => { setSelected(null); requestAnimationFrame(() => openFrom.current?.focus()); };
   const sources = AGENT_SOURCES.filter(source => tools.data?.tools.some(tool => tool.source === source && matches(`Nexus ${SOURCE_LABEL[source]} ${tool.name} ${tool.inScope ? "" : "outside scope"} ${tool.enabled ? "enabled" : "disabled"}`)));
-  const skills = (context.data?.skills ?? []).filter(skill => matches(`${skillName(skill.path)} workspace Markdown`));
-  const remote = selected?.kind === "skill" ? external.data?.installed.find(item => item.path === selected.path) : undefined;
+  const installed = external.data?.installed ?? [];
+  const remoteFor = (path: string) => installed.find(item => item.path === path);
+  const skills = (context.data?.skills ?? []).filter(skill => matches(`${skillName(skill.path)} ${remoteFor(skill.path) ? `${remoteFor(skill.path)!.source.owner} ${remoteFor(skill.path)!.metadata.description}` : "workspace Markdown"}`));
+  const names = useMemo(() => new Set((context.data?.skills ?? []).map(skill => skillName(skill.path))), [context.data]);
+  const selectedCount = context.data?.skills.filter(skill => skill.selected).length ?? 0;
+  const remote = selected?.kind === "skill" ? remoteFor(selected.path) : undefined;
+  const toggle = useMutation({
+    mutationFn: ({ path, enabled }: { path: string; enabled: boolean }) => {
+      const paths = new Set(context.data?.skills.filter(item => item.selected).map(item => item.path));
+      if (enabled) paths.add(path); else paths.delete(path);
+      return api.put(`${contextPath}/skills?${rosterQuery}`, { paths: [...paths], baseRevision: context.data?.selectionRevision ?? null });
+    },
+    onSuccess: () => context.refetch(),
+  });
   const refreshSkills = async () => {
     await Promise.all([client.invalidateQueries({ queryKey: ["agent-context"] }), external.refetch(), client.invalidateQueries({ queryKey: ["note"] })]);
   };
   const onSaved = async (item: InstalledSkill) => {
     await refreshSkills();
-    setDiscover(false); setSelected({ kind: "skill", path: item.path });
-    setNotice("Skill library updated.");
+    setView("installed"); setSelected({ kind: "skill", path: item.path });
+    setNotice(`${item.metadata.name} is installed and switched off. Switch it on for each agent that should use it.`);
   };
+  const onRemoved = async (preserved: boolean) => {
+    await refreshSkills(); setSelected(null);
+    setNotice(preserved ? "Uninstalled. Your edited Markdown remains in Notes." : "Uninstalled and disabled for all agents.");
+  };
+  const count = (kind: "Skills" | "Tools" | "Connectors") => kind === "Skills" ? context.data?.skills.length : kind === "Tools" ? tools.data?.tools.filter(tool => tool.enabled).length : undefined;
 
   return <section className="page capability-page" aria-labelledby="cap-title">
-    <header className="page-head"><div><h1 id="cap-title">Capabilities</h1><p className="sub">Inspect the skills and tools available to a workspace agent.</p></div>
+    <header className="page-head"><div><h1 id="cap-title">Capabilities</h1><p className="sub">The skills, tools and connectors each workspace agent can use.</p></div>
       {agents.length ? <label className="cap-agent">Workspace agent<select className="input" value={agentId} onChange={event => { choose(event.target.value); setSelected(null); }}>
         {agents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
       </select></label> : null}
@@ -106,28 +134,52 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
     {roster.isSuccess && !agents.length ? <p>Create a workspace agent to manage capabilities. <Link to="/agents">Open Agents</Link></p> : null}
     {active ? <>
       <div className="cap-toolbar">
-        <div className="seg" role="group" aria-label="Capability type">{(["Skills", "Tools", "Connectors"] as const).map(kind => <button type="button" key={kind} aria-pressed={tab === kind} onClick={() => { setTab(kind); setSearch(""); setSelected(null); setDiscover(false); }}>{kind}</button>)}</div>
-        {!discover && tab !== "Connectors" ? <label className="cap-search"><Icon name="search" /><input type="search" className="input" aria-label={`Search ${tab.toLowerCase()}`} placeholder={`Search ${tab.toLowerCase()}`} value={search} onChange={event => setSearch(event.target.value)} /></label> : null}
-        {tab === "Skills" ? <button type="button" className="btn" onClick={() => { setDiscover(value => !value); setSelected(null); }}>
-          {discover ? "Installed skills" : "Discover skills"}</button> : null}
+        <div className="cap-tabs" role="group" aria-label="Capability type">{(["Skills", "Tools", "Connectors"] as const).map(kind => (
+          <button type="button" key={kind} aria-pressed={tab === kind} onClick={() => { setTab(kind); setSearch(""); setSelected(null); setNotice(""); }}>
+            {kind}{count(kind) !== undefined ? <span className="cap-count" aria-hidden="true">{count(kind)}</span> : null}
+          </button>
+        ))}</div>
+        {tab === "Skills" ? <div className="seg" role="group" aria-label="Skill view">
+          <button type="button" aria-pressed={view === "installed"} onClick={() => { setView("installed"); setSelected(null); }}>Installed skills</button>
+          <button type="button" aria-pressed={view === "browse"} onClick={() => { setView("browse"); setSelected(null); setNotice(""); }}>Browse skills</button>
+        </div> : null}
+        {(tab === "Tools" || (tab === "Skills" && view === "installed" && (context.data?.skills.length ?? 0) > 0)) ? <label className="cap-search"><Icon name="search" /><input type="search" className="input" aria-label={`Search ${tab.toLowerCase()}`} placeholder={`Search ${tab.toLowerCase()}`} value={search} onChange={event => setSearch(event.target.value)} /></label> : null}
       </div>
-      {notice ? <p role="status" className="muted">{notice}</p> : null}
-      {tab === "Connectors" ? (["telegram", "discord"] as const).map(platform => {
-        const view = ({ telegram, discord })[platform];
-        const connection = view.data?.connection;
+      {notice ? <p role="status" className="cap-notice">{notice}</p> : null}
+      {tab === "Connectors" ? <div className="cap-connectors">{(["telegram", "discord"] as const).map(platform => {
+        const state = ({ telegram, discord })[platform];
+        const connection = state.data?.connection;
         return <section className="cap-external" aria-label={`${channelName[platform]} connector`} key={platform}><h2>{channelName[platform]}</h2>
-          {view.error ? <ErrorNote error={view.error} /> : <p>{connection ? `${connection.username} · ${connection.peer ? "Private chat paired" : "Awaiting pairing"}` : "Connect a personal bot in Messaging."}</p>}
+          {state.error ? <ErrorNote error={state.error} /> : <p>{connection ? `${connection.username} · ${connection.peer ? "Private chat paired" : "Awaiting pairing"}` : "Connect a personal bot in Messaging."}</p>}
           <Link className="btn" to={`/messaging?platform=${platform}`}>Open {channelName[platform]} in Messaging</Link></section>;
-      })
-      : discover ? <SkillDiscovery query={workspaceQuery} onSaved={onSaved} /> : <div className={`cap-layout${selected ? " has-detail" : ""}`}>
+      })}</div>
+      : tab === "Skills" && view === "browse" ? <SkillBrowser query={workspaceQuery} workspaceId={workspaceId} installed={names} onSaved={onSaved} />
+      : tab === "Skills" && context.data && !context.data.skills.length ? <div className="cap-empty-state">
+        <span className="cap-empty-mark" aria-hidden="true"><Icon name="bookmark" /></span>
+        <h2>{active.name} has no skills yet</h2>
+        <p>A skill teaches an agent a procedure: a status report, meeting notes or a stand-up. Add one from the recommendations, any skills hub or GitHub, or write your own in Agents.</p>
+        <div className="row">
+          <button type="button" className="btn btn-primary" onClick={() => setView("browse")}><Icon name="plus" />Add a skill</button>
+          <Link to="/agents" className="btn">Write one in Agents</Link>
+        </div>
+      </div>
+      : <div className={`cap-layout${selected ? " has-detail" : ""}`}>
         <section className="cap-list" aria-label={tab === "Skills" ? "Installed skills" : "Tool groups"}>
           {(tab === "Skills" ? context : tools).isPending ? <p role="status">Loading {tab.toLowerCase()}…</p> : null}
           {(tab === "Skills" ? context : tools).isError ? <><ErrorNote error={(tab === "Skills" ? context : tools).error} /><button type="button" className="btn" onClick={() => void (tab === "Skills" ? context : tools).refetch()}>Retry</button></> : null}
-          {tab === "Skills" && context.data ? <>{skills.length ? <ul>{skills.map(skill => <li key={skill.path}>
-            <button type="button" className="cap-row" aria-pressed={selected?.kind === "skill" && selected.path === skill.path} onClick={event => open({ kind: "skill", path: skill.path }, event.currentTarget)}>
-              <span>{skillName(skill.path)}</span><small>{skill.available ? (skill.selected ? "Enabled" : "Installed") : "Missing file"}</small>
-            </button>
-          </li>)}</ul> : <p>{needle ? "No installed skills match your search." : "No skills installed. Add a Markdown skill from Agents."}</p>}</> : null}
+          {tab === "Skills" && context.data ? <>{skills.length ? <ul>{skills.map(skill => {
+            const from = remoteFor(skill.path);
+            const name = skillName(skill.path);
+            return <li key={skill.path} className="cap-skill-row">
+              <button type="button" className="cap-row" aria-pressed={selected?.kind === "skill" && selected.path === skill.path} onClick={event => open({ kind: "skill", path: skill.path }, event.currentTarget)}>
+                <span>{name}</span><small>{!skill.available ? "Missing file" : from ? `${from.source.owner}/${from.source.repository}` : "Written in Nexus"}</small>
+              </button>
+              <Toggle size="sm" label={`Use ${name} for ${active.name}`} checked={skill.selected}
+                title={!skill.selected && selectedCount >= SKILL_SLOTS ? "An agent can use up to six skills" : undefined}
+                disabled={toggle.isPending || (!skill.available && !skill.selected) || (!skill.selected && selectedCount >= SKILL_SLOTS)}
+                onChange={enabled => toggle.mutate({ path: skill.path, enabled })} />
+            </li>;
+          })}</ul> : <p>No installed skills match your search.</p>}</> : null}
           {tab === "Tools" && tools.data ? <>{sources.length ? <ul>{sources.map(source => <li key={source}>
             <button type="button" className="cap-row" aria-pressed={selected?.kind === "tools" && selected.source === source} onClick={event => open({ kind: "tools", source }, event.currentTarget)}>
               <span>{SOURCE_LABEL[source]}</span><small>{tools.data.tools.filter(tool => tool.source === source && tool.enabled).length} enabled</small>
@@ -135,12 +187,13 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
           </li>)}</ul> : <p>No tools match your search.</p>}</> : null}
         </section>
         <section className="cap-detail" aria-label="Capability details" tabIndex={-1} ref={detail}>
-          {selected ? <button className="icon-btn icon-btn-line cap-back" type="button" aria-label={`Back to ${tab.toLowerCase()}`} onClick={back}><Icon name="chevron-left" /></button> : <p className="muted">Choose {tab === "Skills" ? "an installed skill" : "a tool group"} to inspect it.</p>}
-          {selected?.kind === "skill" && context.data ? <SkillDetails key={selected.path} path={selected.path} context={context.data} endpoint={`${contextPath}/skills?${rosterQuery}`} imported={!!remote} refresh={() => context.refetch()} /> : null}
-          {remote ? <InstalledExternalSkill key={remote.id} item={remote} query={workspaceQuery} onSaved={onSaved} onRemoved={async preserved => {
-            await refreshSkills(); setSelected(null); setNotice(preserved ? "Uninstalled. Your edited Markdown remains in Notes." : "Uninstalled and disabled for all agents.");
-          }} /> : null}
-          {tab === "Skills" && external.error ? <ErrorNote error={external.error} /> : null}
+          {selected ? <button className="icon-btn cap-back" type="button" aria-label={`Back to ${tab.toLowerCase()}`} onClick={back}><Icon name="chevron-left" /></button> : <p className="muted">Choose {tab === "Skills" ? "a skill" : "a tool group"} to see what it does.</p>}
+          {selected?.kind === "skill" && context.data && active ? <SkillDetails key={selected.path} path={selected.path} agent={active} context={context.data} remote={remote} query={workspaceQuery}
+            busy={toggle.isPending} onToggle={(path, enabled) => toggle.mutate({ path, enabled })} onSaved={onSaved} onRemoved={onRemoved} /> : null}
+          {tab === "Skills" && (external.error || toggle.error) ? <>
+            <ErrorNote error={external.error ?? toggle.error} />
+            {toggle.error ? <button className="btn btn-sm" type="button" onClick={() => { toggle.reset(); void context.refetch(); }}>Reload selection</button> : null}
+          </> : null}
           {selected?.kind === "tools" && tools.data ? <ToolDetails key={selected.source} source={selected.source} view={tools.data} endpoint={`/agents/${agentId}/capabilities?${workspaceQuery}`} refresh={() => client.invalidateQueries({ queryKey: ["capabilities", workspaceId, workspaceRoot, agentId] })} /> : null}
         </section>
       </div>}

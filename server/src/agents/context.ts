@@ -14,7 +14,10 @@ import { newId, type WorkspaceService } from "../workspace/service";
 
 const FILE = "agent-context.json";
 const MEMORY_LIMIT = 2400;
-const SKILL_LIMIT = 1200;
+// DEC-110: the selected skills share one budget, so a single skill reaches the model whole and six
+// still fit. A short skill leaves its unused share to the longer ones. (It was 1,200 characters each.)
+const SKILLS_BUDGET = 9000;
+const SKILL_READ_LIMIT = 12_000;
 const Assignment = z.strictObject({
   agentId: AgentId,
   revision: AgentRevision,
@@ -96,13 +99,25 @@ function contextReader(state: AppState, service: WorkspaceService) {
 
 export async function readSelectedSkills(state: AppState, service: WorkspaceService, agent: AgentProfile): Promise<CheckContext["skills"]> {
   const selection = await readSelection(service, agent.id);
-  const readExcerpt = contextReader(state, service);
-  const skills: CheckContext["skills"] = [];
+  const read = contextReader(state, service);
+  const texts: Array<{ path: string; text: string }> = [];
   for (const path of selection.paths) {
-    const excerpt = await readExcerpt(path, SKILL_LIMIT);
-    if (excerpt) skills.push({ path, excerpt });
+    const text = await read(path, SKILL_READ_LIMIT);
+    if (text) texts.push({ path, text });
   }
-  return skills;
+  const shares = fairShares(texts.map(({ text }) => text.length), SKILLS_BUDGET);
+  return texts.map(({ path, text }, index) => ({ path, excerpt: text.slice(0, shares[index]).trim() }));
+}
+
+/** Divides a character budget fairly: the shortest texts arrive whole and the rest split what is left. */
+export function fairShares(lengths: readonly number[], budget: number): number[] {
+  const shares = lengths.map(() => 0);
+  let left = budget;
+  [...lengths.keys()].sort((a, b) => lengths[a]! - lengths[b]!).forEach((index, order, all) => {
+    shares[index] = Math.min(lengths[index]!, Math.floor(left / (all.length - order)));
+    left -= shares[index]!;
+  });
+  return shares;
 }
 
 export async function readCheckContext(state: AppState, service: WorkspaceService, agent: AgentProfile): Promise<CheckContext> {

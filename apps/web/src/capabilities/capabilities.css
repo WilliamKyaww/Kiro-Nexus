@@ -1,30 +1,53 @@
 /* Capabilities. Surfaces are told apart by fill, never by an outline (DEC-057): the list is a
    filled column beside the detail, the chosen row takes the accent's soft fill, and operations,
-   connectors and skill text are tiles. */
-.capability-page { max-width: 72rem; margin-inline: auto; }
+   connectors and skill text are tiles. The skills hub (DEC-110) is a page of filled sections:
+   a search and link field, recommended cards, starred collections and hubs on the web. */
+.capability-page { max-width: 76rem; margin-inline: auto; }
 .capability-page .page-head { gap: 12px; align-items: end; flex-wrap: wrap; }
 .cap-agent { display: grid; gap: 4px; min-width: min(13rem, 100%); color: var(--ink-3); font-size: 13px; font-weight: 550; }
-.cap-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 20px 14px; }
-.cap-search { position: relative; display: block; max-width: 100%; }
+.cap-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-block: 20px 14px; }
+
+/* Skills, Tools and Connectors: larger tabs with a count, like a product's own sections. */
+.cap-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 11px; background: var(--fill-2); }
+.cap-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-weight: 600; cursor: pointer; }
+.cap-tabs button:hover { color: var(--ink); }
+.cap-tabs button[aria-pressed="true"] { background: var(--lift); color: var(--ink); box-shadow: var(--seg-shadow, none); }
+.cap-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--fill-3); color: var(--ink-2); font-size: 11.5px; font-variant-numeric: tabular-nums; text-align: center; }
+.cap-tabs button[aria-pressed="true"] .cap-count { background: var(--accent-soft); color: var(--accent-ink); }
+
+.cap-search { position: relative; display: block; max-width: 100%; margin-inline-start: auto; }
 .cap-search svg { position: absolute; inset: 8px auto auto 8px; pointer-events: none; color: var(--ink-3); }
 .cap-search .input { padding-inline-start: 30px; }
-.cap-layout { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(0, 5fr); gap: 18px; align-items: start; }
+.cap-notice { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); }
+
+.cap-layout { display: grid; grid-template-columns: minmax(14rem, 2fr) minmax(0, 5fr); gap: 18px; align-items: start; }
 .cap-list { padding: 6px; border-radius: 12px; background: var(--fill-1); }
 .cap-list > p { margin: 8px 10px; color: var(--ink-3); }
 .cap-list ul, .cap-operations { list-style: none; padding: 0; margin: 0; }
 .cap-list li + li { margin-block-start: 2px; }
-.cap-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: start; overflow-wrap: anywhere; }
+.cap-skill-row { display: flex; align-items: center; gap: 6px; padding-inline-end: 8px; border-radius: 8px; }
+.cap-skill-row:hover { background: var(--fill-2); }
+.cap-skill-row .cap-row:hover { background: transparent; }
+.cap-skill-row:has(.cap-row[aria-pressed="true"]) { background: var(--accent-soft); }
+.cap-row { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; width: 100%; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: start; overflow-wrap: anywhere; }
+.cap-list li:not(.cap-skill-row) > .cap-row { flex-direction: row; justify-content: space-between; align-items: baseline; }
 .cap-row:hover { background: var(--fill-2); }
+.cap-row span { font-weight: 550; }
 .cap-row[aria-pressed="true"], .cap-row[aria-pressed="true"]:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.cap-skill-row .cap-row[aria-pressed="true"] { background: transparent; }
 .cap-row small, .cap-meta dt, .cap-operations p { color: var(--ink-3); }
 .cap-row[aria-pressed="true"] small { color: inherit; }
+
 .cap-detail { min-width: 0; padding: 4px 0 16px; overflow-wrap: anywhere; }
 .cap-detail:focus { outline: none; }
 .cap-detail > .muted { margin-block-start: 10px; }
 .cap-detail h2, .cap-operations h3 { margin: 0; }
-.cap-detail h2 { font-size: 17px; }
+.cap-detail h2 { font-size: 19px; }
 .cap-operations h3 { font-size: 14px; }
 .cap-detail-head, .cap-operations li { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.cap-lede { margin: 6px 0 0; color: var(--ink-2); max-width: 68ch; }
+.cap-state { margin: 10px 0 0; color: var(--ink-3); font-size: 13px; }
+.cap-state.is-on { color: var(--ok); }
 .cap-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
 .cap-meta dd { margin: 0; }
 .cap-skill-text { padding: 12px 14px; border: 0; border-radius: 10px; background: var(--fill-1); white-space: pre-wrap; }
@@ -32,22 +55,127 @@
 .cap-operations li { padding: 12px 14px; border-radius: 10px; background: var(--fill-1); }
 .cap-operations p { margin: 4px 0 0; }
 .cap-back { display: none; }
-.cap-discovery { display: grid; gap: 20px; max-width: 58rem; }
-.cap-discovery section { min-width: 0; }
-.cap-discovery .cap-agent { max-width: 24rem; }
-.cap-git-form { display: grid; gap: 8px; max-width: 32rem; padding: 16px 18px; border-radius: 12px; background: var(--fill-1); }
-.cap-git-form h2 { margin: 0 0 4px; font-size: 16px; }
-.cap-git-form label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
-.cap-git-form .btn { justify-self: start; }
-.cap-external { margin-block: 12px; padding: 14px 16px; border-radius: 12px; background: var(--fill-1); overflow-wrap: anywhere; }
+
+/* Facts about a skill or repository: small filled chips. */
+.cap-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.cap-facts li { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 2px 9px; border-radius: 8px; background: var(--fill-2); color: var(--ink-2); font-size: 12.5px; }
+.cap-facts .i { width: 14px; height: 14px; color: var(--ink-3); }
+.cap-facts a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.cap-notices { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.cap-notices li { padding: 9px 12px; border-radius: 9px; background: var(--warn-soft, var(--fill-2)); color: var(--ink); font-size: 13.5px; }
+.cap-installed-actions { align-items: center; gap: 8px; margin-block-start: 14px; }
+.cap-installed-actions .btn .i { margin-inline-end: 6px; }
+.cap-uninstall { margin-inline-start: auto; }
+.cap-provenance { margin-block-start: 14px; padding: 10px 14px; border-radius: 10px; background: var(--fill-1); }
+.cap-provenance summary { color: var(--ink-2); font-weight: 600; cursor: pointer; }
+.cap-provenance .cap-meta { margin-block-start: 10px; font-size: 13px; }
+.cap-provenance .cap-skill-text { max-height: 16rem; overflow: auto; background: var(--fill-2); font-size: 12px; }
+.cap-provenance code { font-size: 12px; overflow-wrap: anywhere; }
+
+/* The skill's own text, rendered and inert. */
+.cap-markdown { margin-block-start: 16px; padding: 18px 22px; border-radius: 12px; background: var(--fill-1); line-height: 1.6; overflow-wrap: anywhere; }
+.cap-markdown > :first-child { margin-block-start: 0; }
+.cap-markdown > :last-child { margin-block-end: 0; }
+.cap-markdown h1 { font-size: 1.25rem; }
+.cap-markdown h2 { font-size: 1.1rem; }
+.cap-markdown h3 { font-size: 1rem; }
+.cap-markdown pre { padding: 10px 12px; border-radius: 8px; background: var(--fill-2); overflow-x: auto; white-space: pre; font-size: 12.5px; }
+.cap-markdown code { font-size: 0.92em; }
+.cap-markdown :not(pre) > code { padding: 1px 5px; border-radius: 5px; background: var(--fill-2); }
+.cap-markdown table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cap-markdown th, .cap-markdown td { padding: 5px 8px; text-align: start; }
+.cap-markdown tr:nth-child(even) td { background: var(--fill-2); }
+.cap-markdown blockquote { margin-inline: 0; padding: 6px 12px; border-radius: 8px; background: var(--fill-2); color: var(--ink-2); }
+.cap-md-link { color: var(--accent-ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+.cap-md-image { color: var(--ink-3); }
+
+/* The hub. */
+.cap-hub { display: grid; gap: 18px; }
+.cap-find { display: flex; gap: 8px; align-items: center; }
+.cap-find-field { position: relative; flex: 1; min-width: 0; }
+.cap-find-field svg { position: absolute; inset: 50% auto auto 14px; translate: 0 -50%; width: 18px; height: 18px; color: var(--ink-3); pointer-events: none; }
+.cap-find-field .input { width: 100%; height: 46px; padding-inline: 42px 14px; border-radius: 12px; font-size: 15px; }
+.cap-find .btn { height: 46px; padding-inline: 18px; border-radius: 12px; }
+.cap-find-hint { margin: -10px 0 0 4px; }
+.cap-pane-offer { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); }
+.cap-pane-offer p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.cap-section { min-width: 0; padding: 18px 20px 20px; border-radius: 14px; background: var(--fill-1); }
+.cap-section-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-block-end: 14px; }
+.cap-section-head h2 { margin: 0; font-size: 16px; }
+.cap-section-head .sub { margin: 4px 0 0; }
+.cap-section .cap-facts li { background: var(--fill-2); }
+.cap-repo .cap-section-head h2 { font-size: 18px; }
+.cap-empty { margin: 0; color: var(--ink-3); }
+.cap-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 14px; }
+.cap-chips button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--ink-2); font-weight: 550; cursor: pointer; }
+.cap-chips button:hover { background: var(--fill-3); color: var(--ink); }
+.cap-chips button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+
+.cap-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cap-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px; border-radius: 12px; background: var(--fill-2); }
+.cap-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cap-card-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.cap-card-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-ink); }
+.cap-card-mark .i { width: 17px; height: 17px; }
+.cap-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--fill-3); color: var(--ok); font-size: 12px; font-weight: 600; }
+.cap-badge .i { width: 13px; height: 13px; }
+.cap-card-text { flex: 1; margin: 0; color: var(--ink-2); font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cap-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.cap-card-meta { min-width: 0; color: var(--ink-3); font-size: 12.5px; overflow-wrap: anywhere; }
+.cap-card .btn:not(.btn-primary) { background: var(--fill-3); }
+.cap-card .btn:not(.btn-primary):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }
+.cap-card-problem { margin: 0; color: var(--ink-3); font-size: 12.5px; }
+.cap-card.is-blocked .cap-card-mark { background: var(--fill-3); color: var(--ink-3); }
+
+.cap-collections { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cap-collections li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; }
+.cap-collections li:nth-child(odd) { background: var(--fill-2); }
+.cap-stars { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cap-stars .i { width: 15px; height: 15px; color: var(--warn, var(--accent)); }
+.cap-collection-text { min-width: 0; }
+.cap-collection-text a { color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.cap-collection-text a:hover { text-decoration: underline; }
+.cap-collection-text p { margin: 2px 0 0; color: var(--ink-3); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cap-collection-licence { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+.cap-collections .btn:not(.btn-primary) { background: var(--fill-3); }
+.cap-more { margin-block-start: 10px; }
+.cap-empty-state { display: grid; justify-items: start; gap: 10px; max-width: 44rem; padding: 26px 28px; border-radius: 14px; background: var(--fill-1); }
+.cap-empty-state h2 { margin: 0; font-size: 18px; }
+.cap-empty-state p { margin: 0; color: var(--ink-2); }
+.cap-empty-state .row { gap: 8px; margin-block-start: 4px; }
+.cap-empty-state .btn-primary .i { margin-inline-end: 6px; }
+.cap-empty-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); }
+
+.cap-hubs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cap-hub-link { display: grid; align-content: start; gap: 4px; height: 100%; padding: 12px 14px; border-radius: 11px; background: var(--fill-2); color: var(--ink); text-decoration: none; }
+.cap-hub-link:hover { background: var(--fill-3); }
+.cap-hub-link strong { display: inline-flex; align-items: center; gap: 6px; }
+.cap-hub-link strong .i { width: 14px; height: 14px; color: var(--ink-3); }
+.cap-hub-link span { color: var(--ink-3); font-size: 13px; }
+
+/* The preview dialog. */
+.cap-preview .modal-inner { max-height: min(88vh, 60rem); }
+.cap-preview .cap-lede { margin-block-start: 0; font-size: 15px; }
+.cap-preview .cap-markdown { max-height: 44vh; overflow: auto; }
+.cap-preview .btn-primary .i { margin-inline-end: 6px; }
+
+.cap-external, .cap-connectors > section { margin-block: 0 12px; padding: 14px 16px; border-radius: 12px; background: var(--fill-1); overflow-wrap: anywhere; }
 .cap-external:focus { outline: none; }
 .cap-external h2, .cap-external h3 { margin: 0 0 6px; font-size: 15px; }
 .cap-external > p { margin-block: 0 10px; color: var(--ink-2); }
-.cap-external .cap-skill-text { background: var(--fill-2); }
-.cap-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 12px; }
+.cap-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 12px; margin-block-start: 14px; }
 .cap-diff h4 { margin-block: 0 4px; }
-@media (max-width: 700px) {
+
+/* The desktop web pane sits over the right of the window: keep the hub beside it. */
+body:has(.desktop-web) .capability-page { margin-inline-end: calc(min(42vw, 540px) + 16px); }
+
+@media (max-width: 760px) {
   .cap-layout { display: block; }
   .cap-layout:not(.has-detail) .cap-detail, .cap-layout.has-detail .cap-list { display: none; }
   .cap-back { display: inline-grid; margin-bottom: 8px; }
+  .cap-search { margin-inline-start: 0; width: 100%; }
+  .cap-find { flex-direction: column; align-items: stretch; }
+  .cap-collections li { grid-template-columns: minmax(0, 1fr) auto; }
+  .cap-stars, .cap-collection-licence { grid-row: 2; }
+  .cap-section { padding: 14px; }
 }

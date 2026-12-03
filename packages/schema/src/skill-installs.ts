@@ -14,6 +14,12 @@ export const SkillMetadata = z.strictObject({
   author: z.string().max(120).nullable(), version: z.string().max(80).nullable(), licence: z.string().max(120).nullable(),
   licenceNotice: z.string().max(4000).optional(),
   tools: z.array(AgentToolId).max(12),
+  // DEC-110: the licence file a licence was read from, the skill's own compatibility note, and
+  // the requested tools and front-matter fields Nexus does not use.
+  licenceFile: z.string().max(240).optional(),
+  compatibility: z.string().max(500).optional(),
+  ignoredTools: z.array(z.string().max(60)).max(12).optional(),
+  ignoredFields: z.array(z.string().max(80)).max(24).optional(),
 });
 export type SkillMetadata = z.infer<typeof SkillMetadata>;
 const Sha = z.string().regex(/^[0-9a-f]{40}$/);
@@ -28,7 +34,16 @@ export const SkillInstallFile = z.strictObject({ schemaVersion: z.literal(1), in
     z.strictObject({ kind: z.literal("remove"), id: InstalledSkill.shape.id, preserveFile: z.boolean() }),
   ])).max(1) });
 export type SkillInstallFile = z.infer<typeof SkillInstallFile>;
-export interface SkillCatalogueEntry { id: string; title: string; description: string; source: GitSkillSource; licence: string }
+export interface SkillCatalogueEntry {
+  id: string; name: string; title: string; description: string; category: string; author: string; source: GitSkillSource; licence: string;
+}
+/** One SKILL.md found while browsing a repository. A problem means Nexus cannot install it. */
+export interface SkillListing { path: string; name: string; description: string | null; size: number; problem: string | null }
+export interface SkillRepositoryView {
+  owner: string; repository: string; ref: string; commit: string; description: string | null; stars: number | null; licence: string | null;
+  skills: SkillListing[]; more: number; focus: string | null;
+}
+export interface SkillCollection { owner: string; repository: string; description: string | null; stars: number; licence: string | null; updatedAt: string | null }
 export interface SkillPreview {
   id: string; source: GitSkillSource; commit: string; digest: string; content: string;
   metadata: SkillMetadata; optionalAssets: boolean; previous?: { id: string; digest: string; content: string; modified: boolean };

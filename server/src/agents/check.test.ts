@@ -141,7 +141,8 @@ describe("scoped agent check over HTTP", () => {
       })).status).toBe(200);
 
       const chosen = await api.post(context + "/skills" + suffix, {
-        name: "Weekly brief", content: "CHOSEN_SKILL\n" + "a".repeat(1500) + "PAST_EXCERPT_LIMIT",
+        // Selected skills share 9,000 characters per run (DEC-110): the marker lies past that budget.
+        name: "Weekly brief", content: "CHOSEN_SKILL\n" + "a".repeat(9100) + "PAST_EXCERPT_LIMIT",
       });
       expect(chosen.status).toBe(201);
       expect((await api.post(context + "/skills" + suffix, {

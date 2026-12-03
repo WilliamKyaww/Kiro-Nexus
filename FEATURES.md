@@ -6,6 +6,58 @@ not features.
 
 ## Product behaviour
 
+### Skills hub: browse, paste any hub link, and agents get whole skills (verified by Claude Code, 3 December 2026)
+
+Will asked for a better way to import skills than a GitHub form, and whether Chromium could
+help (DEC-110). [Guide](docs/agent-skills.md)
+- **Browse skills** in Capabilities has four parts:
+  - **Recommended for Nexus agents**: nine openly licensed skills in three categories.
+  - A box that searches or opens a pasted link.
+  - **Popular on GitHub**: repositories with the `agent-skills` topic, by stars, each with
+    **Browse**.
+  - **Find more on the web**.
+- **Paste a link from wherever skills are shared.** Nexus accepts:
+  - GitHub repository, folder, file and raw links;
+  - skills.sh and Agent Skills Hub pages;
+  - `npx skills add`, `/plugin marketplace add` and `git clone` commands;
+  - `owner/repo@skill`.
+
+  A repository opens as a list of its skills at one commit, with the reason any cannot be
+  installed. A link to one skill opens its preview.
+- **Hub skills install.** Fields and tools Nexus does not use are listed and ignored instead of
+  refused. A compatibility note shows before install. A skill with no licence field takes its
+  licence from the repository's LICENSE file.
+- **The preview and the installed skill** show the Markdown, the facts (licence, repository,
+  author, version and pinned commit) and what to know first. An installed skill has **Check
+  for an update** and an Uninstall icon. An agent with no skills is offered **Add a skill** and
+  **Write one in Agents**.
+- **The desktop web pane.** Hub links open beside Nexus. When the pane shows a skill or a
+  repository, Browse skills offers **Show its skills**.
+- **Agents get skills whole.** Selected skills share 9,000 characters per run instead of 1,200
+  each.
+
+Checks:
+- 33 unit tests for links, licences, front matter and the shared budget
+  (`server/src/skills/skills.test.ts`). The agent check test now checks the 9,000-character
+  budget. All 758 unit tests passed.
+- Six journeys against a fictional GitHub double (`skill-installs.spec.ts`), five in Edge and
+  one in the Electron app:
+  - install, enable, update and uninstall;
+  - a pasted skills.sh link and a popular repository;
+  - hub front matter, a LICENSE file and the refusals;
+  - an edited copy kept on uninstall;
+  - crash recovery;
+  - in the desktop app, a hub page in the web pane offers its skills, and the offer opens the
+    pinned preview and installs (passed four times running).
+- Live GitHub, on the fictional sample:
+  - all nine recommended skills previewed with verified bytes and licences, and one installed;
+  - a folder link listed Anthropic's productivity skills;
+  - a search returned popular repositories.
+
+  Screenshots in Porcelain, Midnight and at 390 px are in `.tmp/ui-overnight/hub/`. No page
+  scrolls sideways.
+- Typecheck clean. The agent check and context journeys pass with the new budget.
+
 ### Agent tiles, one-click checks and the add rule (verified by Claude Code, 3 December 2026)
 
 Will's overnight round of 3 December (DEC-066 to DEC-068).

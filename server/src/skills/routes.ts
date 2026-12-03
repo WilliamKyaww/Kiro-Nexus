@@ -9,7 +9,7 @@ import { requireEngine } from "../review";
 import type { AppState } from "../state";
 import { newId, type WorkspaceService } from "../workspace/service";
 import { trashNoteUnlocked } from "../workspace/trash";
-import { skillCatalogue } from "./catalogue";
+import { browseSkills, skillCatalogue, skillCollections } from "./catalogue";
 import { previewSkill } from "./import";
 
 const FILE = "skill-installs.json";
@@ -89,6 +89,9 @@ export function skillRoutes(state: AppState) {
     }
 
     app.get("/api/v1/skills/catalogue", async request => ({ entries: await skillCatalogue(parse(z.object({ q: z.string().max(120).default("") }), request.query).q) }));
+    // DEC-110: any hub link, listed as the skills it holds; and starred skill collections on GitHub.
+    app.post("/api/v1/skills/browse", async request => browseSkills(parse(z.strictObject({ link: z.string().trim().min(1).max(600) }), request.body).link));
+    app.get("/api/v1/skills/collections", async request => ({ collections: await skillCollections(parse(z.object({ q: z.string().max(120).default("") }), request.query).q) }));
     app.get("/api/v1/skill-installs", async request => {
       const { service, verify } = target(request.query);
       const file = await load(service);

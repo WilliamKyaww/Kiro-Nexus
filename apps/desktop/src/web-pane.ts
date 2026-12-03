@@ -96,6 +96,8 @@ export function installWebPane(win: BrowserWindow, origin: string) {
       return;
     }
     if (scope !== workspace) return;
+    // A page that mounts after the pane opened asks for the current state (the skills hub, DEC-110).
+    if (action === "state") { publish(); return; }
     if (action === "close") { closeAll(); return; }
     const page = tabs.get(active);
     if (!page) return;
