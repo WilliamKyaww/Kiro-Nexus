@@ -1573,6 +1573,28 @@ Notifications and the agent controls in Chat.
   unclear, keep their words: Connect bot, Confirm private chat, Run now, Pause, Disconnect…,
   Retry delivery, Open for review, Confirm event and Discard draft.
 
+## DEC-065: The desktop app opens maximised, with the HD logo on its taskbar button
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "I dont like the way it's not full
+screen when I open … Replace Electron logo with Nexus. HD version added").
+- **Maximised, not full screen.** The window opens maximised, so the title bar and the
+  taskbar stay. Restoring it gives the old 1280 × 860.
+- **One logo source.** Will's 1254 px logo on its navy field replaces the 300 × 272 crop as
+  `assets/brand/nexus-logo-source.png`. Every icon is cut from it with the N filling two
+  thirds of the side:
+  - the window icon and the installer's `icon.ico` (16 to 256 px);
+  - the favicons;
+  - the side bar mark;
+  - an opaque Apple touch icon.
+- **The taskbar shows Nexus.** On Windows the window takes `icon.ico`. A packaged Nexus also
+  sets the window's app details, so the taskbar button and a pin made from it carry the logo.
+  The zip's Nexus.exe still has Electron's own icon in Explorer; the installer's has Nexus's.
+  The Electron icon in Will's screenshot came from the agentic branch's build, which predated
+  the window icon.
+- **One app on a chosen profile.** `npm run desktop -- --profile <dir> --workspace <dir>`
+  opens the desktop app on any profile. It first asks a Nexus already running on that profile
+  to stop, so the new one takes over its workspace and connections.
+
 ## DEC-092: Use profile-owned SQLite for agent execution
 
 2 December 2026 (Codex, T00). Adopt the built-in `node:sqlite` module for

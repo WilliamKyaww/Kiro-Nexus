@@ -57,3 +57,17 @@ export function openInBrowser(url) {
   child.on("error", () => console.log(`Could not open a browser automatically. Open this link within 2 minutes:\n  ${url}`));
   child.unref();
 }
+
+/**
+ * Ask the Nexus running on `profile`, if any, to shut down cleanly (it releases the workspace
+ * lock), and wait up to 15 seconds for it to go. Resolves to "not-running", "stopped",
+ * "closing" (still going after the wait) or "unreachable".
+ */
+export async function stopService(profile) {
+  const info = await readServiceFile(profile);
+  if (!info || !isAlive(info.pid)) return "not-running";
+  const res = await fetch(`http://127.0.0.1:${info.port}/api/v1/shutdown`, { method: "POST", headers: { authorization: `Bearer ${info.controlSecret}` } }).catch(() => null);
+  if (!res?.ok) return "unreachable";
+  for (let i = 0; i < 150 && isAlive(info.pid); i++) await new Promise((r) => setTimeout(r, 100));
+  return isAlive(info.pid) ? "closing" : "stopped";
+}

@@ -165,6 +165,10 @@ Listed in value order in the plan; each becomes a task here when started.
   Messaging, Scheduled jobs, Capabilities, Artefacts, Notifications and Chat's agent controls.
   Clear actions are icon buttons. Checks: before and after screenshots in both themes and at
   390 px, and 59 Edge journeys.
+- [x] **Maximised window and HD logo (3 December).** The desktop app opens maximised. Will's
+  HD logo is the brand source and every icon's. `npm run desktop -- --profile` opens one
+  desktop app on a chosen profile (DEC-065). Checks: the window state and icon read back from
+  Electron and Windows, and the Electron journeys.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

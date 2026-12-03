@@ -11,7 +11,9 @@ import { webUrl } from "./web-network";
 
 // The id the Windows installer gives Nexus's shortcuts (scripts/package-installer.mjs), so
 // notifications and the taskbar button belong to the installed app.
-if (process.platform === "win32") app.setAppUserModelId("nexus.desktop");
+const APP_ID = "nexus.desktop";
+if (process.platform === "win32") app.setAppUserModelId(APP_ID);
+const appIcon = join(__dirname, "..", "assets", process.platform === "win32" ? "icon.ico" : "icon.png");
 
 const repoRoot = resolve(__dirname, "..", "..", "..");
 const profileDir = resolve(process.env.NEXUS_PROFILE_DIR ?? join(app.getPath("appData"), "Nexus"));
@@ -190,11 +192,13 @@ async function createWindow(): Promise<void> {
   const port = servicePort ?? (servicePort = await startService());
   const origin = `http://127.0.0.1:${port}`;
   mainWindow = new BrowserWindow({
+    // The size the window returns to when it is restored from maximised (it opens maximised).
     width: 1280,
     height: 860,
     title: "Nexus",
-    // The Nexus logo (assets/brand), for the window and its taskbar button.
-    icon: join(__dirname, "..", "assets", "icon.png"),
+    // The Nexus logo (assets/brand), for the window and its taskbar button: the .ico on Windows,
+    // which carries every size the taskbar and Alt+Tab ask for.
+    icon: appIcon,
     show: false,
     backgroundColor: windowBackground(),
     webPreferences: {
@@ -206,6 +210,12 @@ async function createWindow(): Promise<void> {
       spellcheck: true,
     },
   });
+  // The zip's Nexus.exe carries Electron's own icon (the installer's carries Nexus's), so the
+  // taskbar button, and a pin made from it, take Nexus's from these details. A run from the
+  // repository has no command that would start it again, so it keeps the window icon alone.
+  if (process.platform === "win32" && app.isPackaged) {
+    mainWindow.setAppDetails({ appId: APP_ID, appIconPath: appIcon, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: "Nexus" });
+  }
   const wc = mainWindow.webContents;
   installWebPane(mainWindow, origin);
   wc.setWindowOpenHandler(({ url }) => {
@@ -216,7 +226,9 @@ async function createWindow(): Promise<void> {
     if (!url.startsWith(origin + "/")) event.preventDefault();
   });
   wc.session.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === "notifications"));
-  mainWindow.once("ready-to-show", () => mainWindow?.show());
+  // Nexus opens maximised, the way Will works in it (3 December); the title bar and the taskbar
+  // stay, unlike full screen.
+  mainWindow.once("ready-to-show", () => { mainWindow?.maximize(); mainWindow?.show(); });
   mainWindow.on("closed", () => { mainWindow = null; });
   const entry = new URL(await launchUrl(port));
   if (pendingAgentNotification) {

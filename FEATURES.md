@@ -6,6 +6,32 @@ not features.
 
 ## Product behaviour
 
+### A maximised window with the HD logo (verified by Claude Code, 3 December 2026)
+
+- **Opens maximised (DEC-065).** The desktop window opens maximised, not full screen, so the
+  title bar and the taskbar stay. Restoring it gives 1280 × 860.
+- **The HD logo everywhere.** Will's 1254 px logo is `assets/brand/nexus-logo-source.png`.
+  Cut from it:
+  - the window and installer icon (`icon.ico`, 16 to 256 px, and `icon.png`);
+  - the favicons;
+  - the side bar mark;
+  - the Apple touch icon.
+
+  On Windows the window takes the `.ico`. A packaged Nexus also sets the window's app
+  details, so its taskbar button carries the logo.
+- **One desktop app on a chosen profile.** `npm run desktop -- --profile <dir> --workspace
+  <dir>` stops a Nexus already running on that profile, then opens the desktop app on it.
+
+Checks:
+- From the repository, on a temporary copy of the fictional sample:
+  - Electron reported the window maximised and not full screen, filling the 1707 × 912
+    work area.
+  - Windows reported it zoomed.
+  - The window's big icon, read back through `WM_GETICON`, is the new Nexus tile.
+- The Electron journeys passed: 23 passed and 1 opt-in capture skipped (`appearance`,
+  `b1-electron`, `b4-reminders`, `c1-providers` and `web-pane`).
+- The icons at 256 px and 64 px were looked at.
+
 ### The agent and messaging screens on fills (verified by Claude Code, 3 December 2026)
 
 The screens merged from `feature/agentic-platform-expansion` follow DEC-057 (DEC-064).

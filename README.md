@@ -301,7 +301,12 @@ error messages before it shows, logs or saves them.
 npm start                       # real profile in %APPDATA%\Nexus; opens the last workspace
 npm start -- --workspace "C:\path\to\folder"
 npm run desktop -- --real       # desktop app on the real profile
+npm run desktop -- --profile "C:\path\to\profile" --workspace "C:\path\to\folder"
 ```
+
+With `--profile`, the desktop app first asks a Nexus already running on that profile to stop,
+then takes over its workspace and its Telegram or Discord connection. The window opens
+maximised.
 
 Notes are saved as `.md` files in that folder, and project data in its
 `.nexus` subfolder (`docs/data-format.md`).

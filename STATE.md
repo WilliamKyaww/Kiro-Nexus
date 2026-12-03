@@ -11,8 +11,20 @@
       optional steps behind `--agent-receipts`.
   - **Checks on the merge.** Typecheck, build, 725 unit tests and the secret scan passed.
     The full Edge and Electron suite gave 237 passed and 4 skipped.
-  - **Follow-up.** The incoming screens follow the fill rule (DEC-064), committed separately.
-  - **Still open.** The live Telegram and Discord checks with Will's bots (below).
+  - **Follow-ups, each committed separately.**
+    - The incoming screens follow the fill rule (DEC-064).
+    - The desktop app opens maximised, with Will's HD logo as every icon (DEC-065).
+    - `npm run desktop -- --profile <dir> --workspace <dir>` runs one desktop app on a
+      chosen profile, after stopping a Nexus already running there.
+  - **Package checks on the combined build.**
+    - The zip passed `npm run package:smoke -- --agent-receipts` (12 of 12).
+    - The installer's unpacked app passed the shared first run (9 of 9).
+    - The installer was rebuilt (`Nexus-Setup-0.1.0-x64.exe`, 107.4 MB).
+  - **Still open.**
+    - `npm run package:installer-smoke` did not run, because Nexus 0.1.0 is installed on
+      Will's computer. It installs and removes its own copy, so it needs that copy
+      uninstalled first.
+    - The live Telegram and Discord checks with Will's bots (below).
 
 - **Personal agent platform pilot (3 December 2026, Codex, `feature/agentic-platform-expansion`).** T00–T10 are verified. T11's fixture verification is green on product revision `04a4c34` with 681 Vitest passes, 231 Edge/Electron passes, four opt-in captures skipped and all 12 Windows package checks passed. The [pilot checklist](.kiro/specs/agentic-platform-expansion/tasks.md) records the three journeys and release evidence. Will designated a dedicated bot and his private chat. The isolated Messaging session awaits local token entry and pairing before the live reminder and disconnect check.
 
