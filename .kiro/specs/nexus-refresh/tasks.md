@@ -160,6 +160,11 @@ Listed in value order in the plan; each becomes a task here when started.
 - [x] **Windows installer (3 December).** electron-builder's NSIS target wraps the zip's app in
   `Nexus-Setup-<version>-x64.exe` (DEC-061). Checks: `npm run package:installer-smoke` (20 of
   20) and `npm run package:smoke` (9 of 9).
+- [x] **Agent screens on fills (3 December).** After the merge of
+  `feature/agentic-platform-expansion` (`3d6ffbc`), the following follow DEC-057 (DEC-064):
+  Messaging, Scheduled jobs, Capabilities, Artefacts, Notifications and Chat's agent controls.
+  Clear actions are icon buttons. Checks: before and after screenshots in both themes and at
+  390 px, and 59 Edge journeys.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

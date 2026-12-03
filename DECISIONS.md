@@ -1551,6 +1551,28 @@ too strong. Make it a LOT more subtle"). Amends DEC-059's layout point.
   - Dragging, the force sliders and live updates still move the layout on screen.
   - With reduced motion, or above 300 nodes, the drawing appears settled, with no fade.
 
+## DEC-064: The agent and messaging screens follow the fill rule
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "apply the Nexus UI guidance … to the
+incoming agent and messaging screens"). Extends DEC-057 to the screens merged from
+`feature/agentic-platform-expansion`: Messaging, Scheduled jobs, Capabilities, Artefacts,
+Notifications and the agent controls in Chat.
+- **Fills, not lines.**
+  - Panels, lists and editors are filled tiles on the current palette.
+  - The chosen list row takes the accent's soft fill, with no outline.
+  - No rule separates list rows.
+- **Icon buttons where the action is clear.** These are icons:
+  - a job's Edit, History and Delete;
+  - an artefact's Download, Check source and Remove reference;
+  - Back on the narrow Capabilities and Artefacts pages;
+  - Copy beside the Discord pairing command.
+
+  Each is named for assistive technology and shows a hover tip. Its name keeps the item where
+  there are several.
+- **Words where they matter.** Actions with consequences, or that a symbol would leave
+  unclear, keep their words: Connect bot, Confirm private chat, Run now, Pause, Disconnect…,
+  Retry delivery, Open for review, Confirm event and Discard draft.
+
 ## DEC-092: Use profile-owned SQLite for agent execution
 
 2 December 2026 (Codex, T00). Adopt the built-in `node:sqlite` module for

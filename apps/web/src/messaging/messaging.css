@@ -1,19 +1,42 @@
+/* Messaging (Telegram and Discord). Surfaces are told apart by fill, never by an outline
+   (DEC-057): the platform's panel is filled, and the preferences and deliveries on it are a step
+   further. */
 .messaging-page { max-width: 72rem; margin-inline: auto; }
 .messaging-platforms { margin-block: 0 12px; }
-.messaging-panel { max-width: 42rem; border-top: 1px solid var(--line); padding-top: 16px; }
-.messaging-panel h2 { margin: 0 0 12px; }
+.messaging-panel { max-width: 42rem; padding: 18px 20px; border-radius: 12px; background: var(--fill-1); overflow-wrap: anywhere; }
+.messaging-panel h2 { margin: 0 0 12px; font-size: 16px; }
+.messaging-panel > p { color: var(--ink-2); }
 .messaging-form { display: grid; gap: 10px; max-width: 26rem; margin-block: 12px; }
-.messaging-form label { display: grid; gap: 4px; }
+.messaging-form label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 .messaging-form .btn { justify-self: start; }
-.messaging-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
+.messaging-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .messaging-meta dt { color: var(--ink-3); }
 .messaging-meta dd { margin: 0; overflow-wrap: anywhere; }
 .messaging-actions { margin-block-start: 14px; flex-wrap: wrap; }
-.messaging-pairing { margin: 14px 0; }
-.messaging-command { max-width: 30rem; }
-.messaging-preferences { margin-block: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
+.messaging-pairing { display: grid; gap: 10px; justify-items: start; margin: 14px 0; }
+.messaging-pairing p { margin: 0; }
+.messaging-command { display: grid; gap: 6px; width: 100%; max-width: 30rem; }
+.messaging-command .row { flex-wrap: nowrap; gap: 6px; }
+.messaging-command .input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
+/* The chat waiting for confirmation: the one thing on the panel that asks for a decision. */
+.messaging-candidate { display: grid; gap: 4px; justify-items: start; width: 100%; max-width: 30rem; margin: 0; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--accent-soft); color: var(--ink); }
+.messaging-candidate p { color: var(--ink-2); }
+.messaging-candidate .btn { margin-block-start: 6px; }
+.messaging-preferences { min-width: 0; margin: 14px 0 12px; padding: 10px 14px; border: 0; border-radius: 10px; background: var(--fill-2); }
+.messaging-preferences legend { float: left; width: 100%; margin-block-end: 4px; padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.messaging-preferences legend + * { clear: both; }
 .messaging-preferences .row { justify-content: space-between; margin-block: 6px; }
 .messaging-deliveries { margin-block-start: 20px; }
-.messaging-deliveries ul { list-style: none; padding: 0; }
-.messaging-deliveries li { padding-block: 8px; border-block-end: 1px solid var(--line); }
+.messaging-deliveries h3 { margin-block: 0 8px; font-size: 14px; }
+.messaging-deliveries ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.messaging-deliveries li { padding: 9px 12px; border-radius: 9px; background: var(--fill-2); }
 .messaging-deliveries li p { margin: 0 0 4px; }
+.messaging-deliveries li .row { gap: 10px; flex-wrap: wrap; font-size: 13px; }
+@media (max-width: 640px) {
+  .messaging-panel { padding: 14px; }
+  .messaging-meta { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .messaging-meta dd + dt { margin-block-start: 6px; }
+}
+/* Buttons on the second-step fills take the step above, so they stay visible. */
+.messaging-deliveries .btn:not(.btn-primary, .btn-danger, .btn-ghost) { background: var(--fill-3); }
+.messaging-deliveries .btn:not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }

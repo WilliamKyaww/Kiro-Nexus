@@ -1,40 +1,53 @@
+/* Capabilities. Surfaces are told apart by fill, never by an outline (DEC-057): the list is a
+   filled column beside the detail, the chosen row takes the accent's soft fill, and operations,
+   connectors and skill text are tiles. */
 .capability-page { max-width: 72rem; margin-inline: auto; }
 .capability-page .page-head { gap: 12px; align-items: end; flex-wrap: wrap; }
-.cap-agent { display: grid; gap: 4px; min-width: min(13rem, 100%); color: var(--ink-3); }
+.cap-agent { display: grid; gap: 4px; min-width: min(13rem, 100%); color: var(--ink-3); font-size: 13px; font-weight: 550; }
 .cap-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 20px 14px; }
 .cap-search { position: relative; display: block; max-width: 100%; }
 .cap-search svg { position: absolute; inset: 8px auto auto 8px; pointer-events: none; color: var(--ink-3); }
 .cap-search .input { padding-inline-start: 30px; }
-.cap-layout { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(0, 5fr); border-block-start: 1px solid var(--line); }
-.cap-list { padding: 12px 12px 0 0; border-inline-end: 1px solid var(--line); }
+.cap-layout { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(0, 5fr); gap: 18px; align-items: start; }
+.cap-list { padding: 6px; border-radius: 12px; background: var(--fill-1); }
+.cap-list > p { margin: 8px 10px; color: var(--ink-3); }
 .cap-list ul, .cap-operations { list-style: none; padding: 0; margin: 0; }
-.cap-list li + li { margin-block-start: 4px; }
-.cap-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ink); text-align: start; overflow-wrap: anywhere; }
-.cap-row:hover { background: var(--sunk); }
-.cap-row[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-line); }
+.cap-list li + li { margin-block-start: 2px; }
+.cap-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: start; overflow-wrap: anywhere; }
+.cap-row:hover { background: var(--fill-2); }
+.cap-row[aria-pressed="true"], .cap-row[aria-pressed="true"]:hover { background: var(--accent-soft); color: var(--accent-ink); }
 .cap-row small, .cap-meta dt, .cap-operations p { color: var(--ink-3); }
-.cap-detail { min-width: 0; padding: 16px 0 16px 22px; overflow-wrap: anywhere; }
+.cap-row[aria-pressed="true"] small { color: inherit; }
+.cap-detail { min-width: 0; padding: 4px 0 16px; overflow-wrap: anywhere; }
+.cap-detail:focus { outline: none; }
+.cap-detail > .muted { margin-block-start: 10px; }
 .cap-detail h2, .cap-operations h3 { margin: 0; }
+.cap-detail h2 { font-size: 17px; }
+.cap-operations h3 { font-size: 14px; }
 .cap-detail-head, .cap-operations li { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
 .cap-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
 .cap-meta dd { margin: 0; }
-.cap-skill-text { padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--sunk); white-space: pre-wrap; }
-.cap-operations li { padding-block: 12px; border-block-end: 1px solid var(--line); }
+.cap-skill-text { padding: 12px 14px; border: 0; border-radius: 10px; background: var(--fill-1); white-space: pre-wrap; }
+.cap-operations { display: grid; gap: 6px; margin-block-start: 14px; }
+.cap-operations li { padding: 12px 14px; border-radius: 10px; background: var(--fill-1); }
 .cap-operations p { margin: 4px 0 0; }
 .cap-back { display: none; }
 .cap-discovery { display: grid; gap: 20px; max-width: 58rem; }
 .cap-discovery section { min-width: 0; }
 .cap-discovery .cap-agent { max-width: 24rem; }
-.cap-git-form { display: grid; gap: 8px; max-width: 32rem; }
-.cap-git-form label { display: grid; gap: 4px; }
+.cap-git-form { display: grid; gap: 8px; max-width: 32rem; padding: 16px 18px; border-radius: 12px; background: var(--fill-1); }
+.cap-git-form h2 { margin: 0 0 4px; font-size: 16px; }
+.cap-git-form label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 .cap-git-form .btn { justify-self: start; }
-.cap-external { margin-block: 18px; padding-block-start: 14px; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
+.cap-external { margin-block: 12px; padding: 14px 16px; border-radius: 12px; background: var(--fill-1); overflow-wrap: anywhere; }
+.cap-external:focus { outline: none; }
+.cap-external h2, .cap-external h3 { margin: 0 0 6px; font-size: 15px; }
+.cap-external > p { margin-block: 0 10px; color: var(--ink-2); }
+.cap-external .cap-skill-text { background: var(--fill-2); }
 .cap-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 12px; }
 .cap-diff h4 { margin-block: 0 4px; }
 @media (max-width: 700px) {
   .cap-layout { display: block; }
-  .cap-list { border-inline-end: 0; padding-inline-end: 0; }
   .cap-layout:not(.has-detail) .cap-detail, .cap-layout.has-detail .cap-list { display: none; }
-  .cap-detail { padding-inline: 0; }
-  .cap-back { display: inline-flex; margin-bottom: 12px; }
+  .cap-back { display: inline-grid; margin-bottom: 8px; }
 }

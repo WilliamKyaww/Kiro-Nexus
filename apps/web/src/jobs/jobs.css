@@ -1,15 +1,34 @@
+/* Scheduled jobs. Surfaces are told apart by fill, never by an outline (DEC-057): each job is a
+   tile, the editor a filled panel and its preview a step further. */
 .jobs-page { max-width: 72rem; margin-inline: auto; }
 .jobs-page .page-head, .job-row { gap: 12px; flex-wrap: wrap; }
 .jobs-page .row { flex-wrap: wrap; }
-.job-list { margin: 16px 0; padding: 0; list-style: none; border-block-start: 1px solid var(--line); }
-.job-list > li { padding-block: 12px; border-block-end: 1px solid var(--line); }
+.job-list { display: grid; gap: 6px; margin: 16px 0; padding: 0; list-style: none; }
+.job-list > li { min-width: 0; padding: 14px 16px; border-radius: 11px; background: var(--fill-1); }
 .job-row { display: flex; justify-content: space-between; align-items: start; overflow-wrap: anywhere; }
 .job-row h2, .job-row h3, .job-row p { margin: 0; }
-.job-row p { color: var(--ink-3); margin-block-start: 4px; }
-.job-editor { max-width: 48rem; padding: 16px; border: 1px solid var(--line); border-radius: 9px; }
+.job-row h2, .job-row h3 { font-size: 15px; font-weight: 650; }
+.job-row p { color: var(--ink-3); margin-block-start: 4px; font-size: 13px; }
+.job-actions { align-items: center; gap: 4px; }
+.job-actions .icon-btn { width: 30px; height: 30px; }
+.job-actions .icon-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.job-actions .btn { margin-inline-end: 4px; }
+.job-confirm { align-items: center; gap: 8px; margin-block-start: 10px; padding: 8px 12px; border-radius: 9px; background: var(--fill-2); }
+.job-confirm p { margin: 0; }
+.job-editor { max-width: 48rem; margin-block: 0 16px; padding: 18px 20px; border-radius: 12px; background: var(--fill-1); }
+.job-editor h2 { margin-block: 0 12px; font-size: 16px; }
+.job-editor h2:focus { outline: none; }
 .job-form { display: grid; gap: 10px; }
-.job-form label { display: grid; gap: 4px; min-width: 0; }
+.job-form label { display: grid; gap: 4px; min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 .job-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 10px; }
-.job-preview { margin-top: 16px; padding-top: 12px; border-block-start: 1px solid var(--line); }
-.job-history ul { margin: 12px 0; padding-inline-start: 20px; }
+.job-preview { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--fill-2); }
+.job-preview h3 { margin-block: 0 6px; font-size: 14px; }
+.job-preview p { margin-block: 0 6px; color: var(--ink-2); }
+.job-preview ul { margin-block: 6px 10px; }
+.job-history { margin-block-start: 8px; color: var(--ink-2); font-size: 13px; }
+.job-history summary { width: fit-content; cursor: pointer; color: var(--ink-3); }
+.job-history ul { margin: 8px 0; padding-inline-start: 20px; }
 .job-history li > * { margin-inline-end: 10px; }
+/* Buttons on the second-step fills take the step above, so they stay visible. */
+:is(.job-preview, .job-confirm) .btn:not(.btn-primary, .btn-danger, .btn-ghost) { background: var(--fill-3); }
+:is(.job-preview, .job-confirm) .btn:not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }

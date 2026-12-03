@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { MessagingPlatform, type AgentProfile, type TelegramConnection, type TelegramDelivery, type TelegramPreferences } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
 import "./messaging.css";
 
@@ -36,6 +37,14 @@ function Delivery({ item, endpoint, label }: { item: TelegramDelivery; endpoint:
     {confirm ? <p>{label} might have received this message already.</p> : null}
     {retry.error ? <ErrorNote error={retry.error} /> : null}
   </li>;
+}
+
+/** Copies `text`; the icon turns to a tick for a moment, and the name says so. */
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return <button type="button" className="icon-btn icon-btn-line" aria-label={copied ? "Copied" : label} onClick={() => {
+    void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  }}><Icon name={copied ? "check" : "copy"} /></button>;
 }
 
 function TokenForm({ onToken, agentOptions, label, reconnect = false }: { onToken: (token: string, agentId: string) => Promise<void>; agentOptions?: AgentProfile[]; label: string; reconnect?: boolean }) {
@@ -120,8 +129,9 @@ function MessagingPanel({ workspaceId, workspaceRoot, platform }: { workspaceId:
           <button className="btn" type="button" disabled={action.isPending} onClick={() => action.mutate({ type: "pair" })}>{platform === "discord" ? "Create pairing command" : "Create pairing link"}</button>
           {link?.url && connection.pairingExpiresAt ? <p><a href={link.url} target="_blank" rel="noreferrer">Open private chat in Telegram</a> and choose Start within five minutes.</p> : null}
           {link?.command && connection.pairingExpiresAt ? <div className="messaging-command"><p>Send this command to the bot in a one-to-one DM within five minutes.</p>
-            <input className="input" aria-label="Discord pairing command" value={link.command} readOnly onFocus={event => event.target.select()} /></div> : null}
-          {connection.candidate ? <div className="notice"><strong>{connection.candidate.name}</strong><p>Private chat {connection.candidate.chatId}</p>
+            <div className="row"><input className="input" aria-label="Discord pairing command" value={link.command} readOnly onFocus={event => event.target.select()} />
+              <CopyButton text={link.command} label="Copy the pairing command" /></div></div> : null}
+          {connection.candidate ? <div className="messaging-candidate"><strong>{connection.candidate.name}</strong><p>Private chat {connection.candidate.chatId}</p>
             <button className="btn btn-primary" type="button" disabled={action.isPending} onClick={() => action.mutate({ type: "confirm" })}>Confirm private chat</button></div> : null}
         </div> : null}
         {connection.peer ? <fieldset className="messaging-preferences"><legend>{label} delivery preferences</legend>{preferenceLabels.map(([field, label]) => <div key={field} className="row">

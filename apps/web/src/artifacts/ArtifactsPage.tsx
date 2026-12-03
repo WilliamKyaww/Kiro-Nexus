@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { ArtifactId, MEDIA_PREVIEW_BYTES, TEXT_PREVIEW_BYTES, type AddArtifact, type ArtifactEntry } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { TextFilePreview } from "../notes/TextFilePreview";
 import "./artifacts.css";
 
@@ -36,16 +37,17 @@ function Detail({ item, query, onRemoved }: { item: ArtifactEntry; query: string
       {item.location.type === "file" ? <><dt>Source</dt><dd>{item.location.path}</dd></> : null}
       {item.bytes === null ? null : <><dt>Size</dt><dd>{item.bytes.toLocaleString("en-GB")} bytes</dd></>}
       {item.digest ? <><dt>Digest</dt><dd><code>{item.digest}</code></dd></> : null}</dl>
-    <div className="row">
+    {/* Opening a run, a job or a link keeps its words; Download, Check source and Remove are icons. */}
+    <div className="row artefact-actions">
       {item.conversationId ? <Link className="btn btn-sm" to={`/c/${item.conversationId}`}>Open source run</Link> : null}
       {item.jobId ? <Link className="btn btn-sm" to={`/scheduled-jobs?job=${item.jobId}`}>Open scheduled job</Link> : null}
       {item.location.type === "link" ? <a className="btn btn-sm" href={item.location.url} target="_blank" rel="noreferrer">Open link</a>
-        : <button className="btn btn-sm" type="button" disabled={!available || download.isPending} onClick={() => download.mutate()}>Download</button>}
-      {item.location.type !== "managed" ? <button className="btn btn-sm" type="button" disabled={remove.isPending} onClick={() => remove.mutate()}>Remove reference</button> : null}
-      {item.location.type === "file" ? <button className="btn btn-sm" type="button" onClick={async () => {
+        : <button className="icon-btn icon-btn-line" type="button" aria-label="Download" disabled={!available || download.isPending} onClick={() => download.mutate()}><Icon name="download" /></button>}
+      {item.location.type === "file" ? <button className="icon-btn icon-btn-line" type="button" aria-label="Check source" onClick={async () => {
         const result = await availability.refetch();
         if (result.data?.status === "available") await client.invalidateQueries({ queryKey: ["artefact-content", item.id] });
-      }}>Check source</button> : null}
+      }}><Icon name="refresh" /></button> : null}
+      {item.location.type !== "managed" ? <button className="icon-btn icon-btn-line" type="button" aria-label="Remove reference" disabled={remove.isPending} onClick={() => remove.mutate()}><Icon name="trash" /></button> : null}
     </div>
     {item.location.type === "link" ? <p className="artefact-url">{item.location.url}</p> : null}
     {availability.isPending ? <p role="status">Checking artefact…</p> : null}
@@ -117,7 +119,7 @@ export function ArtifactsPage({ workspaceId, workspaceRoot }: { workspaceId: str
         </button></li>)}</ul>
       </section>
       <section className="artefact-detail" aria-label="Artefact details" tabIndex={-1} ref={detail}>
-        {selected ? <button type="button" className="btn btn-sm artefact-back" onClick={back}>Back to artefacts</button> : <p className="muted">Choose an artefact to inspect it.</p>}
+        {selected ? <button type="button" className="icon-btn icon-btn-line artefact-back" aria-label="Back to artefacts" onClick={back}><Icon name="chevron-left" /></button> : <p className="muted">Choose an artefact to inspect it.</p>}
         {item.error ? <ErrorNote error={item.error} /> : null}
         {item.data ? <Detail key={item.data.id} item={item.data} query={query} onRemoved={async () => { await refresh(); back(); }} /> : null}
       </section>

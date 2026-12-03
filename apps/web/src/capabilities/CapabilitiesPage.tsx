@@ -135,7 +135,7 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
           </li>)}</ul> : <p>No tools match your search.</p>}</> : null}
         </section>
         <section className="cap-detail" aria-label="Capability details" tabIndex={-1} ref={detail}>
-          {selected ? <button className="btn btn-sm cap-back" type="button" onClick={back}>Back to {tab.toLowerCase()}</button> : <p className="muted">Choose {tab === "Skills" ? "an installed skill" : "a tool group"} to inspect it.</p>}
+          {selected ? <button className="icon-btn icon-btn-line cap-back" type="button" aria-label={`Back to ${tab.toLowerCase()}`} onClick={back}><Icon name="chevron-left" /></button> : <p className="muted">Choose {tab === "Skills" ? "an installed skill" : "a tool group"} to inspect it.</p>}
           {selected?.kind === "skill" && context.data ? <SkillDetails key={selected.path} path={selected.path} context={context.data} endpoint={`${contextPath}/skills?${rosterQuery}`} imported={!!remote} refresh={() => context.refetch()} /> : null}
           {remote ? <InstalledExternalSkill key={remote.id} item={remote} query={workspaceQuery} onSaved={onSaved} onRemoved={async preserved => {
             await refreshSkills(); setSelected(null); setNotice(preserved ? "Uninstalled. Your edited Markdown remains in Notes." : "Uninstalled and disabled for all agents.");

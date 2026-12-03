@@ -6,6 +6,7 @@ import { AGENT_SOURCES, addDays, localDateOf, MessagingPlatform, type AgentJob, 
 import { SOURCE_LABEL } from "../agents/AgentDialogs";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { channelName, deliveryLabel, useMessagingConnection } from "../messaging/MessagingPage";
 import "./jobs.css";
 
@@ -149,15 +150,16 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
         <div className="job-row"><div><h2>{item.job.name}</h2><p>{item.enabled ? "Enabled" : finished ? "One-off slot settled" : "Paused"} · {name} · {item.job.timeZone}</p>
           {delivery ? <p>{name} delivery · {deliveryLabel[delivery.status]}</p> : null}
           <p>{item.upcoming[0] ? `Next ${timeLabel(item.upcoming[0].instant, item.job.timeZone)}` : "No upcoming occurrence"}{item.last ? ` · ${outcome[item.last.status]}` : ""}</p></div>
-          <div className="row"><button className="btn btn-sm" type="button" disabled={action.isPending} onClick={() => runNow(item)}>Run now</button>
+          {/* Run now and Pause keep their words; Edit, History and Delete are icons named after the job. */}
+          <div className="row job-actions"><button className="btn btn-sm" type="button" disabled={action.isPending} onClick={() => runNow(item)}>Run now</button>
             {finished ? null : <button className="btn btn-sm" type="button" disabled={action.isPending} onClick={() => action.mutate({ item, action: "toggle" })}>{item.enabled ? "Pause" : "Enable"}</button>}
-            <button className="btn btn-sm" type="button" onClick={() => setEditor({ defaults: fields(item.job, item.enabled), id: item.job.id })}>Edit</button>
-            <button className="btn btn-sm" type="button" aria-expanded={history === item.job.id} onClick={() => setHistory(id => id === item.job.id ? null : item.job.id)}>History</button>
-            <button className="btn btn-sm" type="button" onClick={() => setRemoving(item.job.id)}>Delete</button></div>
+            <button className="icon-btn" type="button" aria-label={`Edit ${item.job.name}`} onClick={() => setEditor({ defaults: fields(item.job, item.enabled), id: item.job.id })}><Icon name="edit" /></button>
+            <button className="icon-btn" type="button" aria-label={`History of ${item.job.name}`} aria-expanded={history === item.job.id} onClick={() => setHistory(id => id === item.job.id ? null : item.job.id)}><Icon name="clock" /></button>
+            <button className="icon-btn" type="button" aria-label={`Delete ${item.job.name}`} onClick={() => setRemoving(item.job.id)}><Icon name="trash" /></button></div>
         </div>
         {item.upcoming.length > 1 ? <details className="job-history"><summary>Upcoming occurrences</summary><ul>{item.upcoming.map(slot => <li key={slot.instant}>{timeLabel(slot.instant, slot.timeZone)}{slot.adjustedTo ? ` · moved from ${slot.time}` : ""}</li>)}</ul></details> : null}
         {history === item.job.id ? <History job={item.job} query={query} /> : null}
-        {removing === item.job.id ? <div className="row"><p>Delete this job?</p><button className="btn btn-sm btn-danger" type="button" onClick={() => action.mutate({ item, action: "remove" })}>Delete job</button><button type="button" className="btn btn-sm" onClick={() => setRemoving(null)}>Keep job</button></div> : null}
+        {removing === item.job.id ? <div className="row job-confirm" role="group" aria-label={`Delete ${item.job.name}?`}><p>Delete this job?</p><button className="btn btn-sm btn-danger" type="button" onClick={() => action.mutate({ item, action: "remove" })}>Delete job</button><button type="button" className="btn btn-sm" onClick={() => setRemoving(null)}>Keep job</button></div> : null}
       </li>; })}
     </ul>
     {jobs.data?.legacy.length ? <section><h2>Agent check-ins</h2><ul className="job-list">{jobs.data.legacy.map(item => <li key={item.agentId} className="job-row">

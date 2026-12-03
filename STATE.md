@@ -1,5 +1,19 @@
 # State
 
+- **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
+  Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was
+  merged into `main` with a normal merge (`3d6ffbc`).
+  - **Conflicts, as Codex previewed.**
+    - `DECISIONS.md` and `FEATURES.md`: both sides kept.
+    - `ConversationPage.tsx`: main's AnswerCard props and chat tools, with the agent
+      sources, run details, approvals and messaging provenance.
+    - `package-smoke.mjs`: main's shared first-run flow, with the durable receipt check as
+      optional steps behind `--agent-receipts`.
+  - **Checks on the merge.** Typecheck, build, 725 unit tests and the secret scan passed.
+    The full Edge and Electron suite gave 237 passed and 4 skipped.
+  - **Follow-up.** The incoming screens follow the fill rule (DEC-064), committed separately.
+  - **Still open.** The live Telegram and Discord checks with Will's bots (below).
+
 - **Personal agent platform pilot (3 December 2026, Codex, `feature/agentic-platform-expansion`).** T00–T10 are verified. T11's fixture verification is green on product revision `04a4c34` with 681 Vitest passes, 231 Edge/Electron passes, four opt-in captures skipped and all 12 Windows package checks passed. The [pilot checklist](.kiro/specs/agentic-platform-expansion/tasks.md) records the three journeys and release evidence. Will designated a dedicated bot and his private chat. The isolated Messaging session awaits local token entry and pairing before the live reminder and disconnect check.
 
 - **Discord private delivery (3 December 2026, Codex, `feature/agentic-platform-expansion`).** The synthetic Gateway and REST journey verified private replies, reminder confirmation, scheduled delivery, replay after restart and disconnect. Will's dedicated bot reached **Ready for private messages** in the isolated sample profile after the Gateway reset timer fix. Live pairing and delivery are pending. [X2 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#expansion-after-the-pilot) · [Setup](docs/discord-pilot.md)

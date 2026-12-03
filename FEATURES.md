@@ -6,6 +6,36 @@ not features.
 
 ## Product behaviour
 
+### The agent and messaging screens on fills (verified by Claude Code, 3 December 2026)
+
+The screens merged from `feature/agentic-platform-expansion` follow DEC-057 (DEC-064).
+- **Messaging.** Each platform is a filled panel. The delivery preferences and each delivery
+  are a step further. A chat waiting for confirmation sits on the accent's soft fill, with
+  **Confirm private chat** in words. A Copy button sits beside the Discord pairing command.
+- **Scheduled jobs.** Each job is a tile. Edit, History and Delete are icon buttons named
+  after the job. The editor is a filled panel, with its schedule preview a step further.
+- **Capabilities and Artefacts.** The list is a filled column beside the detail, and the
+  chosen row takes the accent's soft fill, with no outline.
+  - Tool operations, connectors and the GitHub form are tiles.
+  - A report's Markdown sits on a tile.
+  - Download, Check source and Remove reference are icon buttons.
+  - On a narrow screen, Back is an icon button.
+- **Notifications.** The open agent notification settings are a filled panel.
+- **Chat's agent controls.** The approval cards and the agent composer were already on fills,
+  and are unchanged.
+
+Checks:
+- Screenshots of every screen above, before and after, in Porcelain and Midnight and at 390 px.
+  They used the fictional sample with the provider, Telegram and Discord doubles
+  (`.tmp/ui-agentic/before/` and `after/`). No page scrolls sideways at 390 px.
+- 59 Edge journeys passed:
+  - agents, agent runs, reviews, teaching, checks and schedules;
+  - jobs, reminders and notifications;
+  - Telegram pairing and runtime, and Discord runtime;
+  - Chat (keys page, conversations);
+  - the graph.
+- Typecheck clean.
+
 ### A quieter graph opening and distinct palettes (verified by Claude Code, 3 December 2026)
 
 - **The graph opens nearly settled (DEC-063).** A new drawing is laid out before it is shown.
