@@ -51,6 +51,7 @@ The initial packages came from the public npm registry on 24 November
 | `@types/*` (dev) | see lockfile | MIT | Types |
 | `@vitejs/plugin-react` (dev) | 6.3.0 | MIT | Build |
 | `electron` (dev) | 45.4.1 | MIT | Desktop wrapper |
+| `electron-builder` (dev) | 26.18.0 | MIT | Windows installer (DEC-061) |
 | `esbuild` (dev) | 0.28.2 | MIT | Node bundles |
 | `fast-check` (dev) | 4.11.0 | MIT | Property tests |
 | `typescript` (dev) | 7.0.2 | Apache-2.0 | Type checking |
@@ -69,6 +70,13 @@ were:
 | BSD-3-Clause | 5 |
 | MPL-2.0 | 2 |
 
+`electron-builder`, added on 3 December 2026 (DEC-061), brought 255 more
+packages, all build-time only: MIT 192, ISC 33, BSD-3-Clause 8,
+BlueOak-1.0.0 7, BSD-2-Clause 5, Apache-2.0 5, and one each of Python-2.0
+(`argparse`), WTFPL, WTFPL OR ISC, WTFPL OR MIT, and MIT OR CC0-1.0. None of
+them is shipped. electron-builder also downloads NSIS 3.0.4.1 into its own
+cache outside the repository when it builds the installer.
+
 The two MPL-2.0 packages are `lightningcss` and its Windows binary. Vite
 uses them at build time, and neither is shipped in the built output.
 
@@ -85,7 +93,14 @@ which is not committed. It redistributes:
 | Nexus | MIT | `LICENSE.txt` |
 
 The script writes `THIRD-PARTY-NOTICES.txt` from `npm ls --omit=dev` on
-each run, so the list follows the lockfile. One package, `abstract-logging`
+each run, so the list follows the lockfile.
+
+The installer (`npm run package:installer`, DEC-061) installs the same files
+and notices. It adds only NSIS's own code, in the setup program and in
+`Uninstall Nexus.exe`. NSIS is under the zlib/libpng licence, which asks for
+no notice in a binary. Its LZMA decompressor is under the Common Public
+License 1.0, with NSIS's exception for code linked to it. electron-builder
+itself is a build tool and is not shipped. One package, `abstract-logging`
 2.0.1, ships no licence file; its `package.json` gives MIT, and the notice
 says so.
 

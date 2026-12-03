@@ -53,7 +53,7 @@ Sources: [Node.js releases](https://nodejs.org/en/blog/release) and
 | --- | --- | --- |
 | Shell | **Electron**. The service runs in `utilityProcess` and the renderer loads the service URL | Tauri (it has no Node runtime for the shared service, and rewriting the service in Rust is out of scope) |
 | Secrets | **`safeStorage`**, which uses DPAPI on Windows, and a session-only fallback if it is unavailable | keytar (archived); plain files (unacceptable) |
-| Packaging | **Electron Forge** with the zip maker for Windows x64, giving a portable folder with no installer. As built (DEC-037): Nexus's own `scripts/package-win.mjs` makes the same portable folder and zip from the installed Electron runtime, with no new dependency | electron-builder (also good; Forge is the Electron team's tool); Squirrel installer (unnecessary for judges) |
+| Packaging | **Electron Forge** with the zip maker for Windows x64, giving a portable folder with no installer. As built (DEC-037): Nexus's own `scripts/package-win.mjs` makes the same portable folder and zip from the installed Electron runtime, with no new dependency. Installer (DEC-061): electron-builder's NSIS target wraps the same app in `Nexus-Setup-<version>-x64.exe` | electron-builder (also good; Forge is the Electron team's tool); Squirrel installer (unnecessary for judges) |
 | Signing | Unsigned for the hackathon. Document the SmartScreen "More info → Run anyway" step | Code-signing certificate (cost and time) |
 
 ## 3. AI providers

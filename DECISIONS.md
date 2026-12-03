@@ -1471,3 +1471,43 @@ on the three things DEC-059 left out).
   workspace, and a Tags switch adds the note's tags. A tag is not a link, so it is a step
   whichever links the local graph follows. A colour group that searches text colours only on
   the graph page, which holds the text.
+
+## DEC-061: A Windows installer made by electron-builder from the zip's app
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Build the actual installer. OK for
+the new dependency"). Amends DEC-037 and the Packaging row of `docs/PRD/techstack.md`.
+- **The tool.** `electron-builder` 26.18.0, pinned as a development dependency, with its NSIS
+  target. Of the two routes STATE recorded, NSIS gives a familiar wizard, an uninstaller and an
+  Installed apps entry, and needs no code for Squirrel's start-up events. Only the installer's
+  and uninstaller's own NSIS code ships.
+- **The same app as the zip.** `npm run package:installer` runs `package-win.mjs` first and
+  wraps its `resources/app` with the installed Electron runtime, so the two hold the same files
+  and nothing is downloaded for Electron. electron-builder adds:
+  - Nexus's icon and version details on `Nexus.exe`, with the publisher taken from `LICENSE`;
+  - Start menu and desktop shortcuts, an Installed apps entry and an uninstaller.
+- **Kept as in the zip.**
+  - No `app.asar`.
+  - No `node_modules`: the code is bundled, and electron-builder would otherwise copy the
+    repository's production packages in.
+  - No Electron default app.
+  - No `elevate.exe`, which serves electron-builder's auto-updater.
+- **The wizard.** It installs for this user (the default, no administrator) or for everyone,
+  into a folder of the user's choice, then opens Nexus.
+- **The user's data.** The uninstaller never deletes `%APPDATA%\Nexus`. Electron would count it
+  as the app's data, but it holds Nexus's settings and encrypted keys, so
+  `deleteAppDataOnUninstall` stays false. Notes stay in their own folders.
+- **App id.** `nexus.desktop`. `main.ts` gives Windows the same id, so the shortcuts, the
+  taskbar button and notifications agree.
+- **No updates, no signing.** Nothing is published, so there are no auto-update files. The
+  installer is unsigned, as the zip is, so SmartScreen may warn about a downloaded copy.
+- **The check.** `npm run package:installer-smoke` does the following:
+  - installs silently for this user into a temporary folder;
+  - checks the files, `Nexus.exe`'s details, the shortcuts and the Installed apps entry;
+  - follows the zip's first run;
+  - uninstalls, and checks that everything added is gone and `%APPDATA%\Nexus` is as it was.
+
+  It refuses to run while Nexus is installed or running, or a Nexus shortcut exists.
+- **Alternatives.**
+  - *Forge with Squirrel.* It installs per user without choices, needs code for Squirrel's
+    events in `main.ts`, and would replace DEC-037's script.
+  - *Full packaging by electron-builder.* It would duplicate `package-win.mjs`.

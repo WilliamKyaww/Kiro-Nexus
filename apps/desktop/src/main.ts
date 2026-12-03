@@ -9,6 +9,10 @@ import { appearanceFromText, effectiveTheme, type Appearance } from "@nexus/sche
 import { installWebPane } from "./web-pane";
 import { webUrl } from "./web-network";
 
+// The id the Windows installer gives Nexus's shortcuts (scripts/package-installer.mjs), so
+// notifications and the taskbar button belong to the installed app.
+if (process.platform === "win32") app.setAppUserModelId("nexus.desktop");
+
 const repoRoot = resolve(__dirname, "..", "..", "..");
 const profileDir = resolve(process.env.NEXUS_PROFILE_DIR ?? join(app.getPath("appData"), "Nexus"));
 mkdirSync(profileDir, { recursive: true });

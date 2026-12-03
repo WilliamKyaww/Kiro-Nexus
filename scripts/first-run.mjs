@@ -1,0 +1,58 @@
+// The first run that the package and installer smoke checks follow (DEC-037, DEC-061): start
+// Nexus.exe with a temporary profile and no workspace, then the Workspace page, Try the sample,
+// the kickoff note, the board, and quit.
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { _electron as electron } from "@playwright/test";
+
+/**
+ * @param {{ exe: string; appDir: string; where: string; version: string; base: string; shots: string;
+ *   check: (name: string, ok: boolean, detail?: string) => void }} o
+ *   `base` is a temporary folder for the profile and the sample's copy; `where` names the copy
+ *   being checked ("the unzipped copy", "the installed copy").
+ */
+export async function firstRun({ exe, appDir, where, version, base, shots, check }) {
+  const profile = join(base, "profile");
+  const sample = join(base, "Nexus sample");
+  const env = { ...process.env, NEXUS_PROFILE_DIR: profile };
+  for (const k of ["ELECTRON_RUN_AS_NODE", "NEXUS_WORKSPACE", "NEXUS_SERVICE_ENTRY", "NEXUS_WEB_DIST", "NEXUS_SAMPLE_DIR", "NODE_PATH"]) delete env[k];
+  let app;
+  try {
+    app = await electron.launch({ executablePath: exe, args: [], env, cwd: base, timeout: 60_000 });
+    const info = await app.evaluate(({ app: a }) => ({ name: a.getName(), version: a.getVersion(), appPath: a.getAppPath(), exe: process.execPath, electron: process.versions.electron }));
+    check(`runs from ${where}`, info.exe === exe && info.appPath === appDir, `${info.exe}, app ${info.appPath}`);
+    check("name and version", info.name === "Nexus" && info.version === version, `${info.name} ${info.version}, Electron ${info.electron}`);
+
+    const win = await app.firstWindow();
+    await win.getByRole("heading", { name: "Workspace", level: 1 }).waitFor({ timeout: 30_000 });
+    check("service started and the Workspace page loaded", true, new URL(win.url()).origin);
+    check("window title", (await win.title()).includes("Nexus"), await win.title());
+
+    await win.getByRole("textbox", { name: /New folder for a copy of the fictional sample/ }).fill(sample);
+    await win.getByRole("button", { name: "Copy and open" }).click();
+    const kickoff = win.getByRole("complementary", { name: "Notes" }).getByRole("link", { name: "2026-11-24 kickoff" });
+    await kickoff.waitFor({ timeout: 30_000 });
+    await kickoff.click();
+    await win.getByText("Hein builds the calendar view").first().waitFor({ timeout: 15_000 });
+    check("sample copied and the kickoff note opens", existsSync(join(sample, "meetings", "2026-11-24 kickoff.md")));
+    await win.screenshot({ path: join(shots, "note.png") });
+
+    await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click();
+    await win.getByRole("main").getByRole("link", { name: /Nexus hackathon/ }).click();
+    await win.getByText("Build calendar view").first().waitFor({ timeout: 15_000 });
+    check("board shows NEX-1", true);
+    await win.screenshot({ path: join(shots, "board.png") });
+
+    check("workspace lock held while running", (await readdir(join(sample, ".nexus"))).includes("lock"));
+    await app.close();
+    app = null;
+    check("lock released on quit", !(await readdir(join(sample, ".nexus"))).includes("lock"));
+    const log = await readFile(join(profile, "logs", "service.log"), "utf8").catch(() => "");
+    check("service log written to the temporary profile", log.length > 0);
+  } catch (e) {
+    check("first run", false, e instanceof Error ? e.message.split("\n")[0] : String(e));
+  } finally {
+    await app?.close().catch(() => {});
+  }
+}

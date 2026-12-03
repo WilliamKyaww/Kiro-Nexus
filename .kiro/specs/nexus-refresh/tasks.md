@@ -154,6 +154,9 @@ Listed in value order in the plan; each becomes a task here when started.
   - the side panel's excerpt, and the local graph's colours and Tags switch.
 
   Checks: `graph-settings.spec.ts` (5), and the unit tests named in FEATURES.md.
+- [x] **Windows installer (3 December).** electron-builder's NSIS target wraps the zip's app in
+  `Nexus-Setup-<version>-x64.exe` (DEC-061). Checks: `npm run package:installer-smoke` (20 of
+  20) and `npm run package:smoke` (9 of 9).
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

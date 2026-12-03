@@ -53,17 +53,23 @@ npm install
 npm run try          # build, copy the fictional sample to .tmp/try, open the browser
 ```
 
-### The Windows package (no Node.js needed to run it)
+### The Windows installer and package (no Node.js needed to run them)
 
-A portable zip of the desktop app, with nothing to install (DEC-037). To make it:
+An installer (DEC-061), and a portable zip with nothing to install (DEC-037). To make them:
 
 ```powershell
-npm run package:win    # builds, then writes out\Nexus-0.1.0-win32-x64.zip (about 150 MB)
-npm run package:smoke  # optional: unzips it into a temporary folder and checks a first run
+npm run package:installer        # builds, the zip, then out\installer\Nexus-Setup-0.1.0-x64.exe (about 110 MB)
+npm run package:installer-smoke  # optional: installs it in a temporary folder, checks a first run, uninstalls it
+npm run package:win              # the zip alone: out\Nexus-0.1.0-win32-x64.zip (about 150 MB)
+npm run package:smoke            # optional: unzips it into a temporary folder and checks a first run
 ```
 
-To run it, unzip the folder anywhere you can write to and double-click `Nexus.exe`. The
-build is not signed, so Windows SmartScreen may say it protected your PC: choose **More
+The installer installs Nexus for you alone (no administrator needed) or for everyone, into a
+folder you choose. It adds Start menu and desktop shortcuts, then opens Nexus. Uninstall it
+from **Settings > Apps > Installed apps**; your notes and `%APPDATA%\Nexus` stay.
+
+To run the zip, unzip the folder anywhere you can write to and double-click `Nexus.exe`. The
+build (installer or zip) is not signed, so Windows SmartScreen may say it protected your PC: choose **More
 info**, then **Run anyway**. On the Workspace page, under **Try the sample**, choose **Copy
 and open**. The package keeps its settings in `%APPDATA%\Nexus`, the same profile as
 `npm start`. To remove it, delete the folder. `README.txt` inside the zip says the same.
@@ -317,6 +323,7 @@ npm run test:e2e     # builds, then Playwright: browser journeys in Edge plus El
 npm run scan:secrets # looks for the test keys and real key shapes in files, builds and test output
 npm run mcp:smoke    # dev tooling: Playwright MCP smoke test against the wireframe
 npm run package:win  # Windows zip in out\, then npm run package:smoke to check it
+npm run package:installer  # Windows installer in out\installer\, then npm run package:installer-smoke
 ```
 
 The wireframe is in `wireframe/index.html`. It uses fictional data and runs

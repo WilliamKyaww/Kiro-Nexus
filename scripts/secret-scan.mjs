@@ -14,7 +14,7 @@ const allowFake = (rel) => /^(server\/src\/.*\.test\.ts|tests\/e2e\/.*\.spec\.ts
 
 const tracked = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
 const walk = (dir) => existsSync(dir) ? readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; }) : [];
-const extra = ["server/dist", "apps/web/dist", "apps/desktop/dist", ".tmp/test-results", "out/Nexus-win32-x64/resources/app"].flatMap((d) => walk(join(root, d)));
+const extra = ["server/dist", "apps/web/dist", "apps/desktop/dist", ".tmp/test-results", "out/Nexus-win32-x64/resources/app", "out/installer/win-unpacked/resources/app"].flatMap((d) => walk(join(root, d)));
 const files = [...new Set([...tracked.map((f) => join(root, f)), ...extra])];
 
 const hits = [];

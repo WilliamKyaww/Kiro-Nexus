@@ -37,7 +37,8 @@ Markers: `[ ]` not done, `[~]` partly done (say what remains), `[x]` done.
   repository and `npm run package:smoke` passed 9 of 9 (`FEATURES.md`,
   "Windows package"). Remaining: rebuild it from the final commit, run it
   on a clean machine (PRD-073, R-V6), and attach it to a GitHub release
-  (Will).
+  (Will). An installer, `out/installer/Nexus-Setup-0.1.0-x64.exe`, followed
+  on 3 December (DEC-061); `npm run package:installer-smoke` passed 20 of 20.
 - [ ] Any fixture or replay clearly labelled.
 - [ ] Release checks R-V2 to R-V6 passed and recorded.
 - [ ] Demonstration journey R-V1 rehearsed end to end.

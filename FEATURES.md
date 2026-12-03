@@ -1363,6 +1363,32 @@ assignees, due dates, note links and activity. Its 12 events run up to the submi
   from the package, which may need a Start menu shortcut (in-app reminders do not); Ask
   and Edit from the package.
 
+### Windows installer (checked by Claude Code, 3 December 2026, on the development machine)
+
+`npm run package:installer` writes `out/installer/Nexus-Setup-0.1.0-x64.exe` (107.2 MB),
+an installer for the same app as the zip, from the same build (DEC-061).
+- **The wizard.** It installs for this user or for everyone, into a folder of the user's choice.
+  It adds Start menu and desktop shortcuts and an Installed apps entry, and has an uninstaller.
+- **Nexus.exe.** It carries Nexus's icon and its name, version and publisher.
+- **The same files as the zip.** Its app files match the zip's file for file, except the
+  zip's `README.txt`. The secret scan covers its app folder.
+- **Evidence (Claude Code, `npm run package:installer-smoke`, 20 of 20):**
+  - It installed silently for this user into a new folder under `%TEMP%`.
+  - It checked the files, `Nexus.exe`'s details and both shortcuts' targets.
+  - It checked the Installed apps entry: Nexus 0.1.0 and its publisher.
+  - It followed the zip's first run from the installed copy (nine checks): the Workspace page,
+    **Copy and open**, the kickoff note, the board, and the lock released on quit.
+  - It uninstalled silently, and the files, shortcuts and entry were gone, with
+    `%APPDATA%\Nexus` as it was.
+  - The board screenshot from the installed copy was looked at, and the icons were extracted
+    from `Nexus.exe` and the setup program and looked at.
+- **Not verified:**
+  - the wizard's pages, which the silent check skips;
+  - an install for everyone, which needs an administrator;
+  - a clean machine, or one without Node.js;
+  - SmartScreen's prompt on a downloaded copy;
+  - a Windows notification from the installed app.
+
 ## Engineering foundations
 
 - **Workflow documents and steering** (Kiro, 2026-11-24). `AGENTS.md`,

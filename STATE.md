@@ -134,8 +134,15 @@
     - The Windows package was rebuilt from `96cc179` on 3 December and passed
       `npm run package:smoke` (9 of 9). Its web and service bundles hold the new graph code, and
       the secret scan covers it.
-  - **Next:** Will records the demo. A real Windows installer waits for Will's approval of a
-    new dependency.
+  - **Windows installer (3 December).** At Will's request, with his approval of the new
+    dependency (electron-builder, DEC-061): `npm run package:installer` makes
+    `out/installer/Nexus-Setup-0.1.0-x64.exe` from the same app as the zip.
+    **Evidence:**
+    - `npm run package:installer-smoke` passed 20 of 20 (install, first run, uninstall);
+    - `npm run package:smoke` passed 9 of 9 with the shared first run;
+    - the Electron journeys passed (23, 1 skipped), and 721 unit tests;
+    - typecheck and the secret scan were clean.
+  - **Next:** Will records the demo, and tries the installer's wizard once by hand.
 
 - **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). The workspace agent roster is verified. Typecheck, build, all 635 Vitest tests, the Edge roster journey and the secret scan passed. A read-only scoped check is verified through the provider double. All 639 Vitest tests and both Edge Agents journeys passed. Markdown memory and skill selection are verified across restart. All 640 Vitest tests passed on the two-worker rerun. Opt-in scheduled check-ins, action rules and persisted drafts are verified. All 643 Vitest tests and four Edge Agents journeys passed. Teaching from a pasted exchange or written steps is verified. All 644 Vitest tests and the Edge teaching journey passed. The review hand-off is verified (DEC-071). All six tasks are complete. Final checks passed with 647 Vitest tests, six Edge Agents journeys, typecheck, build and the secret scan. AI verification used the local provider double.
 
@@ -919,9 +926,9 @@ Will ran. Its eleven findings were repaired in run 5
     submission, rebuild it from the final commit (`npm run package:win`,
     then `npm run package:smoke`), run it once on a clean machine or
     account without Node.js (PRD-073, R-V6), and attach it to a GitHub
-    release if that is the judges' route. Decide whether a classic
-    installer is wanted: it needs Electron Forge with Squirrel, or
-    electron-builder, as a new dependency.
+    release if that is the judges' route. The installer
+    (`out/installer/Nexus-Setup-0.1.0-x64.exe`, DEC-061) is built the same
+    way: `npm run package:installer`, then `npm run package:installer-smoke`.
 
 ## Assumptions to check
 
