@@ -218,7 +218,7 @@ export function WeekOverview({ today }: { today: string }) {
     <section className="home-card home-overview" aria-labelledby="overview-h">
       <div className="home-card-head"><h2 id="overview-h"><Icon name="timetable" />Week overview</h2><Link className="link" to="/timetable">Open timetable</Link></div>
       <div className="overview-grid">
-        <ol className="overview-hours" aria-hidden="true">{[8, 10, 12, 14, 16, 18, 20].map((h) => <li key={h} style={{ top: pct(h * 60) }}>{String(h).padStart(2, "0")}:00</li>)}</ol>
+        <ol className="overview-hours" aria-hidden="true">{[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].map((h) => <li key={h} style={{ top: pct(h * 60) }}>{String(h).padStart(2, "0")}:00</li>)}</ol>
         {days.map((date, i) => {
           const entries = (timetable.data?.entries ?? []).filter((e) => e.owner === "me" && appliesOn(e, date));
           const laid = lanes(entries, (e) => [toMin(e.start), toMin(e.end)], (e) => e.id);
@@ -232,6 +232,7 @@ export function WeekOverview({ today }: { today: string }) {
                     <Link key={e.id} to="/timetable" className={`overview-block hue-${hue}${isClass(e) ? "" : " is-personal"}`} title={`${e.title}, ${e.start} – ${e.end}`}
                       style={{ top: pct(toMin(e.start)), height: `calc(${pct(toMin(e.end))} - ${pct(toMin(e.start))})`, left: `${(lane / n) * 100}%`, width: `${100 / n}%` } as CSSProperties}>
                       <span>{e.title}</span>
+                      <small>{e.start} – {e.end}</small>
                     </Link>
                   );
                 })}

@@ -312,3 +312,20 @@
 .project-rows li.project-row:last-child { border-bottom: 0; }
 .project-rows li.project-row > .row { flex: 1; min-width: 0; border-bottom: 0; }
 .project-rows li.project-row .project-more { margin-right: 10px; }
+
+/* ---------- Week overview with room to read (Will, 3 December): 32 px an hour from 07:00 to
+   22:00, as Temporal's dashboard, with an hour line behind the blocks and each block's times. */
+.home-overview { --ov-h: 480px; }
+.overview-hours, .overview-col { height: var(--ov-h); }
+.overview-head { margin-bottom: 8px; font-size: 12px; }
+.overview-head strong { font-size: 14px; }
+.overview-col {
+  margin: 0 3px; border-radius: 10px; background-color: var(--fill-1);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px);
+  background-size: 100% calc(var(--ov-h) / 15);
+}
+.overview-day.is-today .overview-col { background-color: color-mix(in srgb, var(--accent-soft) 60%, var(--fill-1)); }
+.overview-hours li { font-size: 11px; }
+.overview-block { padding: 3px 6px; border-radius: 6px; font-size: 11.5px; line-height: 1.25; }
+.overview-block small { display: block; overflow: hidden; color: var(--ink-2); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 720px) { .home-overview { --ov-h: 360px; } }

@@ -6,6 +6,15 @@ not features.
 
 ## Product behaviour
 
+### Home's week overview with room to read (verified by Claude Code, 3 December 2026)
+
+At Will's request ("too squashed"), the week overview on Home is twice as tall: 32 px an hour from
+07:00 to 22:00, as Temporal's dashboard. Every hour is labelled with a faint line behind the blocks,
+and each block shows its times under its title. On a narrow screen it is 360 px tall.
+
+Checks: typecheck, build, a screenshot at 1440 px (`.tmp/refresh/batch5/`), and the Home and
+usability journeys in `refresh.spec.ts` and `usability.spec.ts` (4 passed).
+
 ### Avatars, Telegram and Discord marks, Messaging, Browse and the taskbar (verified by Claude Code, 3 December 2026)
 
 Will's evening round of 3 December, after he installed the overnight build.
