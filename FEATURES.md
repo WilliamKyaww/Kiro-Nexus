@@ -57,6 +57,11 @@ not features.
 - A paired message previews a one-off reminder in the workspace zone. A repeated confirmation keeps one job. A scheduled brief can send its readiness summary while retaining the report in Nexus.
 - The isolated double verified inbound restart, one private destination, 429 recovery and explicit retry after unknown delivery without another model call. [T10 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-5--telegram-as-the-first-remote-interface)
 
+### Private Discord messaging (verified with the Discord double, 3 December 2026)
+
+- **Messaging → Discord** connects a dedicated bot and pairs one private chat after local confirmation. The paired chat can receive agent replies, personal reminders and morning brief summaries while the workspace is open.
+- Edge verified delivery after reconnect, one reminder through replay and restart, refusal of a second sender and a Discord disconnect alongside an active Telegram connection. The live Discord smoke is pending. [X2 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#expansion-after-the-pilot)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

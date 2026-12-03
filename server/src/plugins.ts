@@ -7,7 +7,7 @@ import { capabilityRoutes } from "./agent-runtime/capabilities";
 import { agentJobRoutes, jobsFor } from "./agent-jobs/routes";
 import { agentNotificationRoutes, notificationsFor } from "./notifications/agent-routes";
 import { artifactRoutes, installArtifacts } from "./artifacts/routes";
-import { connectionRoutes, installTelegram } from "./connections/routes";
+import { connectionRoutes, installMessaging } from "./connections/routes";
 import { agentRoutes, installAgentSchedules } from "./agents";
 import { correctionRoutes } from "./ask/correction";
 import { askRoutes, settleInterruptedRuns } from "./ask/routes";
@@ -58,7 +58,7 @@ export async function extraStartup(state: AppState): Promise<void> {
   installArtifacts(state);
   await installProviders(state);
   installAgentRuntime(state);
-  installTelegram(state);
+  installMessaging(state);
   state.onOpen.push(async (service) => { await settleInterruptedRuns(service); });
   installReminders(state);
   installAgentSchedules(state, async service => {

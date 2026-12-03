@@ -37,10 +37,10 @@ export class TelegramOutbox {
 
   inbox(connectionId: string) {
     return this.db.prepare("SELECT externalId, payload, runId FROM inbox WHERE connectionId = ? AND disposition IN ('queued','running') ORDER BY externalId LIMIT 20")
-      .all(connectionId).map(row => ({ id: Number(row.externalId), update: JSON.parse(String(row.payload)) as ChannelUpdate, runId: typeof row.runId === "string" ? row.runId : null }));
+      .all(connectionId).map(row => ({ id: typeof row.externalId === "number" ? row.externalId : String(row.externalId), update: JSON.parse(String(row.payload)) as ChannelUpdate, runId: typeof row.runId === "string" ? row.runId : null }));
   }
 
-  markInput(id: string, externalId: number, state: "running" | "settled", runId?: string) {
+  markInput(id: string, externalId: number | string, state: "running" | "settled", runId?: string) {
     this.db.prepare("UPDATE inbox SET disposition = ?, runId = COALESCE(?, runId), payload = CASE WHEN ? = 'settled' THEN NULL ELSE payload END WHERE connectionId = ? AND externalId = ?")
       .run(state, runId ?? null, state, id, externalId);
   }
@@ -54,7 +54,7 @@ export class TelegramOutbox {
     this.db.prepare("UPDATE connections SET conversationId = ? WHERE id = ? AND binding = ?").run(conversationId, id, this.binding);
   }
 
-  draft(id: string, input: number, draft: Omit<RemoteDraft, "id" | "state" | "jobId">) {
+  draft(id: string, input: number | string, draft: Omit<RemoteDraft, "id" | "state" | "jobId">) {
     const key = newId("tdr");
     this.db.prepare("INSERT INTO telegram_reminder_drafts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?) ON CONFLICT(connectionId, externalId) DO NOTHING")
       .run(key, id, input, draft.generation, draft.date, draft.time, draft.zone, draft.instant, draft.body, draft.expiresAt, `job_${key.slice(4)}`);
@@ -66,7 +66,7 @@ export class TelegramOutbox {
     return this.db.prepare("SELECT * FROM telegram_reminder_drafts WHERE connectionId = ? AND id = ?").get(connection, id) as unknown as RemoteDraft | undefined;
   }
 
-  draftForInput(connection: string, externalId: number) {
+  draftForInput(connection: string, externalId: number | string) {
     return this.db.prepare("SELECT * FROM telegram_reminder_drafts WHERE connectionId = ? AND externalId = ?").get(connection, externalId) as unknown as RemoteDraft | undefined;
   }
 

@@ -10,13 +10,12 @@ import { NexusError } from "../errors";
 import { clock } from "../scheduler";
 import type { AppState } from "../state";
 import type { WorkspaceService } from "../workspace/service";
-import type { ChannelUpdate } from "./adapter";
-import { acknowledgeCallback, sendTelegram, TelegramError } from "./telegram";
+import { ChannelError, type ChannelTransport, type ChannelUpdate } from "./adapter";
 
-const changed = () => new NexusError("CONFLICT", "This Telegram binding changed.");
+const changed = () => new NexusError("CONFLICT", "This private chat binding changed.");
 
-function requestId(connection: string, external: number) {
-  const hash = createHash("sha256").update(`telegram\0${connection}\0${external}`).digest("hex");
+function requestId(platform: ConnectionsStore["platform"], connection: string, external: number | string) {
+  const hash = createHash("sha256").update(`${platform}\0${connection}\0${external}`).digest("hex");
   return uuidToULID(`${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`);
 }
 
@@ -43,7 +42,7 @@ function stillBound(state: AppState, service: WorkspaceService, db: ConnectionsS
   return connection;
 }
 
-export async function dispatchTelegram(state: AppState, service: WorkspaceService, db: ConnectionsStore, connection: Connection, token: string, signal: AbortSignal) {
+export async function dispatchChannel(state: AppState, service: WorkspaceService, db: ConnectionsStore, connection: Connection, transport: ChannelTransport, signal: AbortSignal) {
   const { id } = connection;
   const peer = db.peer(id);
   if (!peer) return;
@@ -55,7 +54,7 @@ export async function dispatchTelegram(state: AppState, service: WorkspaceServic
     if (update.senderId !== peer.senderId || update.chatId !== peer.chatId) { remote.markInput(id, input.id, "settled"); continue; }
     if (update.kind === "callback") {
       await confirm(state, service, db, active, peer, update, guard);
-      if (update.callbackId && !signal.aborted) await acknowledgeCallback(token, update.callbackId, signal);
+      if (update.callbackId && !signal.aborted) await transport.acknowledge?.(update.callbackId, signal);
       remote.markInput(id, input.id, "settled");
       continue;
     }
@@ -64,7 +63,7 @@ export async function dispatchTelegram(state: AppState, service: WorkspaceServic
     const binding = store?.binding(service);
     guard();
     if (!store || !binding) throw changed();
-    const key = requestId(id, input.id);
+    const key = requestId(db.platform, id, input.id);
     const known = store.byRequest(binding, key);
     if (known) {
       remote.setSession(id, known.conversationId);
@@ -102,7 +101,7 @@ export async function dispatchTelegram(state: AppState, service: WorkspaceServic
     if (!agent) { remote.markInput(id, input.id, "settled"); continue; }
     try {
       const run = await worker.admit({ workspaceId: service.manifest.workspaceId, workspaceRoot: service.root, requestId: key,
-        agentId: agent.id, agentRevision: agent.revision, conversationId: remote.session(id) ?? undefined, question: text }, undefined, { guard, reply });
+        agentId: agent.id, agentRevision: agent.revision, conversationId: remote.session(id) ?? undefined, question: text }, undefined, { guard, reply, platform: db.platform });
       guard();
       remote.setSession(id, run.conversationId);
       remote.markInput(id, input.id, "running", run.runId);
@@ -133,18 +132,18 @@ export async function dispatchTelegram(state: AppState, service: WorkspaceServic
     const permitted = item.generation === peer.generation && (item.kind === "confirmation" ? live.preferences.reminders : item.kind === "reply" ? live.preferences.replies : live.preferences[item.kind]);
     if (!permitted) { remote.settle(item.id, "cancelled"); continue; }
     try {
-      const providerId = await sendTelegram(token, peer.chatId, item.body, item.button, signal);
+      const providerId = await transport.send(peer.chatId, item.body, item.button, signal);
       remote.settle(item.id, "delivered", providerId);
     } catch (error) {
-      if (error instanceof TelegramError && error.status === 429 && item.attempts < 4) {
+      if (error instanceof ChannelError && error.status === 429 && item.attempts < 4) {
         const next = new Date(clock.now().getTime() + Math.min(60, Math.max(1, error.retrySeconds ?? 2)) * 1000).toISOString();
         remote.settle(item.id, "pending", null, next);
       } else {
-        const unknown = !(error instanceof TelegramError) || error.status === 0 || error.status >= 500 || error.status === 200;
+        const unknown = !(error instanceof ChannelError) || error.status === 0 || error.status >= 500 || error.status === 200;
         remote.settle(item.id, unknown ? "outcome_unknown" : "failed");
       }
     }
-    state.publish({ type: "telegram.delivery.updated" });
+    state.publish({ type: `${db.platform}.delivery.updated` });
   }
 }
 
@@ -159,7 +158,7 @@ async function confirm(state: AppState, service: WorkspaceService, db: Connectio
   }
   if (draft.state === "pending") remote.draftState(connection.id, draft, "processing");
   guard();
-  await jobsFor(state).configure(service, { name: "Personal reminder", kind: "reminder", agentId: null, prompt: draft.body, destination: "telegram",
+  await jobsFor(state).configure(service, { name: "Personal reminder", kind: "reminder", agentId: null, prompt: draft.body, destination: db.platform,
     recurrence: { type: "once", date: draft.date }, time: draft.time, timeZone: draft.zone, enabled: true, baseRevision: null }, undefined,
     { id: draft.jobId, connectionId: connection.id, peer });
   remote.confirmDraft(connection.id, peer, draft, `Reminder saved for ${humanTime(draft.instant, draft.zone)}.`);

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ulid } from "ulid";
-import { AGENT_SOURCES, addDays, localDateOf, type AgentJob, type AgentJobView, type AgentProfile, type AgentSchedule, type ArtifactEntry, type JobHistoryEntry, type JobOccurrence, type WriteAgentJob } from "@nexus/schema";
+import { AGENT_SOURCES, addDays, localDateOf, MessagingPlatform, type AgentJob, type AgentJobView, type AgentProfile, type AgentSchedule, type ArtifactEntry, type JobHistoryEntry, type JobOccurrence, type WriteAgentJob } from "@nexus/schema";
 import { SOURCE_LABEL } from "../agents/AgentDialogs";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
-import { telegramDeliveryLabel, useTelegramConnection } from "../messaging/MessagingPage";
+import { channelName, deliveryLabel, useMessagingConnection } from "../messaging/MessagingPage";
 import "./jobs.css";
 
 type LegacyJob = { agentId: string; name: string; schedule: AgentSchedule };
@@ -16,8 +16,8 @@ const timeLabel = (instant: string, zone: string) => new Intl.DateTimeFormat("en
 const fields = (job: AgentJob, enabled: boolean): WriteAgentJob => ({ name: job.name, kind: job.kind, agentId: job.agentId, prompt: job.prompt,
   recurrence: job.recurrence, time: job.time, timeZone: job.timeZone, destination: job.destination, enabled, baseRevision: job.revision });
 
-function JobEditor({ defaults, agents, endpoint, onClose, onSaved, telegram }: {
-  defaults: WriteAgentJob; agents: AgentProfile[]; endpoint: string; onClose: () => void; onSaved: () => Promise<unknown>; telegram: boolean;
+function JobEditor({ defaults, agents, endpoint, onClose, onSaved, destinations }: {
+  defaults: WriteAgentJob; agents: AgentProfile[]; endpoint: string; onClose: () => void; onSaved: () => Promise<unknown>; destinations: Record<MessagingPlatform, boolean>;
 }) {
   const [pending, setPending] = useState(defaults);
   const title = useRef<HTMLHeadingElement>(null);
@@ -49,13 +49,13 @@ function JobEditor({ defaults, agents, endpoint, onClose, onSaved, telegram }: {
         <label>Local time<input className="input" type="time" required value={time} onChange={event => set({ time: event.target.value })} /></label>
         <label>Time zone<input className="input" required value={timeZone} onChange={event => set({ timeZone: event.target.value })} /></label>
       </div>
-      <label>Destination<select className="input" value={pending.destination} onChange={event => set({ destination: event.target.value === "telegram" ? "telegram" : "local" })}>
-        <option value="local">Nexus</option><option value="telegram" disabled={!telegram}>Paired Telegram chat</option></select></label>
+      <label>Destination<select className="input" value={pending.destination} onChange={event => set({ destination: MessagingPlatform.safeParse(event.target.value).data ?? "local" })}>
+        <option value="local">Nexus</option>{MessagingPlatform.options.map(platform => <option key={platform} value={platform} disabled={!destinations[platform]}>Paired {channelName[platform]} chat</option>)}</select></label>
       <div className="row"><button type="submit" className="btn" disabled={preview.isPending || save.isPending}>Preview schedule</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
     </form>
     {preview.data ? <section className="job-preview" aria-label="Schedule preview">
-      <h3>Schedule preview</h3><p>{pending.destination === "telegram" ? "Paired Telegram chat" : "Nexus"} · {timeZone}</p>
-      {pending.destination === "telegram" && pending.kind === "morning_brief" ? <p>Telegram receives a short summary. The full report stays in Nexus.</p> : null}
+      <h3>Schedule preview</h3><p>{pending.destination === "local" ? "Nexus" : `Paired ${channelName[pending.destination]} chat`} · {timeZone}</p>
+      {pending.destination !== "local" && pending.kind === "morning_brief" ? <p>{channelName[pending.destination]} receives a short summary. The full report stays in Nexus.</p> : null}
       {agent ? <p>{agent.name} can read {AGENT_SOURCES.filter(source => agent.scope[source]).map(source => SOURCE_LABEL[source].toLowerCase()).join(", ") || "no selected workspace sources"}.</p> : <p>This reminder uses the text above and works with AI off.</p>}
       {preview.data.upcoming.length ? <ul>{preview.data.upcoming.map(item => <li key={item.instant}>{timeLabel(item.instant, item.timeZone)}{item.adjustedTo ? ` · moved from ${item.time} when the clocks change` : ""}</li>)}</ul> : <p>No future occurrences.</p>}
       <div className="row"><button type="button" className="btn btn-primary" disabled={save.isPending || !preview.data.upcoming.length} onClick={() => save.mutate(true)}>Save and enable</button>
@@ -92,7 +92,9 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
   const key = ["agent-jobs", workspaceId, workspaceRoot] as const;
   const jobs = useQuery({ queryKey: key, queryFn: () => api.get<{ jobs: AgentJobView[]; legacy: LegacyJob[] }>(`/agent-jobs?${query}`), retry: false });
   const roster = useQuery({ queryKey: ["agent-roster", workspaceId, workspaceRoot], queryFn: () => api.get<{ agents: AgentProfile[] }>(`/agents?workspaceId=${encodeURIComponent(workspaceId)}`) });
-  const telegram = useTelegramConnection(workspaceId, workspaceRoot);
+  const telegram = useMessagingConnection("telegram", workspaceId, workspaceRoot);
+  const discord = useMessagingConnection("discord", workspaceId, workspaceRoot);
+  const channels = { telegram, discord };
   const agents = roster.data?.agents ?? [];
   const [editor, setEditor] = useState<{ defaults: WriteAgentJob; id?: string } | null>(null);
   const [history, setHistory] = useState<string | null>(params.get("job"));
@@ -122,6 +124,10 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
   const viaAgent = params.get("template") === "morning-brief" && agents.length ? agents.find(agent => agent.id === params.get("agent")) : undefined;
   const draft = editor ?? (viaAgent ? { defaults: template("morning_brief", viaAgent.id) } : null);
   const closeEditor = () => { setEditor(null); if (viaAgent) setParams({}, { replace: true }); };
+  const deliveryEnabled = (platform: MessagingPlatform) => {
+    const connection = channels[platform].data?.connection;
+    return !!connection?.peer && connection.status === "ready" && connection.preferences[draft?.defaults.kind === "reminder" ? "reminders" : "briefs"];
+  };
 
   return <section className="page jobs-page" aria-labelledby="jobs-heading">
     <header className="page-head"><div><h1 id="jobs-heading">Scheduled jobs</h1><p className="sub">Set reminders and briefs to run while this workspace is open.</p></div>
@@ -129,17 +135,19 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
         <button className="btn btn-primary" type="button" disabled={!!draft || !agents.length} onClick={() => setEditor({ defaults: template("morning_brief") })}>Morning brief</button></div>
     </header>
     {draft ? <JobEditor key={draft.id ?? draft.defaults.kind} defaults={draft.defaults} agents={agents} endpoint={`/agent-jobs${draft.id ? `/${draft.id}` : ""}?${query}`} onClose={closeEditor} onSaved={refresh}
-      telegram={!!telegram.data?.connection?.peer && telegram.data.connection.status === "ready" && telegram.data.connection.preferences[draft.defaults.kind === "reminder" ? "reminders" : "briefs"]} /> : null}
+      destinations={{ telegram: deliveryEnabled("telegram"), discord: deliveryEnabled("discord") }} /> : null}
     {jobs.isPending ? <p role="status">Loading jobs…</p> : null}
     {jobs.error || action.error ? <ErrorNote error={jobs.error ?? action.error} /> : null}
     {jobs.data && !jobs.data.jobs.length && !jobs.data.legacy.length ? <p className="muted">No scheduled jobs yet.</p> : null}
     <ul className="job-list" aria-label="Scheduled jobs">
       {jobs.data?.jobs.map(item => {
         const finished = item.job.recurrence.type === "once" && !item.enabled && item.last?.trigger === "scheduled";
-        const delivery = telegram.data?.deliveries.find(entry => entry.jobId === item.job.id && (entry.kind === "briefs" || entry.kind === "reminders"));
+        const destination = item.job.destination;
+        const name = destination === "local" ? "Nexus" : channelName[destination];
+        const delivery = destination === "local" ? undefined : channels[destination].data?.deliveries.find(entry => entry.jobId === item.job.id && (entry.kind === "briefs" || entry.kind === "reminders"));
         return <li key={item.job.id}>
-        <div className="job-row"><div><h2>{item.job.name}</h2><p>{item.enabled ? "Enabled" : finished ? "One-off slot settled" : "Paused"} · {item.job.destination === "telegram" ? "Telegram" : "Nexus"} · {item.job.timeZone}</p>
-          {delivery ? <p>Telegram delivery · {telegramDeliveryLabel[delivery.status]}</p> : null}
+        <div className="job-row"><div><h2>{item.job.name}</h2><p>{item.enabled ? "Enabled" : finished ? "One-off slot settled" : "Paused"} · {name} · {item.job.timeZone}</p>
+          {delivery ? <p>{name} delivery · {deliveryLabel[delivery.status]}</p> : null}
           <p>{item.upcoming[0] ? `Next ${timeLabel(item.upcoming[0].instant, item.job.timeZone)}` : "No upcoming occurrence"}{item.last ? ` · ${outcome[item.last.status]}` : ""}</p></div>
           <div className="row"><button className="btn btn-sm" type="button" disabled={action.isPending} onClick={() => runNow(item)}>Run now</button>
             {finished ? null : <button className="btn btn-sm" type="button" disabled={action.isPending} onClick={() => action.mutate({ item, action: "toggle" })}>{item.enabled ? "Pause" : "Enable"}</button>}

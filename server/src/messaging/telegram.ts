@@ -1,9 +1,7 @@
 import { z } from "zod";
-import type { ChannelUpdate } from "./adapter";
+import { ChannelError, type ChannelUpdate } from "./adapter";
 
-export class TelegramError extends Error {
-  constructor(readonly status: number, readonly retrySeconds: number | null = null) { super("Telegram request failed."); }
-}
+export class TelegramError extends ChannelError {}
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const Bot = z.object({ id, is_bot: z.literal(true), username: z.string().regex(/^[A-Za-z0-9_]{3,64}$/) });

@@ -17,8 +17,8 @@ service derives the actor and checks the open workspace for each request.
 | Manage work and history | `GET/POST /agent-jobs`, `POST /agent-jobs/preview`, `PATCH/DELETE /agent-jobs/:id`, `POST /agent-jobs/:id/run`, `GET /agent-jobs/:id/runs` | Preview has no side effects. Supply the job revision for edits and a separate `requestId` for Run now. History uses `before` and returns a `next` cursor. |
 | Read and retry notification delivery | `GET /agent-notifications`, `POST /agent-notifications/:id/read`, `POST /deliveries/:id/retry` | Opening checks the receipt against the workspace and target. A possible duplicate send needs `confirmUnknown: true`. Execution has a separate receipt. |
 | Read or reference artefacts | `GET/POST /artifacts`, `GET/DELETE /artifacts/:id`, `GET /artifacts/:id/content`, `GET /artifacts/:id/download` | An opaque ID identifies the stored or observed bytes. The reader rechecks the digest. Removal detaches a reference and preserves its source. |
-| Manage a Telegram connection | `GET/POST /connections`, `POST /connections/:id/pair`, `POST /connections/:id/confirm`, `PATCH/DELETE /connections/:id` | The token is write-only and is verified before the connection can poll. Confirm the observed private generation. Preferences and pause apply to that connection. |
-| Retry Telegram delivery | `POST /connections/:id/deliveries/:deliveryId/retry` | Requires the active paired connection. A possible duplicate send needs `confirmUnknown: true`. |
+| Manage a Telegram or Discord connection | `GET/POST /connections`, `POST /connections/:id/pair`, `POST /connections/:id/confirm`, `PATCH/DELETE /connections/:id` | The optional `platform` query defaults to `telegram`. Use `platform=discord` for Discord. The write-only bot token is verified before connecting. Confirm the observed private generation. Preferences and pause apply to that connection. |
+| Retry a bot delivery | `POST /connections/:id/deliveries/:deliveryId/retry` | Requires the active paired connection on the selected platform. A possible duplicate send needs `confirmUnknown: true`. |
 
 Most workspace-specific list or configuration routes take `workspaceId` and
 `workspaceRoot` as query parameters. A run admission puts both in the body.
@@ -35,7 +35,7 @@ For example, a request might contain these fictional values.
 }
 ```
 
-Execution updates, notifications and Telegram delivery emit summary SSE
+Execution updates, notifications and messaging delivery emit summary SSE
 events. Refetch the relevant receipt after reconnect. The API omits bot
 tokens, raw transport responses and draft arguments from summary events.
 
@@ -44,23 +44,23 @@ tokens, raw transport responses and draft arguments from summary events.
 - Back up the workspace's Markdown and `.nexus/` data, excluding transient
   lock files. Portable job definitions, skill provenance, artefacts and
   conversations travel with the workspace. A copy at another root needs its
-  own activation and Telegram binding.
+  own activation and messaging binding.
 - Stop the isolated Nexus service before copying its profile. Keep
   `agent-runtime.sqlite`, its `.initialised` marker and any profile-local
   `agent-runtime.sqlite.vN.bak` backups together. Startup migrations retain
   the previous schema file. Restore profile and workspace together where
   possible. An unreadable execution database leaves manual workspace opening
   available and disables agent execution.
-- Windows DPAPI protects persistable Telegram credentials in
+- Windows DPAPI protects persistable messaging credentials in
   `connection-secrets/`. They are tied to the Windows user. A session-only
   connection needs its token again after restart.
 - The pilot retains operational history and offers bounded lists and paged
   job history. Keep durable receipt files when pruning elsewhere. The pilot
   has no timed pruning or profile database repair screen. Disconnecting a bot
-  removes its local binding and delivery records. Telegram copies already
+  removes its local binding and delivery records. Messages already
   delivered have their own lifecycle.
 
-The workspace data, profile data and Telegram service have independent write
+The workspace data, profile data and messaging service have independent write
 boundaries. An unexpected stop can leave a report ready locally and its
 delivery uncertain. Inspect the saved run and retry just the delivery if the
-private chat did not receive it. [Telegram setup and operation](telegram-pilot.md)
+private chat did not receive it. [Telegram setup](telegram-pilot.md) · [Discord setup](discord-pilot.md)

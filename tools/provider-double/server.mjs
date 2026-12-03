@@ -357,7 +357,7 @@ export function handleChat(body) {
     return reply({ content: JSON.stringify({ markdown: "# Workspace review\n\n## Procedure\n\n1. " + firstStep + "\n2. Verify the result against the cited issue." }) });
   }
   if (schemaName === "nexus_agent_check" || schemaName === "nexus_agent_check_with_drafts") return reply({ content: JSON.stringify(fixtureAgentCheck(body, variant)) });
-  if (variant === "agent") return reply(personalAgentStep(body));
+  if (variant === "agent") return reply(wantsTools ? personalAgentStep(body) : { content: "Fixture reply." });
   if (variant === "unsure") return schemaName === "final_answer" ? reply({ content: JSON.stringify(UNSURE) }) : reply({ tool_calls: [toolCall("final_answer", UNSURE, 1)] });
   if (schemaName === "final_answer") return reply({ content: JSON.stringify(structuredAnswer(body, variant)) });
   if (wantsTools && body.tools.some((t) => t.function?.name === "propose_note")) return reply(chatStep(body));

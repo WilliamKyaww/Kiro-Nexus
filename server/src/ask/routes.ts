@@ -433,7 +433,7 @@ function requireRevision(c: Conversation, revision: string) {
 }
 
 /** Save both messages as one update, including the initial creation when supplied. */
-export async function recordTurn(store: ConversationStore, id: string, question: string, authority: NonNullable<Conversation["messages"][number]["authority"]>, runId: string, options: RunOptions & { agent?: Conversation["messages"][number]["agent"]; verify?: () => void; origin?: "telegram" }) {
+export async function recordTurn(store: ConversationStore, id: string, question: string, authority: NonNullable<Conversation["messages"][number]["authority"]>, runId: string, options: RunOptions & { agent?: Conversation["messages"][number]["agent"]; verify?: () => void; origin?: Conversation["messages"][number]["origin"] }) {
   const at = new Date().toISOString();
   // Corrections keep their binding so the existing retry still targets the same change.
   const bound = options.correction ? { correctionOf: options.correction.changeId } : {};

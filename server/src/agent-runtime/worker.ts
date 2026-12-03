@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { AgentProfile, AgentRunStatus, DecideAgentApproval, StartAgentRun } from "@nexus/schema";
+import type { AgentProfile, AgentRunStatus, DecideAgentApproval, MessagingPlatform, StartAgentRun } from "@nexus/schema";
 import { readAgentProfiles } from "../agents";
 import { readSelectedSkills } from "../agents/context";
 import { publishReport, readArtifacts } from "../artifacts/store";
@@ -30,8 +30,8 @@ const missingRun = () => new NexusError("NOT_FOUND", "This agent run does not ex
 const changedWorkspace = () => new NexusError("CONFLICT", "The workspace changed. Check where you want to send this message.", { reason: "workspace-changed" });
 const differentRequest = () => new NexusError("CONFLICT", "That request ID was already used for different input.");
 
-export type TelegramAdmission = { guard: () => void; reply?: string };
-type Work = { service: WorkspaceService; run: Run; question: string; controller: AbortController; slotId?: string; remote?: TelegramAdmission; task?: Promise<void> };
+export type ChannelAdmission = { guard: () => void; reply?: string; platform: MessagingPlatform };
+type Work = { service: WorkspaceService; run: Run; question: string; controller: AbortController; slotId?: string; remote?: ChannelAdmission; task?: Promise<void> };
 type Admission = { fingerprint: string; promise: Promise<Run> };
 type Finished = Exclude<AgentRunStatus, "queued" | "running">;
 
@@ -81,12 +81,12 @@ export class AgentRunWorker {
     this.state.publish({ type: "agent.run.updated", ...runSummary(run) });
   }
 
-  admit(fields: StartAgentRun, slotId?: string, remote?: TelegramAdmission): Promise<Run> {
+  admit(fields: StartAgentRun, slotId?: string, remote?: ChannelAdmission): Promise<Run> {
     const service = this.state.requireService();
     if (service.manifest.workspaceId !== fields.workspaceId || service.root !== fields.workspaceRoot) throw changedWorkspace();
     let admissions = this.admissions.get(service);
     if (!admissions) { admissions = new Map(); this.admissions.set(service, admissions); }
-    const fingerprint = createHash("sha256").update(JSON.stringify(slotId || remote ? [fields, slotId ?? "telegram"] : fields)).digest("hex");
+    const fingerprint = createHash("sha256").update(JSON.stringify(slotId || remote ? [fields, slotId ?? remote?.platform] : fields)).digest("hex");
     const existing = admissions.get(fields.requestId);
     if (existing) {
       if (existing.fingerprint !== fingerprint) throw differentRequest();
@@ -97,7 +97,7 @@ export class AgentRunWorker {
     return promise;
   }
 
-  private async admitOnce(service: WorkspaceService, fields: StartAgentRun, fingerprint: string, slotId?: string, remote?: TelegramAdmission) {
+  private async admitOnce(service: WorkspaceService, fields: StartAgentRun, fingerprint: string, slotId?: string, remote?: ChannelAdmission) {
     const store = await this.openStore(true);
     if (!store) throw new Error("Execution store was not created.");
     this.verify(service);
@@ -119,7 +119,7 @@ export class AgentRunWorker {
       try {
         faultPoint("agent:after-admission-intent");
         await faultDelay("agent:after-admission-intent");
-        await this.record(new ConversationStore(service), run, () => { this.verify(service); remote?.guard(); }, remote ? "telegram" : undefined);
+        await this.record(new ConversationStore(service), run, () => { this.verify(service); remote?.guard(); }, remote?.platform);
       } catch (error) {
         store.forgetUnadmitted(run);
         throw error;
@@ -135,7 +135,7 @@ export class AgentRunWorker {
     }
   }
 
-  private record(conversations: ConversationStore, run: Run, verify: () => void, origin?: "telegram") {
+  private record(conversations: ConversationStore, run: Run, verify: () => void, origin?: MessagingPlatform) {
     if (run.question === null) throw new Error("Missing turn intent.");
     return recordTurn(conversations, run.conversationId, run.question, "agent", run.runId, {
       ...(run.first ? { first: verify } : {}), verify, origin,
@@ -182,7 +182,7 @@ export class AgentRunWorker {
         const conversation = await new ConversationStore(service).get(run.conversationId);
         // Previous answers are display snapshots. Ground workspace claims in this run's reads.
         const earlierQuestions = conversation.messages.filter(m => m.role === "user" && m.runId !== run.runId
-          && (!remote || m.origin === "telegram") && m.agent?.id === agent.id && m.agent.revision === agent.revision).slice(-3).map(m => m.text?.slice(0, 1000));
+          && (!remote || m.origin === remote.platform) && m.agent?.id === agent.id && m.agent.revision === agent.revision).slice(-3).map(m => m.text?.slice(0, 1000));
         const current = async () => {
           signal.throwIfAborted();
           const profile = await this.profile(service, run.agentId, run.agentRevision);

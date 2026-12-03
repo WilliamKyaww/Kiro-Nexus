@@ -146,12 +146,12 @@ class JobRuntime {
       const agent = input.agentId ? (await readAgentProfiles(service)).find(item => item.id === input.agentId) : undefined;
       if (input.agentId && !agent) throw new NexusError("VALIDATION", "Choose an available workspace agent.");
       const { baseRevision: _revision, enabled, ...fields } = input;
-      const connections = db.store.connections(db.binding);
-      const connection = input.destination === "telegram" ? connections.current() : null;
+      const connections = db.store.connections(db.binding, input.destination === "local" ? undefined : input.destination);
+      const connection = input.destination === "local" ? null : connections.current();
       const peer = connection && connections.peer(connection.id);
       const canDeliver = !!connection && !!peer && connection.status === "ready" && connection.preferences[input.kind === "reminder" ? "reminders" : "briefs"];
-      if (input.destination === "telegram" && enabled && (!canDeliver || (reserved && (connection?.id !== reserved.connectionId || peer?.generation !== reserved.peer.generation)))) {
-        throw new NexusError("CONFLICT", "Enable delivery to a paired Telegram chat before saving this job.");
+      if (input.destination !== "local" && enabled && (!canDeliver || (reserved && (connection?.id !== reserved.connectionId || peer?.generation !== reserved.peer.generation)))) {
+        throw new NexusError("CONFLICT", "Enable delivery to the paired chat before saving this job.");
       }
       const now = clock.now();
       const next = nextOccurrences(fields, now, 1)[0];

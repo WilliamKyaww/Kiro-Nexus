@@ -1504,3 +1504,15 @@ Known rate limits reuse the outbox entry. An unacknowledged send requires
 explicit retry and cannot start another run. The new general Chat schedule
 tools on `main` (`d9c6a1a`) have a different consent and source boundary.
 The pilot continues to use its per-operation scoped registry.
+
+## DEC-102: Pair Discord through the existing private delivery boundary
+
+3 December 2026 (Codex, X2). Schema version 8 preserves existing Telegram
+connections and receipts and scopes connection uniqueness to the platform.
+Keep Discord snowflakes as strings. Store the Gateway session, resume URL
+and durable sequence with the connection. Advance the sequence in the same
+transaction as each accepted message. Discord uses a private DM with local
+confirmation and the standard direct-message intent. Delivery uses the
+authenticated REST message endpoint so a scheduled job can reach the paired
+DM after the original interaction has ended. The built-in WebSocket client
+adds no package dependency. [Discord Gateway](https://docs.discord.com/developers/events/gateway) · [Setup](docs/discord-pilot.md)

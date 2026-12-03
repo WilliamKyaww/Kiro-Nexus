@@ -32,7 +32,7 @@ export interface Message {
   agent?: { id: string; name: string; revision: string };
   agentSources?: AgentAnswerSource[];
   agentHasDrafts?: boolean;
-  origin?: "telegram";
+  origin?: "telegram" | "discord";
   /** Edit turns only: what the run proposed for review. */
   edit?: EditOutcome | null;
   /** A correction's turns: the rejected change they correct (R6-5). */

@@ -141,7 +141,7 @@ function useLiveUpdates(): boolean {
       void client.invalidateQueries({ queryKey: ["agent-notifications"] });
     }
     if (event.type === "agent.notifications.updated" || event.type === "agent.run.updated") void client.invalidateQueries({ queryKey: ["agent-notifications"] });
-    if (event.type === "telegram.connection.updated" || event.type === "telegram.delivery.updated") void client.invalidateQueries({ queryKey: ["telegram-connection"] });
+    if (/^(telegram|discord)\.(connection|delivery)\.updated$/.test(event.type)) void client.invalidateQueries({ queryKey: ["messaging-connection"] });
     if (event.type.startsWith("review.")) void client.invalidateQueries({ queryKey: ["agent-run"] });
     for (const fn of extraShell.eventHandlers) fn(event, client);
   }, setConnected), [client]);

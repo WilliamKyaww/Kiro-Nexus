@@ -7,7 +7,7 @@ import { api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
-import { useTelegramConnection } from "../messaging/MessagingPage";
+import { channelName, useMessagingConnection } from "../messaging/MessagingPage";
 import { InstalledExternalSkill, SkillDiscovery, type InstalledSkillView } from "./SkillDiscovery";
 import "./capabilities.css";
 
@@ -76,7 +76,8 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
   const context = useQuery({ queryKey: ["agent-context", rosterQuery, agentId], queryFn: () => api.get<AgentContextView>(`${contextPath}?${rosterQuery}`), enabled: !!active && tab === "Skills", retry: false });
   const tools = useQuery({ queryKey: ["capabilities", workspaceId, workspaceRoot, agentId], queryFn: () => api.get<CapabilityView>(`/capabilities?${workspaceQuery}&agentId=${agentId}`), enabled: !!active && tab === "Tools", retry: false });
   const external = useQuery({ queryKey: ["skill-installs", workspaceId, workspaceRoot], queryFn: () => api.get<{ installed: InstalledSkillView[] }>(`/skill-installs?${workspaceQuery}`), enabled: !!active && tab === "Skills", retry: false });
-  const telegram = useTelegramConnection(workspaceId, workspaceRoot, tab === "Connectors");
+  const telegram = useMessagingConnection("telegram", workspaceId, workspaceRoot, tab === "Connectors");
+  const discord = useMessagingConnection("discord", workspaceId, workspaceRoot, tab === "Connectors");
   useEffect(() => { if (selected) detail.current?.focus(); }, [selected]);
   const needle = search.trim().toLocaleLowerCase("en-GB");
   const matches = (value: string) => value.toLocaleLowerCase("en-GB").includes(needle);
@@ -111,9 +112,13 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
           {discover ? "Installed skills" : "Discover skills"}</button> : null}
       </div>
       {notice ? <p role="status" className="muted">{notice}</p> : null}
-      {tab === "Connectors" ? <section className="cap-external" aria-label="Telegram connector"><h2>Telegram</h2>
-        {telegram.error ? <ErrorNote error={telegram.error} /> : <p>{telegram.data?.connection ? `@${telegram.data.connection.username} · ${telegram.data.connection.peer ? "Private chat paired" : "Awaiting pairing"}` : "Connect a personal bot in Messaging."}</p>}
-        <Link className="btn" to="/messaging">Open Messaging</Link></section>
+      {tab === "Connectors" ? (["telegram", "discord"] as const).map(platform => {
+        const view = ({ telegram, discord })[platform];
+        const connection = view.data?.connection;
+        return <section className="cap-external" aria-label={`${channelName[platform]} connector`} key={platform}><h2>{channelName[platform]}</h2>
+          {view.error ? <ErrorNote error={view.error} /> : <p>{connection ? `${connection.username} · ${connection.peer ? "Private chat paired" : "Awaiting pairing"}` : "Connect a personal bot in Messaging."}</p>}
+          <Link className="btn" to={`/messaging?platform=${platform}`}>Open {channelName[platform]} in Messaging</Link></section>;
+      })
       : discover ? <SkillDiscovery query={workspaceQuery} onSaved={onSaved} /> : <div className={`cap-layout${selected ? " has-detail" : ""}`}>
         <section className="cap-list" aria-label={tab === "Skills" ? "Installed skills" : "Tool groups"}>
           {(tab === "Skills" ? context : tools).isPending ? <p role="status">Loading {tab.toLowerCase()}…</p> : null}

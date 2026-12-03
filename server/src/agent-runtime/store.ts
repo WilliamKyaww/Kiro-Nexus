@@ -1,9 +1,9 @@
 import { closeSync, constants, copyFileSync, lstatSync, openSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { AgentDraft, AgentToolReceipt, ApprovalStatus, type AgentApproval, type AgentRunStatus, type AgentRunSummary, type StartAgentRun } from "@nexus/schema";
+import { AgentDraft, AgentToolReceipt, ApprovalStatus, type AgentApproval, type AgentRunStatus, type AgentRunSummary, type MessagingPlatform, type StartAgentRun } from "@nexus/schema";
 import { AgentJobStore, jobTables } from "../agent-jobs/store";
-import { connectionTables, ConnectionsStore } from "../connections/store";
+import { connectionTables, ConnectionsStore, migrateMessagingPlatforms } from "../connections/store";
 import { isNodeError, NexusError } from "../errors";
 import { AgentDeliveryStore, agentDeliveryTables } from "../notifications/agent-delivery";
 import { telegramDeliveryTables } from "../messaging/outbox";
@@ -91,10 +91,10 @@ export class AgentRunStore {
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA synchronous = FULL");
       this.transaction(() => {
         const version = this.db.prepare("PRAGMA user_version").get()?.user_version;
-        if (!init && (typeof version !== "number" || version < 1 || version > 7)) throw new Error("Unsupported execution schema.");
+        if (!init && (typeof version !== "number" || version < 1 || version > 8)) throw new Error("Unsupported execution schema.");
         if (this.db.prepare("PRAGMA quick_check").get()?.quick_check !== "ok") throw new Error("Damaged execution store.");
         if (init) this.db.exec(schema + toolReceipts + approvals + jobTables + agentDeliveryTables + connectionTables + telegramDeliveryTables);
-        else if (typeof version === "number" && version < 7) {
+        else if (typeof version === "number" && version < 8) {
           const backup = `${file}.v${version}.bak`;
           if (!regularFile(backup)) copyFileSync(file, backup, constants.COPYFILE_EXCL);
           if (version === 1) this.db.exec(toolReceipts);
@@ -102,8 +102,9 @@ export class AgentRunStore {
           if (version < 4) this.db.exec(jobTables);
           if (version < 5) this.db.exec(agentDeliveryTables);
           if (version < 6) this.db.exec(connectionTables);
-          this.db.exec(telegramDeliveryTables);
+          if (version < 7) this.db.exec(telegramDeliveryTables);
         }
+        if (init || (typeof version === "number" && version < 8)) migrateMessagingPlatforms(this.db);
         this.db.prepare("SELECT runId FROM runs LIMIT 0");
         this.db.prepare("SELECT runId FROM steps LIMIT 0");
         this.db.prepare("SELECT id FROM workspace_bindings LIMIT 0");
@@ -123,7 +124,7 @@ export class AgentRunStore {
 
   jobs(binding: string) { return new AgentJobStore(this.db, binding); }
   notifications(binding: string) { return new AgentDeliveryStore(this.db, binding); }
-  connections(binding: string) { return new ConnectionsStore(this.db, binding); }
+  connections(binding: string, platform?: MessagingPlatform) { return new ConnectionsStore(this.db, binding, platform); }
 
   transaction<T>(write: () => T, mode: "IMMEDIATE" | "EXCLUSIVE" = "IMMEDIATE"): T {
     this.db.exec(`BEGIN ${mode}`);

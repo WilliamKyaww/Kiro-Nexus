@@ -3,7 +3,7 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { AgentAnswerSource } from "@nexus/schema";
+import { AgentAnswerSource, MessagingPlatform } from "@nexus/schema";
 import { isNodeError, NexusError } from "../errors";
 import { faultPoint } from "../faults";
 import { atomicWrite } from "../workspace/atomic";
@@ -55,7 +55,7 @@ export const Message = z.object({
   agent: z.object({ id: z.string(), revision: z.string(), name: z.string() }).optional(),
   agentSources: z.array(AgentAnswerSource).optional(),
   agentHasDrafts: z.boolean().optional(),
-  origin: z.literal("telegram").optional(),
+  origin: MessagingPlatform.optional(),
   edit: z.object({
     reviewRunId: z.string().nullable(),
     phase: z.string().nullable(),
