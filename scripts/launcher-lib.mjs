@@ -1,5 +1,5 @@
 // Shared helpers for the launch, open and desktop scripts.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -56,6 +56,17 @@ export function openInBrowser(url) {
   const child = spawn(cmd, args, { stdio: "ignore", detached: true });
   child.on("error", () => console.log(`Could not open a browser automatically. Open this link within 2 minutes:\n  ${url}`));
   child.unref();
+}
+
+/**
+ * The program a process runs, in lower case (node.exe for the web service; electron.exe or
+ * nexus.exe for a desktop app's service). Windows only: null elsewhere, or when it is unknown.
+ */
+export function processImage(pid) {
+  if (process.platform !== "win32") return null;
+  const result = spawnSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", windowsHide: true });
+  const match = /^"([^"]+)"/.exec(result.stdout?.trim() ?? "");
+  return match ? match[1].toLowerCase() : null;
 }
 
 /**

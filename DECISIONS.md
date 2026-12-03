@@ -1592,8 +1592,10 @@ screen when I open … Replace Electron logo with Nexus. HD version added").
   The Electron icon in Will's screenshot came from the agentic branch's build, which predated
   the window icon.
 - **One app on a chosen profile.** `npm run desktop -- --profile <dir> --workspace <dir>`
-  opens the desktop app on any profile. It first asks a Nexus already running on that profile
-  to stop, so the new one takes over its workspace and connections.
+  opens the desktop app on any profile. It first asks a web Nexus already running on that
+  profile to stop, so the new one takes over its workspace and connections. If the desktop
+  app is already open there, that window comes to the front instead: stopping its service
+  would leave the window without one.
 
 ## DEC-092: Use profile-owned SQLite for agent execution
 

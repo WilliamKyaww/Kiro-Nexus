@@ -304,8 +304,9 @@ npm run desktop -- --real       # desktop app on the real profile
 npm run desktop -- --profile "C:\path\to\profile" --workspace "C:\path\to\folder"
 ```
 
-With `--profile`, the desktop app first asks a Nexus already running on that profile to stop,
-then takes over its workspace and its Telegram or Discord connection. The window opens
+With `--profile`, the desktop app first asks a web Nexus already running on that profile to
+stop, then takes over its workspace and its Telegram or Discord connection. If the desktop app
+is already open on that profile, its window comes to the front instead. The window opens
 maximised.
 
 Notes are saved as `.md` files in that folder, and project data in its

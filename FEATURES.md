@@ -20,7 +20,12 @@ not features.
   On Windows the window takes the `.ico`. A packaged Nexus also sets the window's app
   details, so its taskbar button carries the logo.
 - **One desktop app on a chosen profile.** `npm run desktop -- --profile <dir> --workspace
-  <dir>` stops a Nexus already running on that profile, then opens the desktop app on it.
+  <dir>` stops a web Nexus already running on that profile, then opens the desktop app on it.
+  If the desktop app is already open there, its window comes to the front instead.
+  - Checked on Will's agentic try profile: the web service from the feature worktree stopped
+    cleanly. The desktop app opened there with Discord **Ready for private messages** and
+    its paired chat kept.
+  - Run again, the command left that app and its service running.
 
 Checks:
 - From the repository, on a temporary copy of the fictional sample:
