@@ -430,6 +430,13 @@ A dashed border marks something not yet real: an empty column, the "Try the revi
 
 ## Components
 
+### Standing rules (as built, December 2026)
+These hold on every screen and override older wording below.
+- **No borders (DEC-057).** Surfaces are told apart by their fill, never by an outline: a container is `--fill-1`, an item or panel inside it `--fill-2`, and a control on that `--fill-3`. Where a line below says "Hairline border", the app draws a fill instead. Lines stay only where they draw a grid.
+- **Add and create (DEC-066).** Every button that adds or creates something (New …, Add …, Create …) is a primary button: the accent fill, its own text colour, and the plus icon before the label. An icon-only add button (the side bar's +, a board column's +, New note in the file list) is the same accent square with the plus. Menu items that create carry the plus too.
+- **Icon buttons (DEC-064, DEC-067).** Where an action is clear from its symbol (Edit, Delete, History, Download, Close, Check), use an icon button named with `aria-label`; the hover tip comes from that name, or from `data-tip` when the action needs a sentence (an agent's Check says what it sends). Actions with consequences that a symbol would leave unclear keep their words: Connect bot, Confirm private chat, Run now, Disconnect….
+- **Text boxes (DEC-068).** No text box can be resized by hand. A form's text box starts big enough for its job (`textbox`, four lines; `textbox-lg`, eight) and grows with its text up to most of the window, then scrolls.
+
 ### Buttons
 Squared, quiet and compact.
 - **Shape:** gently squared corners (7px), 32px tall, 12px side padding, a 13px label at 550 and a 16px icon 6px from it.

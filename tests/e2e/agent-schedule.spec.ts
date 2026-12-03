@@ -31,8 +31,7 @@ test("enable a check-in, run draft mode and pause it without changing the board"
     const url = new URL(await launchUrl(service));
     url.pathname = "/agents";
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Check Check-in agent" }).click();
-    await page.getByText("Scheduled check-ins", { exact: true }).click();
+    await page.getByRole("button", { name: "Check-ins for Check-in agent" }).click();
     const form = page.getByRole("form", { name: "Check-in settings" });
     const toggle = form.getByRole("switch", { name: "Enable scheduled check-ins" });
     await expect(toggle).toHaveAttribute("aria-checked", "false");

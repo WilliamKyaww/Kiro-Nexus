@@ -109,7 +109,7 @@ export function RoutingTab({ data, notify }: { data: KeysResponse; notify: Notif
           <option value="">Model…</option>
           {addable.map((m) => <option key={m.id} value={m.id}>{m.id}</option>)}
         </select>
-        <button type="submit" className="btn btn-sm" disabled={!addModel}>Add</button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!addModel}><Icon name="plus" />Add</button>
         {provider ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => void keyApi.refreshModels(provider.id).then((r) => notify(`${provider.name}: ${r.total} models.`, "ok"), (e) => notify(e instanceof ApiError ? e.message : "Could not list models.", "bad")).then(refresh)}>Refresh {provider.name}'s models</button> : null}
       </form>
     </div>

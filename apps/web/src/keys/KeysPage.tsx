@@ -134,7 +134,7 @@ export function KeysPage() {
                   <div><strong>{c.name}</strong><span className="muted">{c.note}</span></div>
                   <span className="catalogue-actions">
                     {c.signUpUrl ? <a className="btn btn-ghost btn-sm" href={c.signUpUrl} target="_blank" rel="noreferrer">Get a key</a> : null}
-                    <button type="button" className="btn btn-sm" onClick={() => setAdding({ provider: null, catalogue: c.id })}>Add key</button>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding({ provider: null, catalogue: c.id })}><Icon name="plus" />Add key</button>
                   </span>
                 </li>
               ))}
@@ -173,7 +173,7 @@ export function KeysPage() {
               <h2>No keys yet</h2>
               <p>Add a free key from Google AI Studio, Groq or OpenRouter, or import a <code>.env</code> file. Nexus tries them in order and moves on when one is rate limited.</p>
               <div className="empty-actions">
-                <button type="button" className="btn btn-primary" onClick={() => setAdding({ provider: null, catalogue: "google" })}>Add a Google AI Studio key</button>
+                <button type="button" className="btn btn-primary" onClick={() => setAdding({ provider: null, catalogue: "google" })}><Icon name="plus" />Add a Google AI Studio key</button>
                 <button type="button" className="btn" onClick={() => setImporting(true)}>Import .env</button>
               </div>
             </div>

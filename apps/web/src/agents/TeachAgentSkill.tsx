@@ -56,7 +56,7 @@ export function TeachAgentSkill({ draftPath, savePath, refresh }: {
             <input className="input" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
           </label>
           <label className="agents-field"><span>Skill draft Markdown</span>
-            <textarea className="input" required rows={8} maxLength={AGENT_CONTEXT_LIMIT} value={draft.markdown} onChange={(event) => setDraft({ ...draft, markdown: event.target.value })} />
+            <textarea className="input textbox-lg" required maxLength={AGENT_CONTEXT_LIMIT} value={draft.markdown} onChange={(event) => setDraft({ ...draft, markdown: event.target.value })} />
           </label>
           <div className="agents-actions">
             <button type="submit" className="btn btn-primary" disabled={busy || !name.trim() || !draft.markdown.trim()}>Save skill</button>
@@ -66,7 +66,7 @@ export function TeachAgentSkill({ draftPath, savePath, refresh }: {
       ) : (
         <form className="agents-form" aria-label="Teach a task" onSubmit={generate}>
           <label className="agents-field"><span>Completed exchange or task steps</span>
-            <textarea className="input" required rows={6} maxLength={AGENT_CONTEXT_LIMIT} value={source} onChange={(event) => setSource(event.target.value)} />
+            <textarea className="input textbox-lg" required maxLength={AGENT_CONTEXT_LIMIT} value={source} onChange={(event) => setSource(event.target.value)} />
           </label>
           <p className="sub">Paste the part you want to reuse. Drafting sends this text to the selected model.</p>
           <div className="agents-actions">

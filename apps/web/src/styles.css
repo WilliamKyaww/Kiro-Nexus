@@ -489,7 +489,7 @@ body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 2
 /* Reject opens a row asking what was wrong or what should be kept. */
 .review-bar .feedback { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rb-line); }
 .review-bar .feedback label { color: var(--rb-ink); font-size: 13px; font-weight: 500; }
-.review-bar .feedback textarea { width: 100%; min-height: 32px; border-color: var(--rb-input-line); background: var(--rb-input); color: var(--rb-input-ink); caret-color: var(--rb-focus); resize: vertical; }
+.review-bar .feedback textarea { width: 100%; min-height: 32px; border-color: var(--rb-input-line); background: var(--rb-input); color: var(--rb-input-ink); caret-color: var(--rb-focus); field-sizing: content; max-height: 30vh; overflow-y: auto; }
 /* The pending marker on the page: the amber wash and hairline (the tag and the words come from the screen). */
 .pending-block { padding: 2px 6px; outline: 1px solid var(--pend-line); border-radius: 6px; background: var(--pend-soft); }
 .pending-field { padding: 6px; outline: 1px solid var(--pend-line); border-radius: 7px; background: var(--pend-soft); }

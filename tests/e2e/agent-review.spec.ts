@@ -35,8 +35,7 @@ test("open a draft for review, reject it, then accept a fresh change", async ({ 
     url.pathname = "/agents";
     await page.goto(url.href);
     const run = async () => {
-      await page.getByRole("button", { name: "Check Review agent" }).click();
-      await page.getByText("Scheduled check-ins", { exact: true }).click();
+      await page.getByRole("button", { name: "Check-ins for Review agent" }).click();
       await page.getByRole("button", { name: "Run check-in now" }).click();
       await expect(page.getByRole("button", { name: "Open for review" })).toBeEnabled();
       await expect.poll(async () => (await api("GET", schedule)).body.last.status).toBe("finished");

@@ -98,3 +98,18 @@ dialog:modal:not(.chat-panel):not(.command-palette) { border-color: transparent;
 
 /* Grids keep faint lines; their outer frames go. */
 .month, .tt-scroll, .timetable { border-color: transparent; }
+
+/* ---------- Text boxes (Will, 3 December; DEC-068) ----------
+   No text box is resized by hand: there is no grip in any corner. A form's text box starts big
+   enough for its job and grows with its text, up to most of the window, then scrolls. */
+textarea { resize: none; }
+textarea:is(.textbox, .textbox-lg) { width: 100%; min-height: calc(4lh + 16px); max-height: min(60vh, 34rem); overflow-y: auto; field-sizing: content; }
+textarea.textbox-lg { min-height: calc(8lh + 16px); }
+
+/* ---------- Add and create (Will, 3 December; DEC-066) ----------
+   Every button that adds or creates something is a primary button with the plus: the accent fill
+   and its own text colour, like New event and the side bar's +. An icon-only one is the same
+   accent square (.is-add). */
+:is(.icon-btn, .note-icon).is-add { background: var(--accent); color: var(--on-accent); }
+:is(.icon-btn, .note-icon).is-add:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+:is(.icon-btn, .note-icon).is-add:disabled { background: var(--accent); opacity: 0.45; }

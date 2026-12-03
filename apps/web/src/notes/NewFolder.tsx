@@ -28,9 +28,9 @@ export function NewFolder({ workspaceId, folders, current, request }: {
   }
   useEffect(() => { if (request) open(request.parent); }, [request]);
   return <>
-    <button className="note-icon folder-action" type="button" title="New folder" aria-label="New folder"
+    <button className="note-icon is-add folder-action" type="button" title="New folder" aria-label="New folder"
       onClick={() => open(current?.split("/").slice(0, -1).join("/") ?? "")} disabled={workspaceId === "none"}>
-      <Icon name="folder" />
+      <Icon name="folder-plus" />
     </button>
     <dialog ref={dialog} aria-labelledby="folder-title" className="folder-dialog"
       onCancel={event => { if (create.isPending) event.preventDefault(); }}>
@@ -44,7 +44,7 @@ export function NewFolder({ workspaceId, folders, current, request }: {
         {create.error && <ErrorNote error={create.error} />}
         <div className="folder-actions">
           <button className="btn" type="button" disabled={create.isPending} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button className="btn btn-primary" disabled={!name.trim() || create.isPending}>Create folder</button>
+          <button className="btn btn-primary" disabled={!name.trim() || create.isPending}><Icon name="plus" />Create folder</button>
         </div>
       </form>
     </dialog>

@@ -38,7 +38,7 @@ function JobEditor({ defaults, agents, endpoint, onClose, onSaved, destinations 
       {pending.kind === "morning_brief" ? <label>Workspace agent<select className="input" value={pending.agentId ?? ""} required onChange={event => set({ agentId: event.target.value || null })}>
         <option value="">Choose an agent</option>{agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label> : null}
-      <label>{pending.kind === "reminder" ? "Reminder text" : "Additional instructions"}<textarea className="input" required={pending.kind === "reminder"} maxLength={2400} rows={3} value={pending.prompt} onChange={event => set({ prompt: event.target.value })} /></label>
+      <label>{pending.kind === "reminder" ? "Reminder text" : "Additional instructions"}<textarea className="input textbox" required={pending.kind === "reminder"} maxLength={2400} value={pending.prompt} onChange={event => set({ prompt: event.target.value })} /></label>
       <div className="job-fields"><label>Repeats<select className="input" value={recurrence.type} onChange={event => {
         const type = event.target.value;
         set({ recurrence: type === "once" ? { type, date: addDays(localDateOf(new Date(), timeZone), 1) } : type === "weekly" ? { type, weekday: 1 } : { type: "daily" } });
@@ -132,8 +132,8 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
 
   return <section className="page jobs-page" aria-labelledby="jobs-heading">
     <header className="page-head"><div><h1 id="jobs-heading">Scheduled jobs</h1><p className="sub">Set reminders and briefs to run while this workspace is open.</p></div>
-      <div className="row"><button className="btn" type="button" disabled={!!draft} onClick={() => setEditor({ defaults: template("reminder") })}>Personal reminder</button>
-        <button className="btn btn-primary" type="button" disabled={!!draft || !agents.length} onClick={() => setEditor({ defaults: template("morning_brief") })}>Morning brief</button></div>
+      <div className="row"><button className="btn btn-primary" type="button" disabled={!!draft} data-tip="A reminder at a time you choose. It works with AI off." onClick={() => setEditor({ defaults: template("reminder") })}><Icon name="plus" />Personal reminder</button>
+        <button className="btn btn-primary" type="button" disabled={!!draft || !agents.length} data-tip={agents.length ? "A daily report from one of your agents" : "Make an agent first, in Agents"} onClick={() => setEditor({ defaults: template("morning_brief") })}><Icon name="plus" />Morning brief</button></div>
     </header>
     {draft ? <JobEditor key={draft.id ?? draft.defaults.kind} defaults={draft.defaults} agents={agents} endpoint={`/agent-jobs${draft.id ? `/${draft.id}` : ""}?${query}`} onClose={closeEditor} onSaved={refresh}
       destinations={{ telegram: deliveryEnabled("telegram"), discord: deliveryEnabled("discord") }} /> : null}

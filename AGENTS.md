@@ -82,6 +82,21 @@ report. Reproduce findings before fixing them.
 - Never force-push, reset, rewrite history or reinitialise the repository.
 - Never add `.kiro/` or any of its subfolders to `.gitignore`.
 
+## UI rules
+
+These hold across the whole app. `DESIGN.md` ("Standing rules") has the detail.
+
+- **Add and create (Will, 3 December 2026, DEC-066).** Every button that adds or creates
+  something (New …, Add …, Create …, and an icon-only +) has the same colour and the plus:
+  `btn btn-primary` with `<Icon name="plus" />` before its label, or `is-add` on an icon-only
+  button. No exceptions across the platform.
+- **No borders (DEC-057).** Tell surfaces apart by fill (`--fill-1`, `--fill-2`, `--fill-3`),
+  never by an outline.
+- **Icon buttons.** Where the action is clear, use an icon button named with `aria-label` (the
+  hover tip comes from it). Keep visible words where the action needs them.
+- **Text boxes (DEC-068).** Never let a text box be resized by hand. Make it big
+  (`textbox` or `textbox-lg`) and let it grow with its text.
+
 ## Security
 
 - Nexus runtime API keys never go in the repository, the workspace, renderer

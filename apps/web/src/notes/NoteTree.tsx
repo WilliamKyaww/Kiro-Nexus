@@ -172,7 +172,7 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
     {context && <ContextActions at={context.at} label={context.folder ? "Folder actions" : "File actions"} dismiss={() => setContext(null)}>
       {context.folder ? <>
         <ContextAction icon="plus" onClick={() => { setContext(null); onNewNote(context.path); }}>New note</ContextAction>
-        <ContextAction icon="folder" onClick={() => { setContext(null); onNewFolder(context.path); }}>New folder</ContextAction>
+        <ContextAction icon="folder-plus" onClick={() => { setContext(null); onNewFolder(context.path); }}>New folder</ContextAction>
       </> : <>
         <ContextAction icon="note" onClick={() => {
           setContext(null);

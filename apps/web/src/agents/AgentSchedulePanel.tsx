@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import type { AgentCheckIn, AgentProfile, AgentSchedule, ChangeView, SetAgentSchedule } from "@nexus/schema";
 import { api } from "../api";
+import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
 import { changeUrl, openChangesKey } from "../review/review";
 import { errorMessage } from "./AgentDialogs";
@@ -12,30 +13,33 @@ const cadenceOptions = [
   [15, "Every 15 minutes"], [60, "Every hour"], [180, "Every 3 hours"], [1440, "Every day"],
 ] as const;
 
-export function AgentSchedulePanel({ agent, query }: { agent: AgentProfile; query: string }) {
-  const [open, setOpen] = useState(false);
+// Scheduled check-ins, opened from the clock in an agent's tile (DEC-067). They used to sit under
+// the one-off check's two-step panel.
+export function AgentSchedulePanel({ agent, query, onClose }: { agent: AgentProfile; query: string; onClose: () => void }) {
   const base = "/agents/" + encodeURIComponent(agent.id) + "/schedule";
   const schedule = useQuery({
     queryKey: ["agent-schedule", query, agent.id],
     queryFn: () => api.get<AgentSchedule>(base + "?" + query),
-    enabled: open,
     retry: false,
     refetchInterval: ({ state }) => state.data?.last?.status === "running" ? 500 : 5000,
   });
   return (
-    <details className="agents-check-ins" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Scheduled check-ins</summary>
-      {open && schedule.isPending && <p role="status">Loading check-in settings…</p>}
-      {open && schedule.isError && (
+    <section className="agent-panel" aria-label={"Check-ins for " + agent.name}>
+      <div className="agent-panel-head">
+        <h3>Scheduled check-ins</h3>
+        <button type="button" className="icon-btn" aria-label="Close check-ins" onClick={onClose}><Icon name="x" /></button>
+      </div>
+      {schedule.isPending && <p role="status">Loading check-in settings…</p>}
+      {schedule.isError && (
         <>
           <p role="alert" className="agents-error">{errorMessage(schedule.error)}</p>
           <button type="button" className="btn" onClick={() => void schedule.refetch()}>Retry</button>
         </>
       )}
-      {open && schedule.data && !schedule.isError && (
+      {schedule.data && !schedule.isError && (
         <ScheduleForm agent={agent} schedule={schedule.data} base={base} query={query} refresh={() => schedule.refetch()} />
       )}
-    </details>
+    </section>
   );
 }
 

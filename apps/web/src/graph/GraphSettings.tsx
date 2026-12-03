@@ -138,7 +138,7 @@ export function GraphSettingsPanel({ settings, onChange, onClose, onAnimate, can
         ) : <p className="gs-hint">Colour the nodes a search finds, such as path:meetings, tag:project or [status:draft]. The first matching group wins.</p>}
         <Switch label="Colour by folder" checked={settings.folderColours} onChange={(folderColours) => onChange({ folderColours })} hint="Notes in no group take a colour from their top-level folder" />
         <button type="button" className="btn btn-primary gs-wide" disabled={groups.length >= MAX_GROUPS}
-          onClick={() => onChange({ groups: [...groups, { query: "", hue: nextHue(groups) }] })}>New group</button>
+          onClick={() => onChange({ groups: [...groups, { query: "", hue: nextHue(groups) }] })}><Icon name="plus" />New group</button>
       </Fold>
 
       <Fold id="display" title="Display" open={sections.display} onToggle={toggle}>

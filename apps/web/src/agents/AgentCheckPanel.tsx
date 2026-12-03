@@ -1,43 +1,22 @@
-import { useState } from "react";
-import { AGENT_SOURCES, type AgentCheck, type AgentProfile } from "@nexus/schema";
-import { api } from "../api";
+// The result of an agent's one-click check, inside its tile (DEC-067). The run itself lives in
+// checkRuns, so it survives a visit to another page; this panel only shows it.
+import { useEffect } from "react";
+import { Icon } from "../components/Icon";
 import { AgentCheckOutput } from "./AgentCheckOutput";
-import { AgentSchedulePanel } from "./AgentSchedulePanel";
-import { errorMessage, SOURCE_LABEL } from "./AgentDialogs";
+import { markSeen, type CheckRun } from "./checkRuns";
 
-type CheckState =
-  | { status: "running" }
-  | { status: "failed"; message: string }
-  | AgentCheck;
-
-export function AgentCheckPanel({ agent, query, onClose }: { agent: AgentProfile; query: string; onClose: () => void }) {
-  const [result, setResult] = useState<CheckState | null>(null);
-  const running = result?.status === "running";
-  const sources = AGENT_SOURCES.filter((source) => source !== "timetable" && agent.scope[source]).map((source) => SOURCE_LABEL[source]);
-  const run = async () => {
-    if (running) return;
-    setResult({ status: "running" });
-    try {
-      setResult(await api.post<AgentCheck>("/agents/" + encodeURIComponent(agent.id) + "/check?" + query, { baseRevision: agent.revision }));
-    } catch (error) {
-      setResult({ status: "failed", message: errorMessage(error) });
-    }
-  };
-
+export function AgentCheckPanel({ run, agentName, onClose }: { run: CheckRun; agentName: string; onClose: () => void }) {
+  // Shown here, so the corner card can go once the check has ended.
+  useEffect(() => { if (run.status !== "running") markSeen(run.key); }, [run.key, run.status]);
   return (
-    <section className="agents-check" aria-label={"Check for " + agent.name}>
-      <div className="agents-check-head">
-        <h3>Workspace check</h3>
-        <button type="button" className="btn" onClick={onClose}>Close check</button>
+    <section className="agent-panel" aria-label={"Check for " + agentName}>
+      <div className="agent-panel-head">
+        <h3 tabIndex={-1}>Workspace check</h3>
+        {run.status !== "running" && <button type="button" className="icon-btn" aria-label="Close check results" onClick={onClose}><Icon name="x" /></button>}
       </div>
-      {sources.length
-        ? <p className="sub">Running sends excerpts from {new Intl.ListFormat("en-GB").format(sources)} and saved agent context to the selected model.</p>
-        : <p className="sub">Choose workspace sources in the agent’s settings before running a check.</p>}
-      <button type="button" className="btn btn-primary" disabled={running || !sources.length} onClick={() => void run()}>Run check</button>
-      {result?.status === "running" && <p role="status">Checking workspace sources…</p>}
-      {result?.status === "failed" && <p role="alert" className="agents-error">{result.message}</p>}
-      {(result?.status === "empty" || result?.status === "complete") && <AgentCheckOutput result={result} />}
-      <AgentSchedulePanel agent={agent} query={query} />
+      {run.status === "running" && <p role="status" className="sub agent-running"><span className="agent-activity-spin" aria-hidden="true" />Checking {run.sources || "the workspace"}…</p>}
+      {run.status === "failed" && <p role="alert" className="agents-error">{run.message}</p>}
+      {run.status === "done" && <AgentCheckOutput result={run.result} />}
     </section>
   );
 }

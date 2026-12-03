@@ -213,7 +213,7 @@ export function TimetablePage() {
           <Icon name="sparkle" />
           <p><strong>{person === "me" ? "Your timetable is empty." : `${person} has no timetable yet.`}</strong> Add a class, click any time below, or start from a fictional sample week.</p>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setDialog({ entry: null, weekday: 1, start: "09:00" })}><Icon name="plus" /> Add class</button>
-          {person === "me" ? <button type="button" className="btn btn-sm" onClick={() => void addSample()}>Add a sample week</button> : null}
+          {person === "me" ? <button type="button" className="btn btn-primary btn-sm" onClick={() => void addSample()}><Icon name="plus" />Add a sample week</button> : null}
         </div>
       ) : null}
 

@@ -249,7 +249,7 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
         </div>
         <div className="event-field">
           <label htmlFor={`${id}-description`}>Description</label>
-          <textarea id={`${id}-description`} value={form.description ?? ""} maxLength={4000} rows={3} onChange={(e) => set("description", e.target.value)} />
+          <textarea id={`${id}-description`} className="textbox" value={form.description ?? ""} maxLength={4000} onChange={(e) => set("description", e.target.value)} />
         </div>
         <div className="event-field">
           <label htmlFor={`${id}-note`}>Linked note</label>

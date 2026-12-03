@@ -123,7 +123,7 @@ export function ProjectsPage() {
           <h2 id="projects-new-h">New project</h2>
           <label>Key<input ref={keyField} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nexus hackathon" required /></label>
-          <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={create.isPending}>Create project</button></div>
+          <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />Create project</button></div>
           {create.error ? <ErrorNote error={create.error} /> : null}
         </form>
       </section>

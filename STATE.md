@@ -1,5 +1,14 @@
 # State
 
+- **Will's overnight round (3 December 2026, Claude Code, Opus 5.5).** Will asked, at 5:09 am,
+  for clearer agents, icon buttons, one-click checks, big text boxes, a wider job editor, one
+  look for every add button, a better way to import skills, a tech stack inventory and live
+  tests with his keys.
+  - **Done: the UI pass.** Agent tiles, one-click checks with a corner card, check-ins in
+    their own panel, big text boxes and the add rule (DEC-066 to DEC-068). Details and checks
+    are in FEATURES.md.
+  - **Next:** the skills hub, the tech stack inventory and the live agent tests.
+
 - **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
   Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was
   merged into `main` with a normal merge (`3d6ffbc`).

@@ -95,7 +95,7 @@ export function ChatPanel({ workspaceId, slot, enabled }: { workspaceId: string;
           </select>
           <Icon name="chevron-down" className="chat-pick-chev" />
         </label>
-        {id && <button type="button" className="icon-btn" aria-label="New chat" onClick={() => setId("")}><Icon name="plus" /></button>}
+        {id && <button type="button" className="icon-btn is-add" aria-label="New chat" onClick={() => setId("")}><Icon name="plus" /></button>}
         {id && <button type="button" className="icon-btn" aria-label="Expand chat" onClick={() => {
           const current = drafts.current.get(id);
           close();

@@ -38,7 +38,7 @@ export function NoteProperties({ fm, text, onChange, readOnly, adding, onAdding 
       ) : null}
       {readOnly ? null : adding
         ? <AddProperty taken={props.map((p) => p.key)} onAdd={(p) => { commit([...props, p]); onAdding(false); }} onCancel={() => onAdding(false)} />
-        : <button type="button" className="link-button note-props-add" onClick={() => onAdding(true)}><Icon name="plus" />Add property</button>}
+        : <button type="button" className="btn btn-primary btn-sm note-props-add" onClick={() => onAdding(true)}><Icon name="plus" />Add property</button>}
     </section>
   );
 }
@@ -87,7 +87,7 @@ function AddProperty({ taken, onAdd, onCancel }: { taken: string[]; onAdd: (p: P
         onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }} />
       <input aria-label="Property value" placeholder="Value" value={value} onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }} />
-      <button className="btn btn-sm">Add</button>
+      <button className="btn btn-primary btn-sm"><Icon name="plus" />Add</button>
       <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>Cancel</button>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
     </form>

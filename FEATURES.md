@@ -6,6 +6,38 @@ not features.
 
 ## Product behaviour
 
+### Agent tiles, one-click checks and the add rule (verified by Claude Code, 3 December 2026)
+
+Will's overnight round of 3 December (DEC-066 to DEC-068).
+- **Agents are tiles (DEC-067).** Each agent is a filled tile with its own coloured initial,
+  so neighbouring agents stand apart. Its actions are icon buttons named by their hover tips:
+  Check, Check-ins, Memory and skills, Schedule a morning brief, Edit and Delete.
+- **One click checks.** Check runs at once; there is no second Run button. Its hover tip
+  says what is sent and to which model. While it runs, a card at the bottom right says the
+  same, and the result opens in the tile. A check keeps running on another page, and its
+  card then offers **Show**.
+- **Check-ins have their own button and panel.** They used to sit under the check.
+- **Text boxes (DEC-068).** No text box can be resized by hand. Persona, memory, skills,
+  teaching, job instructions, event and class notes, and review feedback start big and grow
+  with their text.
+- **The job editor is wide.** It fills the page, with its fields in a grid.
+- **Every add or create button looks the same (DEC-066).** The accent fill and a plus, across
+  Artefacts, Chat, Issues, Keys, Notes, Projects, Settings, Timetable, Calendar, the graph and
+  the board. The rule is in `AGENTS.md` and `DESIGN.md`.
+
+Checks:
+- Screenshots in Porcelain and Midnight and at 390 px, on the fictional sample with the
+  provider double (`.tmp/ui-overnight/after/`, `after2/`). No page scrolls sideways.
+- The agent journeys: 19 of 19 (`agent-check`, `agent-context`, `agent-schedule`,
+  `agent-teach`, `agent-review` and the agent runtime). `agent-check` clicks once, reads the
+  disclosure from the button's description and sees the corner card go.
+- The full Edge and Electron suite on this build: 231 passed and 4 skipped. Six failed, and
+  all six pass when run again:
+  - the four skill journeys, because a unit-test run rebuilt the service mid-suite with the
+    next change;
+  - board undo and the 500-note graph timing, which were slowed by the same run.
+- Typecheck clean.
+
 ### A maximised window with the HD logo (verified by Claude Code, 3 December 2026)
 
 - **Opens maximised (DEC-065).** The desktop window opens maximised, not full screen, so the

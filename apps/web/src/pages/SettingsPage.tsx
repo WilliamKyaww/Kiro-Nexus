@@ -270,7 +270,7 @@ function AddProvider({ templates, onAdded, testAfter }: { templates: ProvidersRe
       <label>Model<input value={model} onChange={(e) => setModel(e.target.value)} required /></label>
       <label>API key<input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
       <p className="set-hint">Keys are encrypted in your user profile, outside your workspace, and survive a restart. Manage every key on the Keys page.</p>
-      <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={add.isPending}>Add provider</button></div>
+      <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={add.isPending}><Icon name="plus" />Add provider</button></div>
       {add.error ? <ErrorNote error={add.error} /> : null}
     </form>
   );

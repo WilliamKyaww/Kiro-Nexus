@@ -14,8 +14,8 @@ test("write Markdown memory and choose a skill across restart", async ({ page })
     const url = new URL(await launchUrl(running));
     url.pathname = "/agents";
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Context for Briefing agent" }).click();
-    return page.getByRole("region", { name: "Context for Briefing agent" });
+    await page.getByRole("button", { name: "Memory and skills for Briefing agent" }).click();
+    return page.getByRole("region", { name: "Memory and skills for Briefing agent" });
   };
   try {
     service = await startService(profile, workspace, ["--port", "0", "--init-sample"]);

@@ -1597,6 +1597,60 @@ screen when I open … Replace Electron logo with Nexus. HD version added").
   app is already open there, that window comes to the front instead: stopping its service
   would leave the window without one.
 
+## DEC-066: Every add or create button looks the same
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "In this whole project every add or
+create button should have the same colour and the plus symbol. This UI choice should be
+universal across the whole platform").
+- **The rule.** A button that adds or creates something is a primary button: the accent fill,
+  its own text colour, and the plus icon before its label. That covers New …, Add … and
+  Create … everywhere, including a create form's submit button.
+- **Icon only.** An add button with no words (the side bar's +, a board column's +, New note
+  and New folder in the file list, a new note tab, New chat, a day's + in the week view) is the
+  same accent square with the plus. New folder draws a folder with a plus in it.
+- **Applied across the app.** Artefacts' Add workspace file and Add HTTPS link, Scheduled
+  jobs' Personal reminder and Morning brief, New skill and Create skill, Add label and Add
+  item on an issue, Add link, Add property, the Keys page's Add key and Add another key, the
+  routing chain's Add, Add module, Add a sample week, New group in the graph settings, New
+  chat, Create a note, Create folder, Create project, Create issue, Add issue and Add
+  provider.
+- **Not add buttons.** Import .env keeps its upload icon, and Teach a task its sparkle: they
+  start a flow rather than add one thing. Connect bot connects rather than adds.
+- Recorded in `AGENTS.md` (UI rules) and `DESIGN.md` (Standing rules).
+
+## DEC-067: Agents are tiles, and Check runs in one click
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "There should be a contrast between
+the agents", "make it buttons with relevant icons … At least delete button should be turned
+into an icon", and "Do we really need two buttons to check and confirm check for agents?").
+- **Tiles.** Each agent is a filled tile with a coloured initial (one of the six avatar tokens,
+  chosen from its ID), its persona clamped to three lines, and its model and scope as chips. A
+  panel opened from a tile is the next fill step inside it.
+- **Icon actions.** Check (play), Check-ins (clock), Memory and skills (bookmark), Morning
+  brief (sun), Edit and Delete are icon buttons with hover tips. Close in each panel is an X.
+- **One click.** Check runs at once. What it sends is said three ways, so the old confirm step
+  is no longer needed: the button's hover tip and accessible description ("sends excerpts from
+  Issues and saved agent context to …"), a card in the bottom-right corner while it runs, and
+  the result panel. An agent with no sources sends nothing and says so.
+- **It survives navigation.** The run lives outside the page, so moving to Notes does not stop
+  it; the corner card then offers the result (Show) and goes once it has been seen.
+- **Check-ins have their own button.** Scheduled check-ins were a disclosure under the old
+  two-step check; they now open from the clock.
+- Supersedes the two-step disclosure of the mausbot check (T05): the disclosure stays, the
+  extra click goes.
+
+## DEC-068: Text boxes are big and cannot be resized by hand
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Don't make chat text boxes
+resizable. Just make it big").
+- No text box in the app has a resize grip.
+- A form's text box starts big enough for its job (`textbox`, four lines; `textbox-lg`, eight,
+  for a persona, memory, a skill and a taught task) and grows with its text up to most of the
+  window, then scrolls (CSS `field-sizing: content`).
+- The agent editor is the wide dialog, so the persona box is the dialog's full width.
+- The Scheduled jobs editor fills the page's centred column instead of a narrow panel on the
+  left.
+
 ## DEC-092: Use profile-owned SQLite for agent execution
 
 2 December 2026 (Codex, T00). Adopt the built-in `node:sqlite` module for

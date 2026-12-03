@@ -11,7 +11,14 @@ const PATHS = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  // Run now: an agent's workspace check (Will, 3 December).
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
+  // New folder: every add or create action carries the plus (DEC-066).
+  "folder-plus": <path d="M3.5 7.5a1 1 0 0 1 1-1h4.6l2 2h8.4a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM12 11v5M9.5 13.5h5" />,
   minus: <path d="M5 12h14" />,
+  // The skills hub (DEC-110): a repository's stars, and a page that opens outside the app.
+  star: <path d="m12 4.5 2.3 4.7 5.2.8-3.75 3.65.9 5.15L12 16.35 7.35 18.8l.9-5.15L4.5 10l5.2-.8z" />,
+  external: <path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 13.5v5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />,
   fit: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />,
   target: <><circle cx="12" cy="12" r="6" /><path d="M12 3v3m0 12v3M3 12h3m12 0h3" /></>,
   paperclip: <path d="m9 14 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9a5 5 0 0 1 7 7l-8 8" />,

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { AGENT_CONTEXT_LIMIT, type AgentContextView, type AgentProfile } from "@nexus/schema";
 import { api, notePathParam } from "../api";
+import { Icon } from "../components/Icon";
 import { errorMessage } from "./AgentDialogs";
 import { TeachAgentSkill } from "./TeachAgentSkill";
 
@@ -14,10 +15,10 @@ export function AgentContextPanel({ agent, query, onClose }: { agent: AgentProfi
     retry: false,
   });
   return (
-    <section className="agents-check agents-context" aria-label={"Context for " + agent.name}>
-      <div className="agents-check-head">
+    <section className="agent-panel agents-context" aria-label={"Memory and skills for " + agent.name}>
+      <div className="agent-panel-head">
         <h3>Memory and skills</h3>
-        <button type="button" className="btn" onClick={onClose}>Close context</button>
+        <button type="button" className="icon-btn" aria-label="Close memory and skills" onClick={onClose}><Icon name="x" /></button>
       </div>
       {context.isPending && <p role="status">Loading agent context…</p>}
       {context.isError && (
@@ -66,7 +67,7 @@ function MemoryEditor({ current, path, refresh }: {
     <form className="agents-form agents-context-part" aria-label="Agent memory" onSubmit={save}>
       <label className="agents-field">
         <span>Memory</span>
-        <textarea className="input" rows={5} maxLength={AGENT_CONTEXT_LIMIT} value={content} placeholder="No memory saved yet." onChange={(event) => setContent(event.target.value)} />
+        <textarea className="input textbox-lg" maxLength={AGENT_CONTEXT_LIMIT} value={content} placeholder="No memory saved yet. Write what this agent should always remember, such as preferences, names and standing decisions." onChange={(event) => setContent(event.target.value)} />
       </label>
       <div className="agents-actions">
         <button type="submit" className="btn btn-primary" disabled={busy}>Save memory</button>
@@ -145,16 +146,17 @@ function SkillLibrary({ context, path, draftPath, refresh }: {
         </fieldset>
         <div className="agents-actions">
           {context.skills.length > 0 && <button type="submit" className="btn btn-primary" disabled={busy}>Save skills</button>}
-          <button type="button" className="btn" aria-expanded={editor === "write"} onClick={() => setEditor(editor === "write" ? null : "write")}>New skill</button>
-          <button type="button" className="btn" aria-expanded={editor === "teach"} onClick={() => setEditor(editor === "teach" ? null : "teach")}>Teach a task</button>
+          <button type="button" className="btn btn-primary" aria-expanded={editor === "write"} onClick={() => setEditor(editor === "write" ? null : "write")}><Icon name="plus" />New skill</button>
+          <button type="button" className="btn" aria-expanded={editor === "teach"} data-tip="Paste a finished task and let the model draft a reusable skill from it" onClick={() => setEditor(editor === "teach" ? null : "teach")}><Icon name="sparkle" />Teach a task</button>
+          <Link className="btn" to="/capabilities"><Icon name="search" />Find skills</Link>
         </div>
       </form>
       {editor === "teach" && <TeachAgentSkill draftPath={draftPath} savePath={path} refresh={refresh} />}
       {editor === "write" && (
         <form className="agents-form agents-new-skill" aria-label="New skill" onSubmit={create}>
           <label className="agents-field"><span>Skill name</span><input className="input" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
-          <label className="agents-field"><span>Skill Markdown</span><textarea className="input" rows={5} required maxLength={AGENT_CONTEXT_LIMIT} value={content} onChange={(event) => setContent(event.target.value)} /></label>
-          <div className="agents-actions"><button type="submit" className="btn btn-primary" disabled={busy}>Create skill</button></div>
+          <label className="agents-field"><span>Skill Markdown</span><textarea className="input textbox-lg" required maxLength={AGENT_CONTEXT_LIMIT} value={content} onChange={(event) => setContent(event.target.value)} /></label>
+          <div className="agents-actions"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="plus" />Create skill</button></div>
         </form>
       )}
       {message && <p className={message.error ? "agents-error" : "sub"} role={message.error ? "alert" : "status"}>{message.text}</p>}

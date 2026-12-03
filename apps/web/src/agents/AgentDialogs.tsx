@@ -41,6 +41,7 @@ export function AgentEditor({ editing, ...props }: DialogProps & {
     <Modal
       open={editing !== null}
       title={profile ? "Edit agent" : "New agent"}
+      wide
       className="agents-dialog"
       onClose={close}
     >
@@ -102,7 +103,7 @@ function AgentForm({
       </label>
       <label className="agents-field">
         <span>Persona</span>
-        <textarea className="input" rows={3} maxLength={4000} value={fields.persona} placeholder="For example, track open decisions and deadlines." onChange={(event) => setFields({ ...fields, persona: event.target.value })} />
+        <textarea className="input textbox-lg" maxLength={4000} value={fields.persona} placeholder="For example: track open decisions and deadlines, and keep answers short." onChange={(event) => setFields({ ...fields, persona: event.target.value })} />
       </label>
       <label className="agents-field">
         <span>Model</span>

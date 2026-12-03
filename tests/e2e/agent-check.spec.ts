@@ -32,11 +32,13 @@ test("run a scoped check and open its issue citation", async ({ page }) => {
     const url = new URL(await launchUrl(service));
     url.pathname = "/agents";
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Check Board scout" }).click();
+    // One click runs the check (DEC-067): the button's description and the corner card say what is sent.
+    const button = page.getByRole("button", { name: "Check Board scout" });
+    await expect(button).toHaveAccessibleDescription(/sends excerpts from Issues and saved agent context/);
+    await button.click();
     const check = page.getByRole("region", { name: "Check for Board scout" });
-    await expect(check.getByText("Running sends excerpts", { exact: false })).toContainText("Issues");
-    await check.getByRole("button", { name: "Run check" }).click();
     await expect(check.getByText("(test fixture)", { exact: false })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Agent activity" })).toHaveCount(0);
     expect(await readFile(issueFile)).toEqual(issuesBefore);
     const citation = check.getByRole("link", { name: /^NEX-\d+ ·/ });
     await expect(citation).toBeVisible();

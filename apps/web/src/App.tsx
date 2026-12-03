@@ -20,6 +20,7 @@ import { TimetablePage } from "./timetable/TimetablePage";
 import { ShortcutsSheet } from "./shell/Shortcuts";
 import { Tooltips } from "./shell/Tooltips";
 import { AgentsPage } from "./agents/AgentsPage";
+import { AgentActivity } from "./agents/AgentActivity";
 import { CapabilitiesPage } from "./capabilities/CapabilitiesPage";
 import { ScheduledJobsPage } from "./jobs/ScheduledJobsPage";
 import { ArtifactsPage } from "./artifacts/ArtifactsPage";
@@ -389,6 +390,7 @@ function Shell() {
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
       <CommandPalette open={paletteOpen} hasWorkspace={!!ws} onClose={() => setPaletteOpen(false)} />
       <ShortcutsSheet />
+      {ws ? <AgentActivity workspaceId={ws.workspaceId} /> : null}
       <Tooltips />
     </>
   );

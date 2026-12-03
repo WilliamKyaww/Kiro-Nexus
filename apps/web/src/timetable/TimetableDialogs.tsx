@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { HUES, TIMETABLE_KINDS, isClass, type Hue, type TimetableEntry, type TimetableKind, type TimetableModule } from "@nexus/schema";
 import { api, ApiError } from "../api";
+import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { WEEKDAYS } from "./layout";
 
@@ -103,7 +104,7 @@ export function EntryDialog({ open, entry, weekday, start, owner, modules, owner
           <label>Until <span className="muted">(optional)</span><input className="input" type="date" value={form.until} onChange={(e) => set("until", e.target.value)} /></label>
         </div>
         <div className="field"><span className="field-label">Colour</span><HuePicker value={form.hue} onChange={(h) => set("hue", h)} allowNone /></div>
-        <label>Notes <span className="muted">(optional)</span><textarea className="input" rows={3} value={form.notes} onChange={(e) => set("notes", e.target.value)} /></label>
+        <label>Notes <span className="muted">(optional)</span><textarea className="input textbox" value={form.notes} onChange={(e) => set("notes", e.target.value)} /></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
       </form>
     </Modal>
@@ -143,7 +144,7 @@ export function ModulesDialog({ open, modules, onClose, onChanged }: { open: boo
         <label>Code<input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="NX204" required maxLength={16} /></label>
         <label className="grow">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Human–Computer Interaction" required maxLength={80} /></label>
         <div className="field"><span className="field-label">Colour</span><HuePicker value={hue} onChange={(h) => h && setHue(h)} /></div>
-        <button type="submit" className="btn">Add module</button>
+        <button type="submit" className="btn btn-primary"><Icon name="plus" />Add module</button>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
       </form>
     </Modal>

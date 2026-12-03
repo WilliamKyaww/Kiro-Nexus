@@ -15,10 +15,15 @@
 .job-actions .btn { margin-inline-end: 4px; }
 .job-confirm { align-items: center; gap: 8px; margin-block-start: 10px; padding: 8px 12px; border-radius: 9px; background: var(--fill-2); }
 .job-confirm p { margin: 0; }
-.job-editor { max-width: 48rem; margin-block: 0 16px; padding: 18px 20px; border-radius: 12px; background: var(--fill-1); }
-.job-editor h2 { margin-block: 0 12px; font-size: 16px; }
+/* The editor fills the page's centred column (Will, 3 December). */
+.job-editor { margin-block: 4px 18px; padding: 22px 24px 24px; border-radius: 14px; background: var(--fill-1); }
+.job-editor h2 { margin-block: 0 14px; font-size: 17px; }
 .job-editor h2:focus { outline: none; }
-.job-form { display: grid; gap: 10px; }
+.job-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 12px 16px; }
+/* The text, the timing fields and the buttons take the whole width; Name, agent and destination share it. */
+.job-form > :is(label:has(textarea), .job-fields, .row) { grid-column: 1 / -1; }
+/* A reminder has no agent beside its name, so the name takes the row. */
+.job-form:not(:has(> label > select[required])) > label:first-child { grid-column: 1 / -1; }
 .job-form label { display: grid; gap: 4px; min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 .job-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 10px; }
 .job-preview { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--fill-2); }

@@ -188,7 +188,7 @@ button.timetable-slot:hover:not(:disabled) { background: var(--accent-soft); }
 .event-check .event-hint { grid-column: 2; }
 .event-hint { margin: 0; font-size: 12.5px; }
 .event-duration .btn { min-height: 28px; padding-inline: 8px; font-size: 12px; }
-.event-field textarea { width: 100%; resize: vertical; }
+.event-field textarea { width: 100%; }
 p.notice.event-hint { margin: 0; }
 .event-note-link { justify-self: start; font-size: 13px; }
 .event-form .error, .event-form .conflict { margin: 0; }

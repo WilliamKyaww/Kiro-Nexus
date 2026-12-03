@@ -202,7 +202,7 @@ export function ProviderRow({ p, open, onToggleOpen, selected, onSelect, notify,
           <ul className="key-list">
             {p.keys.map((k) => <KeyRow key={k.id} provider={p} k={k} selected={selected.has(k.id)} onSelect={(on) => onSelect(k.id, on)} notify={notify} />)}
           </ul>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAddKey(p.id)}><Icon name="plus" /> Add another key</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => onAddKey(p.id)}><Icon name="plus" /> Add another key</button>
         </div>
       ) : null}
     </li>

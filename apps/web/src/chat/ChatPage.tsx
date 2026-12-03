@@ -50,7 +50,7 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
       <header className="side-head">
         <h2>Conversations</h2>
         <span className="side-head-actions">
-          <Link className="icon-btn" to="/chat" aria-label="New chat" title="New chat"><Icon name="plus" /></Link>
+          <Link className="icon-btn is-add" to="/chat" aria-label="New chat" title="New chat"><Icon name="plus" /></Link>
           <button type="button" className="icon-btn" onClick={onHide} aria-label="Hide conversations" title="Hide conversations"><Icon name="panel-left" /></button>
         </span>
       </header>
@@ -112,7 +112,7 @@ export function ChatPage() {
           {!leftOpen ? <button type="button" className="icon-btn" onClick={() => showLeft(true)} aria-label="Show conversations" title="Show conversations"><Icon name="panel-left" /></button> : null}
           <span className="chat-bar-title"><strong>Chat</strong><span className="muted"> · Default model {routeLabel(prefs.route, groups)}</span></span>
           <span className="chat-bar-actions">
-            {id ? <Link className="btn btn-sm" to="/chat"><Icon name="plus" /> New chat</Link> : null}
+            {id ? <Link className="btn btn-primary btn-sm" to="/chat"><Icon name="plus" /> New chat</Link> : null}
             {!rightOpen ? <button type="button" className="icon-btn" onClick={() => showRight(true)} aria-label="Show settings" title="Show settings"><Icon name="panel" /></button> : null}
           </span>
         </header>

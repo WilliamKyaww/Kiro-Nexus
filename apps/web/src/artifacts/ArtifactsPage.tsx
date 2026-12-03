@@ -96,11 +96,11 @@ export function ArtifactsPage({ workspaceId, workspaceRoot }: { workspaceId: str
   const back = () => { setParams({}); requestAnimationFrame(() => originButton.current?.focus()); };
   return <section className="page artefacts-page" aria-labelledby="artefacts-title">
     <header className="page-head"><div><h1 id="artefacts-title">Artefacts</h1><p className="sub">Open reports and reference files or links from this workspace.</p></div>
-      <div className="row"><button className="btn" type="button" onClick={() => { add("file"); setSource(""); }}>Add workspace file</button><button className="btn" type="button" onClick={() => { add("link"); setSource(""); }}>Add HTTPS link</button></div></header>
+      <div className="row"><button className="btn btn-primary" type="button" data-tip="Keep a reference to a file in this workspace" onClick={() => { add("file"); setSource(""); }}><Icon name="plus" />Add workspace file</button><button className="btn btn-primary" type="button" data-tip="Keep a link to a web page" onClick={() => { add("link"); setSource(""); }}><Icon name="plus" />Add HTTPS link</button></div></header>
     {adding ? <form className="artefact-form" onSubmit={submit}>
       <label>Title<input className="input" required maxLength={160} value={title} onChange={event => setTitle(event.target.value)} /></label>
       <label>{adding === "file" ? "Workspace file path" : "HTTPS URL"}<input className="input" required type={adding === "link" ? "url" : "text"} value={source} onChange={event => setSource(event.target.value)} /></label>
-      <div className="row"><button className="btn btn-primary" type="submit" disabled={create.isPending}>Add reference</button><button className="btn" type="button" onClick={() => add(null)}>Cancel</button></div>
+      <div className="row"><button className="btn btn-primary" type="submit" disabled={create.isPending}><Icon name="plus" />Add reference</button><button className="btn" type="button" onClick={() => add(null)}>Cancel</button></div>
       {create.error ? <ErrorNote error={create.error} /> : null}
     </form> : null}
     <div className="artefact-filters row">

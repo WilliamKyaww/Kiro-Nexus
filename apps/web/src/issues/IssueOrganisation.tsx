@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { ISSUE_CHECKLIST_LIMIT, ISSUE_LABEL_LIMIT, type IssueCheck, type IssuePatch } from "@nexus/schema";
+import { Icon } from "../components/Icon";
 
 export function IssueOrganisation({ labels, checklist, onChange }: {
   labels: string[]; checklist: IssueCheck[]; onChange: (patch: IssuePatch) => void;
@@ -41,7 +42,7 @@ export function IssueOrganisation({ labels, checklist, onChange }: {
         <div className="row issue-add-item">
           <input aria-label="New label" placeholder="New label" value={label} maxLength={32}
             onChange={(event) => setLabel(event.target.value)} onKeyDown={(event) => addOnEnter(event, addLabel)} />
-          <button type="button" className="btn" disabled={!canAddLabel} onClick={addLabel}>Add label</button>
+          <button type="button" className="btn btn-primary" disabled={!canAddLabel} onClick={addLabel}><Icon name="plus" />Add label</button>
         </div>
         {duplicate ? <p className="muted">This issue already has that label.</p> : null}
       </fieldset>
@@ -62,7 +63,7 @@ export function IssueOrganisation({ labels, checklist, onChange }: {
         <div className="row issue-add-item">
           <input aria-label="New checklist item" placeholder="New checklist item" value={check} maxLength={200}
             onChange={(event) => setCheck(event.target.value)} onKeyDown={(event) => addOnEnter(event, addCheck)} />
-          <button type="button" className="btn" disabled={!canAddCheck} onClick={addCheck}>Add item</button>
+          <button type="button" className="btn btn-primary" disabled={!canAddCheck} onClick={addCheck}><Icon name="plus" />Add item</button>
         </div>
       </fieldset>
     </div>

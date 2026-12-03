@@ -1,14 +1,35 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { AGENT_SOURCES, type AgentProfile } from "@nexus/schema";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
-import { useKeys } from "../keys/keys";
+import { useKeys, type ProviderView } from "../keys/keys";
 import { AgentEditor, DeleteAgentDialog, SOURCE_LABEL, modelLabel, errorMessage } from "./AgentDialogs";
 import { AgentCheckPanel } from "./AgentCheckPanel";
 import { AgentContextPanel } from "./AgentContextPanel";
+import { AgentSchedulePanel } from "./AgentSchedulePanel";
+import { checkKey, dismissCheck, startCheck, useCheckRuns } from "./checkRuns";
 import "./agents.css";
+
+type PanelKind = "context" | "check-ins";
+
+/** A stable colour for an agent's initial, from the six avatar tokens (white text passes 4.5:1). */
+function avatarTone(id: string): number {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return (hash % 6) + 1;
+}
+
+/** What a check sends: the scope minus the timetable, which a check does not read. */
+export function checkSources(agent: AgentProfile): string {
+  const sources = AGENT_SOURCES.filter((source) => source !== "timetable" && agent.scope[source]).map((source) => SOURCE_LABEL[source]);
+  return sources.length ? new Intl.ListFormat("en-GB").format(sources) : "";
+}
+
+function modelPhrase(agent: AgentProfile, providers: ProviderView[]): string {
+  return agent.model ? modelLabel(agent.model, providers) : "the model Nexus routing picks";
+}
 
 export function AgentsPage({ workspaceId }: { workspaceId: string }) {
   const client = useQueryClient();
@@ -16,11 +37,24 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
   const query = new URLSearchParams({ workspaceId }).toString();
   const roster = useQuery({ queryKey, queryFn: () => api.get<{ agents: AgentProfile[] }>("/agents?" + query), retry: false });
   const keys = useKeys();
+  const providers = keys.data?.providers ?? [];
+  const runs = useCheckRuns();
   const [editing, setEditing] = useState<AgentProfile | "new" | null>(null);
   const [deleting, setDeleting] = useState<AgentProfile | null>(null);
-  const [panel, setPanel] = useState<{ id: string; kind: "check" | "context" } | null>(null);
-  const togglePanel = (id: string, kind: "check" | "context") =>
+  const [panel, setPanel] = useState<{ id: string; kind: PanelKind } | null>(null);
+  const togglePanel = (id: string, kind: PanelKind) =>
     setPanel((open) => open?.id === id && open.kind === kind ? null : { id, kind });
+
+  // "Show" on the corner card opens /agents?check=<id>: bring that agent's results into view.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("check");
+  const tiles = useRef(new Map<string, HTMLLIElement>());
+  useEffect(() => {
+    if (!wanted || !roster.isSuccess) return;
+    tiles.current.get(wanted)?.scrollIntoView({ block: "center" });
+    tiles.current.get(wanted)?.querySelector<HTMLElement>(".agent-panel h3")?.focus();
+    setParams({}, { replace: true });
+  }, [wanted, roster.isSuccess, setParams]);
 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey });
@@ -53,25 +87,44 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
         <ul className="agents-roster" aria-label="Workspace agents">
           {agents.map((agent) => {
             const sources = AGENT_SOURCES.filter((source) => agent.scope[source]).map((source) => SOURCE_LABEL[source]);
+            const sent = checkSources(agent);
+            const model = modelPhrase(agent, providers);
+            const run = runs.get(checkKey(workspaceId, agent.id));
+            const disclosure = sent
+              ? `Check now: sends excerpts from ${sent} and saved agent context to ${model}. Nothing is changed.`
+              : "Check now. No workspace sources are selected, so nothing is sent: choose them with Edit.";
+            const open = (kind: PanelKind) => panel?.id === agent.id && panel.kind === kind;
+            const initial = Array.from(agent.name.trim())[0]?.toUpperCase() ?? "?";
             return (
-              <li className="agents-row" key={agent.id}>
-                <div className="agents-row-details">
-                  <h2>{agent.name}</h2>
-                  {agent.persona && <p className="agents-persona">{agent.persona}</p>}
-                  <dl className="agents-meta">
-                    <div><dt>Model</dt><dd>{modelLabel(agent.model, keys.data?.providers ?? [])}</dd></div>
-                    <div><dt>Scope</dt><dd>{sources.length ? sources.join(", ") : "No sources selected"}</dd></div>
-                  </dl>
+              <li className="agent-tile" key={agent.id} ref={(el) => { if (el) tiles.current.set(agent.id, el); else tiles.current.delete(agent.id); }}>
+                <div className="agent-head">
+                  <span className="agent-avatar" style={{ background: `var(--avatar-${avatarTone(agent.id)})` }} aria-hidden="true">{initial}</span>
+                  <div className="agents-row-details">
+                    <h2>{agent.name}</h2>
+                    {agent.persona && <p className="agents-persona">{agent.persona}</p>}
+                    <dl className="agents-meta">
+                      <div><dt>Model</dt><dd>{modelLabel(agent.model, providers)}</dd></div>
+                      <div><dt>Scope</dt><dd>{sources.length ? sources.join(", ") : "No sources selected"}</dd></div>
+                    </dl>
+                  </div>
+                  <div className="agents-actions agent-tools" role="group" aria-label={`Actions for ${agent.name}`}>
+                    <button type="button" className={`agent-tool${run?.status === "running" ? " is-busy" : ""}`} aria-label={"Check " + agent.name}
+                      aria-describedby={`agent-check-note-${agent.id}`} aria-busy={run?.status === "running" || undefined}
+                      data-tip={disclosure} disabled={run?.status === "running"}
+                      onClick={() => startCheck(workspaceId, query, agent, sent, model)}>
+                      <Icon name={run?.status === "running" ? "refresh" : "play"} />
+                    </button>
+                    <span id={`agent-check-note-${agent.id}`} className="visually-hidden">{disclosure}</span>
+                    <button type="button" className="agent-tool" aria-label={"Check-ins for " + agent.name} aria-expanded={open("check-ins")} onClick={() => togglePanel(agent.id, "check-ins")}><Icon name="clock" /></button>
+                    <button type="button" className="agent-tool" aria-label={"Memory and skills for " + agent.name} aria-expanded={open("context")} onClick={() => togglePanel(agent.id, "context")}><Icon name="bookmark" /></button>
+                    <Link className="agent-tool" to={`/scheduled-jobs?template=morning-brief&agent=${encodeURIComponent(agent.id)}`} aria-label={`Schedule a morning brief for ${agent.name}`}><Icon name="sun" /></Link>
+                    <button type="button" className="agent-tool" aria-label={"Edit " + agent.name} onClick={() => setEditing(agent)}><Icon name="edit" /></button>
+                    <button type="button" className="agent-tool agent-tool-danger" aria-label={"Delete " + agent.name} onClick={() => setDeleting(agent)}><Icon name="trash" /></button>
+                  </div>
                 </div>
-                <div className="agents-actions">
-                  <button type="button" className="btn" aria-label={"Check " + agent.name} aria-expanded={panel?.id === agent.id && panel.kind === "check"} onClick={() => togglePanel(agent.id, "check")}>Check</button>
-                  <button type="button" className="btn" aria-label={"Context for " + agent.name} aria-expanded={panel?.id === agent.id && panel.kind === "context"} onClick={() => togglePanel(agent.id, "context")}>Context</button>
-                  <Link className="btn" to={`/scheduled-jobs?template=morning-brief&agent=${encodeURIComponent(agent.id)}`} aria-label={`Schedule a morning brief for ${agent.name}`}>Morning brief</Link>
-                  <button type="button" className="btn" aria-label={"Edit " + agent.name} onClick={() => setEditing(agent)}>Edit</button>
-                  <button type="button" className="btn" aria-label={"Delete " + agent.name} onClick={() => setDeleting(agent)}>Delete</button>
-                </div>
-                {panel?.id === agent.id && panel.kind === "check" && <AgentCheckPanel key={agent.revision} agent={agent} query={query} onClose={() => setPanel(null)} />}
-                {panel?.id === agent.id && panel.kind === "context" && <AgentContextPanel agent={agent} query={query} onClose={() => setPanel(null)} />}
+                {run && <AgentCheckPanel run={run} agentName={agent.name} onClose={() => dismissCheck(run.key)} />}
+                {open("check-ins") && <AgentSchedulePanel agent={agent} query={query} onClose={() => setPanel(null)} />}
+                {open("context") && <AgentContextPanel agent={agent} query={query} onClose={() => setPanel(null)} />}
               </li>
             );
           })}
@@ -88,7 +141,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
       <AgentEditor
         editing={editing}
         query={query}
-        providers={keys.data?.providers ?? []}
+        providers={providers}
         modelsLoading={keys.isPending}
         modelsError={keys.isError}
         onClose={() => setEditing(null)}

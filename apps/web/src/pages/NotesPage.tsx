@@ -117,7 +117,7 @@ export function NotesPage() {
           setBookmark={(path, checked) => savePreference({ kind: "bookmark", path, checked })}
           onArchive={bins.archive} onDelete={bins.askDelete}
           onNewFolder={parent => setFolderRequest({ parent, workspaceId: wsId })} toolbarStart={<>
-            <button className="note-icon" type="button" aria-label="New note" title="New note" onClick={() => newNote()}><Icon name="plus" /></button>
+            <button className="note-icon is-add" type="button" aria-label="New note" title="New note" onClick={() => newNote()}><Icon name="plus" /></button>
             <NewFolder key={wsId} workspaceId={wsId} current={path} folders={folders}
               request={folderRequest?.workspaceId === wsId ? folderRequest : undefined} />
           </>} toolbarEnd={<>
@@ -154,7 +154,7 @@ export function NotesPage() {
             <h2>No note is open</h2>
             <p>Choose one in the file list, or find it by name.</p>
             <div className="note-empty-actions">
-              <button type="button" onClick={() => newNote()}><Icon name="plus" />Create a note</button>
+              <button type="button" className="btn btn-primary" onClick={() => newNote()}><Icon name="plus" />Create a note</button>
               <button type="button" onClick={() => window.dispatchEvent(new Event("nexus:palette"))} aria-keyshortcuts="Control+O">
                 <Icon name="search" />Go to a note<span className="kbd-pair"><kbd>Ctrl</kbd><kbd>O</kbd></span></button>
             </div>
@@ -240,7 +240,7 @@ function NewNoteForm({ folders, templates, zone }: {
         {templates.length === 0 ? <option value="" disabled>Notes in templates/ appear here</option> : null}
       </select></label>
       <div className="row new-note-actions"><button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-        <button type="submit" className="btn btn-primary" disabled={create.isPending}>Create note</button></div>
+        <button type="submit" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />Create note</button></div>
       {create.error ? <ErrorNote error={create.error} /> : null}
     </form>
     </Modal>
@@ -571,8 +571,8 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
         <section className="details-group">
           <h2>File</h2>
           <div className="file-actions">
-            <button type="button" className="link-button" disabled={showSaved}
-              onClick={() => { if (mode === "edit") setMode("split"); setAddingProperty(true); }}>Add a property</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={showSaved}
+              onClick={() => { if (mode === "edit") setMode("split"); setAddingProperty(true); }}><Icon name="plus" />Add a property</button>
             <NoteHistory workspaceId={wsId} path={path} disabled={dirty || save.isPending || openChanges.length > 0} />
             <MergeNote workspaceId={wsId} path={path} notes={allNotes} disabled={dirty || save.isPending || openChanges.length > 0} />
             <button className="link-button" disabled={duplicate.isPending} onClick={() => duplicate.mutate(n.revision)}>Duplicate saved note</button>

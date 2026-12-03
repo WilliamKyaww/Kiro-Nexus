@@ -418,6 +418,10 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .note-empty-actions button:hover { background: var(--hover); }
 .note-empty-actions button .i { color: var(--ink-3); }
 .note-empty-actions .kbd-pair { display: inline-flex; gap: 3px; margin-left: auto; }
+/* Create a note adds something, so it takes the accent fill and the plus (DEC-066). */
+.note-empty-actions button.btn-primary, .note-empty-actions button.btn-primary .i { background: var(--accent); color: var(--on-accent); }
+.note-empty-actions button.btn-primary:hover { background: var(--accent-hover); }
+.note-empty-actions button.btn-primary .i { background: none; }
 
 /* The new-note dialog. */
 .new-note-dialog .new-note { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
@@ -484,3 +488,5 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 /* Seven tools fit the 221 px file list (Archive and Recently deleted joined it, 2 December). */
 .files-toolbar { gap: 1px; }
 .files-toolbar .note-icon { width: 27px; }
+/* The two add squares (New note, New folder) stand apart, and from the tools after them. */
+.files-toolbar .note-icon.is-add { margin-inline-end: 4px; }

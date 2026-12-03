@@ -380,7 +380,7 @@ function NoteLinks({ issue, onChange, busy, pendingLinks }: { issue: IssueView; 
             {(note.data?.headings ?? []).map((h) => <option key={h.slug} value={h.slug}>{"  ".repeat(h.depth - 1)}{h.text}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={!notePath || busy}>Add link</button>
+        <button type="submit" className="btn btn-primary" disabled={!notePath || busy}><Icon name="plus" />Add link</button>
       </form>
     </section>
   );

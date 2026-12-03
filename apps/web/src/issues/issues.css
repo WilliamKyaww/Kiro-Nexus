@@ -294,7 +294,7 @@
 .ni-title input::placeholder { color: var(--ink-3); }
 .ni-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
 .ni-field legend { margin-bottom: 6px; padding: 0; }
-.ni-field textarea { min-height: 96px; resize: vertical; font-weight: 400; }
+.ni-field textarea { min-height: calc(5lh + 16px); max-height: 50vh; field-sizing: content; overflow-y: auto; font-weight: 400; }
 .ni-checklist ul { display: grid; gap: 2px; margin: 0 0 4px; padding: 0; list-style: none; }
 .ni-checklist li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 2px 0 6px; border-radius: 6px; font-weight: 400; }
 .ni-checklist li:hover { background: var(--hover); }

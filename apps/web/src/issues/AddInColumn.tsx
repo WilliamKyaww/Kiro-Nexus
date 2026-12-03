@@ -46,7 +46,7 @@ export function useAddInColumn({ projectId, status, onAdded }: { projectId: stri
   const name = `Add an issue to ${where}`;
   // While the field is open, the button takes focus back to it.
   const button = (
-    <button ref={opener} type="button" className="icon-btn column-add-open" disabled={!projectId} aria-label={name} title={name}
+    <button ref={opener} type="button" className="icon-btn is-add column-add-open" disabled={!projectId} aria-label={name} title={name}
       onClick={() => (open ? input.current?.focus() : setOpen(true))}>
       <Icon name="plus" />
     </button>
@@ -60,7 +60,7 @@ export function useAddInColumn({ projectId, status, onAdded }: { projectId: stri
       </label>
       <p className="hint" id={`add-hint-${status}`}>Enter adds it to the end of {where}. Escape closes.</p>
       <div className="row">
-        <button type="submit" className="primary" disabled={create.isPending || !title.trim()}>{create.isPending ? "Adding…" : "Add issue"}</button>
+        <button type="submit" className="primary" disabled={create.isPending || !title.trim()}><Icon name="plus" />{create.isPending ? "Adding…" : "Add issue"}</button>
         <button type="button" onClick={close}>Cancel</button>
       </div>
       {create.error ? <ErrorNote error={create.error} /> : null}

@@ -32,7 +32,7 @@ test("discard a teaching draft, then edit and save another as Markdown", async (
     const url = new URL(await launchUrl(service));
     url.pathname = "/agents";
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Context for Skills coach" }).click();
+    await page.getByRole("button", { name: "Memory and skills for Skills coach" }).click();
     await page.getByRole("button", { name: "Teach a task" }).click();
     const source = "Read the fictional meeting note.";
     await page.getByRole("textbox", { name: "Completed exchange or task steps" }).fill(source);
