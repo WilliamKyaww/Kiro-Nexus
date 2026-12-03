@@ -39,6 +39,7 @@
 .composer-notes { display: grid; gap: 2px; margin: 8px 2px 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
 .composer-notes p { max-width: 80ch; margin: 0; }
 .composer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 6px; }
+.composer-notes .agent-choice { width: auto; max-width: min(100%, 16rem); }
 /* The compact one-row version takes follow-ups: 12 px corners, the text growing with what is typed. */
 .composer-form-compact { margin-top: 18px; }
 .composer-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 8px 8px 14px; border-radius: 12px; }
@@ -54,6 +55,16 @@
 .msg-user { display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; }
 .msg-user .question { max-width: 72%; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; background: var(--sunk); overflow-wrap: anywhere; }
 .msg-user .ask-tag { margin-top: 10px; }
+.msg-user .agent-turn-label { max-width: 32%; flex: 0 1 auto; overflow-wrap: anywhere; }
+.agent-run-details { margin-top: 6px; color: var(--ink-3); font-size: 12.5px; overflow-wrap: anywhere; }
+.agent-run-details summary { width: fit-content; cursor: pointer; }
+.agent-run-details p { margin: 4px 0; }
+.agent-run-status { text-transform: capitalize; }
+.agent-approval { margin-top: 10px; overflow-wrap: anywhere; }
+.agent-approval dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+.agent-approval dt { color: var(--ink-3); }
+.agent-approval dd { margin: 0; white-space: pre-wrap; }
+.agent-approval .row { flex-wrap: wrap; }
 .ask-tag { display: inline-flex; align-items: center; flex: none; padding: 1px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 650; line-height: 1.45; }
 /* The answer: a bordered card on the panel, the meta line first, then its sections. */
 .answer { padding: 18px 22px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-wrap: anywhere; }

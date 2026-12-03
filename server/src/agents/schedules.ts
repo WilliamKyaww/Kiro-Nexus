@@ -47,6 +47,7 @@ function nextSlot(at: string, now: number, intervalMinutes: number): string {
 
 type RunCheck = (service: WorkspaceService, id: string, revision: string, rule: AgentCheckRule, signal: AbortSignal) => Promise<AgentCheck>;
 type ReadProfiles = (service: WorkspaceService) => Promise<AgentProfile[]>;
+type TickJobs = (service: WorkspaceService) => Promise<void>;
 
 const schedulers = new WeakMap<WorkspaceService, AgentScheduler>();
 
@@ -61,6 +62,7 @@ class AgentScheduler {
     private readonly service: WorkspaceService,
     private readonly profiles: ReadProfiles,
     private readonly check: RunCheck,
+    private readonly tickJobs?: TickJobs,
   ) {}
 
   async start(): Promise<void> {
@@ -127,6 +129,7 @@ class AgentScheduler {
     if (this.closed || this.state.service !== this.service || this.ticking) return;
     this.ticking = true;
     try {
+      await this.tickJobs?.(this.service).catch(() => undefined);
       const file = parseSchedules(await this.service.readDataFile(FILE, true));
       const now = clock.now().getTime();
       const due = file.rows.filter(({ schedule }) => schedule.enabled && schedule.nextAt && Date.parse(schedule.nextAt) <= now && schedule.last?.status !== "running");
@@ -214,9 +217,9 @@ class AgentScheduler {
   }
 }
 
-export function installSchedules(state: AppState, profiles: ReadProfiles, check: RunCheck): void {
+export function installSchedules(state: AppState, profiles: ReadProfiles, check: RunCheck, tickJobs?: TickJobs): void {
   state.onOpen.push(async (service) => {
-    const scheduler = new AgentScheduler(state, service, profiles, check);
+    const scheduler = new AgentScheduler(state, service, profiles, check, tickJobs);
     schedulers.set(service, scheduler);
     await scheduler.start();
   });

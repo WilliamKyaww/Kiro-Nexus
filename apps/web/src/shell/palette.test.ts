@@ -13,14 +13,15 @@ const results: SearchAllView = {
 
 describe("the pages", () => {
   it("offers every section, Settings and Workspace before any typing", () => {
-    expect(matchingPages("", true).map((p) => p.label)).toEqual(["Home", "Chat", "Agents", "Notes", "Graph", "Projects", "Calendar", "Timetable", "Notifications", "Keys", "Settings", "Workspace"]);
+    expect(matchingPages("", true).map((p) => p.label)).toEqual(["Home", "Chat", "Agents", "Capabilities", "Scheduled jobs", "Artefacts", "Messaging", "Notes", "Graph", "Projects", "Calendar", "Timetable", "Notifications", "Keys", "Settings", "Workspace"]);
   });
   it("offers only Keys, Settings and Workspace while no workspace is open", () => {
     expect(matchingPages("", false).map((p) => p.to)).toEqual(["/keys", "/settings", "/workspace"]);
   });
   it("filters by name, ignoring case", () => {
     expect(matchingPages("CAL", true).map((p) => p.label)).toEqual(["Calendar"]);
-    expect(matchingPages("o", true).map((p) => p.label)).toEqual(["Home", "Notes", "Projects", "Notifications", "Workspace"]);
+    expect(matchingPages("o", true).map((p) => p.label)).toEqual(["Home", "Scheduled jobs", "Notes", "Projects", "Notifications", "Workspace"]);
+    expect(matchingPages("artifacts", true).map((p) => p.label)).toEqual(["Artefacts"]);
   });
 });
 

@@ -1,21 +1,9 @@
 // Pure helpers for the weekly timetable (nexus-refresh, DEC-049): the week's dates, which entries
 // apply on a date, and side-by-side lanes for overlapping blocks.
-import { clockMinutes, type TimetableEntry } from "@nexus/schema";
+import { addDays, clockMinutes, weekdayOf, type TimetableEntry } from "@nexus/schema";
+export { addDays, appliesOn, weekdayOf } from "@nexus/schema";
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
-
-/** YYYY-MM-DD arithmetic in UTC, so no local clock change shifts a date. */
-export function addDays(date: string, n: number): string {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-/** 1 = Monday … 7 = Sunday. */
-export function weekdayOf(date: string): number {
-  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
-  return day === 0 ? 7 : day;
-}
 
 /** The Monday-to-Sunday dates of the week that contains `date`. */
 export function weekOf(date: string): string[] {
@@ -30,10 +18,6 @@ export function rangeTitle(dates: string[]): string {
   const sameMonth = first.getUTCMonth() === last.getUTCMonth();
   return `${first.getUTCDate()}${sameMonth ? "" : ` ${month(first)}`} – ${last.getUTCDate()} ${month(last)} ${last.getUTCFullYear()}`;
 }
-
-/** Whether an entry happens on a date: its weekday, within its optional term. */
-export const appliesOn = (e: Pick<TimetableEntry, "weekday" | "from" | "until">, date: string) =>
-  e.weekday === weekdayOf(date) && (!e.from || e.from <= date) && (!e.until || e.until >= date);
 
 export interface Laned<T> { item: T; start: number; end: number; lane: number; lanes: number }
 

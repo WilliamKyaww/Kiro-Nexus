@@ -34,7 +34,7 @@ function summarise(a: StoredAnswer): string {
 export function priorTurns(messages: Message[]): PriorTurn[] {
   const turns: PriorTurn[] = [];
   for (const m of messages) {
-    if (m.role !== "assistant" || m.status !== "complete" || !m.answer || !m.runId) continue;
+    if (m.role !== "assistant" || m.status !== "complete" || !m.answer || !m.runId || m.authority === "agent") continue;
     const q = messages.find((x) => x.role === "user" && x.runId === m.runId);
     if (q?.text) turns.push({ question: q.text, answer: summarise(m.answer) });
   }

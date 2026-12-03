@@ -8,21 +8,27 @@ import { _electron as electron } from "@playwright/test";
 
 /**
  * @param {{ exe: string; appDir: string; where: string; version: string; base: string; shots: string;
- *   check: (name: string, ok: boolean, detail?: string) => void }} o
+ *   check: (name: string, ok: boolean, detail?: string) => void; env?: Record<string, string>;
+ *   afterLaunch?: (app: import("@playwright/test").ElectronApplication) => Promise<void>;
+ *   afterBoard?: (win: import("@playwright/test").Page, profile: string) => Promise<void> }} o
  *   `base` is a temporary folder for the profile and the sample's copy; `where` names the copy
- *   being checked ("the unzipped copy", "the installed copy").
+ *   being checked ("the unzipped copy", "the installed copy"). Another check can add steps
+ *   (package-smoke.mjs --agent-receipts): `env` joins the app's environment, `afterLaunch` runs
+ *   once the app is running and `afterBoard` after the board, before quitting.
  */
-export async function firstRun({ exe, appDir, where, version, base, shots, check }) {
+export async function firstRun({ exe, appDir, where, version, base, shots, check, env: extraEnv = {}, afterLaunch, afterBoard }) {
   const profile = join(base, "profile");
   const sample = join(base, "Nexus sample");
   const env = { ...process.env, NEXUS_PROFILE_DIR: profile };
   for (const k of ["ELECTRON_RUN_AS_NODE", "NEXUS_WORKSPACE", "NEXUS_SERVICE_ENTRY", "NEXUS_WEB_DIST", "NEXUS_SAMPLE_DIR", "NODE_PATH"]) delete env[k];
+  Object.assign(env, extraEnv);
   let app;
   try {
     app = await electron.launch({ executablePath: exe, args: [], env, cwd: base, timeout: 60_000 });
     const info = await app.evaluate(({ app: a }) => ({ name: a.getName(), version: a.getVersion(), appPath: a.getAppPath(), exe: process.execPath, electron: process.versions.electron }));
     check(`runs from ${where}`, info.exe === exe && info.appPath === appDir, `${info.exe}, app ${info.appPath}`);
     check("name and version", info.name === "Nexus" && info.version === version, `${info.name} ${info.version}, Electron ${info.electron}`);
+    if (afterLaunch) await afterLaunch(app);
 
     const win = await app.firstWindow();
     await win.getByRole("heading", { name: "Workspace", level: 1 }).waitFor({ timeout: 30_000 });
@@ -43,6 +49,7 @@ export async function firstRun({ exe, appDir, where, version, base, shots, check
     await win.getByText("Build calendar view").first().waitFor({ timeout: 15_000 });
     check("board shows NEX-1", true);
     await win.screenshot({ path: join(shots, "board.png") });
+    if (afterBoard) await afterBoard(win, profile);
 
     check("workspace lock held while running", (await readdir(join(sample, ".nexus"))).includes("lock"));
     await app.close();

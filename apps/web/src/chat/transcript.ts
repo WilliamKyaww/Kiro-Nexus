@@ -80,7 +80,7 @@ export function formatMessage(message: Message): string {
 export function formatTranscript(conversation: Conversation): string {
   const messages = conversation.messages.map((m) => {
     const speaker = m.role === "user" ? "You" : "Nexus";
-    const mode = m.authority === "edit" ? "Edit" : m.authority === "chat" ? "Chat" : "Ask";
+    const mode = m.authority === "agent" ? (m.agent?.name ?? "Agent") : m.authority === "edit" ? "Edit" : m.authority === "chat" ? "Chat" : "Ask";
     const body = formatMessage(m);
     return `## ${speaker} · ${mode}\n\n${m.role === "user" ? plain(body) : body}`;
   });

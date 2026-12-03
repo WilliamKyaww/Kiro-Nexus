@@ -13,6 +13,7 @@ export function replaySource(messages: Message[], selectedId: string) {
   const answer = messages.find((m) => m.role === "assistant" && m.runId === selected.runId);
   if (!question?.text || question.status !== "complete" || !answer || answer.status === "running") return null;
   if (question.authority === "edit" || answer.authority === "edit" || question.correctionOf || answer.correctionOf || answer.edit) return null;
+  if (question.authority === "agent" || answer.authority === "agent") return null;
   return { question, answer, mode: question.authority === "chat" ? "chat" as const : "ask" as const };
 }
 

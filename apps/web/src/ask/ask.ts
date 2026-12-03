@@ -2,7 +2,7 @@
 import { useRef, useSyncExternalStore } from "react";
 import { ulid } from "ulid";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ChangeView } from "@nexus/schema";
+import type { AgentAnswerSource, ChangeView, StartAgentRun } from "@nexus/schema";
 import { ApiError, api } from "../api";
 
 export interface Citation {
@@ -28,7 +28,11 @@ export interface Message {
   };
   error: null | { code: string; message: string };
   /** The run's authority. Absent in older conversations, whose turns were all Ask turns. */
-  authority?: "ask" | "edit" | "chat";
+  authority?: "ask" | "edit" | "chat" | "agent";
+  agent?: { id: string; name: string; revision: string };
+  agentSources?: AgentAnswerSource[];
+  agentHasDrafts?: boolean;
+  origin?: "telegram" | "discord";
   /** Edit turns only: what the run proposed for review. */
   edit?: EditOutcome | null;
   /** A correction's turns: the rejected change they correct (R6-5). */
@@ -49,6 +53,7 @@ export interface AskStatus {
   routing?: { mode: "auto" | "pinned" | "chosen"; routes: number };
 }
 export type AskMode = "ask" | "edit" | "chat";
+export type AgentSelection = Pick<StartAgentRun, "agentId" | "agentRevision" | "workspaceRoot">;
 export interface RouteChoice { providerId: string; modelId: string }
 
 export const askStatusKey = ["ask", "status"] as const;
@@ -95,18 +100,22 @@ export function useAsk() {
   const client = useQueryClient();
   const submission = useRef<{ fingerprint: string; id: string } | null>(null);
   return useMutation({
-    mutationFn: async ({ question, conversationId, workspaceId, mode = "ask", route = null }: { question: string; conversationId?: string; workspaceId?: string; mode?: AskMode; route?: RouteChoice | null }) => {
+    mutationFn: async ({ question, conversationId, workspaceId, mode = "ask", route = null, agent }: {
+      question: string; conversationId?: string; workspaceId?: string; mode?: AskMode; route?: RouteChoice | null; agent?: AgentSelection;
+    }) => {
       const body = { question, mode, ...(route ? { route } : {}) };
       let started: { runId: string; conversationId: string };
-      if (conversationId) {
+      if (conversationId && !agent) {
         started = await api.post(`/conversations/${encodeURIComponent(conversationId)}/ask`, body);
       } else {
         if (!workspaceId) throw new ApiError(409, "NO_WORKSPACE", "Open a workspace before sending a message.");
-        const fingerprint = JSON.stringify([workspaceId, body]);
+        const input = agent ? { ...agent, workspaceId, conversationId, question } : { ...body, workspaceId };
+        const fingerprint = JSON.stringify(input);
         const selected = submission.current?.fingerprint === fingerprint ? submission.current : { fingerprint, id: ulid() };
         submission.current = selected;
         try {
-          started = await api.post("/conversations/start", { ...body, workspaceId, submitId: selected.id });
+          started = agent ? await api.post("/agent-runs", { ...input, requestId: selected.id })
+            : await api.post("/conversations/start", { ...input, submitId: selected.id });
         } catch (error) {
           // An uncertain delivery keeps the ID so retry can recover the accepted conversation.
           if (error instanceof ApiError && error.status < 500) submission.current = null;
@@ -130,8 +139,8 @@ export function useAsk() {
   });
 }
 
-export function cancelRun(runId: string) {
-  return api.post(`/ask-runs/${encodeURIComponent(runId)}/cancel`);
+export function cancelRun(runId: string, agent = false) {
+  return api.post(`/${agent ? "agent-runs" : "ask-runs"}/${encodeURIComponent(runId)}/cancel`);
 }
 
 /**

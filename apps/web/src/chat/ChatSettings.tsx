@@ -6,7 +6,6 @@ import { Link } from "react-router";
 import { ApiError } from "../api";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
-import { useAskStatus } from "../ask/ask";
 import { keyApi, statusText, useKeys, useKeysRefresh, type KeyView } from "../keys/keys";
 import { ModelSelect } from "./ChatBits";
 import { useChatPrefs } from "./chatPrefs";
@@ -37,7 +36,6 @@ function KeyLine({ k, onMessage }: { k: KeyView; onMessage: (m: string) => void 
 
 export function ChatSettings({ onClose }: { onClose: () => void }) {
   const keys = useKeys();
-  const status = useAskStatus();
   const refresh = useKeysRefresh();
   const prefs = useChatPrefs();
   const [message, setMessage] = useState<string | null>(null);
@@ -51,7 +49,6 @@ export function ChatSettings({ onClose }: { onClose: () => void }) {
     setChecking(false);
     await refresh();
   };
-  const editOk = status.data?.edit?.available === true;
   return (
     <aside className="chat-side chat-settings" aria-label="Chat settings">
       <header className="side-head">
@@ -62,7 +59,7 @@ export function ChatSettings({ onClose }: { onClose: () => void }) {
         <section className="side-section">
           <label className="side-label">Model<ModelSelect compact /></label>
           <p className="hint">
-            {prefs.mode === "chat" ? "Chat mode: the model answers directly and does not read your workspace." : `Ask mode: Nexus reads your workspace and cites it.${editOk ? " Edit proposes changes for review." : ""}`}
+            {prefs.mode === "chat" ? "Default mode is Chat." : "Default mode is Ask."} Named agents use the model and sources from their agent profile.
             {" "}Switch modes in the composer.
           </p>
         </section>

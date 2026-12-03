@@ -156,6 +156,62 @@ Checks:
 - Screenshots in `.tmp/refresh/batch3/` and `.tmp/refresh/batch4/`.
 - The full Edge suite (STATE.md).
 
+### Read-only runs with a named agent (verified by Codex, 2 December 2026)
+
+- **Agent** in the Home, Chat and dock composer selects a workspace agent. Runs use that profile's model and selected sources. The transcript shows the agent name and links to its durable status through **Run details**.
+- Repeated submission returns the original run. **Stop** cancels active or queued work. On restart, a saved answer retains its run ID and unfinished work shows an interruption.
+- Seven Edge checks with an isolated profile and provider double verified the 390 px dock, duplicate admission, Stop, storage failure and three crash boundaries. Six existing first-send, replay and correction Edge checks also passed. [T01 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
+
+### Scoped tool receipts and sources (verified by Codex, 2 December 2026)
+
+- An agent run gets tools for its selected sources. The timetable is opt-in and returns the workspace owner's entries. The reply links to verified sources and **Run details** shows the tool outcomes and record counts.
+- The Edge provider double verified an accepted issue deadline and the linked class, timetable revocation, unsettled notes, private agent-context paths, cancellation on workspace switch and a version-one database migration. [T02 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
+
+### Local drafts and approvals (verified by Codex, 2 December 2026)
+
+- A named agent can draft an issue, propose a status, preview a zoned calendar event or draft a Markdown note. The user can review the fields and see the original approval receipt in Chat.
+- An isolated provider-double journey verified the existing journal's Reject path and one calendar event across concurrent confirmation and process restart. Changed and expired previews were refused. [T03 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-1--one-agent-and-one-execution-path)
+
+### Installed capabilities (verified by Codex, 2 December 2026)
+
+- Capabilities lists a workspace agent's installed skills and tools. Select a skill to read its Markdown or change its selection. Select a tool group to inspect individual operations, their effects and the required scope.
+- The Edge provider double verified that disabling Draft issue refused the next dispatch while Read issues remained available. Keyboard access, the 390 px detail view, both themes and AI-off settings were checked. [T04 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-2--capabilities-and-external-skills)
+
+### External Markdown skills (verified by Codex, 2 December 2026)
+
+- Capabilities previews a GitHub skill at its verified commit and installs the reviewed Markdown disabled. A user can enable it per agent, preview a revision update and uninstall it. Locally edited files remain available in Notes.
+- The synthetic repository and provider doubles verified exact installed bytes, selected excerpts, update recovery and installed-library access during a failed discovery request. [External Markdown skills](docs/agent-skills.md)
+
+### Scheduled agent jobs (verified by Codex, 2 December 2026)
+
+- **Scheduled jobs** previews one-off, daily and weekly work in its selected zone. Personal reminders run with AI off. Morning briefs use the selected agent's scoped read tools and open their saved conversation.
+- The frozen-clock journeys verified recurrence across clock changes, missed slots, edits and independent manual runs. A copied workspace with the same manifest starts paused. Existing Agent check-ins display their current state on the page and keep their existing controls. [T06 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-3--jobs-and-a-unified-notification-feed)
+
+### Agent notifications (verified by Codex, 2 December 2026)
+
+- Notifications shows job results and local decisions alongside ordinary reminders. A receipt opens its job or conversation and shows desktop delivery separately.
+- An isolated Electron notification double verified quiet hours, one receipt across surfaces and restart, click-through, denial and unacknowledged delivery. Browser tests checked the offline status and a different workspace. [T07 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-3--jobs-and-a-unified-notification-feed)
+
+### Artefact library and morning brief reports (verified by Codex, 2 December 2026)
+
+- A morning brief publishes its Markdown and sources to **Artefacts**. The report links back to the run and scheduled job. The downloaded bytes match the recorded digest.
+- The library previews PDF and CSV references in place, opens HTTPS links on request and shows when an original file has changed or disappeared. Edge journeys verified two interrupted publications, source bytes and removal of a reference. [T08 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-4--artefacts-and-reusable-outputs)
+
+### Private Telegram connection and pairing (verified with the Bot API double, 2 December 2026)
+
+- **Messaging** verifies the bot identity, reports gateway conflicts and pairs one private Telegram chat after local confirmation. Capabilities links to the same connection. Pause and Disconnect stop polling.
+- Synthetic tests verified Windows credential protection, session-only fallback, restart, expired links and rejection of a copied workspace. [T09 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-5--telegram-as-the-first-remote-interface)
+
+### Telegram reminders and brief delivery (verified with the Bot API double, 2 December 2026)
+
+- A paired message previews a one-off reminder in the workspace zone. A repeated confirmation keeps one job. A scheduled brief can send its readiness summary while retaining the report in Nexus.
+- The isolated double verified inbound restart, one private destination, 429 recovery and explicit retry after unknown delivery without another model call. [T10 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-5--telegram-as-the-first-remote-interface)
+
+### Private Discord messaging (verified with the Discord double, 3 December 2026)
+
+- **Messaging → Discord** connects a dedicated bot and pairs one private chat after local confirmation. The paired chat can receive agent replies, personal reminders and morning brief summaries while the workspace is open.
+- Edge verified delivery after reconnect, one reminder through replay and restart, refusal of a second sender and a Discord disconnect alongside an active Telegram connection. The live Discord smoke is pending. [X2 evidence](.kiro/specs/agentic-platform-expansion/tasks.md#expansion-after-the-pilot)
+
 ### Will's second 2 December round (verified by Claude Code, 2 December 2026)
 
 **Shell and pages.**

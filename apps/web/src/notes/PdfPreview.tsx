@@ -4,7 +4,7 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { api } from "../api";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
-export default function PdfPreview({ endpoint }: { endpoint: string }) {
+export default function PdfPreview({ endpoint, previewPath }: { endpoint?: string; previewPath?: string }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1), [zoom, setZoom] = useState(100);
   const [message, setMessage] = useState(""), [pageText, setPageText] = useState("");
@@ -13,7 +13,7 @@ export default function PdfPreview({ endpoint }: { endpoint: string }) {
     let active = true;
     let load: ReturnType<typeof getDocument> | undefined;
     async function open() {
-      const bytes = await (await api.file(endpoint + "preview")).arrayBuffer();
+      const bytes = await (await api.file(previewPath ?? (endpoint + "preview"))).arrayBuffer();
       if (!active) return;
       load = getDocument({ data: new Uint8Array(bytes), useWorkerFetch: false, useWasm: false, disableFontFace: true,
         useSystemFonts: true, enableXfa: false, maxImageSize: 16_000_000 });
@@ -25,7 +25,7 @@ export default function PdfPreview({ endpoint }: { endpoint: string }) {
         "This PDF could not be opened. You can download the original.");
     });
     return () => { active = false; void load?.destroy(); };
-  }, [endpoint]);
+  }, [endpoint, previewPath]);
   useEffect(() => {
     if (!doc || !surface.current) return;
     const container = surface.current;

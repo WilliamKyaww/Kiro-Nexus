@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const AGENT_SOURCES = ["notes", "issues", "calendar"] as const;
+export const AGENT_SOURCES = ["notes", "issues", "calendar", "timetable"] as const;
 export type AgentSource = typeof AGENT_SOURCES[number];
 
 export const AgentModel = z.strictObject({
@@ -13,7 +13,7 @@ export const AgentFields = z.strictObject({
   name: z.string().trim().min(1).max(80),
   persona: z.string().trim().max(4000),
   model: AgentModel.nullable(),
-  scope: z.strictObject({ notes: z.boolean(), issues: z.boolean(), calendar: z.boolean() }),
+  scope: z.strictObject({ notes: z.boolean(), issues: z.boolean(), calendar: z.boolean(), timetable: z.boolean().optional() }),
 });
 export type AgentFields = z.infer<typeof AgentFields>;
 
@@ -50,6 +50,7 @@ export const AgentStatusDraft = z.strictObject({
   after: AgentIssueStatus,
   baseRevision: z.number().int().positive(),
 });
+export type AgentStatusDraft = z.infer<typeof AgentStatusDraft>;
 export const AgentSuggestion = AgentFinding.extend({ statusChange: AgentStatusDraft.nullable() });
 export const ReviewAgentSuggestion = z.strictObject({
   checkId: z.string().regex(/^check_[0-9A-HJKMNP-TV-Z]{26}$/),

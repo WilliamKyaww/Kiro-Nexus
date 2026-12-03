@@ -1,0 +1,15 @@
+.jobs-page { max-width: 72rem; margin-inline: auto; }
+.jobs-page .page-head, .job-row { gap: 12px; flex-wrap: wrap; }
+.jobs-page .row { flex-wrap: wrap; }
+.job-list { margin: 16px 0; padding: 0; list-style: none; border-block-start: 1px solid var(--line); }
+.job-list > li { padding-block: 12px; border-block-end: 1px solid var(--line); }
+.job-row { display: flex; justify-content: space-between; align-items: start; overflow-wrap: anywhere; }
+.job-row h2, .job-row h3, .job-row p { margin: 0; }
+.job-row p { color: var(--ink-3); margin-block-start: 4px; }
+.job-editor { max-width: 48rem; padding: 16px; border: 1px solid var(--line); border-radius: 9px; }
+.job-form { display: grid; gap: 10px; }
+.job-form label { display: grid; gap: 4px; min-width: 0; }
+.job-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 10px; }
+.job-preview { margin-top: 16px; padding-top: 12px; border-block-start: 1px solid var(--line); }
+.job-history ul { margin: 12px 0; padding-inline-start: 20px; }
+.job-history li > * { margin-inline-end: 10px; }

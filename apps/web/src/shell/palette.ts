@@ -30,7 +30,7 @@ export function matchingPages(query: string, hasWorkspace: boolean): PaletteOpti
   const q = query.trim().toLowerCase();
   return pages
     .filter((p) => hasWorkspace || !p.needsWorkspace)
-    .filter((p) => !q || p.label.toLowerCase().includes(q))
+    .filter((p) => !q || p.label.toLowerCase().includes(q) || p.aliases?.some(alias => alias.toLowerCase().includes(q)))
     .map((p, i) => ({ id: `palette-page-${i}`, kind: "page" as const, label: p.label, hint: "Go to", to: p.to }));
 }
 

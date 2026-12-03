@@ -3,6 +3,7 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { AgentAnswerSource, MessagingPlatform } from "@nexus/schema";
 import { isNodeError, NexusError } from "../errors";
 import { faultPoint } from "../faults";
 import { atomicWrite } from "../workspace/atomic";
@@ -50,7 +51,11 @@ export const Message = z.object({
   }).nullable(),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
   // Added in run 4 (Edit mode). Older files have neither field: those turns were Ask turns.
-  authority: z.enum(["ask", "edit", "chat"]).optional(),
+  authority: z.enum(["ask", "edit", "chat", "agent"]).optional(),
+  agent: z.object({ id: z.string(), revision: z.string(), name: z.string() }).optional(),
+  agentSources: z.array(AgentAnswerSource).optional(),
+  agentHasDrafts: z.boolean().optional(),
+  origin: MessagingPlatform.optional(),
   edit: z.object({
     reviewRunId: z.string().nullable(),
     phase: z.string().nullable(),

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { ReviewAgentSuggestion, type AgentProfile, type ChangeView, type ProposedOperation } from "@nexus/schema";
+import { ReviewAgentSuggestion, type AgentProfile, type AgentStatusDraft, type ChangeView, type ProposedOperation } from "@nexus/schema";
 import { parseBody } from "../app";
 import { NexusError } from "../errors";
 import { requireEngine } from "../review";
@@ -29,6 +29,11 @@ async function selectedDraft(service: WorkspaceService, agent: AgentProfile, sel
 
 type Target = (query: unknown, params: unknown) => Promise<{ service: WorkspaceService; agent: AgentProfile }>;
 
+export function issueStatusOperation(opId: string, change: AgentStatusDraft): ProposedOperation {
+  return { opId, kind: "record.updateField", file: ".nexus/issues.json", recordKey: change.key,
+    field: "status", baseRevision: change.baseRevision, before: change.before, after: change.after };
+}
+
 export function registerAgentReviewRoute(app: FastifyInstance, state: AppState, target: Target): void {
   app.post("/api/v1/agents/:id/schedule/review", async (request): Promise<ChangeView> => {
     const selection = parseBody(ReviewAgentSuggestion, request.body);
@@ -36,16 +41,7 @@ export function registerAgentReviewRoute(app: FastifyInstance, state: AppState, 
     const { change, model } = await selectedDraft(service, agent, selection);
     if (state.service !== service) throw new NexusError("CONFLICT", "The workspace changed. Open the suggestion again.");
 
-    const operation = {
-      opId: selection.checkId + "-suggestion-" + selection.index,
-      kind: "record.updateField",
-      file: ".nexus/issues.json",
-      recordKey: change.key,
-      field: "status",
-      baseRevision: change.baseRevision,
-      before: change.before,
-      after: change.after,
-    } satisfies ProposedOperation;
+    const operation = issueStatusOperation(selection.checkId + "-suggestion-" + selection.index, change);
     const outcome = await requireEngine(state).propose(
       { kind: "agent", label: agent.name + " · Check-in", model },
       [operation],

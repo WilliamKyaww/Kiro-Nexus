@@ -20,8 +20,13 @@ import { TimetablePage } from "./timetable/TimetablePage";
 import { ShortcutsSheet } from "./shell/Shortcuts";
 import { Tooltips } from "./shell/Tooltips";
 import { AgentsPage } from "./agents/AgentsPage";
+import { CapabilitiesPage } from "./capabilities/CapabilitiesPage";
+import { ScheduledJobsPage } from "./jobs/ScheduledJobsPage";
+import { ArtifactsPage } from "./artifacts/ArtifactsPage";
+import { MessagingPage } from "./messaging/MessagingPage";
 import { NotificationsPage, OpenNotificationPage } from "./pages/NotificationsPage";
 import { useNotifications } from "./notifications/notifications";
+import { useAgentNotifications } from "./notifications/AgentNotifications";
 import { setProgress, setStream } from "./ask/ask";
 import { ChatPanel } from "./ask/ChatPanel";
 import { ChatSlotContext } from "./ask/chatSlot";
@@ -92,6 +97,15 @@ function useLiveUpdates(): boolean {
         void client.invalidateQueries({ queryKey: ["note"] });
         // Wireframe features (design, "Shared seams"): events, reminders, activity and the graph.
         for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all", "timetable"]) void client.invalidateQueries({ queryKey: [key] });
+        if (event.path === ".nexus/agents.json") {
+          void client.invalidateQueries({ queryKey: ["agent-roster"] });
+          void client.invalidateQueries({ queryKey: ["capabilities"] });
+        }
+        if (event.path === ".nexus/agent-schedules.json") void client.invalidateQueries({ queryKey: ["agent-jobs"] });
+        if (event.path === ".nexus/conversation-artifacts.json") {
+          void client.invalidateQueries({ queryKey: ["artefacts"] });
+          void client.invalidateQueries({ queryKey: ["agent-run"] });
+        }
       } else {
         void client.invalidateQueries({ queryKey: ["notes"] });
         void client.invalidateQueries({ queryKey: ["trash"] });
@@ -105,6 +119,7 @@ function useLiveUpdates(): boolean {
     }
     if (event.type === "keys.changed") {
       for (const key of ["keys", "providers", "usage"]) void client.invalidateQueries({ queryKey: [key] });
+      void client.invalidateQueries({ queryKey: ["capabilities"] });
       void client.invalidateQueries({ queryKey: ["ask", "status"] });
     }
     if (event.type === "conversations.changed") void client.invalidateQueries({ queryKey: ["conversations"] });
@@ -116,6 +131,20 @@ function useLiveUpdates(): boolean {
       void client.invalidateQueries({ queryKey: ["conversation", event.conversationId] });
       void client.invalidateQueries({ queryKey: ["conversations"] });
     }
+    if (event.type === "agent.run.updated" && typeof event.runId === "string") {
+      void client.invalidateQueries({ queryKey: ["agent-run", event.runId] });
+      void client.invalidateQueries({ queryKey: ["conversation", event.conversationId] });
+      void client.invalidateQueries({ queryKey: ["conversations"] });
+    }
+    if (event.type === "agent.approval.updated" && typeof event.runId === "string") void client.invalidateQueries({ queryKey: ["agent-run", event.runId] });
+    if (event.type === "agent.job.updated") {
+      void client.invalidateQueries({ queryKey: ["agent-jobs"] });
+      void client.invalidateQueries({ queryKey: ["job-history", event.jobId] });
+      void client.invalidateQueries({ queryKey: ["agent-notifications"] });
+    }
+    if (event.type === "agent.notifications.updated" || event.type === "agent.run.updated") void client.invalidateQueries({ queryKey: ["agent-notifications"] });
+    if (/^(telegram|discord)\.(connection|delivery)\.updated$/.test(event.type)) void client.invalidateQueries({ queryKey: ["messaging-connection"] });
+    if (event.type.startsWith("review.")) void client.invalidateQueries({ queryKey: ["agent-run"] });
     for (const fn of extraShell.eventHandlers) fn(event, client);
   }, setConnected), [client]);
   return connected;
@@ -124,7 +153,8 @@ function useLiveUpdates(): boolean {
 /** How many delivered reminders the Notifications list has not shown yet (B4). */
 function UnseenBadge() {
   const view = useNotifications();
-  const n = view.data?.unseen ?? 0;
+  const agent = useAgentNotifications();
+  const n = (view.data?.unseen ?? 0) + (agent.data?.unseen ?? 0);
   // The words around the number are for assistive technology: "Notifications, 2 new".
   return n > 0 ? <span className="badge"><span className="visually-hidden">, </span>{n}<span className="visually-hidden"> new</span></span> : null;
 }
@@ -333,6 +363,10 @@ function Shell() {
               <Route path="/workspace" element={<WorkspacePage />} />
               <Route path="/chat" element={<ChatPage />} />
               <Route path="/agents" element={ws && <AgentsPage key={ws.workspaceId} workspaceId={ws.workspaceId} />} />
+              <Route path="/capabilities" element={ws && <CapabilitiesPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
+              <Route path="/scheduled-jobs" element={ws && <ScheduledJobsPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} timeZone={ws.timeZone} />} />
+              <Route path="/artefacts" element={ws && <ArtifactsPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
+              <Route path="/messaging" element={ws && <MessagingPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
               <Route path="/c/:id" element={<ChatPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/graph" element={<GraphPage />} />

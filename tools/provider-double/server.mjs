@@ -357,11 +357,52 @@ export function handleChat(body) {
     return reply({ content: JSON.stringify({ markdown: "# Workspace review\n\n## Procedure\n\n1. " + firstStep + "\n2. Verify the result against the cited issue." }) });
   }
   if (schemaName === "nexus_agent_check" || schemaName === "nexus_agent_check_with_drafts") return reply({ content: JSON.stringify(fixtureAgentCheck(body, variant)) });
+  if (variant === "agent") return reply(wantsTools ? personalAgentStep(body) : { content: "Fixture reply." });
   if (variant === "unsure") return schemaName === "final_answer" ? reply({ content: JSON.stringify(UNSURE) }) : reply({ tool_calls: [toolCall("final_answer", UNSURE, 1)] });
   if (schemaName === "final_answer") return reply({ content: JSON.stringify(structuredAnswer(body, variant)) });
   if (wantsTools && body.tools.some((t) => t.function?.name === "propose_note")) return reply(chatStep(body));
   if (wantsTools) return reply(agentStep(body, variant));
   return reply({ content: "Fixture reply." });
+}
+
+function personalAgentStep(body) {
+  const messages = body.messages ?? [];
+  const question = parseJson(contentText(messages.find(m => m.role === "user")))?.question ?? "";
+  const reads = messages.filter(m => m.role === "tool").map(m => parseJson(m.content) ?? {});
+  if (!reads.length) {
+    if (question.includes("capability dispatch")) return { tool_calls: [
+      toolCall("query_issues", { keys: ["NEX-1"] }, 1),
+      toolCall("draft_issue", { project: "NEX", title: "Draft from the capability check" }, 2),
+    ] };
+    if (question.includes("draft the lantern task")) return { tool_calls: [
+      toolCall("draft_issue", { project: "NEX", title: "Count paper lanterns", description: "Check the boxes in the fictional stockroom.", priority: "high" }, 1),
+      toolCall("preview_event", { title: "Review lantern supplies", date: "2026-12-03", start: "15:00", end: "15:30", reminder: false }, 2),
+    ] };
+    if (question.includes("change the lantern status")) return { tool_calls: [toolCall("draft_issue_status", { key: "NEX-1", status: "done" }, 1)] };
+    if (question.includes("draft a lantern note")) return { tool_calls: [toolCall("draft_note", { path: "Lantern stock.md", content: "# Lantern stock\n\nTwelve paper lanterns.\n" }, 1)] };
+    if (question.includes("lantern privacy")) return { tool_calls: [
+      toolCall("search_notes", { query: "lantern" }, 1),
+      toolCall("read_note_section", { path: "Agent context\\Skills\\Lantern-secret.md" }, 2),
+      toolCall("read_note_section", { path: "Agent context/Memory/Agent-secret.md" }, 3),
+      toolCall("read_note_section", { path: "meetings/2026-11-24 kickoff.md" }, 4),
+      toolCall("unregistered_test_operation", {}, 5),
+    ] };
+    return { tool_calls: [
+      toolCall("query_issues", { keys: ["NEX-1"] }, 1),
+      toolCall("list_timetable", { days: 7, classesOnly: true }, 2),
+      toolCall("query_issues", { keys: ["NEX-1"] }, 3),
+    ] };
+  }
+  if (question.includes("capability dispatch")) return { content: reads.some(read => read.approvalId) ? "The draft is ready." : "The issue was read. The draft operation is unavailable." };
+  if (reads.some(read => read.approvalId)) return { content: "The drafts are ready for your decision in Nexus." };
+  const issue = reads.find(read => read.issues?.[0]);
+  const timetable = reads.find(read => read.slots?.[0]);
+  if (!issue) return { content: "Checked the permitted notes. [S999]" };
+  const pastDue = issue.issues[0];
+  const nextClass = timetable?.slots[0];
+  return { content: nextClass
+    ? `${pastDue.key} ${pastDue.title} is due before ${nextClass.title} at ${nextClass.start}. [${issue.sources[0].handle}] [${timetable.sources[0].handle}] [S999]`
+    : `${pastDue.key} ${pastDue.title} is open. The timetable is unavailable. [${issue.sources[0].handle}] [S999]` };
 }
 
 /**

@@ -1,0 +1,19 @@
+.messaging-page { max-width: 72rem; margin-inline: auto; }
+.messaging-platforms { margin-block: 0 12px; }
+.messaging-panel { max-width: 42rem; border-top: 1px solid var(--line); padding-top: 16px; }
+.messaging-panel h2 { margin: 0 0 12px; }
+.messaging-form { display: grid; gap: 10px; max-width: 26rem; margin-block: 12px; }
+.messaging-form label { display: grid; gap: 4px; }
+.messaging-form .btn { justify-self: start; }
+.messaging-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
+.messaging-meta dt { color: var(--ink-3); }
+.messaging-meta dd { margin: 0; overflow-wrap: anywhere; }
+.messaging-actions { margin-block-start: 14px; flex-wrap: wrap; }
+.messaging-pairing { margin: 14px 0; }
+.messaging-command { max-width: 30rem; }
+.messaging-preferences { margin-block: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
+.messaging-preferences .row { justify-content: space-between; margin-block: 6px; }
+.messaging-deliveries { margin-block-start: 20px; }
+.messaging-deliveries ul { list-style: none; padding: 0; }
+.messaging-deliveries li { padding-block: 8px; border-block-end: 1px solid var(--line); }
+.messaging-deliveries li p { margin: 0 0 4px; }

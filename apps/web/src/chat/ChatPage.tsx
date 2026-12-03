@@ -110,7 +110,7 @@ export function ChatPage() {
       <section className="chat-main" aria-label="Chat">
         <header className="chat-bar">
           {!leftOpen ? <button type="button" className="icon-btn" onClick={() => showLeft(true)} aria-label="Show conversations" title="Show conversations"><Icon name="panel-left" /></button> : null}
-          <span className="chat-bar-title"><strong>Chat</strong><span className="muted"> · {routeLabel(prefs.route, groups)}</span></span>
+          <span className="chat-bar-title"><strong>Chat</strong><span className="muted"> · Default model {routeLabel(prefs.route, groups)}</span></span>
           <span className="chat-bar-actions">
             {id ? <Link className="btn btn-sm" to="/chat"><Icon name="plus" /> New chat</Link> : null}
             {!rightOpen ? <button type="button" className="icon-btn" onClick={() => showRight(true)} aria-label="Show settings" title="Show settings"><Icon name="panel" /></button> : null}

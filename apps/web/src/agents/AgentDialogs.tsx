@@ -5,7 +5,7 @@ import { api, ApiError } from "../api";
 import { Modal } from "../components/Modal";
 import type { ProviderView } from "../keys/keys";
 
-export const SOURCE_LABEL: Record<AgentSource, string> = { notes: "Notes", issues: "Issues", calendar: "Calendar" };
+export const SOURCE_LABEL: Record<AgentSource, string> = { notes: "Notes", issues: "Issues", calendar: "Calendar", timetable: "Timetable" };
 
 const blank = (): AgentFields => ({ name: "", persona: "", model: null, scope: { notes: false, issues: false, calendar: false } });
 
@@ -138,7 +138,7 @@ function AgentForm({
         <div>
           {AGENT_SOURCES.map((source) => (
             <label key={source}>
-              <input type="checkbox" checked={fields.scope[source]} onChange={(event) => setFields({ ...fields, scope: { ...fields.scope, [source]: event.target.checked } })} />
+              <input type="checkbox" checked={fields.scope[source] === true} onChange={(event) => setFields({ ...fields, scope: { ...fields.scope, [source]: event.target.checked } })} />
               {SOURCE_LABEL[source]}
             </label>
           ))}

@@ -41,6 +41,7 @@ export function followUps(conversation: Conversation, draft: string): FollowUp[]
   if (draft.length || conversation.activeRun) return [];
   const last = conversation.messages.at(-1);
   if (last?.role !== "assistant" || last.status !== "complete" || last.authority === "edit" || last.edit || last.correctionOf) return [];
+  if (last.authority === "agent") return [];
   if (last.authority === "chat") {
     if (last.text && fromMarkdown(last.text).children.some(hasCode)) {
       return [{ mode: "chat", label: "Explain the code", prompt: "Walk me through the code in your previous answer." }];

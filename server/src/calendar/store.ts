@@ -278,6 +278,32 @@ export async function createEvent(service: WorkspaceService, input: CreateEventR
   return toView(created!);
 }
 
+export function eventMatchesDraft(event: EventView, input: CreateEventRequest): boolean {
+  return FIELDS.every(field => sameValue(meaning(field, event[field]), meaning(field, input[field])));
+}
+
+/** An approved event reserves its ID before the write. Recovery can recognise that exact row. */
+export async function createEventOnce(service: WorkspaceService, id: string, input: CreateEventRequest, guard: () => Promise<void>): Promise<EventView> {
+  const notePath = await checkNote(service, input.notePath);
+  let result: EventView | undefined;
+  await service.updateDataFile("calendar.json", async current => {
+    await guard();
+    const rows = rowsFor(current);
+    const existing = rows.find(candidate => candidate.value.id === id);
+    if (existing) {
+      result = toView(existing.value);
+      if (!eventMatchesDraft(result, input)) throw new NexusError("CONFLICT", "The event reserved for this preview has changed.");
+      return null;
+    }
+    checkLinks(service, input);
+    const at = new Date().toISOString();
+    const added = row({}, { ...input, id, end: input.end ?? null, reminder: input.reminder ?? true, notePath: notePath ?? null, createdAt: at, updatedAt: at, revision: 1 });
+    result = toView(added.value);
+    return write([...rows, added]);
+  });
+  return result!;
+}
+
 function staleError(current: StoredEvent, fields?: Field[]): NexusError {
   return new NexusError("REVISION_MISMATCH", "This event changed since you opened it.", { current: toView(current), ...(fields ? { conflictingFields: fields } : {}) });
 }

@@ -40,6 +40,19 @@ function parseContext(text: string | null) {
   throw new NexusError("INVALID_DATA", "Nexus could not read .nexus/agent-context.json. Check the file and try again.");
 }
 
+/** The importer holds the workspace lock while detaching a removed skill from every agent. */
+export async function detachSkillUnlocked(service: WorkspaceService, path: string) {
+  const file = parseContext(await service.readDataFile(FILE, true));
+  const changed = file.assignments.some(assignment => assignment.paths.includes(path));
+  if (!changed) return;
+  for (const entry of file.assignments) {
+    if (!entry.paths.includes(path)) continue;
+    entry.paths = entry.paths.filter(candidate => candidate !== path);
+    entry.revision = newId("rev");
+  }
+  await service.writeDataFileUnlocked(FILE, JSON.stringify(file, null, 2) + "\n");
+}
+
 async function readSelection(service: WorkspaceService, id: string) {
   const file = parseContext(await service.readDataFile(FILE, true));
   const found = file.assignments.find((assignment) => assignment.agentId === id);
@@ -72,21 +85,29 @@ export interface CheckContext {
   skills: Array<{ path: string; excerpt: string }>;
 }
 
-export async function readCheckContext(state: AppState, service: WorkspaceService, agent: AgentProfile): Promise<CheckContext> {
+function contextReader(state: AppState, service: WorkspaceService) {
   const notesAwaitingReview = new Set(engineFor(state)?.unsettledChanges().map(({ file }) => file.toLowerCase()) ?? []);
-  const readExcerpt = async (path: string, limit: number) => {
+  return async (path: string, limit: number) => {
     if (notesAwaitingReview.has(path.toLowerCase())) return null;
     const note = await service.readNoteRaw(path);
     return note?.content.slice(0, limit).trim() || null;
   };
+}
+
+export async function readSelectedSkills(state: AppState, service: WorkspaceService, agent: AgentProfile): Promise<CheckContext["skills"]> {
   const selection = await readSelection(service, agent.id);
-  const memory = await readExcerpt(memoryPath(agent.id), MEMORY_LIMIT);
+  const readExcerpt = contextReader(state, service);
   const skills: CheckContext["skills"] = [];
   for (const path of selection.paths) {
     const excerpt = await readExcerpt(path, SKILL_LIMIT);
     if (excerpt) skills.push({ path, excerpt });
   }
-  return { memory, skills };
+  return skills;
+}
+
+export async function readCheckContext(state: AppState, service: WorkspaceService, agent: AgentProfile): Promise<CheckContext> {
+  const memory = await contextReader(state, service)(memoryPath(agent.id), MEMORY_LIMIT);
+  return { memory, skills: await readSelectedSkills(state, service, agent) };
 }
 
 type AgentContextTarget = (query: unknown, params: unknown) => Promise<{ service: WorkspaceService; agent: AgentProfile }>;

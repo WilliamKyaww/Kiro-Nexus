@@ -1550,3 +1550,142 @@ too strong. Make it a LOT more subtle"). Amends DEC-059's layout point.
   - Animate still builds the drawing node by node.
   - Dragging, the force sliders and live updates still move the layout on screen.
   - With reduced motion, or above 300 nodes, the drawing appears settled, with no fade.
+
+## DEC-092: Use profile-owned SQLite for agent execution
+
+2 December 2026 (Codex, T00). Adopt the built-in `node:sqlite` module for
+`<profile>/agent-runtime.sqlite`, beginning at `PRAGMA user_version = 1`.
+Use short transactions, unique logical keys, full synchronous commits and
+one process owning the database through SQLite's exclusive lock. Keep schema
+creation explicit. Reopening must refuse missing, read-only, corrupt or
+unsupported storage. A store failure makes agent execution unavailable and
+leaves ordinary workspace opening available.
+
+The same synthetic fixture ran in standalone Node 24.14.0 (SQLite 3.51.2)
+and the utility process of the unzipped Electron 45.4.1 Windows package
+(Node 24.22.3, SQLite 3.54.1). In each runtime one initial transaction wrote
+`receipt-1` and `claim-1`. A duplicate inserted zero rows. A second process
+received `SQLITE_BUSY` while the owner waited at the post-commit barrier.
+After a hard kill, a fresh process found exactly those two rows and two
+retries inserted zero rows. Missing storage remained absent. Read-only and
+corrupt database bytes were preserved. The existing fictional workspace
+opened and returned its Markdown after the corrupt store was refused.
+
+`npm run package:smoke -- --agent-receipts` reproduced both probes and the
+nine ordinary package smoke checks. The fixture is built into the smoke
+test's temporary directory. The release archive contains the normal app.
+[Task evidence](.kiro/specs/agentic-platform-expansion/tasks.md#phase-0--storage-and-compatibility) · [SQLite locking mode](https://sqlite.org/pragma.html#pragma_locking_mode)
+
+## DEC-093: Record scoped tool results
+
+2 December 2026 (Codex, T02). Schema version 2 adds durable tool receipts.
+Retain the original version-one database as a profile-local backup before
+running the migration. Each receipt records the actual operation, outcome,
+count and permitted source references. Provider arguments and raw results
+stay in the active run. Summary events carry run identifiers and status.
+
+Apply the selected agent's grant before offering tools and while dispatching
+them. Omit unsettled notes and the agent context tree from note tools. Project
+accepted issue fields and limit the timetable to `me`. Attach a source link
+only to a handle issued by a successful read in the current run. Keep the
+receiving route pinned once a model requests tools. If the selected route
+cannot use tools, send a text-only request without workspace records and show
+that limitation with the answer.
+
+## DEC-094: Bind local drafts to one approval
+
+2 December 2026 (Codex, T03). SQLite schema version 3 stores one approval per
+normalised local draft. The service derives its workspace and agent binding,
+hashes the draft, and rechecks the current grant and target at consumption.
+An approval expires after ten minutes. Opening an issue draft hands its stable
+operation ID to the journal for review. An event uses a reserved calendar ID
+and the normal collection lock. An accepted note uses the existing Create
+gesture. The profile records a processing intent before the filesystem write.
+Recovery recognises a matching domain effect and records its receipt.
+Unresolved effects become conflicts for the user to inspect.
+
+## DEC-095: Let agents narrow individual tool grants
+
+2 December 2026 (Codex, T04). Capabilities uses the existing Agent Context
+selection for installed skills. Tool settings in `.nexus/agent-capabilities.json`
+are versioned per agent and narrow the source groups already granted in its
+profile. Nexus rechecks them when it offers and dispatches operations. A grant
+change invalidates an outstanding local approval's settings revision. The hub
+keeps installed details and permission controls usable while AI is off.
+
+## DEC-096: Import external skills as reviewed Markdown
+
+2 December 2026 (Codex, T05). Resolve GitHub refs and directory entries through
+the public Git API, verify the blob and record its immutable commit and SHA-256.
+Only the supported UTF-8 `SKILL.md` subset enters the installed library. An
+import starts disabled and a skill never changes tool permissions. Stage the
+manifest before changing Markdown. Recovery commits a matching payload or keeps
+the previous entry. Uninstall detaches every selection and moves unchanged
+Markdown to Recently deleted. It preserves locally edited copies. [Format and recovery](docs/agent-skills.md)
+
+## DEC-097: Bind agent job activation to the profile
+
+2 December 2026 (Codex, T06). Portable job definitions use
+`.nexus/conversation-scheduled-prompts.json`. SQLite schema version 4 binds
+activation and slot receipts to the canonical workspace and job revision.
+A copied workspace must be explicitly reactivated. The agent schedule timer
+owns both the existing check-ins and new jobs. A manual run has its own key.
+The brief attaches its run to the durable slot in the run admission transaction.
+A reminder completes deterministically with its text. Recurrence follows the
+selected zone, advances through a spring gap and fires once in an autumn fold.
+Nexus records one missed slot on reopen or outside the two-minute grace window
+and advances to the next future occurrence.
+
+## DEC-098: Track agent delivery separately from execution
+
+2 December 2026 (Codex, T07). Schema version 5 stores a notification and
+desktop outbox entry in the same transaction as a settled job or approval
+notification. The renderer reads that receipt and checks the active workspace
+before opening its target. Desktop acknowledgements cite the attempt ID. An
+unconfirmed send becomes outcome unknown and needs an explicit resend.
+The execution receipt stays authoritative. Quiet hours defer desktop delivery.
+Native previews carry generic text. [Electron notification API](https://www.electronjs.org/docs/latest/api/notification)
+
+## DEC-099: Publish managed reports before exposing their references
+
+2 December 2026 (Codex, T08). Write a pending entry in the portable artefact
+manifest, then atomically publish the bounded Markdown payload. Commit the
+entry when its digest matches. On restart, use the saved conversation answer
+to finish a missing morning brief without another provider call. Workspace
+file references keep the original path and observed digest. The authenticated
+reader rechecks those bytes before preview or download. HTTPS links open on
+the user's click. The agent library and assistant F14 share the same format.
+
+## DEC-100: Pair Telegram through a profile-bound private connection
+
+2 December 2026 (Codex, T09). Schema version 6 holds bot identity, cursor,
+pairing and peer binding in the execution profile. Reuse the vault primitive
+inside a service-only namespace and persist a bot credential only with OS
+protection. A short-lived nonce and a local confirmation bind one numeric
+private sender. A workspace copy requires a fresh connection. Polling
+persists the inbound disposition and cursor in one transaction. [Setup](docs/telegram-pilot.md)
+
+## DEC-101: Keep Telegram execution and delivery distinct
+
+2 December 2026 (Codex, T10). Schema version 7 adds remote inbox payloads,
+reminder drafts, destination grants and the Telegram outbox. The exact
+incoming event reserves one worker request and one conversation for that
+peer. A confirmation reserves a one-off job ID. The workspace job and its
+destination grant remain scoped to the paired generation. Brief delivery
+sends a local readiness summary and citation count. Reports remain in Nexus.
+Known rate limits reuse the outbox entry. An unacknowledged send requires
+explicit retry and cannot start another run. The new general Chat schedule
+tools on `main` (`d9c6a1a`) have a different consent and source boundary.
+The pilot continues to use its per-operation scoped registry.
+
+## DEC-102: Pair Discord through the existing private delivery boundary
+
+3 December 2026 (Codex, X2). Schema version 8 preserves existing Telegram
+connections and receipts and scopes connection uniqueness to the platform.
+Keep Discord snowflakes as strings. Store the Gateway session, resume URL
+and durable sequence with the connection. Advance the sequence in the same
+transaction as each accepted message. Discord uses a private DM with local
+confirmation and the standard direct-message intent. Delivery uses the
+authenticated REST message endpoint so a scheduled job can reach the paired
+DM after the original interaction has ended. The built-in WebSocket client
+adds no package dependency. [Discord Gateway](https://docs.discord.com/developers/events/gateway) · [Setup](docs/discord-pilot.md)

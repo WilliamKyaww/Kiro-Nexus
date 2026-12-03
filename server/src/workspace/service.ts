@@ -28,7 +28,7 @@ const now = () => new Date().toISOString();
 
 type CollectionName = "workspace" | "projects" | "issues";
 /** `.nexus` data files written through `updateDataFile` (wireframe features). */
-export type DataFileName = "calendar.json" | "activity.json" | "timetable.json" | "agents.json" | "agent-context.json" | "agent-schedules.json";
+export type DataFileName = "calendar.json" | "activity.json" | "timetable.json" | "agents.json" | "agent-context.json" | "agent-schedules.json" | "agent-capabilities.json" | "skill-installs.json" | "conversation-scheduled-prompts.json" | "conversation-artifacts.json";
 const collectionFiles: Record<CollectionName, string> = {
   workspace: "workspace.json",
   projects: "projects.json",
@@ -248,20 +248,25 @@ export class WorkspaceService {
     };
   }
 
-  async createNote(rel: string, content: string): Promise<NoteView> {
-    return this.exclusive(async () => {
-      const { rel: norm, abs } = this.notePath(rel);
-      await assertInsideRealRoot(this.root, abs);
-      try {
-        await createExclusive(abs, content);
-      } catch (e) {
-        if (isNodeError(e) && e.code === "EEXIST") throw new NexusError("EXISTS", `A note already exists at ${norm}`);
-        throw e;
-      }
-      this.knownNoteHash.set(norm, sha256(content));
-      this.emit({ type: "file.changed", path: norm, source: "nexus", revision: sha256(content) });
-      return this.readNote(norm);
-    });
+  async createNote(rel: string, content: string, guard?: () => Promise<void>): Promise<NoteView> {
+    return this.exclusive(() => this.createNoteUnlocked(rel, content, guard));
+  }
+
+  /** Create a new note while the caller holds the workspace lock. */
+  async createNoteUnlocked(rel: string, content: string, guard?: () => Promise<void>): Promise<NoteView> {
+    const { rel: norm, abs } = this.notePath(rel);
+    await assertInsideRealRoot(this.root, abs);
+    await guard?.();
+    try {
+      await createExclusive(abs, content);
+    } catch (e) {
+      if (isNodeError(e) && e.code === "EEXIST") throw new NexusError("EXISTS", `A note already exists at ${norm}`);
+      throw e;
+    }
+    const revision = sha256(content);
+    this.knownNoteHash.set(norm, revision);
+    this.emit({ type: "file.changed", path: norm, source: "nexus", revision });
+    return this.readNote(norm);
   }
 
   async duplicateNote(workspaceId: string, path: string, revision: string) {

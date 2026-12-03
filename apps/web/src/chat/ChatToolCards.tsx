@@ -61,11 +61,11 @@ function AccessCard({ conversation, reason, question, latest }: { conversation: 
   );
 }
 
-function DraftNote({ path: proposed, content, summary }: { path: string; content: string; summary: string | null }) {
+export function DraftNote({ path: proposed, content, summary, onCreate }: { path: string; content: string; summary: string | null; onCreate?: () => Promise<{ path: string }> }) {
   const client = useQueryClient();
   const [path, setPath] = useState(proposed);
   const create = useMutation({
-    mutationFn: () => api.post<{ path: string }>("/notes", { path: /\.md$/i.test(path.trim()) ? path.trim() : `${path.trim()}.md`, content }),
+    mutationFn: () => onCreate ? onCreate() : api.post<{ path: string }>("/notes", { path: /\.md$/i.test(path.trim()) ? path.trim() : `${path.trim()}.md`, content }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: ["notes"] }); void client.invalidateQueries({ queryKey: ["recent-notes"] }); },
   });
   const made = create.data?.path ?? null;
@@ -74,7 +74,7 @@ function DraftNote({ path: proposed, content, summary }: { path: string; content
       <header className="draft-note-head">
         <Icon name="note" />
         <span className="draft-note-kind">New note</span>
-        {made ? <code className="draft-note-path">{made}</code> : (
+        {made || onCreate ? <code className="draft-note-path">{made ?? proposed}</code> : (
           <label className="draft-note-path-field"><span className="visually-hidden">Path</span>
             <input value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} disabled={create.isPending} />
           </label>

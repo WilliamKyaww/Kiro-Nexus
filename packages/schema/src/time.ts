@@ -62,3 +62,14 @@ export function dueLocalDate(due: null | { date: string } | { dateTime: string; 
   if ("date" in due) return due.date;
   return localDateOf(due.dateTime, workspaceTimeZone);
 }
+
+/** Calendar-day arithmetic uses UTC so a local clock change cannot shift the date. */
+export function addDays(date: string, n: number): string {
+  const day = new Date(`${date}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + n);
+  return day.toISOString().slice(0, 10);
+}
+
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+}

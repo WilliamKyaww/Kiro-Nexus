@@ -86,7 +86,7 @@ export function chatAvailability(state: AppState, route: RouteRef | null | undef
 export function chatHistory(messages: Message[]): ChatMessage[] {
   const turns: ChatMessage[][] = [];
   for (const m of messages) {
-    if (m.role !== "assistant" || m.status !== "complete" || !m.runId) continue;
+    if (m.role !== "assistant" || m.status !== "complete" || !m.runId || m.authority === "agent") continue;
     const q = messages.find((x) => x.role === "user" && x.runId === m.runId);
     if (!q?.text) continue;
     const reply = m.text ?? (m.answer ? [...m.answer.facts, ...m.answer.suggestions].map((f) => f.text).join(" ") : "");
