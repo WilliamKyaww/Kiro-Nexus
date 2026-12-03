@@ -5,9 +5,13 @@ fileMatchPattern: ["apps/**/*", "server/**/*", "packages/**/*", "tests/**/*", "p
 
 # Nexus technology stack
 
-`docs/PRD/techstack.md` is authoritative. Use the listed choices. Add a
-dependency only when it meets a PRD requirement, and record it in
-`docs/licences.md` when you add it. Pin exact versions when the project is
-scaffolded.
+`docs/tech-stack.md` lists what Nexus uses, as built. `docs/PRD/techstack.md` is the original
+plan, with the alternatives considered. Use the listed choices. Add a dependency only when it
+meets a requirement, and pin its exact version.
 
-#[[file:docs/PRD/techstack.md]]
+Keep `docs/tech-stack.md` current for the whole of development, whether planning or
+implementing (Will, 3 December 2026, DEC-111). A spec that brings in a technology names it. A
+change that adds, removes or replaces a technology updates that page and `docs/licences.md` in
+the same commit.
+
+#[[file:docs/tech-stack.md]]

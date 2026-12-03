@@ -66,9 +66,15 @@ report. Reproduce findings before fixing them.
 
 ## Tech stack
 
-Keep [the tech stack](docs/tech-stack.md) current. A change that adds, removes or replaces a
-technology updates that page and `docs/licences.md` in the same commit. A technology here is
-a package, runtime, framework, platform API, external service, build or packaging tool.
+Every planning and implementing agent (Kiro, Codex, Claude Code or any other) keeps
+[the tech stack](docs/tech-stack.md) current for the whole of development (Will, 3 December
+2026, DEC-111).
+- A plan or spec that brings in a technology names it.
+- A change that adds, removes or replaces a technology updates that page and
+  `docs/licences.md` in the same commit.
+- A technology here is a package, runtime, framework, platform API, external service, build
+  or packaging tool. It also covers a tool that makes committed work, such as ChatGPT for the
+  avatar art, and a third-party image or file.
 
 ## Git conventions
 
