@@ -102,9 +102,11 @@ test("the palettes are remembered for each theme across a reload, a restart on a
   await page.getByRole("group", { name: "Light palette" }).locator(".palette-card").filter({ hasText: "Mist" }).click();
   await expect(html(page)).toHaveAttribute("data-palette", "mist");
   await page.getByRole("group", { name: "Dark palette" }).locator(".palette-card").filter({ hasText: "Plum" }).click();
-  await expect(html(page)).toHaveAttribute("data-palette", "mist"); // still light: the dark choice is remembered for later
-  await page.getByRole("group", { name: "Mode" }).getByRole("radio", { name: /Dark/ }).check();
+  // Choosing a dark palette while the light theme shows switches to it outright.
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await expect(html(page)).toHaveAttribute("data-palette", "plum");
+  await expect(page.getByRole("group", { name: "Mode" }).getByRole("radio", { name: /Dark/ })).toBeChecked();
+  await expect(page.getByRole("group", { name: "Light palette" }).locator(".palette-card").filter({ hasText: "Mist" }).locator(".palette-selected")).toHaveText("Kept for light mode");
   await expect.poll(stored).toEqual({ schemaVersion: 1, mode: "dark", light: "mist", dark: "plum" });
   await page.reload();
   await expect(html(page)).toHaveAttribute("data-palette", "plum");
@@ -188,16 +190,16 @@ test("two sessions choosing palettes at the same time both keep their choice, an
     });
     await card(page, "Light palette", "Linen").click(); // A: Linen for light, slow to save
     await saving;
-    await card(pageB, "Dark palette", "Plum").click(); // B: Plum for dark, meanwhile
+    await card(pageB, "Dark palette", "Plum").click(); // B: switches to Plum, meanwhile
     await expect.poll(stored).toMatchObject({ dark: "plum" });
     await expect(html(page)).toHaveAttribute("data-dark", "plum"); // B's choice reaches A while A's save is held
     release();
-    const both = { schemaVersion: 1, mode: "system", light: "linen", dark: "plum" };
+    const both = { schemaVersion: 1, mode: "dark", light: "linen", dark: "plum" };
     await expect.poll(stored).toEqual(both);
     for (const [name, p] of [["A", page], ["B", pageB]] as const) {
       await expect(html(p), name).toHaveAttribute("data-light", "linen");
       await expect(html(p), name).toHaveAttribute("data-dark", "plum");
-      await expect(html(p), name).toHaveAttribute("data-palette", "linen");
+      await expect(html(p), name).toHaveAttribute("data-palette", "plum");
       await expect(card(p, "Light palette", "Linen").getByRole("radio"), name).toBeChecked();
       await expect(card(p, "Dark palette", "Plum").getByRole("radio"), name).toBeChecked();
     }
@@ -207,14 +209,14 @@ test("two sessions choosing palettes at the same time both keep their choice, an
     expect(shown.filter((s) => !s.startsWith("linen/")), shown.join(", ")).toEqual([]);
     expect(shown.slice(shown.indexOf("linen/plum")).filter((s) => s !== "linen/plum"), shown.join(", ")).toEqual([]);
     await pageB.reload();
-    await expect(html(pageB)).toHaveAttribute("data-palette", "linen");
+    await expect(html(pageB)).toHaveAttribute("data-palette", "plum");
     await expect(html(pageB)).toHaveAttribute("data-dark", "plum");
   } finally {
     await otherContext.close();
   }
 });
 
-test("every palette can be chosen, says Selected in words, and meets the contrast targets", async ({ page }) => {
+test("every palette can be chosen, switches to its theme, says Selected in words, and meets the contrast targets", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await open(page);
   await nav(page, "Settings");
@@ -225,8 +227,20 @@ test("every palette can be chosen, says Selected in words, and meets the contras
       await expect(card.getByRole("radio")).toBeChecked();
       await expect(card).toHaveAttribute("data-selected", "true");
       await expect(card.locator(".palette-selected")).toHaveText("Selected");
+      await expect(html(page)).toHaveAttribute("data-palette", name.toLowerCase());
     }
   }
+  // The other theme's choice is kept, and choosing it, even with its radio already checked,
+  // switches back.
+  const cardOf = (group: string, name: string) => page.getByRole("group", { name: group }).locator(".palette-card").filter({ hasText: name });
+  await expect(cardOf("Light palette", "Porcelain").locator(".palette-selected")).toHaveText("Kept for light mode");
+  await expect(cardOf("Light palette", "Porcelain")).toHaveAttribute("data-selected", "false");
+  await cardOf("Light palette", "Porcelain").click();
+  await expect(html(page)).toHaveAttribute("data-theme", "light");
+  await expect(cardOf("Dark palette", "Graphite").locator(".palette-selected")).toHaveText("Kept for dark mode");
+  await cardOf("Dark palette", "Graphite").click();
+  await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  await expect(html(page)).toHaveAttribute("data-palette", "graphite");
   const pairs: Array<[string, string, number]> = [
     ...["canvas", "rail", "surface", "raised", "sunk", "hover"].flatMap((bg) => ["ink", "ink-2", "ink-3"].map((fg) => [fg, bg, 4.5] as [string, string, number])),
     ["accent-ink", "surface", 4.5], ["accent-ink", "accent-soft", 4.5], ["on-accent", "accent", 4.5], ["on-accent", "accent-hover", 4.5], ["pend", "pend-soft", 4.5], ["ok", "ok-soft", 4.5], ["bad", "bad-soft", 4.5],
@@ -325,7 +339,7 @@ test("Electron: the stored theme is there at the first paint, and the window ope
     await expect(win.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(win.locator("html")).toHaveAttribute("data-palette", "midnight");
     const background = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getBackgroundColor());
-    expect(background.toLowerCase()).toBe("#0a0f17");
+    expect(background.toLowerCase()).toBe("#08101f");
     await expect(win.getByRole("switch", { name: "Dark mode" })).toHaveAttribute("aria-checked", "true");
     // The quick switch in the desktop app writes the same profile file.
     await win.getByRole("switch", { name: "Dark mode" }).click();

@@ -90,6 +90,20 @@ describe("the graph layout", () => {
     expect([...simulation.positions()]).toEqual([...layoutGraph(ids, edges).positions]);
   });
 
+  it("cools part of the way before the page shows it, ending where a full layout does, a few pixels on", () => {
+    const { ids, edges } = fixture(40, 50);
+    const simulation = new Simulation(ids, edges).coolTo(0.05);
+    expect(simulation.done).toBe(false);
+    const shown = simulation.positions();
+    let left = 0;
+    while (simulation.tick()) left++;
+    expect(left).toBe(Math.round(LAYOUT_DEFAULTS.iterations * 0.05) - 1);
+    const settled = simulation.positions();
+    expect([...settled]).toEqual([...layoutGraph(ids, edges).positions]);
+    const moves = ids.map((id) => Math.hypot(settled.get(id)!.x - shown.get(id)!.x, settled.get(id)!.y - shown.get(id)!.y));
+    expect(Math.max(...moves)).toBeLessThan(40);
+  });
+
   it("follows the forces: more repulsion or longer links spread linked nodes, more centre force pulls loners in", () => {
     const { ids, edges } = fixture(60, 70);
     const spread = (forces = DEFAULT_FORCES) => {

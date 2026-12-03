@@ -154,6 +154,9 @@ Listed in value order in the plan; each becomes a task here when started.
   - the side panel's excerpt, and the local graph's colours and Tags switch.
 
   Checks: `graph-settings.spec.ts` (5), and the unit tests named in FEATURES.md.
+- [x] **Graph opening and palettes (3 December).** The graph opens nearly settled (DEC-063).
+  The palettes differ clearly, and choosing one switches to it (DEC-062). Checks:
+  `appearance.spec.ts`, `layout.test.ts` and the graph journeys.
 - [x] **Windows installer (3 December).** electron-builder's NSIS target wraps the zip's app in
   `Nexus-Setup-<version>-x64.exe` (DEC-061). Checks: `npm run package:installer-smoke` (20 of
   20) and `npm run package:smoke` (9 of 9).

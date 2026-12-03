@@ -148,6 +148,12 @@ test("zoom keeps the point under the pointer, pan and centre retain the graph, a
   const nodes = svg.locator(".graph-node");
   await expect(svg.locator(".is-selected")).toHaveAttribute("data-id", KICKOFF_ID);
   const count = await nodes.count();
+  // The view box takes the canvas's proportions once the drawing has measured it.
+  await expect.poll(async () => {
+    const [, , w, h] = (await svg.getAttribute("viewBox"))!.split(" ").map(Number);
+    const box = (await svg.boundingBox())!;
+    return Math.abs(w! / h! - box.width / box.height) < 0.01;
+  }).toBe(true);
   const initial = await svg.getAttribute("viewBox");
   const corner = await svg.boundingBox();
   const x = Math.round(corner!.x + corner!.width * 0.2), y = Math.round(corner!.y + corner!.height * 0.2);

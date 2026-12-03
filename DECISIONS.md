@@ -1511,3 +1511,42 @@ the new dependency"). Amends DEC-037 and the Packaging row of `docs/PRD/techstac
   - *Forge with Squirrel.* It installs per user without choices, needs code for Squirrel's
     events in `main.ts`, and would replace DEC-037's script.
   - *Full packaging by electron-builder.* It would duplicate `package-win.mjs`.
+
+## DEC-062: Choosing a palette switches to it, and the six palettes differ clearly
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "the three colour palettes within
+light and dark are way too similar to each other", and "if I click on Midnight, it shouldn't
+select Midnight as the selected dark mode, it should outright switch to Midnight mode").
+Amends DEC-028's appearance settings.
+- **Choosing switches.** Choosing a palette of the other theme sets the mode to that theme, so
+  Nexus shows it at once. Choosing one of the theme on screen keeps the mode, so Match system
+  stays. Each theme still remembers its own palette, which the side bar's Dark mode switch
+  goes to. Only the palette on screen says Selected; the other theme's choice says "Kept for
+  light mode" or "Kept for dark mode".
+- **Distinct palettes.** Porcelain and Graphite, the approved defaults, are unchanged. The
+  other four have their own shell colour and accent:
+  - Linen: warm sand and cream, with a teal accent;
+  - Mist: blue-grey, with an ocean-blue accent;
+  - Midnight: deep navy, with an azure accent;
+  - Plum: aubergine, with an orchid accent.
+
+  The desktop window's first-paint backgrounds follow them. Every palette still passes the
+  appearance contrast check: 4.5:1 for text, 3:1 for control edges and focus.
+- **Unchanged.** The stored preference keeps its shape, `{ mode, light, dark }`, and the
+  wireframe keeps its own palettes as the earlier design reference.
+
+## DEC-063: The graph opens nearly settled
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "The start-up animation on graph is
+too strong. Make it a LOT more subtle"). Amends DEC-059's layout point.
+- **Before.** A new drawing started from scattered positions and played its whole layout on
+  screen, rescaling as it went. On the fictional making-of sample the median node travelled
+  about 300 px, in a zigzag over about 1,800 px of path, for 1.25 seconds.
+- **Now.** A new drawing is laid out before it is shown. Each node then eases in a straight
+  line from where the layout stood with a twentieth of its heat left to its settled place,
+  over 450 ms, while the drawing fades in. On the same sample the median node moves 3.7 px,
+  and none more than 13 px.
+- **Unchanged.**
+  - Animate still builds the drawing node by node.
+  - Dragging, the force sliders and live updates still move the layout on screen.
+  - With reduced motion, or above 300 nodes, the drawing appears settled, with no fade.

@@ -6,6 +6,36 @@ not features.
 
 ## Product behaviour
 
+### A quieter graph opening and distinct palettes (verified by Claude Code, 3 December 2026)
+
+- **The graph opens nearly settled (DEC-063).** A new drawing is laid out before it is shown.
+  Its nodes then glide a few pixels into place over 450 ms while it fades in. Animate,
+  dragging and the forces still move it on screen.
+  - Measured in Edge on the fictional making-of sample, from the first painted frame: the
+    median node moves 3.7 px, the most 12.6 px, in a straight line. Before, it was about
+    300 px, 669 px at most, along a 1,820 px zigzag, for 1.25 seconds.
+- **Six distinct palettes (DEC-062).** Linen is sand and cream with teal, and Mist blue-grey
+  with ocean blue. Midnight is deep navy with azure, and Plum aubergine with orchid.
+  Porcelain and Graphite are unchanged.
+- **Choosing a palette switches to it (DEC-062).** On Porcelain, choosing Midnight switches
+  Nexus to the dark theme with Midnight. The other theme's choice is kept for the side bar's
+  Dark mode switch, and its card says so.
+
+Checks:
+- `appearance.spec.ts`:
+  - choosing a palette of the other theme switches to it, and the kept one switches back;
+  - two sessions choosing at once both keep their choice;
+  - every palette passes the contrast check;
+  - the desktop window opens on the new Midnight canvas.
+- `layout.test.ts` covers the layout cooled part of the way.
+- `wf-graph.spec.ts`'s zoom journey waits for the drawing to measure its canvas before
+  recording the view. That was the intermittent failure; it then passed 8 of 8.
+- The full Edge suite: 200 passed, 4 skipped, 1 failed. The failure was `assistant-first-send.spec.ts`'s
+  lost-response journey, which counted a conversation file while its save's temporary file
+  still existed. It passed 9 of 9 on rerun. 722 unit tests passed.
+- Screenshots of the six palettes and of Settings, on the fictional kickoff sample, looked at
+  (`.tmp/graph-obsidian/palettes-after/`).
+
 ### Obsidian's graph view, second round (verified by Claude Code, 2 December 2026)
 
 Will asked for what the first round left out, where Nexus matches Obsidian, and for other fitting
@@ -76,7 +106,8 @@ that Claude Code watched by downloading it and reading its frames (DEC-059).
   drawing again, node by node.
 - **Forces.** Centre, repel, link force and link distance re-form the drawing as they change.
 - **A live layout.**
-  - Up to 300 nodes the drawing settles on screen.
+  - Up to 300 nodes the drawing settles on screen. Since 3 December a new drawing opens nearly
+    settled instead, and glides the last few pixels (DEC-063).
   - Drag a node to move it: it stays where it is dropped, and the nodes it pulls settle round it.
   - With reduced motion, or more than 300 nodes, it settles at once, as before.
   - A hovered node glows, and the rest dim further.
@@ -1166,7 +1197,8 @@ holds, on the paths Kiro tested:
     pages; at 390 px the switch is at the top of each page.
   - **Settings → Appearance** offers Light, Dark and Match system, and three palettes for
     each theme with a small preview each. The current one says "Selected" with a tick. A
-    choice applies at once.
+    choice applies at once. Since 3 December choosing a palette also switches to its theme
+    (DEC-062).
   - Match system follows the computer's setting while it is selected, without a reload.
   - The choice is kept in the local profile. It survives navigation, a reload, a
     restart on another port and a workspace switch, and the first paint already uses it,

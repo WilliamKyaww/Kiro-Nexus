@@ -72,6 +72,7 @@
 .palette-description { color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
 .palette-selected { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; color: var(--accent-ink); font-size: 12px; font-weight: 650; }
 .palette-selected .i { width: 14px; height: 14px; stroke-width: 2.4; }
+.palette-card[data-kept="true"] .palette-selected { color: var(--ink-3); font-weight: 550; }
 /* A small Nexus screen in the palette's own tokens: shell, rail, panel, text, selection, a
    citation, a pending marker and an action. */
 .palette-preview { display: grid; grid-template-columns: 30px minmax(0, 1fr); height: 96px; overflow: hidden; border: 1px solid var(--line-2); border-radius: 8px; background: var(--shell); color: var(--ink); font: 10px/1.35 var(--font); }

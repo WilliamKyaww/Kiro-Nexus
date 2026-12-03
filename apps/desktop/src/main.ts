@@ -135,7 +135,7 @@ async function launchUrl(port: number): Promise<string> {
  * through the service's own validator, so a missing, unreadable or invalid preference gives the
  * same default here as in the service (R6-11).
  */
-const CANVAS: Record<Appearance["light"] | Appearance["dark"], string> = { porcelain: "#f2f2f5", linen: "#f2efe9", mist: "#ecf0f5", graphite: "#0e0f11", midnight: "#0a0f17", plum: "#110e15" };
+const CANVAS: Record<Appearance["light"] | Appearance["dark"], string> = { porcelain: "#f2f2f5", linen: "#e9dfcd", mist: "#dbe5f0", graphite: "#0e0f11", midnight: "#08101f", plum: "#160d1d" };
 function windowBackground(): string {
   let text: string | null = null;
   try { text = readFileSync(join(profileDir, "appearance.json"), "utf8"); } catch { /* no preference yet, or unreadable: the default */ }

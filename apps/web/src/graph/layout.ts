@@ -244,6 +244,13 @@ export class Simulation {
   /** Runs until cooled. */
   settle(): this { while (this.tick()); return this; }
 
+  /** Runs until at most `level` of the heat is left (1 a full layout, 0 cooled). */
+  coolTo(level: number): this {
+    const until = Math.round(this.iterations * (1 - clamp(level, 0, 1)));
+    while (this.step < until && this.tick());
+    return this;
+  }
+
   /** Positions in the simulation's own space, for a warm start. */
   raw(): Map<string, Point> {
     return new Map(this.ids.map((id, i) => [id, { x: this.x[i]!, y: this.y[i]! }]));

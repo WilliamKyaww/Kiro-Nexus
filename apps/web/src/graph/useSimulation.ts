@@ -1,7 +1,9 @@
-// The graph's live layout (after Obsidian's graph view): the simulation settles on screen, a few
-// steps a frame, restarts warm when the graph or the forces change, follows a dragged node (which
-// then stays where it is dropped) and can replay the drawing being built. With reduced motion, or for a large graph, a layout the
-// page starts settles at once instead; a drag still moves the nodes it pulls.
+// The graph's live layout (after Obsidian's graph view). A new drawing is laid out before it is
+// shown and glides the last few pixels into place as the page opens. Afterwards the simulation
+// runs on screen, a few steps a frame: it restarts warm when the graph or the forces change,
+// follows a dragged node (which then stays where it is dropped) and can replay the drawing being
+// built. With reduced motion, or for a large graph, a layout the page starts settles at once
+// instead; a drag still moves the nodes it pulls.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { type Forces, layoutSize, type Point, Simulation } from "./layout";
 
@@ -9,6 +11,14 @@ import { type Forces, layoutSize, type Point, Simulation } from "./layout";
 export const ANIMATE_UP_TO = 300;
 /** Steps a frame: a full layout (300 steps) takes about 1.2 seconds. */
 const STEPS_PER_FRAME = 4;
+/**
+ * The opening glide: a new drawing first shows where its layout stands with this much heat left
+ * (a few pixels from settled), then each node eases straight to its settled place over
+ * OPENING_MS while the drawing fades in. Nodes do not fly in from scattered places.
+ */
+const SHOWN_HEAT = 0.05;
+const OPENING_MS = 450;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
 /** Frames over which Animate plays: about 2.5 seconds, longer for a larger graph, at most 8. */
 const revealFrames = (nodes: number) => Math.min(480, Math.max(150, nodes * 4));
 
@@ -96,6 +106,8 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
   /** Nodes the user has dropped: they stay where they were put until the forces change or Animate runs. */
   const held = useRef(new Set<string>());
   const reveal = useRef<{ order: string[]; frame: number; frames: number } | null>(null);
+  /** The opening glide's start positions and progress (0 to 1), while it plays. */
+  const opening = useRef<{ from: Map<string, Point>; start: number; progress: number } | null>(null);
   const frame = useRef<number | null>(null);
   /** Bumped whenever a node may have moved, so the drawing reads new positions only then. */
   const version = useRef(0);
@@ -114,7 +126,13 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
     const pinned = new Map([...held.current].flatMap((id) => (from?.has(id) ? [[id, from.get(id)!] as const] : [])));
     held.current = new Set(pinned.keys());
     const s = new Simulation(ids, pairs, { forces: forcesRef.current, from, heat: 0.5, pinned });
-    if (!animate) s.settle();
+    opening.current = null;
+    if (animate && !ids.some((id) => from?.has(id))) {
+      s.coolTo(SHOWN_HEAT);
+      const start = s.positions();
+      s.settle();
+      opening.current = { from: start, start: -1, progress: 0 };
+    } else if (!animate) s.settle();
     live.current = s;
     auto.current = true;
     reveal.current = null;
@@ -138,6 +156,22 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
     frame.current = requestAnimationFrame(step);
   }, []);
   useEffect(() => { if (!made.done) run(); }, [made, run]);
+  useEffect(() => {
+    if (!opening.current) return;
+    let raf = 0;
+    const glide = (now: number) => {
+      const o = opening.current;
+      if (!o) return;
+      if (o.start < 0) o.start = now;
+      o.progress = Math.min(1, (now - o.start) / OPENING_MS);
+      if (o.progress >= 1) opening.current = null;
+      version.current++;
+      render();
+      if (opening.current) raf = requestAnimationFrame(glide);
+    };
+    raf = requestAnimationFrame(glide);
+    return () => cancelAnimationFrame(raf);
+  }, [made]);
   useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); frame.current = null; }, []);
 
   // New forces: the drawing re-forms from where it is, as Obsidian's does while a slider moves.
@@ -148,6 +182,7 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
     appliedForces.current = forceKey;
     const s = live.current!;
     s.setForces(forcesRef.current);
+    opening.current = null;
     for (const id of held.current) s.unpin(id);
     held.current.clear();
     s.thaw();
@@ -159,6 +194,7 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
   const grab = useCallback((id: string) => {
     dragging.current = id;
     auto.current = false;
+    opening.current = null;
     live.current!.freeze();
     run();
   }, [run]);
@@ -179,6 +215,7 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
     const s = new Simulation(ids, pairs, { forces: forcesRef.current });
     live.current = s;
     held.current.clear();
+    opening.current = null;
     const order = created ? creationOrder(s.ids, pairs, created) : revealOrder(s.ids, pairs);
     reveal.current = { order, frame: 0, frames: revealFrames(order.length) };
     auto.current = true;
@@ -193,5 +230,14 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
     const { order, frame: at, frames } = reveal.current;
     revealed = new Set(order.slice(0, Math.max(1, Math.ceil(order.length * Math.min(1, (at + 1) / (frames * 0.8))))));
   }
-  return { positions: cached.current.positions, width: s.width, height: s.height, settling: auto.current && !s.done, revealed, grab, drag, release, replay };
+  let positions: ReadonlyMap<string, Point> = cached.current.positions;
+  const o = opening.current;
+  if (o) {
+    const e = easeOut(o.progress);
+    positions = new Map([...positions].map(([id, to]) => {
+      const at = o.from.get(id);
+      return [id, at ? { x: at.x + (to.x - at.x) * e, y: at.y + (to.y - at.y) * e } : to];
+    }));
+  }
+  return { positions, width: s.width, height: s.height, settling: (auto.current && !s.done) || !!o, revealed, grab, drag, release, replay };
 }

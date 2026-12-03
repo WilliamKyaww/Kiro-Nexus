@@ -1,5 +1,7 @@
 // Settings → Appearance (run 6, appearance requirement 2). Choices apply at once; there is no
-// Save step. Each palette card previews its own tokens and marks the selected one in words.
+// Save step. Each palette card previews its own tokens. Choosing a palette switches Nexus to it,
+// light or dark, outright; the card in use says Selected, and the other theme's choice, which
+// the side bar's Dark mode switch goes to, says so in words.
 import type { Appearance } from "@nexus/schema";
 import { Icon } from "../components/Icon";
 import { setAppearance, useAppearance } from "./appearance";
@@ -28,29 +30,36 @@ export function AppearanceSettings() {
       <p className="appearance-now" role="status" data-testid="appearance-now">
         Showing the {theme} theme{appearance.mode === "system" ? ", as your computer is set to" : ""}. You can also use the Dark mode switch at the foot of the side bar.
       </p>
-      <PaletteGroup theme="light" title="Light palette" hint="Used whenever Nexus shows the light theme." items={LIGHT} value={appearance.light} onPick={(id) => setAppearance({ light: id })} />
-      <PaletteGroup theme="dark" title="Dark palette" hint="Used whenever Nexus shows the dark theme." items={DARK} value={appearance.dark} onPick={(id) => setAppearance({ dark: id })} />
+      {/* A palette of the theme on screen keeps the mode (Match system stays); one of the other
+          theme switches to it. */}
+      <PaletteGroup theme="light" title="Light palette" hint="Choose one to switch to it." items={LIGHT} value={appearance.light} showing={theme === "light"}
+        onPick={(id) => setAppearance(theme === "light" ? { light: id } : { light: id, mode: "light" })} />
+      <PaletteGroup theme="dark" title="Dark palette" hint="Choose one to switch to it." items={DARK} value={appearance.dark} showing={theme === "dark"}
+        onPick={(id) => setAppearance(theme === "dark" ? { dark: id } : { dark: id, mode: "dark" })} />
       {saveError ? <p className="error" role="alert">Your choice is shown, but Nexus could not save it for next time: {saveError}</p> : null}
     </section>
   );
 }
 
-function PaletteGroup<Id extends string>({ theme, title, hint, items, value, onPick }: { theme: "light" | "dark"; title: string; hint: string; items: Array<PaletteInfo<Id>>; value: Id; onPick: (id: Id) => void }) {
+function PaletteGroup<Id extends string>({ theme, title, hint, items, value, showing, onPick }: { theme: "light" | "dark"; title: string; hint: string; items: Array<PaletteInfo<Id>>; value: Id; showing: boolean; onPick: (id: Id) => void }) {
   return (
     <fieldset className="palette-group">
       <legend>{title}</legend>
       <p className="muted palette-hint">{hint}</p>
       <div className="palette-cards">
         {items.map((p) => {
-          const selected = p.id === value;
+          const chosen = p.id === value;
+          const selected = chosen && showing;
           return (
-            <label key={p.id} className="palette-card" data-selected={selected ? "true" : "false"}>
-              <input type="radio" className="visually-hidden" name={`${theme}-palette`} value={p.id} checked={selected} onChange={() => onPick(p.id)} />
+            <label key={p.id} className="palette-card" data-selected={selected ? "true" : "false"} data-kept={chosen && !showing ? "true" : undefined}>
+              {/* Clicking the theme's chosen palette while the other theme shows still switches to it. */}
+              <input type="radio" className="visually-hidden" name={`${theme}-palette`} value={p.id} checked={chosen} onChange={() => onPick(p.id)}
+                onClick={() => { if (chosen && !showing) onPick(p.id); }} />
               <PalettePreview theme={theme} palette={p.id} />
               <span className="palette-name">{p.name}</span>
               <span className="palette-description">{p.description}</span>
-              <span className="palette-selected" aria-hidden={!selected}>
-                {selected ? (<><Icon name="check" />Selected</>) : null}
+              <span className="palette-selected" aria-hidden={!chosen}>
+                {selected ? (<><Icon name="check" />Selected</>) : chosen ? `Kept for ${theme} mode` : null}
               </span>
             </label>
           );

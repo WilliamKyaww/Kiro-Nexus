@@ -142,6 +142,14 @@
     - `npm run package:smoke` passed 9 of 9 with the shared first run;
     - the Electron journeys passed (23, 1 skipped), and 721 unit tests;
     - typecheck and the secret scan were clean.
+  - **Graph opening and palettes (3 December).** At Will's request:
+    - the graph opens nearly settled and glides a few pixels into place (DEC-063);
+    - the six palettes differ clearly, and choosing one switches to it (DEC-062).
+
+    **Evidence:** full Edge suite 200 passed, 4 skipped, 1 failed. The failure was a Chat
+    journey that counts a conversation file while its save's temporary file can still exist;
+    it passed 9 of 9 on rerun and is unrelated to this change. 722 unit tests; typecheck and
+    the secret scan were clean. Details are in FEATURES.md.
   - **Next:** Will records the demo, and tries the installer's wizard once by hand.
 
 - **MausBot-inspired personal agents (2 December 2026, Codex (GPT 6.2 Sol), `codex/mausbot`).** Public research and planning complete (DEC-070). See the [feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md) and the [sole implementation checklist](.kiro/specs/mausbot-inspired/tasks.md). The workspace agent roster is verified. Typecheck, build, all 635 Vitest tests, the Edge roster journey and the secret scan passed. A read-only scoped check is verified through the provider double. All 639 Vitest tests and both Edge Agents journeys passed. Markdown memory and skill selection are verified across restart. All 640 Vitest tests passed on the two-worker rerun. Opt-in scheduled check-ins, action rules and persisted drafts are verified. All 643 Vitest tests and four Edge Agents journeys passed. Teaching from a pasted exchange or written steps is verified. All 644 Vitest tests and the Edge teaching journey passed. The review hand-off is verified (DEC-071). All six tasks are complete. Final checks passed with 647 Vitest tests, six Edge Agents journeys, typecheck, build and the secret scan. AI verification used the local provider double.
