@@ -342,6 +342,31 @@ export function fileLinksIn(markdown: string): Array<{ target: string; wiki: boo
   return out;
 }
 
+/**
+ * Where a note links to other notes with Markdown links, outside code, as Obsidian and
+ * Manuscript count them in their graphs: each link (not an image) whose destination ends in
+ * `.md` before any anchor or query, without the anchor, percent-decoded. Web addresses are left
+ * out. Each once, in the order written. The graph resolves each from the note's folder.
+ */
+export function markdownNoteLinksIn(markdown: string): string[] {
+  if (!markdown.includes("](")) return [];
+  const out = new Set<string>();
+  for (const visible of visibleLines(markdown.split(/\r?\n/))) {
+    if (visible === null || !visible.includes("](")) continue;
+    for (const m of visible.matchAll(DESTINATION)) {
+      if (m[0].startsWith("!")) continue;
+      const written = (m[1] ?? m[2] ?? "").trim();
+      if (!written || /^[a-z][a-z\d+.-]*:/i.test(written)) continue;
+      const path = written.split(/[#?]/)[0]!;
+      if (!/\.md$/i.test(path)) continue;
+      let decoded = path;
+      try { decoded = decodeURIComponent(path); } catch { /* keep it as written */ }
+      out.add(decoded);
+    }
+  }
+  return [...out];
+}
+
 /** A `#tag` in a line of text: a `#` at the start or after a space, then tag characters. */
 const INLINE_TAG = /(?<!\S)#([\p{L}\p{N}_\-/]+)/gu;
 

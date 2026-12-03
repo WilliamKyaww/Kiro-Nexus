@@ -4,7 +4,8 @@ import type { IssueStatus } from "./index";
 
 export type GraphNodeKind = "note" | "issue";
 /**
- * - `wikilink`: a [[link]] from one note to another, by the shared link rule (DEC-030);
+ * - `wikilink`: a link from one note to another: a [[link]], by the shared link rule (DEC-030),
+ *   or a Markdown link to the note's file, such as `[text](../folder/note.md)` (DEC-117);
  * - `mention`: an existing issue's key written in a note, outside code;
  * - `note-link`: one of an issue's `noteLinks`, from the issue to the note.
  */

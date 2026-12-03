@@ -57,6 +57,27 @@ describe("the graph of notes and issues", () => {
     ]);
   });
 
+  it("links notes by Markdown links to their files: from the note's folder, from the top, encoded or not, and not to missing notes", async () => {
+    await put("course/week 1/lecture.md", [
+      "# Lecture",
+      "Before this, [the outline](../outline.md#reading) and [the lab](lab%20sheet.md).",
+      "Also [the kickoff](/meetings/2026-11-24%20kickoff.md), [the guide](<course/Guide.md>) and [gone](../missing.md).",
+      "[The web](https://example.org/notes.md) is not a note.",
+    ].join("\n"));
+    await put("course/week 1/lab sheet.md", "# Lab sheet\n\nBack to [the lecture](./lecture.md).\n");
+    await put("course/outline.md", "# Outline\n");
+    await put("course/guide.md", "# Guide\n");
+    const g = await buildGraph(service);
+    expect(edges(g).filter((e) => e.includes("wikilink"))).toEqual([
+      "note:course/week 1/lab sheet.md wikilink note:course/week 1/lecture.md",
+      "note:course/week 1/lecture.md wikilink note:course/guide.md",
+      "note:course/week 1/lecture.md wikilink note:course/outline.md",
+      "note:course/week 1/lecture.md wikilink note:course/week 1/lab sheet.md",
+      `note:course/week 1/lecture.md wikilink note:${KICKOFF}`,
+    ]);
+    expect(g.unresolved ?? []).toEqual([]);
+  });
+
   it("ignores links and keys in fenced, indented and inline code, including a code span over two lines", async () => {
     await put("Target.md", "# Target\n");
     await put("Source.md", [

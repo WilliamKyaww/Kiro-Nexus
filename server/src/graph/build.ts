@@ -6,7 +6,7 @@
 // text (R7-13). Change events are not enough either: the watcher reports an outside edit only
 // after the write settles, and can miss one, so a request in between would get stale edges.
 import { issueNodeId, noteNodeId, type GraphCreatedView, type GraphEdge, type GraphEdgeKind, type GraphFileLink, type GraphNode, type GraphTextView, type GraphUnresolved, type GraphView, type Issue } from "@nexus/schema";
-import { fileLinksIn, isFileTarget, isTag, mentionsIn, noteLinks, noteTags, parseHeadings, resolveNoteTarget, type NoteResolution } from "@nexus/markdown";
+import { fileLinksIn, isFileTarget, isTag, markdownNoteLinksIn, mentionsIn, noteLinks, noteTags, parseHeadings, resolveNoteTarget, type NoteResolution } from "@nexus/markdown";
 import { listAttachments } from "../workspace/attachments";
 import type { WorkspaceService } from "../workspace/service";
 
@@ -21,6 +21,8 @@ export interface NoteFacts {
   tags?: string[];
   /** Its links to files that are not notes, as written (after Obsidian's attachments in the graph). */
   files?: Array<{ target: string; wiki: boolean }>;
+  /** Its Markdown links to notes (`[text](../folder/note.md)`), decoded, without anchors. */
+  notePaths?: string[];
 }
 
 interface GraphCache {
@@ -57,7 +59,18 @@ export function noteFacts(path: string, markdown: string): NoteFacts {
     keys: [...new Set(mentions.map((m) => m.key))],
     tags: noteTags(markdown),
     files: fileLinksIn(markdown),
+    notePaths: markdownNoteLinksIn(markdown),
   };
+}
+
+/** A relative path joined to a folder, `.` and `..` worked out; null when it climbs out of the workspace. */
+function joinPath(folder: string, rel: string): string | null {
+  const parts = folder ? folder.split("/") : [];
+  for (const part of rel.replace(/\\/g, "/").split("/")) {
+    if (part === "..") { if (!parts.length) return null; parts.pop(); }
+    else if (part !== "." && part !== "") parts.push(part);
+  }
+  return parts.join("/") || null;
 }
 
 /**
@@ -66,15 +79,7 @@ export function noteFacts(path: string, markdown: string): NoteFacts {
  * Markdown link by its path from the note's folder, decoded.
  */
 export function resolveFileLink(link: { target: string; wiki: boolean }, from: string, files: ReadonlySet<string>, byName: ReadonlyMap<string, readonly string[]>): string | null {
-  const folder = folderOf(from);
-  const join = (rel: string) => {
-    const parts = folder ? folder.split("/") : [];
-    for (const part of rel.replace(/\\/g, "/").split("/")) {
-      if (part === "..") { if (!parts.length) return null; parts.pop(); }
-      else if (part !== "." && part !== "") parts.push(part);
-    }
-    return parts.join("/");
-  };
+  const join = (rel: string) => joinPath(folderOf(from), rel);
   if (link.wiki) {
     const target = link.target.replace(/\\/g, "/").replace(/^\.?\//, "");
     if (files.has(target)) return target;
@@ -129,6 +134,23 @@ export function composeGraph(notes: ReadonlyMap<string, NoteFacts>, issues: read
     if (!r) { r = resolveNoteTarget(target, paths, from); resolved.set(id, r); }
     return r;
   };
+  const exact = new Set(paths);
+  const byLower = new Map<string, string[]>();
+  for (const p of paths) byLower.set(p.toLowerCase(), [...(byLower.get(p.toLowerCase()) ?? []), p]);
+  const noteFor = (notePath: string) => {
+    const p = notePath.replace(/\\/g, "/").replace(/^\.?\//, "");
+    if (exact.has(p)) return p;
+    const loose = byLower.get(p.toLowerCase()) ?? [];
+    return loose.length === 1 ? loose[0]! : null;
+  };
+  // A Markdown link's path: from the note's folder, otherwise from the workspace's top (as
+  // Obsidian writes them), where a leading `/` also starts.
+  const noteAt = (written: string, from: string) => {
+    const target = written.replace(/\\/g, "/");
+    const tries = target.startsWith("/") ? [joinPath("", target)] : [joinPath(folderOf(from), target), joinPath("", target)];
+    for (const t of tries) { const p = t ? noteFor(t) : null; if (p) return p; }
+    return null;
+  };
   const unresolved = new Map<string, GraphUnresolved>();
   for (const path of paths) {
     const facts = notes.get(path)!;
@@ -140,17 +162,12 @@ export function composeGraph(notes: ReadonlyMap<string, NoteFacts>, issues: read
         if (!unresolved.has(id)) unresolved.set(id, { from: noteNodeId(path), target });
       }
     }
+    for (const written of facts.notePaths ?? []) {
+      const p = noteAt(written, path);
+      if (p) add(noteNodeId(path), noteNodeId(p), "wikilink");
+    }
     for (const key of facts.keys) if (keys.has(key)) add(noteNodeId(path), issueNodeId(key), "mention");
   }
-  const exact = new Set(paths);
-  const byLower = new Map<string, string[]>();
-  for (const p of paths) byLower.set(p.toLowerCase(), [...(byLower.get(p.toLowerCase()) ?? []), p]);
-  const noteFor = (notePath: string) => {
-    const p = notePath.replace(/\\/g, "/").replace(/^\.?\//, "");
-    if (exact.has(p)) return p;
-    const loose = byLower.get(p.toLowerCase()) ?? [];
-    return loose.length === 1 ? loose[0]! : null;
-  };
   for (const issue of sorted) {
     for (const link of issue.noteLinks) {
       const path = noteFor(link.notePath);

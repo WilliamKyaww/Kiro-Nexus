@@ -2015,3 +2015,37 @@ taskbar too", with a screenshot of the installed Nexus showing Electron's atom).
   seen on his screen yet.
 - **Still open.** The portable zip's `Nexus.exe` keeps Electron's own icon. Only the
   installer sets Nexus's icon on it (BACKLOG).
+
+## DEC-116: Manuscript and Temporal may be run and used, never read
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "You have full permission to open
+Manuscript and Temporal and click around, see and test the features from there to copy here if
+they aren't added already. Just please don't look at it's source code and copy, as I worked on
+those projects before this hackathon.")
+- **Allowed.** Claude Code may run Manuscript and Temporal, click through them, try their
+  features and look at what they show, to bring features Nexus lacks into Nexus.
+- **Still off limits.** Their source code, configuration, prompts, assets, bundles (including
+  the packaged `app.asar` and its JavaScript) and Git history. Nexus's version of a feature is
+  written fresh, from what the app shows.
+- **Unchanged.** freellmapi and Clockwork stay named inspirations only, and the 2 December
+  limits on Hermes, MausBot and OpenClaw stand.
+- Recorded in `.kiro/steering/source-boundaries.md`, `AGENTS.md` (Source boundaries) and
+  `docs/licences.md` (Pre-existing work).
+
+## DEC-117: The graph counts Markdown links to notes
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's report: "The graph view of the University
+folder workspace/vault in Nexus is not working. However, it works in Manuscript.")
+- **The cause.** Nexus's graph drew a link only for a `[[link]]`. Will's University vault links
+  its notes with ordinary Markdown links, 1,210 of them, most of the form
+  `[text](../folder/note.md)`. So its 259 notes showed no links at all.
+- **The rule.** A Markdown link (not an image) whose destination ends in `.md`, outside code,
+  is a link between notes, the same edge kind as a `[[link]]`. Its path is decoded (`%20`) and
+  read without its `#anchor`, first from the note's folder, then from the workspace's top (a
+  leading `/` starts there too), matching case only when one note fits. Web addresses are not
+  notes. A Markdown link to a note that does not exist is left out; it is not shown as a note
+  not yet written.
+- **The count.** 259 notes is right: the vault's other 212 Markdown files are in hidden folders
+  (`.skb`), which Nexus never lists. With the rule, the vault's graph has 1,162 links between
+  185 notes. Manuscript shows 185 items and 1,190 connections for the same vault.
+- **Not yet.** Backlinks, rename and move still follow `[[links]]` only (BACKLOG).

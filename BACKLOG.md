@@ -103,6 +103,8 @@ pass on `e61a3d4` and run 4:
 - [ ] An agent's avatar beside its answers in a conversation. DEC-069 shows it on the tiles,
   in the editor, beside Chat's agent picker and on Messaging only.
 - [ ] Nexus's icon on the portable zip's `Nexus.exe`. Only the installer sets it (DEC-115).
+- [ ] Backlinks for Markdown links to notes, and rewriting those links when a note is renamed or
+  moved. The graph counts them (DEC-117); backlinks, rename and move follow `[[links]]` only.
 - [ ] Signed installers and macOS or Linux packages.
 
 Assistant conversation controls, research and artifact candidates are prioritised in the [assistant harness checklist](.kiro/specs/assistant-harness/tasks.md).

@@ -1,6 +1,6 @@
 // The shared wikilink rule (.kiro/specs/backlinks-completion, requirement 1).
 import { describe, expect, it } from "vitest";
-import { fileLinksIn, inCodeAt, isFileTarget, lineInDraft, linkDisplay, linksIn, noteTargetFor, resolveNoteTarget } from "./links";
+import { fileLinksIn, inCodeAt, isFileTarget, lineInDraft, linkDisplay, linksIn, markdownNoteLinksIn, noteTargetFor, resolveNoteTarget } from "./links";
 
 const NOTES = ["meetings/2026-11-24 kickoff.md", "meetings/notes.md", "planning/notes.md", "planning/demo script.md", "ideas/graph view.md", "Index.md"];
 
@@ -168,5 +168,22 @@ describe("links to files that are not notes (the graph's attachments)", () => {
       { target: "files/the agenda.pdf", wiki: false },
     ]);
     expect(fileLinksIn("Plain text with no links.")).toEqual([]);
+  });
+});
+
+describe("Markdown links to notes (the graph's links, DEC-117)", () => {
+  it("finds each link to a .md file outside code, decoded and without its anchor, each once", () => {
+    const note = [
+      "Read [the plan](../planning/plan.md#goals), [the plan again](../planning/plan.md) and [notes](./notes.md).",
+      "Spaces: [demo](<../demo script.md>) and [demo encoded](../demo%20script.md \"Demo\").",
+      "From the top: [index](/Index.md). Upper case: [readme](README.MD).",
+      "Not these: [site](https://example.org/page.md), ![image](picture.md), [file](files/agenda.pdf), [anchor](#top).",
+      "`[code](code.md)`",
+      "```",
+      "[fenced](fenced.md)",
+      "```",
+    ].join("\n");
+    expect(markdownNoteLinksIn(note)).toEqual(["../planning/plan.md", "./notes.md", "../demo script.md", "/Index.md", "README.MD"]);
+    expect(markdownNoteLinksIn("Plain text with [[a wikilink]] only.")).toEqual([]);
   });
 });
