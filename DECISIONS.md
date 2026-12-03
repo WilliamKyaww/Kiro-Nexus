@@ -1907,6 +1907,7 @@ changes or roll back. This decision has its own commit, so reverting that commit
   - Seven unit tests for the two writes, and 766 unit tests in all.
   - Four new journeys: confirm both drafts and repeat each, an edit made after the draft, and
     a crash after each write. The double also repeats each change.
-  - 79 journeys across agents, messaging, skills, the calendar and the timetable.
+  - 79 journeys across agents, messaging, skills, the calendar and the timetable, then the
+    full suite: 244 passed and 4 skipped.
   - Live, with copies of Will's keys: `gemini-flash-lite-latest` made both drafts and answered
     after one draft each. Both were confirmed in the UI and written.

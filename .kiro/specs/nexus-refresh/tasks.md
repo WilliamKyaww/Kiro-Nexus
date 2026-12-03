@@ -190,7 +190,8 @@ Listed in value order in the plan; each becomes a task here when started.
 - [x] **Agent drafts for the timetable and existing events (3 December).** Agents draft a weekly
   timetable slot, and a change to a one-off event they read in the run; the user confirms each.
   A repeated draft stays one draft (DEC-113). Checks: seven unit tests, four new journeys, 79
-  related journeys, 766 unit tests and a live run on Will's keys (see FEATURES.md).
+  related journeys, the full suite (244 passed, 4 skipped), 766 unit tests and a live run on
+  Will's keys (see FEATURES.md).
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

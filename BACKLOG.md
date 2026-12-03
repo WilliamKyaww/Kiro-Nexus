@@ -98,6 +98,8 @@ pass on `e61a3d4` and run 4:
 - [ ] Embeddings, only if representative questions show a retrieval gap
   (R-A5).
 - [ ] Reminders that fire while the app is closed.
+- [ ] Agent drafts that delete events or timetable slots, change repeating events, or edit
+  existing slots. DEC-113 left these out.
 - [ ] Signed installers and macOS or Linux packages.
 
 Assistant conversation controls, research and artifact candidates are prioritised in the [assistant harness checklist](.kiro/specs/assistant-harness/tasks.md).

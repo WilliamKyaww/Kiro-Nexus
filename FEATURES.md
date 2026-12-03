@@ -26,7 +26,8 @@ Checks:
 - Seven unit tests for the two writes; 766 unit tests in all.
 - Four new journeys: confirm both drafts and repeat each, an edit made after the draft, and a
   crash after each write.
-- 79 journeys across agents, messaging, skills, the calendar and the timetable.
+- 79 journeys across agents, messaging, skills, the calendar and the timetable, then the full
+  suite on `76fc86b`: 244 passed and 4 skipped.
 - Live: with copies of Will's keys and the fictional sample, `gemini-flash-lite-latest` (Auto)
   made both drafts and answered after one draft each. Both were confirmed in the UI and
   written (`.tmp/live-agents/live-changes.spec.ts`, with screenshots in

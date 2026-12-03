@@ -24,10 +24,12 @@
     slot and a change to a one-off event they read in the run, each confirmed by the user. A
     repeated draft stays one draft, which fixed a live run that hit its step limit. It has its
     own commit, so Will can revert it whole. Details and checks are in FEATURES.md.
-  - **The full suite on the final build (`7797315`).** 238 Edge and Electron journeys passed
-    and 4 were skipped. Two timed out while typechecks ran alongside (Chat's Auto fallback on
-    the Keys page, and R4-3's review bar); both passed when rerun alone on the same build.
-  - **Next:** the full suite on the build with DEC-113, run alone; then Will's demo recording.
+  - **The full suite.** On `76fc86b`, with DEC-113, all 244 Edge and Electron journeys passed
+    and 4 were skipped, in 13.7 minutes. On `7797315` before it, 238 passed: that run stalled
+    for 2.1 hours, probably while the laptop slept, and its two timeouts (Chat's Auto fallback
+    on the Keys page, and R4-3's review bar) passed when rerun alone on the same build.
+  - **Next:** Will's demo recording. Still open: the installer smoke, which needs the
+    installed Nexus 0.1.0 removed first, and the live Telegram and Discord checks.
 
 - **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
   Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was
@@ -966,13 +968,9 @@ Will ran. Its eleven findings were repaired in run 5
 6. **Done: the licence is MIT** (`LICENSE`, DEC-032). Will: check that
    the copyright line ("William Kyaww and Hein") is how you both want to
    be named, and that GitHub shows MIT in the repository's About section.
-7. **Will: decide about `vitest.config.ts`.** It is deleted in the working
-   tree and was never committed as deleted. To restore it, run
-   `git restore vitest.config.ts`. Until it is restored or replaced:
-   - `npm test` runs only 13 tests;
-   - `npm run test:review` needs an explicit config. The review hooks now
-     select the temporary config automatically and log SKIP if both are absent.
-   - the full suite needs `npx vitest run --config .tmp/vitest.config.ts`.
+7. **Done (`08892a6`): the unit test config is `config/vitest.config.ts`.** The deleted
+   root `vitest.config.ts` stays deleted, and `npm test` runs every unit test (766 on
+   3 December).
 8. **Will: open decisions from R7.** The Astra relay was retired under DEC-039. Decide:
    - whether to add `unified` and `remark-parse` for link detection (R6-16;
      the shared detector now places links in the preview's own syntax
