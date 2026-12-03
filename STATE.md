@@ -12,7 +12,10 @@
     and hub skills install with their licences checked. In the desktop app, the web pane offers
     the skills on the page it shows. Agents get whole skills. Details and checks are in
     FEATURES.md.
-  - **Next:** the tech stack inventory and the live agent tests.
+  - **Done: the tech stack inventory (DEC-111).** `docs/tech-stack.md` lists what Nexus uses,
+    as built. The PRD's stack has "As built" notes, and `AGENTS.md` asks every change to keep
+    the page current. One unused direct dependency was removed.
+  - **Next:** the live agent tests with Will's keys.
 
 - **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
   Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was

@@ -178,6 +178,10 @@ Listed in value order in the plan; each becomes a task here when started.
   paste a link from any hub, and preview and install with the licence checked. In the desktop
   app, the web pane offers the skills on the page it shows. Agents get skills whole (DEC-110).
   Checks: 33 unit tests, six journeys (one in Electron) and live GitHub (see FEATURES.md).
+- [x] **Tech stack inventory (3 December).** `docs/tech-stack.md` lists every technology as
+  built, and the PRD's stack has "As built" notes (DEC-111). Checks: each direct dependency's
+  imports counted; typecheck, build, the shared package tests and the link journeys after
+  removing the unused one.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

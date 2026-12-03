@@ -39,7 +39,6 @@ The initial packages came from the public npm registry on 24 November
 | `chokidar` | 6.0.0 | MIT | File watching (B2) |
 | `fastify` | 5.12.8 | MIT | Local HTTP service |
 | `github-slugger` | 2.0.0 | ISC | Heading slugs |
-| `mdast-util-find-and-replace` | 3.0.5 | MIT | Wikilink and issue-key preview plugin |
 | `minisearch` | 7.2.0 | MIT | Section search (B2) |
 | `react`, `react-dom` | 19.3.1 | MIT | UI |
 | `react-markdown` | 10.1.0 | MIT | Markdown preview. It renders no raw HTML |
@@ -57,6 +56,10 @@ The initial packages came from the public npm registry on 24 November
 | `typescript` (dev) | 7.0.2 | Apache-2.0 | Type checking |
 | `vite` (dev) | 8.3.8 | MIT | UI build |
 | `vitest` (dev) | 5.1.1 | MIT | Unit and integration tests |
+
+`mdast-util-find-and-replace` 3.0.5 (MIT) stopped being a direct dependency on 3 December
+2026, once the preview's links came from `packages/markdown`. It is still installed and
+bundled through `remark-gfm`.
 
 The installed tree has 243 packages. On 24 November 2026 their licences
 were:

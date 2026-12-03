@@ -1,7 +1,9 @@
 # Nexus PRD: technology stack
 
 - **Status:** Approved by Will at `7b775cd` (2026-11-24); amendments 1-4 applied (DEC-011 to DEC-014)
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-11-24. "As built" notes added on 2026-12-03.
+- **As built:** [Tech stack](../tech-stack.md) lists what Nexus uses today. This page keeps
+  the original plan and the alternatives considered.
 - **Rule:** choose the smallest maintained option that meets a PRD
   requirement. Exact versions are pinned when the project is scaffolded
   (B1), after checking the current releases. Each dependency is recorded in
@@ -29,10 +31,10 @@ Sources: [Node.js releases](https://nodejs.org/en/blog/release) and
 | Routing | **React Router** | TanStack Router (also fine; React Router is more familiar) |
 | Server state | **TanStack Query**, plus a small SSE hook that invalidates queries | Redux (more than this needs) |
 | Markdown editor | **CodeMirror 6** with `@codemirror/lang-markdown` | Monaco (heavy); a plain textarea (no folding, weaker accessibility) |
-| Markdown preview | **unified, remark-parse, remark-gfm, remark-rehype, rehype-sanitize**, plus Nexus wikilink and issue-key plugins in `packages/markdown` | markdown-it (we want the mdast parser shared with the service for sections) |
+| Markdown preview | **unified, remark-parse, remark-gfm, remark-rehype, rehype-sanitize**, plus Nexus wikilink and issue-key plugins in `packages/markdown`. As built: `react-markdown` with `remark-gfm`, rendering no raw HTML. `packages/markdown` places wikilinks and issue keys from the same rule as backlinks and the graph (R7-14) | markdown-it (we want the mdast parser shared with the service for sections) |
 | Board drag and drop | **dnd-kit**, which has built-in keyboard sensors and screen-reader announcements. As built (DEC-019, DEC-033): native HTML drag and drop, with Alt+Arrow keys and announcements for the keyboard | Native HTML drag and drop (poor keyboard support) |
 | Calendar | Hand-built month and agenda grid, using the date library below | FullCalendar (large, and harder to match the Nexus identity) |
-| Styling | Plain CSS with custom properties (design tokens) and CSS modules | Tailwind (fine, but tokens alone keep the identity original and simple) |
+| Styling | Plain CSS with custom properties (design tokens) and CSS modules. As built: plain CSS files with tokens, without CSS modules | Tailwind (fine, but tokens alone keep the identity original and simple) |
 
 ### Local service (`server`)
 
@@ -44,7 +46,7 @@ Sources: [Node.js releases](https://nodejs.org/en/blog/release) and
 | Full-text search | **MiniSearch**, held in memory | FlexLunr or Lunr (MiniSearch supports incremental updates); SQLite FTS (more than the MVP needs) |
 | IDs | **ulid** with type prefixes | UUID v7 (also fine) |
 | Ordering | **fractional-indexing**. As built (DEC-033): Nexus's own `rankBetween` in `packages/schema/src/board.ts`, with no dependency | Integer ranks (need renumbering) |
-| Dates and time zones | **Luxon** (IANA zones, DST-safe arithmetic). Switch to the built-in `Temporal` only if both the Node and Electron runtimes ship it unflagged at scaffold time | date-fns-tz (works, but its zone API is clumsier) |
+| Dates and time zones | **Luxon** (IANA zones, DST-safe arithmetic). Switch to the built-in `Temporal` only if both the Node and Electron runtimes ship it unflagged at scaffold time. As built (DEC-023): the built-in `Intl` with IANA zones; Luxon was never added | date-fns-tz (works, but its zone API is clumsier) |
 | Provider client | **Direct `fetch`** to the OpenAI-compatible `/chat/completions` endpoint, with our own typed tool loop | The OpenAI SDK (acceptable, but adds a dependency for one endpoint); LangChain or LangGraph (no requirement justifies them, D-S3) |
 
 ### Desktop (`apps/desktop`)
@@ -52,7 +54,7 @@ Sources: [Node.js releases](https://nodejs.org/en/blog/release) and
 | Need | Choice | Alternatives considered |
 | --- | --- | --- |
 | Shell | **Electron**. The service runs in `utilityProcess` and the renderer loads the service URL | Tauri (it has no Node runtime for the shared service, and rewriting the service in Rust is out of scope) |
-| Secrets | **`safeStorage`**, which uses DPAPI on Windows, and a session-only fallback if it is unavailable | keytar (archived); plain files (unacceptable) |
+| Secrets | **`safeStorage`**, which uses DPAPI on Windows, and a session-only fallback if it is unavailable. As built (DEC-045): the service's encrypted key vault in the profile (AES-256-GCM), with its master key wrapped by DPAPI through PowerShell. `safeStorage` only moves keys out of the old `secrets.bin` once | keytar (archived); plain files (unacceptable) |
 | Packaging | **Electron Forge** with the zip maker for Windows x64, giving a portable folder with no installer. As built (DEC-037): Nexus's own `scripts/package-win.mjs` makes the same portable folder and zip from the installed Electron runtime, with no new dependency. Installer (DEC-061): electron-builder's NSIS target wraps the same app in `Nexus-Setup-<version>-x64.exe` | electron-builder (also good; Forge is the Electron team's tool); Squirrel installer (unnecessary for judges) |
 | Signing | Unsigned for the hackathon. Document the SmartScreen "More info → Run anyway" step | Code-signing certificate (cost and time) |
 
@@ -102,8 +104,8 @@ Tonight's work (24 November) uses fictional data and no provider credentials.
 | Unit and integration tests | **Vitest** | Service, journal, scheduler, schemas, Markdown parsing |
 | Property-based tests | **fast-check** | Journal invariants: applying then rejecting a change restores the `before` content; rejecting one change never alters another; dedup keys are unique across time-zone changes |
 | End-to-end tests | **Playwright** (browser and `_electron`) | Journeys J1 to J8 and the Electron smoke test |
-| Accessibility | **@axe-core/playwright**, plus a manual keyboard-only pass | PRD-080 |
-| Lint and format | **ESLint** (typescript-eslint) and **Prettier** | Consistency |
+| Accessibility | **@axe-core/playwright**, plus a manual keyboard-only pass. As built: not added; the journeys find controls by role and label, with manual keyboard passes | PRD-080 |
+| Lint and format | **ESLint** (typescript-eslint) and **Prettier**. As built: not added; strict TypeScript is the check | Consistency |
 | Secret scan | A small test that searches the workspace, logs and the package for known key patterns and test keys | PRD-076 |
 
 Property-based testing is also one of the Kiro features the judges ask
@@ -128,7 +130,7 @@ Nexus runtime.
 
 | Command | Effect |
 | --- | --- |
-| `npm run dev` | Service and Vite dev server. Opens the browser with a token URL |
+| `npm run dev` | Service and Vite dev server. Opens the browser with a token URL. As built: not created; `npm start` builds and opens the browser |
 | `npm start` | Builds the UI and serves it from the service (the browser route for judges) |
 | `npm run desktop` | Electron against a local build |
 | `npm test` | Vitest, all packages |

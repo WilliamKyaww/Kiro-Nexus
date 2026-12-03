@@ -64,6 +64,12 @@ reviews and relays as history. If Will or Hein commissions a separate reviewer,
 record the reviewer, scope, checks, findings and resolutions after receiving the
 report. Reproduce findings before fixing them.
 
+## Tech stack
+
+Keep [the tech stack](docs/tech-stack.md) current. A change that adds, removes or replaces a
+technology updates that page and `docs/licences.md` in the same commit. A technology here is
+a package, runtime, framework, platform API, external service, build or packaging tool.
+
 ## Git conventions
 
 - **Milestone commits (standing instruction from Will, DEC-004).** After

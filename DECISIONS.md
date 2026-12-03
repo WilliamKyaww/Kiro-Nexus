@@ -1831,3 +1831,17 @@ DEC-103 to DEC-109 are left for the agent platform's open tasks (X3 onwards).
 - **Still open.** ClawHub's read API as a second catalogue (X7). Skills with scripts or assets
   install as instructions only, and their other files stay upstream.
   [Guide](docs/agent-skills.md)
+
+## DEC-111: One as-built tech stack page, kept current with each change
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "whatever new technology … that we
+use … make sure it's always written and documented in the relevant docs").
+- `docs/tech-stack.md` lists what Nexus uses today: languages, runtimes, libraries, Electron
+  APIs, AI providers, the services it calls, build, packaging, tests and development tools,
+  each with its decision. `docs/PRD/techstack.md` stays the plan, with "As built" notes where
+  the build differs (no Luxon, ESLint, Prettier or axe; the DEC-045 vault for secrets).
+- A change that adds, removes or replaces a technology updates that page and
+  `docs/licences.md` in the same commit (`AGENTS.md`, "Tech stack").
+- The audit found one unused direct dependency, `mdast-util-find-and-replace`, which the
+  shared `packages/markdown` replaced (R7-14). It is no longer a direct dependency, and it
+  remains installed through `remark-gfm`.
