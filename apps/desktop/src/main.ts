@@ -10,8 +10,11 @@ import { installWebPane } from "./web-pane";
 import { webUrl } from "./web-network";
 
 // The id the Windows installer gives Nexus's shortcuts (scripts/package-installer.mjs), so
-// notifications and the taskbar button belong to the installed app.
-const APP_ID = "nexus.desktop";
+// notifications and the taskbar button belong to the installed app. A run from the repository
+// (npm run desktop, the tests) has an id of its own: Electron keeps a Start menu shortcut for the
+// id it shows notifications under, and a development run's shortcut is Electron's own
+// electron.exe, whose icon the taskbar then gave the installed Nexus as well (DEC-115).
+const APP_ID = app.isPackaged ? "nexus.desktop" : "nexus.desktop.dev";
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 const appIcon = join(__dirname, "..", "assets", process.platform === "win32" ? "icon.ico" : "icon.png");
 
