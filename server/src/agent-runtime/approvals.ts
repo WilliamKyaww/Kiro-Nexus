@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
-  CreateEventRequest, localDateOf, zonedTimeToUtcChecked, type AgentApproval, type AgentDraft, type DecideAgentApproval,
+  CreateEventRequest, CreateTimetableEntry, TimetableKind, localDateOf, localTimeOf, zonedTimeToUtcChecked,
+  type AgentApproval, type AgentDraft, type AgentRunCitation, type DecideAgentApproval, type EventPatch, type EventTime,
 } from "@nexus/schema";
 import { z } from "zod";
 import { isAgentContext } from "../agents/context";
@@ -9,7 +10,7 @@ import { issueStatusOperation } from "../agents/review-suggestion";
 import { safeNotePath } from "../ask/chatRun";
 import { toProposedOperations } from "../ask/edit";
 import { readOnlyWorkspace } from "../ask/workspace";
-import { createEventOnce, eventMatchesDraft, readEvents } from "../calendar/store";
+import { createEventOnce, eventHasChange, eventMatchesDraft, readEvents, updateEventOnce } from "../calendar/store";
 import { NexusError } from "../errors";
 import { faultDelay } from "../faults";
 import { searchIndexFor } from "../notes";
@@ -18,6 +19,7 @@ import { redactSecrets } from "../providers/sanitise.mjs";
 import { engineFor, requireEngine } from "../review";
 import { clock } from "../scheduler";
 import type { AppState } from "../state";
+import { createEntryOnce, entryMatchesDraft, timetableView } from "../timetable";
 import { canonical } from "../util/json";
 import { newId, type WorkspaceService } from "../workspace/service";
 import type { AgentRunStore, Run } from "./store";
@@ -31,12 +33,44 @@ const WallTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const EventDraftArgs = z.strictObject({ title: z.string().trim().min(1).max(200), date: z.iso.date(), start: WallTime, end: WallTime,
   reminder: z.boolean().default(false) });
 export const NoteDraftArgs = z.strictObject({ path: z.string().max(300), content: z.string().min(1).max(12_000) });
+const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+export const TimetableDraftArgs = z.strictObject({ title: z.string().trim().min(1).max(120), kind: TimetableKind.default("other"),
+  weekday: z.preprocess(value => typeof value === "string" ? value.toLowerCase() : value, z.enum(WEEKDAYS)), start: WallTime, end: WallTime,
+  location: z.string().trim().min(1).max(120).optional(), module: z.string().trim().min(1).max(16).optional(),
+  from: z.iso.date().optional(), until: z.iso.date().optional() });
+export const EventChangeArgs = z.strictObject({ source: z.string().regex(/^S\d{1,4}$/), title: z.string().trim().min(1).max(200).optional(),
+  date: z.iso.date().optional(), start: WallTime.optional(), end: WallTime.optional() });
 
 const digestOf = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
-const toolOf = { "event.create": "nexus.calendar.preview", "note.create": "nexus.notes.draft", "issue.create": "nexus.issues.draft", "issue.status": "nexus.issues.draft_status" } as const;
+const toolOf = { "event.create": "nexus.calendar.preview", "event.update": "nexus.calendar.draft_change", "note.create": "nexus.notes.draft",
+  "issue.create": "nexus.issues.draft", "issue.status": "nexus.issues.draft_status", "timetable.create": "nexus.timetable.draft" } as const;
+const instantOf = (time: EventTime | null | undefined) => time && "dateTime" in time ? Date.parse(time.dateTime) : null;
 const noDraft = (message: string): ToolResult => ({ data: { error: message }, citations: [], refused: true });
 const changed = () => new NexusError("CONFLICT", "The destination or agent changed after this preview. Ask for a new draft.");
 const expiry = 10 * 60_000;
+/** A draft without the ID it reserves: the same change drafted twice under one grant is one draft. */
+const changeOf = (draft: AgentDraft) => canonical(draft.kind === "event.create" ? { ...draft, eventId: undefined }
+  : draft.kind === "timetable.create" ? { ...draft, entryId: undefined } : draft);
+
+/** What a draft does, in a few words. The model's own call goes back without its arguments, so the result says what was drafted. */
+function describeDraft(draft: AgentDraft): string {
+  const when = (time: EventTime, zone: string) => "date" in time ? time.date : `${localDateOf(time.dateTime, zone)} ${localTimeOf(time.dateTime, zone)}`;
+  switch (draft.kind) {
+    case "issue.create": return `A new ${draft.projectKey} issue, "${draft.title}"`;
+    case "issue.status": return `${draft.key} from ${draft.before} to ${draft.after}`;
+    case "event.create": return `A new event, "${draft.event.title}", from ${when(draft.event.start, draft.zone)}${draft.event.end ? ` to ${when(draft.event.end, draft.zone)}` : ""}`;
+    case "event.update": return `"${draft.before.title}": ${[
+      draft.patch.title !== undefined ? `renamed "${draft.patch.title}"` : null,
+      draft.patch.start ? `starts ${when(draft.patch.start, draft.zone)}` : null,
+      draft.patch.end !== undefined ? (draft.patch.end ? `ends ${when(draft.patch.end, draft.zone)}` : "no end") : null,
+    ].filter(Boolean).join(", ")}`;
+    case "note.create": return `A new note, ${draft.path}`;
+    case "timetable.create": {
+      const day = WEEKDAYS[draft.entry.weekday - 1]!;
+      return `A weekly slot, "${draft.entry.title}", on ${day[0]!.toUpperCase()}${day.slice(1)}s from ${draft.entry.start} to ${draft.entry.end}`;
+    }
+  }
+}
 
 export class AgentApprovals {
   private readonly active = new Map<string, { service: WorkspaceService; promise: Promise<AgentApproval> }>();
@@ -48,11 +82,16 @@ export class AgentApprovals {
       draft.grantRevision = (await capabilitySettings(service, run.agentId)).revision;
       const encoded = JSON.stringify(draft);
       if (encoded !== redactSecrets(encoded, aiContext(this.state).deps.known?.())) return noDraft("The draft contained a credential.");
-      if (store.approvalsFor(run.runId).length >= 4) return noDraft("This run has reached its draft limit.");
-      const digest = digestOf(draft);
-      const approval = store.saveApproval({ id, digest, runId: run.runId, agentId: run.agentId, state: "pending", draft,
+      const earlier = store.approvalsFor(run.runId);
+      // A model may repeat a call it cannot see the arguments of. The same change stays one draft (DEC-113).
+      const repeat = earlier.find(item => changeOf(item.draft) === changeOf(draft));
+      if (!repeat && earlier.length >= 4) return noDraft("This run has reached its draft limit.");
+      const approval = repeat ?? store.saveApproval({ id, digest: digestOf(draft), runId: run.runId, agentId: run.agentId, state: "pending", draft,
         reference: null, expiresAt: new Date(clock.now().getTime() + expiry).toISOString() });
-      return { data: { approvalId: approval.id, status: "pending", expiresAt: approval.expiresAt, message: "The user can review the draft in Nexus." }, citations: [] };
+      return { data: { approvalId: approval.id, status: "pending", expiresAt: approval.expiresAt, draft: describeDraft(approval.draft),
+        message: approval.id === id
+          ? "Drafted for the user's decision in Nexus. Nothing changes until they confirm it. Do not draft the same change again."
+          : "This change is already drafted and waits for the user's decision in Nexus. Do not draft it again." }, citations: [] };
     };
     return {
       issue: async (args: z.infer<typeof IssueDraftArgs>): Promise<ToolResult> => {
@@ -84,6 +123,52 @@ export class AgentApprovals {
         const path = safeNotePath(requested);
         if (!path || isAgentContext(path) || await service.readNoteRaw(path)) return noDraft("Choose an unused note path in the workspace.");
         return keep({ kind: "note.create", path, content });
+      },
+      // A change to one event the agent read in this run (DEC-113): only a one-off, timed event,
+      // and only its title, date and times. Moving the start keeps the length unless an end is given.
+      eventChange: async (args: z.infer<typeof EventChangeArgs>, cited: AgentRunCitation | undefined): Promise<ToolResult> => {
+        if (!cited || cited.kind !== "event") return noDraft("Name the event by its source handle from a calendar read in this run.");
+        if (args.title === undefined && args.date === undefined && args.start === undefined && args.end === undefined) return noDraft("Name the change to make.");
+        const calendar = await readEvents(service);
+        if (calendar.problems.length) return noDraft("The calendar is unavailable.");
+        const event = calendar.events.find(candidate => candidate.id === cited.id);
+        if (!event || event.repeatCount !== undefined) return noDraft("Agents can change one-off events only.");
+        const zone = service.manifest.timeZone;
+        const before = { title: event.title, start: event.start, end: event.end ?? null };
+        const start = instantOf(event.start);
+        const end = instantOf(before.end);
+        if (start === null || (before.end && end === null)) return noDraft("Agents can change timed events only.");
+        const patch: EventPatch = {};
+        if (args.title !== undefined && args.title !== event.title) patch.title = args.title;
+        if (args.date !== undefined || args.start !== undefined || args.end !== undefined) {
+          const date = args.date ?? localDateOf(new Date(start), zone);
+          const begins = zonedTimeToUtcChecked(date, args.start ?? localTimeOf(new Date(start), zone), zone);
+          const finishes = args.end === undefined ? null : zonedTimeToUtcChecked(date, args.end, zone);
+          if (begins.adjustedTo || finishes?.adjustedTo || date < localDateOf(clock.now(), zone)) return noDraft("Choose an available future local time.");
+          const newStart = begins.instant.getTime();
+          const newEnd = finishes ? finishes.instant.getTime() : end === null ? null : newStart + (end - start);
+          if (newEnd !== null && newEnd <= newStart) return noDraft("The end time must follow the start time.");
+          if (newStart !== start) patch.start = { dateTime: new Date(newStart).toISOString(), timeZone: zone };
+          if (newEnd !== end) patch.end = newEnd === null ? null : { dateTime: new Date(newEnd).toISOString(), timeZone: zone };
+        }
+        if (!Object.keys(patch).length) return noDraft("The draft would not change the event.");
+        return keep({ kind: "event.update", eventId: event.id, baseRevision: event.revision, zone, before, patch });
+      },
+      // A new weekly slot in my timetable (DEC-113). Its ID is reserved now, for a confirmation once.
+      timetable: async (args: z.infer<typeof TimetableDraftArgs>): Promise<ToolResult> => {
+        const view = await timetableView(service);
+        if (view.problem) return noDraft("The timetable is unavailable.");
+        const module = args.module === undefined ? null : view.modules.find(item => item.code.toLowerCase() === args.module!.toLowerCase());
+        if (module === undefined) return noDraft("Use a module code from the timetable, or leave the module out.");
+        if ((args.from && args.until && args.until < args.from) || (args.until && args.until < localDateOf(clock.now(), service.manifest.timeZone))) {
+          return noDraft("Choose dates that include a week from today.");
+        }
+        const entry = CreateTimetableEntry.safeParse({ title: args.title, kind: args.kind, moduleId: module?.id ?? null, owner: "me",
+          weekday: WEEKDAYS.indexOf(args.weekday) + 1, start: args.start, end: args.end, location: args.location ?? null,
+          from: args.from ?? null, until: args.until ?? null });
+        if (!entry.success) return noDraft("The end time must follow the start time.");
+        const id = newId("apr");
+        return keep({ kind: "timetable.create", entryId: `tte_${id.slice(4)}`, moduleCode: module?.code ?? null, entry: entry.data }, id);
       },
     };
   }
@@ -151,6 +236,21 @@ export class AgentApprovals {
       } else if (draft.kind === "note.create") {
         const note = await service.createNote(draft.path, draft.content, guard);
         store.transitionApproval(id, "processing", "accepted", note.path);
+      } else if (draft.kind === "event.update") {
+        // Each changed field's value when the agent read it, so an edit made since is never overwritten.
+        const baseValues = Object.fromEntries(Object.keys(draft.patch).map(field => [field, draft.before[field as keyof typeof draft.before]])) as EventPatch;
+        const event = await updateEventOnce(service, draft.eventId, draft.baseRevision, draft.patch, baseValues, async () => {
+          await guard();
+          if (service.manifest.timeZone !== draft.zone) throw changed();
+        }).catch((error: unknown) => {
+          throw error instanceof NexusError && error.code === "NOT_FOUND" ? changed() : error;
+        });
+        await faultDelay("agent:after-event-commit");
+        store.transitionApproval(id, "processing", "accepted", event.id);
+      } else if (draft.kind === "timetable.create") {
+        const entry = await createEntryOnce(service, draft.entryId, draft.entry, guard);
+        await faultDelay("agent:after-timetable-commit");
+        store.transitionApproval(id, "processing", "accepted", entry.id);
       } else {
         const engine = requireEngine(this.state);
         const view = readOnlyWorkspace(service, searchIndexFor(this.state), engine);
@@ -196,6 +296,18 @@ export class AgentApprovals {
       const note = await service.readNoteRaw(draft.path);
       if (note?.content === draft.content) {
         store.transitionApproval(id, "processing", "accepted", note.rel);
+        return;
+      }
+    } else if (draft.kind === "event.update") {
+      const event = (await readEvents(service)).events.find(candidate => candidate.id === draft.eventId);
+      if (event && event.revision === draft.baseRevision + 1 && eventHasChange(event, draft.patch)) {
+        store.transitionApproval(id, "processing", "accepted", event.id);
+        return;
+      }
+    } else if (draft.kind === "timetable.create") {
+      const entry = (await timetableView(service)).entries.find(candidate => candidate.id === draft.entryId);
+      if (entry && entryMatchesDraft(entry, draft.entry)) {
+        store.transitionApproval(id, "processing", "accepted", entry.id);
         return;
       }
     } else {

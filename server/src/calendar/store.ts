@@ -339,6 +339,34 @@ export async function updateEvent(service: WorkspaceService, id: string, baseRev
   return toView(updated!);
 }
 
+/**
+ * An approved agent change to one event (DEC-113), checked as a form's edit is: refused when the
+ * event has gone, moved past `baseRevision`, or had a changed field edited since the agent read
+ * it. `guard` runs under the write lock, just before the write. Only titles and times change, so
+ * no links are checked.
+ */
+export async function updateEventOnce(service: WorkspaceService, id: string, baseRevision: number, patch: EventPatch, baseValues: EventPatch, guard: () => Promise<void>): Promise<EventView> {
+  let result: EventView | undefined;
+  await service.updateDataFile("calendar.json", async (current) => {
+    await guard();
+    const rows = rowsFor(current);
+    const i = target(rows, id, baseRevision);
+    const existing = rows[i]!;
+    const fields = conflictingFields(existing.value, patch, baseValues);
+    if (fields.length) throw staleError(existing.value, fields);
+    const at = new Date().toISOString();
+    const changed = row(existing.raw, { ...patch, createdAt: existing.value.createdAt ?? at, updatedAt: at, revision: (existing.value.revision ?? 0) + 1 });
+    result = toView(changed.value);
+    return write(rows.map((r, n) => (n === i ? changed : r)));
+  });
+  return result!;
+}
+
+/** Whether an event holds the fields an approved change wrote. */
+export function eventHasChange(event: EventView, patch: EventPatch): boolean {
+  return FIELDS.every((field) => patch[field] === undefined || sameValue(meaning(field, event[field]), meaning(field, patch[field])));
+}
+
 export async function deleteEvent(service: WorkspaceService, id: string, baseRevision: number): Promise<void> {
   await writeOne(service, (rows) => {
     const i = target(rows, id, baseRevision);

@@ -1867,3 +1867,46 @@ use … make sure it's always written and documented in the relevant docs").
     fails on the old worker and passes now.
   - The privacy journey for guessed paths still passes, with all 18 agent runtime journeys.
   - Live, with Will's keys: the agent tests recorded in FEATURES.md.
+
+## DEC-113: Agents draft timetable slots and changes to existing events
+
+3 December 2026 (Claude Code, Opus 5.5). Will asked for the agent tests to cover "adding/editing
+the calendar, kanban board, timetable". Agents could add events but not change them, and could
+only read the timetable. Will had also said to go ahead with new ideas, and that he would ask for
+changes or roll back. This decision has its own commit, so reverting that commit removes it whole.
+- **Two new draft tools.** Like the other drafts, each is offered only for a source in the
+  agent's scope, and Capabilities can switch it off. Agents whose scope already includes the
+  calendar or the timetable get them too.
+  - **Draft timetable slot** (`nexus.timetable.draft`). A weekly slot in my timetable (owner
+    `me`) has a title, kind, weekday, start and end. It can also have a location, a module code
+    already in the timetable, and first and last dates.
+  - **Draft event change** (`nexus.calendar.draft_change`). It sets a new title, date, start
+    or end for one event.
+    - The agent names the event by a source handle that a calendar read issued in the same
+      run, so it can change only an event it has read.
+    - It works only on a one-off, timed event; a repeating or all-day event is refused.
+    - Moving the start keeps the event's length unless the agent gives an end.
+    - New times must be today or later, in workspace local time, as for a new event.
+- **The user confirms each one** on its card in Chat. **Confirm change** shows each changed
+  field as before → after; **Add to timetable** shows the slot. Nothing is written before then.
+- **Never over an edit.** A change applies only at the revision the agent read, and only while
+  each field it changes still holds the value the agent read (as a form's edit does, R7-7).
+  Otherwise it is marked Conflict and the event keeps the user's edit.
+- **Once only.** A slot's ID is reserved when it is drafted, as an event's is (DEC-094). A
+  repeated or recovered confirmation finds that slot, or the change at the next revision,
+  instead of writing again.
+- **A repeated call stays one draft.** Live, Gemini repeated a correct draft call at every
+  step until the run's step limit. The worker sends calls back without their arguments
+  (DEC-093), and the result never said what had been drafted. Each draft result now says in a
+  few words what it drafts, and not to draft it again. Repeating the same change in a run
+  returns the existing draft and says so, even for an event or slot with its own reserved ID.
+  This applies to every draft kind.
+- **Not included.** Agents still cannot delete events or slots, change repeating events, or
+  edit existing slots. Each would be a further draft kind.
+- **Checks.**
+  - Seven unit tests for the two writes, and 766 unit tests in all.
+  - Four new journeys: confirm both drafts and repeat each, an edit made after the draft, and
+    a crash after each write. The double also repeats each change.
+  - 79 journeys across agents, messaging, skills, the calendar and the timetable.
+  - Live, with copies of Will's keys: `gemini-flash-lite-latest` made both drafts and answered
+    after one draft each. Both were confirmed in the UI and written.

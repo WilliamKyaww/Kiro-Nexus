@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WorkspaceService, copySampleWorkspace } from "../workspace/service";
-import { createEvent, deleteEvent, eventsView, getEvent, readEvents, updateEvent } from "./store";
+import { NexusError } from "../errors";
+import { createEvent, deleteEvent, eventHasChange, eventsView, getEvent, readEvents, updateEvent, updateEventOnce } from "./store";
 
 let base: string;
 let ws: string;
@@ -149,5 +150,46 @@ describe("the event store", () => {
     expect(eventsView(all, "Europe/London", { from: "2026-12-05", to: "2026-12-31" }).events.map((e) => e.id)).toEqual([late.id]);
     // 23:30 London on 31 December is 1 January in Tokyo.
     expect(eventsView(all, "Asia/Tokyo", { from: "2027-01-01", to: "2027-01-31" }).events.map((e) => e.id)).toEqual([late.id]);
+  });
+});
+
+describe("an approved agent change (DEC-113)", () => {
+  const at = (iso: string) => ({ dateTime: iso, timeZone: "Europe/London" });
+  const pass = async () => {};
+
+  it("changes only the named fields, once, at the revision the agent read", async () => {
+    const created = await createEvent(service, { title: "Lantern review", start: at("2026-12-03T15:00:00.000Z"), end: at("2026-12-03T15:30:00.000Z"), reminder: false });
+    const patch = { start: at("2026-12-03T16:00:00.000Z"), end: at("2026-12-03T16:30:00.000Z") };
+    const base = { start: created.start, end: created.end };
+    const changed = await updateEventOnce(service, created.id, 1, patch, base, pass);
+    expect(changed).toMatchObject({ revision: 2, title: "Lantern review", reminder: false, ...patch });
+    expect(eventHasChange(changed, patch)).toBe(true);
+    expect(eventHasChange(created, patch)).toBe(false);
+    // A repeat at the old revision is refused, and the change stays as it was.
+    await expect(updateEventOnce(service, created.id, 1, patch, base, pass)).rejects.toMatchObject({ code: "REVISION_MISMATCH" });
+    expect((await onDisk()).events[0]).toMatchObject({ revision: 2, start: patch.start });
+  });
+
+  it("never overwrites an edit made since the agent read the event", async () => {
+    const created = await createEvent(service, { title: "Lantern review", start: at("2026-12-03T15:00:00.000Z") });
+    await updateEvent(service, created.id, 1, { title: "Lantern review (moved by hand)" });
+    await expect(updateEventOnce(service, created.id, 1, { title: "Agent title" }, { title: "Lantern review" }, pass)).rejects.toMatchObject({ code: "REVISION_MISMATCH" });
+    // A text editor can change the row and leave its revision: the changed field is still checked.
+    const file = await onDisk();
+    file.events[0].title = "Hand-edited title";
+    await writeFile(FILE(), JSON.stringify(file, null, 2) + "\n");
+    await expect(updateEventOnce(service, created.id, 2, { title: "Agent title" }, { title: "Lantern review (moved by hand)" }, pass))
+      .rejects.toMatchObject({ code: "REVISION_MISMATCH", details: { conflictingFields: ["title"] } });
+    expect((await onDisk()).events[0].title).toBe("Hand-edited title");
+  });
+
+  it("writes nothing when the guard refuses under the lock, or when the event has gone", async () => {
+    const created = await createEvent(service, { title: "Lantern review", start: at("2026-12-03T15:00:00.000Z") });
+    const before = await readFile(FILE(), "utf8");
+    await expect(updateEventOnce(service, created.id, 1, { title: "Agent title" }, { title: "Lantern review" }, async () => { throw new NexusError("CONFLICT", "Changed."); }))
+      .rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await readFile(FILE(), "utf8")).toBe(before);
+    await deleteEvent(service, created.id, 1);
+    await expect(updateEventOnce(service, created.id, 1, { title: "Agent title" }, { title: "Lantern review" }, pass)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

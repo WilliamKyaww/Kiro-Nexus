@@ -10,6 +10,8 @@ export const TOOL_CATALOGUE = {
   "nexus.issues.draft": { name: "Draft issue", source: "issues", effect: "draft", input: "Project key, title, priority and description" },
   "nexus.issues.draft_status": { name: "Draft status change", source: "issues", effect: "draft", input: "Issue key and proposed status" },
   "nexus.calendar.preview": { name: "Preview calendar event", source: "calendar", effect: "draft", input: "Title, local date, start and end times, and reminder choice" },
+  "nexus.calendar.draft_change": { name: "Draft event change", source: "calendar", effect: "draft", input: "An event from a calendar read, and its new title, date or times" },
+  "nexus.timetable.draft": { name: "Draft timetable slot", source: "timetable", effect: "draft", input: "Title, kind, weekday, start and end times, and optional location, module and dates" },
   "nexus.notes.draft": { name: "Draft note", source: "notes", effect: "draft", input: "Workspace-relative note path and Markdown" },
 } as const satisfies Record<string, { name: string; source: AgentSource; effect: "read" | "draft"; input: string }>;
 

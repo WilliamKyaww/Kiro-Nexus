@@ -19,12 +19,15 @@
     tool failed on Gemini, the head of his chain. Fixed (DEC-112). Afterwards reads, drafts,
     confirmations, a hub skill, the check, a scheduled brief and its artefact, and Chat's Edit
     mode all passed live. Details are in FEATURES.md.
-  - **For Will to decide.** Should agents draft timetable entries and changes to existing
-    events, as they already draft issues, events and notes? Each would be a new draft kind
-    that he confirms.
+  - **Done: agent drafts for the timetable and existing events (DEC-113).** Will's request
+    covered editing the calendar and the timetable, so agents now draft a weekly timetable
+    slot and a change to a one-off event they read in the run, each confirmed by the user. A
+    repeated draft stays one draft, which fixed a live run that hit its step limit. It has its
+    own commit, so Will can revert it whole. Details and checks are in FEATURES.md.
   - **The full suite on the final build (`7797315`).** 238 Edge and Electron journeys passed
     and 4 were skipped. Two timed out while typechecks ran alongside (Chat's Auto fallback on
     the Keys page, and R4-3's review bar); both passed when rerun alone on the same build.
+  - **Next:** the full suite on the build with DEC-113, run alone; then Will's demo recording.
 
 - **The personal agent platform is on `main` (3 December 2026, Claude Code, Opus 5.5).** At
   Will's request, `feature/agentic-platform-expansion` (`9ae98b4`, implemented by Codex) was

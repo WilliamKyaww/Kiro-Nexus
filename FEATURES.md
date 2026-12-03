@@ -6,6 +6,32 @@ not features.
 
 ## Product behaviour
 
+### Agents draft timetable slots and changes to existing events (verified by Claude Code, 3 December 2026)
+
+Will asked for agents to add to and edit the calendar and the timetable (DEC-113).
+- **Change an event.** Asked to move "Lantern battery review" to 16:00, the agent read the
+  calendar and drafted the change. Its card shows the start and end as before → after.
+  **Confirm change** moved the event and kept its 30 minutes. An agent can change only an event
+  it read in the same run, and only a one-off, timed one.
+- **Add a timetable slot.** Asked for a weekly gym session on Tuesdays from 07:00 to 08:00, the
+  agent drafted a wellbeing slot. **Add to timetable** put it in the week, as mine.
+- **Safe to confirm.** Nothing changes before the user confirms. An edit made to the event in
+  the meantime wins, and the draft shows Conflict. Repeating a confirmation, or a crash during
+  one, never writes twice.
+- **A repeated draft stays one draft.** Each draft result tells the model what it drafted. A
+  repeat of the same change returns the existing draft. Before this, Gemini repeated a correct
+  draft until the run hit its step limit and failed.
+
+Checks:
+- Seven unit tests for the two writes; 766 unit tests in all.
+- Four new journeys: confirm both drafts and repeat each, an edit made after the draft, and a
+  crash after each write.
+- 79 journeys across agents, messaging, skills, the calendar and the timetable.
+- Live: with copies of Will's keys and the fictional sample, `gemini-flash-lite-latest` (Auto)
+  made both drafts and answered after one draft each. Both were confirmed in the UI and
+  written (`.tmp/live-agents/live-changes.spec.ts`, with screenshots in
+  `.tmp/live-agents/out-changes/`). The throwaway profile was deleted afterwards.
+
 ### Agents work end to end on Will's own keys (verified by Claude Code, 3 December 2026)
 
 Will asked for the agent to be tested with his configured keys: skills, scheduling, tool
@@ -30,8 +56,8 @@ used a throwaway profile holding copies of his `providers.json`, `keys.vault.jso
   the "Morning brief" artefact. A one-off personal reminder was saved.
 - **Chat's Edit mode** proposed a line for the kickoff note, which was accepted.
 - **Not possible yet, by design.**
-  - Agents can read the timetable but not change it.
-  - Agents can add one-off events but not edit existing ones.
+  - Agents could read the timetable but not change it, and could add one-off events but not
+    edit existing ones. They now draft both for the user to confirm (DEC-113, above).
   - Chat mode asks before it reads the workspace.
 
 Checks: the scratch harness in `.tmp/live-agents/`, its log (`out/log.json`) and its

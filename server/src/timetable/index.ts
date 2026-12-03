@@ -64,6 +64,39 @@ export async function createEntry(service: WorkspaceService, body: z.infer<typeo
   });
 }
 
+const ENTRY_FIELDS = ["title", "kind", "moduleId", "owner", "weekday", "start", "end", "location", "notes", "from", "until", "hue"] as const;
+
+/** Whether an entry holds exactly what a draft would create. */
+export function entryMatchesDraft(entry: TimetableEntry, body: z.infer<typeof CreateTimetableEntry>): boolean {
+  return ENTRY_FIELDS.every((field) => entry[field] === body[field]);
+}
+
+/**
+ * An approved agent draft (DEC-113) reserves its entry's ID when it is drafted, so a confirmation
+ * that is repeated, or recovered after a crash, finds that exact entry instead of adding another.
+ * `guard` runs under the write lock, just before the write.
+ */
+export async function createEntryOnce(service: WorkspaceService, id: string, body: z.infer<typeof CreateTimetableEntry>, guard: () => Promise<void>): Promise<TimetableEntry> {
+  let result: TimetableEntry | undefined;
+  await service.updateDataFile("timetable.json", async (current) => {
+    await guard();
+    const { file, problem } = readTimetableText(current);
+    if (!file) throw new NexusError("INVALID_DATA", problem ?? "The timetable file cannot be read.", { file: ".nexus/timetable.json" });
+    const existing = file.entries.find((entry) => entry.id === id);
+    if (existing) {
+      if (!entryMatchesDraft(existing, body)) throw new NexusError("CONFLICT", "The timetable slot reserved for this draft has changed.");
+      result = existing;
+      return null;
+    }
+    checkModule(file, body.moduleId);
+    const at = new Date().toISOString();
+    result = { id, ...body, revision: 0, createdAt: at, updatedAt: at };
+    file.entries.push(result);
+    return write(TimetableFile.parse(file));
+  });
+  return result!;
+}
+
 export async function updateEntry(service: WorkspaceService, id: string, body: z.infer<typeof UpdateTimetableEntry>): Promise<TimetableEntry> {
   return change(service, (f) => {
     const e = findEntry(f, id);

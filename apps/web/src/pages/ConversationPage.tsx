@@ -63,6 +63,7 @@ const TOOL_LABEL: Record<string, string> = {
   "nexus.notes.search": "Search notes", "nexus.notes.read": "Read note section", "nexus.issues.query": "Read issues",
   "nexus.calendar.list": "Read calendar", "nexus.timetable.list": "Read timetable", unavailable: "Unavailable tool",
   "nexus.issues.draft": "Draft issue", "nexus.issues.draft_status": "Draft status", "nexus.calendar.preview": "Preview event", "nexus.notes.draft": "Draft note",
+  "nexus.calendar.draft_change": "Draft event change", "nexus.timetable.draft": "Draft timetable slot",
 };
 
 function AgentRunDetails({ runId, hasDrafts }: { runId: string; hasDrafts: boolean }) {

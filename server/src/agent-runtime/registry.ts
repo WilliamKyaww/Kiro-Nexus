@@ -4,12 +4,13 @@ import { QueryIssuesArgs, ReadSectionArgs, SearchNotesArgs } from "../ask/tools"
 import { faultDelay } from "../faults";
 import type { AppState } from "../state";
 import type { WorkspaceService } from "../workspace/service";
-import { EventDraftArgs, IssueDraftArgs, IssueStatusArgs, NoteDraftArgs, type AgentApprovals } from "./approvals";
+import { EventChangeArgs, EventDraftArgs, IssueDraftArgs, IssueStatusArgs, NoteDraftArgs, TimetableDraftArgs, type AgentApprovals } from "./approvals";
 import { capabilitySettings, permitsTool } from "./policy";
 import { workspaceReads, type ToolResult } from "./workspace-tools";
 
 const ResultWindow = z.strictObject({ from: z.iso.date().optional(), days: z.number().int().min(1).max(14).optional() });
-const toolNames = ["search_notes", "read_note_section", "query_issues", "list_calendar", "list_timetable", "draft_issue", "draft_issue_status", "preview_event", "draft_note"] as const;
+const toolNames = ["search_notes", "read_note_section", "query_issues", "list_calendar", "list_timetable", "draft_issue", "draft_issue_status", "preview_event",
+  "draft_event_change", "draft_timetable_slot", "draft_note"] as const;
 type ToolName = typeof toolNames[number];
 
 function operation<T>(name: ToolName, id: AgentToolId, description: string, args: z.ZodType<T>, run: (args: T) => Promise<ToolResult>) {
@@ -23,6 +24,7 @@ function operation<T>(name: ToolName, id: AgentToolId, description: string, args
 
 export function toolRegistry(state: AppState, service: WorkspaceService, now: Date, current: () => Promise<AgentProfile>, receipt: (entry: AgentToolReceipt) => void, drafts: ReturnType<AgentApprovals["draftTools"]> | null) {
   const reads = workspaceReads(state, service, now);
+  const citations = new Map<string, AgentRunCitation>();
   const tools = [
     operation("search_notes", "nexus.notes.search", "Find headings and previews from the permitted notes. Read the section for citation evidence.", SearchNotesArgs.strict(), reads.searchNotes),
     operation("read_note_section", "nexus.notes.read", "Read a note or one section by its path and heading slug. Use nextFromLine to continue.", ReadSectionArgs.strict(), reads.readNote),
@@ -33,11 +35,14 @@ export function toolRegistry(state: AppState, service: WorkspaceService, now: Da
     operation("draft_issue", "nexus.issues.draft", "Draft a new issue for the user to open for review. You cannot write it yourself. Use the project key the user identified.", IssueDraftArgs, drafts.issue),
     operation("draft_issue_status", "nexus.issues.draft_status", "Draft a status change for an existing issue. The user reviews the change in Nexus.", IssueStatusArgs, drafts.status),
     operation("preview_event", "nexus.calendar.preview", "Preview a one-off calendar event with a date, start and end in workspace local time. Ask for missing or ambiguous values. The user must confirm it.", EventDraftArgs, drafts.calendar),
+    operation("draft_event_change", "nexus.calendar.draft_change", "Draft a change to one existing one-off event: a new title, date, start or end in workspace local time. Name the event by its source handle from list_calendar in this run. A new start keeps the event's length unless you give an end. The user must confirm it.",
+      EventChangeArgs, args => drafts.eventChange(args, citations.get(args.source))),
+    operation("draft_timetable_slot", "nexus.timetable.draft", "Draft a new weekly slot in my timetable, such as a class or a personal block, with a weekday and start and end in workspace local time. Use a module code only from the timetable. Ask for missing or ambiguous values. The user must confirm it.",
+      TimetableDraftArgs, drafts.timetable),
     operation("draft_note", "nexus.notes.draft", "Draft a new Markdown note for the user to create. Provide a relative path ending in .md and Markdown content.", NoteDraftArgs, drafts.note),
     ] : []),
   ];
   const byName = new Map(tools.map(tool => [String(tool.name), tool]));
-  const citations = new Map<string, AgentRunCitation>();
   const previous = new Map<string, string>();
   const unavailable = JSON.stringify({ error: "This operation is unavailable in this run." });
   const config = async (agent: AgentProfile) => {

@@ -398,10 +398,25 @@ function personalAgentStep(body) {
       toolCall("read_note_section", { path: "meetings/2026-11-24 kickoff.md" }, 4),
       toolCall("unregistered_test_operation", {}, 5),
     ] };
+    if (question.includes("move the lantern review")) return { tool_calls: [toolCall("list_calendar", { from: "2026-12-03", days: 7 }, 1)] };
     return { tool_calls: [
       toolCall("query_issues", { keys: ["NEX-1"] }, 1),
       toolCall("list_timetable", { days: 7, classesOnly: true }, 2),
       toolCall("query_issues", { keys: ["NEX-1"] }, 3),
+    ] };
+  }
+  // DEC-113: change the event the calendar read returned, and refuse a repeating event and a handle no read issued.
+  if (question.includes("move the lantern review") && !reads.some(read => read.approvalId || read.error)) {
+    const calendar = reads.find(read => read.events);
+    const handle = (title) => calendar?.sources?.find(source => source.label === title)?.handle ?? "S1";
+    return { tool_calls: [
+      toolCall("draft_event_change", { source: handle("Lantern battery review"), start: "16:00" }, 1),
+      // The same change again, as a model that cannot see its earlier arguments may send it.
+      toolCall("draft_event_change", { source: handle("Lantern battery review"), start: "16:00", end: "16:30" }, 2),
+      toolCall("draft_event_change", { source: handle("Weekly lantern walk"), title: "Renamed lantern walk" }, 3),
+      toolCall("draft_event_change", { source: "S99", title: "Unknown lantern event" }, 4),
+      toolCall("draft_timetable_slot", { title: "Lantern workshop", kind: "workshop", weekday: "Thursday", start: "14:00", end: "16:00", module: "LAN101", location: "Fictional hall" }, 5),
+      toolCall("draft_timetable_slot", { title: "Lantern workshop", kind: "workshop", weekday: "thursday", start: "14:00", end: "16:00", module: "lan101", location: "Fictional hall" }, 6),
     ] };
   }
   if (question.includes("capability dispatch")) return { content: reads.some(read => read.approvalId) ? "The draft is ready." : "The issue was read. The draft operation is unavailable." };

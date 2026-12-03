@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promi
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
-import type { AgentApproval, AgentProfile, StartAgentRun } from "@nexus/schema";
+import type { AgentApproval, AgentProfile, AgentToolReceipt, StartAgentRun } from "@nexus/schema";
 import { ulid } from "ulid";
 import { startProviderDouble, type ProviderDouble } from "../../tools/provider-double/server.mjs";
 import { apiSession, launchUrl, startService, tempDir, type Service } from "./support";
@@ -469,6 +469,108 @@ test("resolves a crash after writing the confirmed event by its reserved ID", as
   expect(repeated.body).toMatchObject({ state: "accepted", reference: eventId });
   const calendar = JSON.parse(await readFile(join(workspace, ".nexus", "calendar.json"), "utf8"));
   expect(calendar.events.filter((row: { id: string }) => row.id === eventId)).toHaveLength(1);
+});
+
+// DEC-113: agents also draft a change to an event they read in the run, and a weekly timetable slot.
+const changePrompt = "Please move the lantern review and add a lantern workshop slot";
+const london = (iso: string) => ({ dateTime: iso, timeZone: "Europe/London" });
+
+async function setupChanges(faults: Record<string, string> = {}) {
+  const setup = await configure(DRAFT_MODEL, { NEXUS_TEST_CLOCK: DRAFT_CLOCK, ...faults }, { notes: false, issues: false, calendar: true, timetable: true });
+  const { api, providerId, input } = setup;
+  expect((await api("POST", `/key-providers/${providerId}/models/test`, { modelId: DRAFT_MODEL })).status).toBe(200);
+  const review = await api("POST", "/events", { title: "Lantern battery review", start: london("2026-12-03T15:00:00.000Z"), end: london("2026-12-03T15:30:00.000Z"), reminder: false });
+  expect(review.status).toBe(201);
+  const walk = await api("POST", "/events", { title: "Weekly lantern walk", start: london("2026-12-04T09:00:00.000Z"), end: london("2026-12-04T09:30:00.000Z"), repeatCount: 2 });
+  expect(walk.status).toBe(201);
+  const module = await api("POST", "/timetable/modules", { code: "LAN101", name: "Fictional lanterns", hue: "gold" });
+  expect(module.status).toBe(201);
+  const started = await api("POST", "/agent-runs", input(changePrompt));
+  expect(started.status).toBe(202);
+  await expect.poll(async () => (await api("GET", `/agent-runs/${started.body.runId}`)).body.status).toBe("succeeded");
+  const run: { runId: string; conversationId: string; approvals: AgentApproval[]; tools: AgentToolReceipt[] } = (await api("GET", `/agent-runs/${started.body.runId}`)).body;
+  return { api, run, reviewId: review.body.id as string, moduleId: module.body.id as string };
+}
+
+test("drafts a change to an event it read and a timetable slot, and applies each once (DEC-113)", async ({ page }, testInfo) => {
+  const { api, run, reviewId, moduleId } = await setupChanges();
+  const files = async () => Promise.all(["calendar.json", "timetable.json"].map(name => readFile(join(workspace, ".nexus", name), "utf8").catch(() => null)));
+  // Each change repeated once stays one draft, and the repeat is told so.
+  expect(run.approvals.map(item => item.draft.kind)).toEqual(["event.update", "timetable.create"]);
+  const sent = agentRequests().at(-1)!.body.messages as Array<{ role: string; content: string }>;
+  const results = sent.filter(message => message.role === "tool").map(message => JSON.parse(message.content));
+  expect(results.filter((result: { message?: string }) => result.message?.startsWith("This change is already drafted"))).toHaveLength(2);
+  expect(results).toContainEqual(expect.objectContaining({ draft: '"Lantern battery review": starts 2026-12-03 16:00, ends 2026-12-03 16:30' }));
+  expect(results).toContainEqual(expect.objectContaining({ draft: 'A weekly slot, "Lantern workshop", on Thursdays from 14:00 to 16:00' }));
+  // The repeating walk and a handle that no read issued are refused.
+  expect(run.tools.filter(tool => tool.tool === "nexus.calendar.draft_change").map(tool => tool.status)).toEqual(["succeeded", "succeeded", "refused", "refused"]);
+  const [move, slot] = run.approvals as [AgentApproval, AgentApproval];
+  expect(move.draft).toMatchObject({ kind: "event.update", eventId: reviewId, baseRevision: 1,
+    patch: { start: london("2026-12-03T16:00:00.000Z"), end: london("2026-12-03T16:30:00.000Z") } });
+  expect(slot.draft).toMatchObject({ kind: "timetable.create", moduleCode: "LAN101",
+    entry: { title: "Lantern workshop", kind: "workshop", owner: "me", weekday: 4, start: "14:00", end: "16:00", moduleId, location: "Fictional hall" } });
+  const before = await files();
+  const address = new URL(await launchUrl(svc!));
+  address.pathname = `/c/${run.conversationId}`;
+  await page.goto(address.toString());
+  const change = page.getByRole("region", { name: "Event change" });
+  const added = page.getByRole("region", { name: "Timetable slot draft" });
+  await expect(change).toContainText("Lantern battery review");
+  await expect(change).toContainText("3 December 2026, 15:00 (Europe/London) → 3 December 2026, 16:00 (Europe/London)");
+  await expect(change).toContainText("3 December 2026, 15:30 (Europe/London) → 3 December 2026, 16:30 (Europe/London)");
+  await expect(added).toContainText("Every Thursday, 14:00–16:00");
+  await expect(added).toContainText("LAN101");
+  await expect(added).toContainText("Fictional hall");
+  await page.screenshot({ path: testInfo.outputPath("agent-change-drafts.png"), fullPage: true });
+  // Nothing is written until a decision.
+  expect(await files()).toEqual(before);
+  await change.getByRole("button", { name: "Confirm change" }).click();
+  await expect(change.getByRole("link", { name: "Open event" })).toBeVisible();
+  expect((await api("GET", `/events/${reviewId}`)).body).toMatchObject({ revision: 2, title: "Lantern battery review", reminder: false,
+    start: london("2026-12-03T16:00:00.000Z"), end: london("2026-12-03T16:30:00.000Z") });
+  await added.getByRole("button", { name: "Add to timetable" }).click();
+  await expect(added.getByRole("link", { name: "Open timetable" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("agent-change-confirmed.png"), fullPage: true });
+  // A repeated confirmation finds the same change and the same slot.
+  for (const item of [move, slot]) expect((await api("POST", approvalPath(item), approvalDecision(item))).body.state).toBe("accepted");
+  expect((await api("GET", `/events/${reviewId}`)).body.revision).toBe(2);
+  const entries = (await api("GET", "/timetable")).body.entries.filter((entry: { title: string }) => entry.title === "Lantern workshop");
+  expect(entries).toMatchObject([{ id: slot.draft.kind === "timetable.create" ? slot.draft.entryId : "", owner: "me", moduleId, weekday: 4 }]);
+});
+
+test("an event change is refused when the event was edited after the draft (DEC-113)", async () => {
+  const { api, run, reviewId } = await setupChanges();
+  const move = run.approvals[0]!;
+  expect((await api("PATCH", `/events/${reviewId}`, { baseRevision: 1, patch: { title: "Lantern battery check" } })).status).toBe(200);
+  expect((await api("POST", approvalPath(move), approvalDecision(move))).body.state).toBe("conflicted");
+  expect((await api("GET", `/events/${reviewId}`)).body).toMatchObject({ revision: 2, title: "Lantern battery check", start: london("2026-12-03T15:00:00.000Z") });
+});
+
+test("resolves a crash after writing a confirmed event change by its revision (DEC-113)", async () => {
+  const { api, run, reviewId } = await setupChanges({ NEXUS_FAULT_DELAY: "agent:after-event-commit:20000" });
+  const move = run.approvals[0]!;
+  const confirming = api("POST", approvalPath(move), approvalDecision(move)).catch(() => undefined);
+  await expect.poll(async () => (await api("GET", `/events/${reviewId}`)).body.revision).toBe(2);
+  expect((await api("GET", `/agent-runs/${run.runId}`)).body.approvals[0].state).toBe("processing");
+  const reopened = await crashAndReopen();
+  await confirming;
+  expect((await reopened("POST", approvalPath(move), approvalDecision(move))).body).toMatchObject({ state: "accepted", reference: reviewId });
+  expect((await reopened("GET", `/events/${reviewId}`)).body).toMatchObject({ revision: 2, start: london("2026-12-03T16:00:00.000Z") });
+});
+
+test("resolves a crash after writing a confirmed timetable slot by its reserved ID (DEC-113)", async () => {
+  const { api, run } = await setupChanges({ NEXUS_FAULT_DELAY: "agent:after-timetable-commit:20000" });
+  const slot = run.approvals[1]!;
+  if (slot.draft.kind !== "timetable.create") throw new Error("Expected a timetable draft.");
+  const entryId = slot.draft.entryId;
+  const confirming = api("POST", approvalPath(slot), approvalDecision(slot)).catch(() => undefined);
+  await expect.poll(async () => (await api("GET", "/timetable")).body.entries.some((entry: { id: string }) => entry.id === entryId)).toBe(true);
+  expect((await api("GET", `/agent-runs/${run.runId}`)).body.approvals[1].state).toBe("processing");
+  const reopened = await crashAndReopen();
+  await confirming;
+  expect((await reopened("POST", approvalPath(slot), approvalDecision(slot))).body).toMatchObject({ state: "accepted", reference: entryId });
+  const file = JSON.parse(await readFile(join(workspace, ".nexus", "timetable.json"), "utf8"));
+  expect(file.entries.filter((row: { id: string }) => row.id === entryId)).toHaveLength(1);
 });
 
 test("rejects changed targets, expired previews, wrong agents, digests and workspaces", async () => {
