@@ -131,6 +131,9 @@
       does not touch, failed once in six runs. One unit run made beside the Edge suite had a
       failure that was not identified. Three later unit runs passed.
     - Screenshots are in `.tmp/graph-obsidian/shots2/`.
+    - The Windows package was rebuilt from `96cc179` on 3 December and passed
+      `npm run package:smoke` (9 of 9). Its web and service bundles hold the new graph code, and
+      the secret scan covers it.
   - **Next:** Will records the demo. A real Windows installer waits for Will's approval of a
     new dependency.
 
