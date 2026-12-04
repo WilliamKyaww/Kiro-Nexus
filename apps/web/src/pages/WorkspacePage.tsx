@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { examplePath } from "../format";
@@ -32,10 +32,6 @@ export function WorkspaceSettings() {
   const now = useNow();
   const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
   const [path, setPath] = useState("");
-  // Starts as the service's suggestion, a free folder in Documents, until the user edits it
-  // (wireframe features, Requirement 1.4).
-  const [samplePath, setSamplePath] = useState<string | null>(null);
-  const sampleValue = samplePath ?? workspace.data?.suggestedSamplePath ?? "";
   // The shell sends every page that needs a workspace back here until it knows one is open, so
   // wait for the workspace to be read again before leaving (found by wf-shell.spec.ts).
   const done = async (path: string) => {
@@ -45,7 +41,6 @@ export function WorkspaceSettings() {
     navigate("/notes");
   };
   const open = useMutation({ mutationFn: (p: string) => api.post("/workspace/open", { path: p }), onSuccess: (_, p) => done(p) });
-  const sample = useMutation({ mutationFn: (p: string) => api.post("/workspace/sample", { targetPath: p }), onSuccess: (_, p) => done(p) });
   // Remove from the list (Will, 3 December, DEC-122): only the list changes; the folder stays.
   // A corner card says so, with Undo, which puts it back in its place (DEC-131).
   const forget = useMutation({
@@ -105,15 +100,10 @@ export function WorkspaceSettings() {
         <FolderBrowser start={ws?.root ?? null} onPick={(p) => { setPath(p); setBrowsing(false); }} />
       </Modal>
 
+      {/* The sample lives in Settings' Sample data now, with Home's welcome (DEC-145). */}
       <section className="set-group" aria-labelledby="ws-sample-h">
-        <form className="ws-form" onSubmit={(e: FormEvent) => { e.preventDefault(); sample.mutate(sampleValue.trim()); }} aria-label="Copy the sample workspace">
-          <h2 id="ws-sample-h">Try the sample</h2>
-          <label>New folder for a copy of the fictional sample<input value={sampleValue} onChange={(e) => setSamplePath(e.target.value)} placeholder={examplePath("Nexus sample")} required className="ws-path-field" size={Math.min(60, Math.max(30, sampleValue.length + 2))} /></label>
-          <div className="ws-actions">
-            <button type="submit" className="btn btn-primary" disabled={sample.isPending}>Copy and open</button>
-          </div>
-          {sample.error ? <ErrorNote error={sample.error} /> : null}
-        </form>
+        <h2 id="ws-sample-h">Try the sample</h2>
+        <p className="set-intro"><Link className="link" to={{ hash: "settings-sample" }}>Sample data</Link> adds a fictional term of notes, boards, events and classes {ws ? "to this workspace, or makes a workspace of its own for it" : "in a workspace of its own"}.</p>
       </section>
 
       {workspace.data?.recent.length ? (

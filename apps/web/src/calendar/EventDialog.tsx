@@ -10,6 +10,7 @@ import { ApiError, api, notePathParam } from "../api";
 import { baseValuesFor, describeWhen, editFromForm, endNote, eventCategoryLabel, formFor, formZone, noteName, requestFromForm, type EventForm, type FormField } from "./events";
 import { clockMinutes, minuteClock } from "./timeBlocks";
 import { eventsKey } from "./useEvents";
+import { getPreferences } from "../prefs/preferences";
 import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Icon } from "../components/Icon";
 import "./calendar.css";
@@ -43,7 +44,7 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
   const titleInput = useRef<HTMLInputElement>(null);
   const confirmNo = useRef<HTMLButtonElement>(null);
   const [form, setForm] = useState<EventForm>(() => formFor(event, { date: defaultDate, start: defaultStart,
-    projectId: defaultProject, issueId: defaultIssue?.id, title: defaultIssue?.title }));
+    projectId: defaultProject, issueId: defaultIssue?.id, title: defaultIssue?.title, length: getPreferences().calendar.eventLength }));
   const originalForm = useRef(form);
   /** The stored event the form was filled from: what the user changed is measured against it. */
   const [opened, setOpened] = useState<EventView | null>(event);

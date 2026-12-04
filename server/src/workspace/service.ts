@@ -28,7 +28,7 @@ const now = () => new Date().toISOString();
 
 type CollectionName = "workspace" | "projects" | "issues";
 /** `.nexus` data files written through `updateDataFile` (wireframe features). */
-export type DataFileName = "calendar.json" | "activity.json" | "timetable.json" | "agents.json" | "agent-context.json" | "agent-schedules.json" | "agent-capabilities.json" | "skill-installs.json" | "conversation-scheduled-prompts.json" | "conversation-artifacts.json";
+export type DataFileName = "calendar.json" | "activity.json" | "timetable.json" | "agents.json" | "agent-context.json" | "agent-schedules.json" | "agent-capabilities.json" | "skill-installs.json" | "conversation-scheduled-prompts.json" | "conversation-artifacts.json" | "sample.json";
 const collectionFiles: Record<CollectionName, string> = {
   workspace: "workspace.json",
   projects: "projects.json",
@@ -518,6 +518,14 @@ export class WorkspaceService {
       if (next !== null) await this.writeDataFileUnlocked(name, next);
       return next;
     });
+  }
+
+  /** Remove a data file the caller no longer needs (the sample's list, DEC-145). Holds `exclusive`. */
+  async deleteDataFileUnlocked(name: "sample.json"): Promise<void> {
+    await unlink(join(this.root, ".nexus", name)).catch((e) => {
+      if (!(isNodeError(e) && e.code === "ENOENT")) throw new NexusError("WRITE_FAILED", `Could not remove ${name}: ${(e as Error).message}`);
+    });
+    this.emit({ type: "file.changed", path: `.nexus/${name}`, source: "nexus", revision: null });
   }
 
   async writeDataFile(name: "reminders.json", bytes: string): Promise<void> {

@@ -39,7 +39,7 @@ const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "
 async function addProvider(page: Page, name: string, model: string, expected: RegExp = /Tool calling: Yes/) {
   await nav(page, "Settings");
   // Settings shows one category at a time (2 December).
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "AI", exact: true }).click();
+  await page.getByRole("navigation", { name: "Settings categories" }).getByRole("link", { name: "AI", exact: true }).click();
   // Add provider asks in a popup (DEC-139).
   await page.getByRole("button", { name: "Add provider" }).click();
   const form = page.getByRole("dialog", { name: "Add provider" });
@@ -83,7 +83,7 @@ test("cancel, retry, a rejected key and the structured-output-only fallback", as
 
   // A rejected key fails clearly and points to Settings.
   await nav(page, "Settings");
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "AI", exact: true }).click();
+  await page.getByRole("navigation", { name: "Settings categories" }).getByRole("link", { name: "AI", exact: true }).click();
   const structured = page.getByRole("listitem", { name: "Provider Structured double" });
   await structured.getByRole("button", { name: "Replace key" }).click();
   await structured.getByLabel("API key").fill("invalid-key");

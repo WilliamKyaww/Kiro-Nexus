@@ -3,6 +3,7 @@ import { localTimeOf, type EventView } from "@nexus/schema";
 import { Icon } from "../components/Icon";
 import { dayTitle } from "./month";
 import { clockMinutes, draggedSpan, minuteClock, timedBlocks } from "./timeBlocks";
+import { clockText, usePreferences } from "../prefs/preferences";
 
 /** A drag in progress (nexus-refresh D4): move the whole block, or resize it by its bottom edge. */
 interface Drag {
@@ -34,9 +35,11 @@ export function Timetable({ dates, selected, today, now, zone, events, onSelectD
   onReschedule?: (event: EventView, date: string, start: number, end: number, mode: Drag["mode"]) => void;
 }) {
   const [fullDay, setFullDay] = useState(false);
+  // Settings' Calendar: the hours shown (08:00 to 18:00 unless changed) and the drag step (DEC-143).
+  const prefs = usePreferences().calendar;
   const days = dates.map((date) => ({ date, blocks: timedBlocks(events, date, zone) }));
-  let first = fullDay ? 0 : 8;
-  let last = fullDay ? 24 : 18;
+  let first = fullDay ? 0 : prefs.dayStart;
+  let last = fullDay ? 24 : prefs.dayEnd;
   for (const day of days) for (const { start, end } of day.blocks) {
     first = Math.min(first, Math.floor(start / 60));
     last = Math.max(last, Math.ceil(end / 60));
@@ -67,7 +70,7 @@ export function Timetable({ dates, selected, today, now, zone, events, onSelectD
           if (x >= r.left && x < r.right) date = column.dataset.timetableDate!;
         }
       }
-      return { date, ...draggedSpan(drag.mode, drag.span, (y - drag.y) * drag.scale, first * 60, last * 60) };
+      return { date, ...draggedSpan(drag.mode, drag.span, (y - drag.y) * drag.scale, first * 60, last * 60, prefs.interval) };
     };
     const move = (e: PointerEvent) => {
       if (!drag.moved && Math.abs(e.clientX - drag.x) < 5 && Math.abs(e.clientY - drag.y) < 5) return;
@@ -90,7 +93,7 @@ export function Timetable({ dates, selected, today, now, zone, events, onSelectD
     window.addEventListener("pointerup", up);
     window.addEventListener("keydown", cancel);
     return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("keydown", cancel); };
-  }, [drag, first, last, onReschedule]);
+  }, [drag, first, last, onReschedule, prefs.interval]);
 
   return (
     <section className={`timetable${dates.length > 1 ? " timetable-week" : ""}${drag?.moved ? " is-dragging" : ""}`} aria-label="Timetable">
@@ -114,7 +117,7 @@ export function Timetable({ dates, selected, today, now, zone, events, onSelectD
           </div>
         ))}
         <ol className="timetable-hours" aria-hidden="true">
-          {hours.map((hour) => <li key={hour}>{minuteClock(hour * 60)}</li>)}
+          {hours.map((hour) => <li key={hour}>{clockText(hour * 60)}</li>)}
         </ol>
         {days.map(({ date, blocks }, index) => (
           <div key={date} className={`timetable-day${date === selected ? " selected" : ""}${date === today ? " today" : ""}${index >= 5 ? " align-end" : ""}`}
@@ -140,7 +143,7 @@ export function Timetable({ dates, selected, today, now, zone, events, onSelectD
             })}
             {ghost?.date === date ? (
               <div className="timetable-ghost" aria-hidden="true" style={{ top: offset(ghost.start), blockSize: `${(ghost.end - ghost.start) / (hours.length * 60) * 100}%` }}>
-                {minuteClock(ghost.start)}–{minuteClock(ghost.end % 1440)}
+                {clockText(ghost.start)}–{clockText(ghost.end % 1440)}
               </div>
             ) : null}
           </div>

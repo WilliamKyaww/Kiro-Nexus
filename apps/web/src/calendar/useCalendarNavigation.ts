@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { isRealDate } from "@nexus/schema";
 import { addDays } from "./events";
-import { addMonths, monthOf, weekdayOf } from "./month";
+import { addMonths, monthOf, startOffset, weekdayOf } from "./month";
+import { usePreferences } from "../prefs/preferences";
 
 const VIEWS = ["month", "week", "day", "agenda"] as const;
 export type CalendarView = typeof VIEWS[number];
@@ -11,14 +12,17 @@ export function useCalendarNavigation(today: string) {
   const [params, setParams] = useSearchParams();
   const [narrowAtOpen] = useState(() => window.matchMedia?.("(max-width: 640px)").matches);
   const eventParam = params.get("event");
-  const view = VIEWS.find((value) => value === params.get("view")) ?? (eventParam || !narrowAtOpen ? "month" : "agenda");
+  // Settings' Calendar says which view opens first and Date and time which day starts a week (DEC-143).
+  const prefs = usePreferences();
+  const opening = prefs.calendar.defaultView;
+  const view = VIEWS.find((value) => value === params.get("view")) ?? (eventParam ? "month" : narrowAtOpen ? "agenda" : opening);
   const candidate = params.get("date");
   const requestedDate = candidate && isRealDate(candidate) ? candidate : null;
   const requestedMonth = params.get("month");
   const month = requestedMonth && isRealDate(`${requestedMonth}-01`) ? requestedMonth : monthOf(requestedDate ?? today);
   const date = requestedDate ?? (month === monthOf(today) ? today : `${month}-01`);
-  const monday = addDays(date, -weekdayOf(date));
-  const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const first = addDays(date, -((weekdayOf(date) - startOffset(prefs.weekStart) + 7) % 7));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(first, i));
   const timed = view === "day" || view === "week";
 
   const go = (updates: Record<string, string | null>, replace = false) => {

@@ -28,10 +28,14 @@ test.describe("with no workspace open", () => {
   test("the sections that need a workspace say why, and lead to Settings' Workspace and its first field", async ({ page }) => {
     svc = await startService(join(base, "profile"));
     await page.goto(await launchUrl(svc));
+    // Home welcomes a new user with the sample data and Open a folder (DEC-145).
+    await expect(page.getByRole("heading", { name: "Welcome to Nexus", level: 1 })).toBeVisible();
+    await expect(sections(page).getByRole("link", { name: "Home", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+    await page.getByRole("link", { name: "Open a folder" }).click();
     // The Workspace page is Settings' Workspace now (DEC-130).
     await expect(page).toHaveURL(/\/settings#settings-workspace$/);
     await expect(page.getByRole("heading", { name: "Workspace", level: 2 })).toBeVisible();
-    for (const name of ["Home", "Notes", "Graph", "Projects", "Calendar", "Notifications"]) {
+    for (const name of ["Notes", "Graph", "Projects", "Calendar", "Notifications"]) {
       const link = sections(page).getByRole("link", { name, exact: true });
       await expect(link, name).toHaveAttribute("aria-disabled", "true");
       await expect(link, name).toHaveAccessibleDescription("Open a workspace first");
@@ -68,9 +72,10 @@ test.describe("with no workspace open", () => {
     await expect(page).toHaveURL(/\/settings$/);
     await page.getByRole("group", { name: "Mode" }).getByRole("radio", { name: /Dark/ }).check();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    // One category at a time (2 December); Editing needs a workspace, so it is not offered.
-    const categories = page.getByRole("navigation", { name: "Settings sections" });
-    await expect(categories.getByRole("link")).toHaveText(["Appearance", "Workspace", "AI", "Reminders"]);
+    // One category at a time (2 December); Editing needs a workspace, so it is not offered. The
+    // Project management group follows the rest (DEC-143).
+    const categories = page.getByRole("navigation", { name: "Settings categories" });
+    await expect(categories.getByRole("link")).toHaveText(["Appearance", "Date and time", "Workspace", "AI", "Reminders", "Sample data", "Projects", "Calendar", "Timetable"]);
     await categories.getByRole("link", { name: "AI" }).click();
     await expect(page.getByRole("button", { name: "Add provider" })).toBeVisible();
     await expect(page.getByRole("group", { name: "Mode" })).toHaveCount(0);
@@ -81,21 +86,24 @@ test.describe("with no workspace open", () => {
     await expect(page.getByRole("form", { name: "Reminder settings" })).toHaveCount(0);
   });
 
-  test("the sample field starts with the suggested folder, which can be changed", async ({ page }) => {
+  test("Home's sample field starts with the suggested folder, which can be changed, and opens the sample there", async ({ page }) => {
     svc = await startService(join(base, "profile"));
     const api = await apiSession(svc);
     const suggested = (await api("GET", "/workspace")).body.suggestedSamplePath as string;
     expect(suggested).toMatch(/Nexus sample/);
     await page.goto(await launchUrl(svc));
-    const field = page.getByLabel("New folder for a copy of the fictional sample");
+    const field = page.getByLabel("New folder for the sample workspace");
     await expect(field).toHaveValue(suggested);
     // The suggestion is only a start: a temporary folder is used here, never the real Documents.
     const target = join(base, "sample-copy");
     await field.fill(target);
-    await page.getByRole("button", { name: "Copy and open" }).click();
-    await expect(page.getByRole("heading", { name: "Notes", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Add sample data" }).click();
+    // The corner card comes once the sample is in; Home may show the workspace a moment before.
+    await expect(page.getByText(/^Opened “sample-copy” with the sample data: 14 notes/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What do you need?", level: 1 })).toBeVisible();
     await expect(sections(page).getByRole("link", { name: "Notes", exact: true })).not.toHaveAttribute("aria-disabled", "true");
     expect((await api("GET", "/workspace")).body.workspace.root).toBe(target);
+    expect((await api("GET", "/sample-data")).body.state).toBe("added");
   });
 
   test("search offers only the pages that open without a workspace", async ({ page }) => {
@@ -103,9 +111,10 @@ test.describe("with no workspace open", () => {
     await page.goto(await launchUrl(svc));
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Search notes, issues and pages" });
-    await expect(dialog.getByRole("option")).toHaveText([/Keys/, /Settings/, /Workspace/]);
+    await expect(dialog.getByRole("option")).toHaveText([/Home/, /Keys/, /Settings/, /Workspace/]);
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Keys", level: 1 })).toBeVisible(); // the first page that opens without a workspace
+    await expect(page.getByRole("heading", { name: "Keys", level: 1 })).toBeVisible(); // the second page that opens without a workspace
   });
 });
 

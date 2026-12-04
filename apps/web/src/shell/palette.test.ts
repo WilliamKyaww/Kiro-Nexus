@@ -15,8 +15,8 @@ describe("the pages", () => {
   it("offers every section, Settings and Workspace before any typing", () => {
     expect(matchingPages("", true).map((p) => p.label)).toEqual(["Home", "Chat", "Agents", "Capabilities", "Scheduled jobs", "Artefacts", "Messaging", "Notes", "Graph", "Projects", "Calendar", "Timetable", "Notifications", "Keys", "Settings", "Workspace"]);
   });
-  it("offers only Keys, Settings and Workspace while no workspace is open", () => {
-    expect(matchingPages("", false).map((p) => p.to)).toEqual(["/keys", "/settings", "/workspace"]);
+  it("offers only Home (its welcome, DEC-145), Keys, Settings and Workspace while no workspace is open", () => {
+    expect(matchingPages("", false).map((p) => p.to)).toEqual(["/", "/keys", "/settings", "/workspace"]);
   });
   it("filters by name, ignoring case", () => {
     expect(matchingPages("CAL", true).map((p) => p.label)).toEqual(["Calendar"]);

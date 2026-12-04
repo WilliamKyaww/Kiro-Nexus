@@ -1,6 +1,6 @@
 // The first run that the package and installer smoke checks follow (DEC-037, DEC-061): start
-// Nexus.exe with a temporary profile and no workspace, then the Workspace page, Try the sample,
-// the kickoff note, the board, and quit.
+// Nexus.exe with a temporary profile and no workspace, then Home's welcome, Add sample data
+// (DEC-145), the sample's Start here note, its board, and quit.
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -35,30 +35,34 @@ export async function firstRun({ exe, appDir, where, version, base, shots, check
     if (afterLaunch) await afterLaunch(app);
 
     const win = await app.firstWindow();
-    // With no workspace, Nexus opens on Settings' Workspace (DEC-130).
-    const sampleField = win.getByRole("textbox", { name: /New folder for a copy of the fictional sample/ });
+    // With no workspace, Home welcomes a new user and offers the sample data (DEC-145).
+    const sampleField = win.getByRole("textbox", { name: /New folder for the sample workspace/ });
     await sampleField.waitFor({ timeout: 30_000 });
-    check("service started and Settings' Workspace loaded", true, new URL(win.url()).origin);
+    check("service started and Home's welcome loaded", true, new URL(win.url()).origin);
     check("window title", (await win.title()).includes("Nexus"), await win.title());
 
     await sampleField.fill(sample);
-    await win.getByRole("button", { name: "Copy and open" }).click();
+    await win.getByRole("button", { name: "Add sample data" }).click();
+    // The corner card says so once the sample is in.
+    await win.getByText(/with the sample data: 14 notes/).first().waitFor({ timeout: 30_000 });
+    await win.getByRole("heading", { name: "What do you need?", level: 1 }).waitFor({ timeout: 30_000 });
+    await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
     await win.getByRole("heading", { name: "Notes", level: 1 }).waitFor({ timeout: 30_000 });
     // A workspace's folders start folded the first time it is opened.
     const tree = win.getByRole("list", { name: "Note files" });
-    const meetings = tree.locator("summary", { hasText: "meetings" });
-    const kickoff = tree.getByRole("link", { name: "2026-11-24 kickoff" });
-    await meetings.waitFor({ timeout: 30_000 });
-    if (!(await kickoff.isVisible())) await meetings.click();
-    await kickoff.click();
-    await win.getByText("Hein builds the calendar view").first().waitFor({ timeout: 15_000 });
-    check("sample copied and the kickoff note opens", existsSync(join(sample, "meetings", "2026-11-24 kickoff.md")));
+    const folder = tree.locator("summary", { hasText: "Sample data" });
+    const start = tree.getByRole("link", { name: "Start here" });
+    await folder.waitFor({ timeout: 30_000 });
+    if (!(await start.isVisible())) await folder.click();
+    await start.click();
+    await win.getByText("This is Nexus's sample data").first().waitFor({ timeout: 15_000 });
+    check("sample data added and its Start here note opens", existsSync(join(sample, "Sample data", "Start here.md")));
     await win.screenshot({ path: join(shots, "note.png") });
 
     await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click();
-    await win.getByRole("main").getByRole("link", { name: /Nexus hackathon/ }).click();
-    await win.getByText("Build calendar view").first().waitFor({ timeout: 15_000 });
-    check("board shows NEX-1", true);
+    await win.getByRole("main").getByRole("link", { name: /Harbour Lights hackathon/ }).click();
+    await win.getByText("Write the demo script").first().waitFor({ timeout: 15_000 });
+    check("board shows HBR-7", true);
     await win.screenshot({ path: join(shots, "board.png") });
     if (afterBoard) await afterBoard(win, profile);
 

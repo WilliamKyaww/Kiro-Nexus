@@ -4,18 +4,19 @@
 import { useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { CLASS_KINDS, dueLocalDate, localDateOf, localTimeOf, type EventsView, type Issue, type Project, type TimetableEntry, type TimetableView } from "@nexus/schema";
+import { CLASS_KINDS, blockHue, blockLabel, dueLocalDate, localDateOf, localTimeOf, weekdayOf, type EventsView, type Issue, type Project, type TimetableEntry, type TimetableTerm, type TimetableView } from "@nexus/schema";
 import { api } from "../api";
 import { Icon, StatusIcon } from "../components/Icon";
-import { addDays, appliesOn, lanes, weekOf, WEEKDAYS } from "../timetable/layout";
-import { kindLabel } from "../timetable/TimetableDialogs";
+import { addDays, appliesOn, lanes, WEEKDAYS } from "../timetable/layout";
+import { clockText, usePreferences, weekDates } from "../prefs/preferences";
 import { useIssueField } from "../issues/useIssueField";
 import { NewIssueDialog } from "../issues/NewIssueDialog";
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const isClass = (e: TimetableEntry) => (CLASS_KINDS as readonly string[]).includes(e.kind);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const weekdayName = (date: string) => WEEKDAYS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]!;
+const weekdayName = (date: string) => WEEKDAYS[weekdayOf(date) - 1]!;
+const noLook = { types: [], kinds: {} };
 
 /** A greeting for the time of day, in the user's own clock. */
 export function greeting(now: Date): string {
@@ -35,11 +36,11 @@ export function useTimetable() {
 interface NextClass { entry: TimetableEntry; date: string; inMinutes: number }
 
 /** The next class that has not started, today or later this week. */
-export function nextClass(entries: TimetableEntry[], today: string, nowClock: string): NextClass | null {
+export function nextClass(entries: TimetableEntry[], today: string, nowClock: string, terms?: readonly TimetableTerm[]): NextClass | null {
   const nowMin = toMin(nowClock);
   for (let d = 0; d < 7; d++) {
     const date = addDays(today, d);
-    const due = entries.filter((e) => e.owner === "me" && isClass(e) && appliesOn(e, date) && (d > 0 || toMin(e.start) > nowMin))
+    const due = entries.filter((e) => e.owner === "me" && isClass(e) && appliesOn(e, date, terms) && (d > 0 || toMin(e.start) > nowMin))
       .sort((a, b) => a.start.localeCompare(b.start));
     if (due[0]) return { entry: due[0], date, inMinutes: d * 1440 + toMin(due[0].start) - nowMin };
   }
@@ -60,14 +61,15 @@ export function HeroSummary({ today, tz, now, issues }: { today: string; tz: str
   const timetable = useTimetable();
   const entries = timetable.data?.entries ?? [];
   const nowClock = localTimeOf(now, tz);
-  const classesLeft = entries.filter((e) => e.owner === "me" && isClass(e) && appliesOn(e, today) && e.end > nowClock).length;
+  const terms = timetable.data?.terms ?? [];
+  const classesLeft = entries.filter((e) => e.owner === "me" && isClass(e) && appliesOn(e, today, terms) && e.end > nowClock).length;
   const tasksLeft = todaysTasks(issues, tz, today).length;
-  const next = nextClass(entries, today, nowClock);
+  const next = nextClass(entries, today, nowClock, terms);
   return (
     <p className="home-summary">
       {classesLeft || tasksLeft ? <>You have {plural(classesLeft, "class", "classes")} and {plural(tasksLeft, "task", "tasks")} remaining today.</> : <>Nothing left on today's list.</>}
       {next ? <><br />Your next class is <strong>{next.entry.title}</strong>{next.entry.location ? <> at {next.entry.location}</> : null}
-        {next.date === today ? <> at <strong>{next.entry.start}</strong>.</> : <> on {weekdayName(next.date)} at <strong>{next.entry.start}</strong>.</>}</> : null}
+        {next.date === today ? <> at <strong>{clockText(next.entry.start)}</strong>.</> : <> on {weekdayName(next.date)} at <strong>{clockText(next.entry.start)}</strong>.</>}</> : null}
     </p>
   );
 }
@@ -75,17 +77,18 @@ export function HeroSummary({ today, tz, now, issues }: { today: string; tz: str
 export function NextClassCard({ today, tz, now }: { today: string; tz: string; now: Date }) {
   const timetable = useTimetable();
   const modules = new Map((timetable.data?.modules ?? []).map((m) => [m.id, m]));
-  const next = nextClass(timetable.data?.entries ?? [], today, localTimeOf(now, tz));
+  const next = nextClass(timetable.data?.entries ?? [], today, localTimeOf(now, tz), timetable.data?.terms ?? []);
   const m = next?.entry.moduleId ? modules.get(next.entry.moduleId) : undefined;
+  const colourBy = usePreferences().timetable.colourBy;
   return (
     <section className="home-card home-next" aria-labelledby="next-h">
       <div className="home-card-head"><h2 id="next-h"><Icon name="chevron-right" />Next class</h2></div>
       {next ? (
-        <Link to="/timetable" className={`next-class hue-${next.entry.hue ?? m?.hue ?? "iris"}`}>
+        <Link to="/timetable" className={`next-class hue-${blockHue(next.entry, m, timetable.data ?? noLook, colourBy)}`}>
           <span className="next-when"><span className="next-in"><Icon name="clock" />{countdown(next.inMinutes)}</span>
-            {next.date !== today ? `${weekdayName(next.date)} · ` : ""}{next.entry.start} – {next.entry.end}</span>
+            {next.date !== today ? `${weekdayName(next.date)} · ` : ""}{clockText(next.entry.start)} – {clockText(next.entry.end)}</span>
           <strong className="next-title">{next.entry.title}</strong>
-          <span className="next-meta">{kindLabel[next.entry.kind]}{next.entry.location ? <> · <Icon name="target" />{next.entry.location}</> : null}{m ? ` · ${m.code}` : ""}</span>
+          <span className="next-meta">{blockLabel(next.entry, timetable.data ?? noLook)}{next.entry.location ? <> · <Icon name="target" />{next.entry.location}</> : null}{m ? ` · ${m.code}` : ""}</span>
         </Link>
       ) : <p className="home-empty">No more classes this week. <Link className="link" to="/timetable">Open the timetable</Link></p>}
     </section>
@@ -132,6 +135,8 @@ type UpTab = "deadlines" | "classes" | "events";
 export function UpcomingCard({ today, tz, now, issues }: { today: string; tz: string; now: Date; issues: Issue[] }) {
   const [tab, setTab] = useState<UpTab>("deadlines");
   const timetable = useTimetable();
+  const modules = new Map((timetable.data?.modules ?? []).map((m) => [m.id, m]));
+  const colourBy = usePreferences().timetable.colourBy;
   const until = addDays(today, 14);
   const events = useQuery({ queryKey: ["events", today, until], queryFn: () => api.get<EventsView>(`/calendar/events?from=${today}&to=${until}`), retry: false });
   const nowClock = localTimeOf(now, tz);
@@ -140,7 +145,7 @@ export function UpcomingCard({ today, tz, now, issues }: { today: string; tz: st
   const classes: Array<{ e: TimetableEntry; date: string }> = [];
   for (let d = 0; d < 7 && classes.length < 8; d++) {
     const date = addDays(today, d);
-    for (const e of (timetable.data?.entries ?? []).filter((x) => x.owner === "me" && isClass(x) && appliesOn(x, date) && (d > 0 || x.start > nowClock)).sort((a, b) => a.start.localeCompare(b.start))) classes.push({ e, date });
+    for (const e of (timetable.data?.entries ?? []).filter((x) => x.owner === "me" && isClass(x) && appliesOn(x, date, timetable.data?.terms ?? []) && (d > 0 || x.start > nowClock)).sort((a, b) => a.start.localeCompare(b.start))) classes.push({ e, date });
   }
   const upcomingEvents = (events.data?.events ?? []).map((ev) => {
     const date = "date" in ev.start ? ev.start.date : localDateOf(ev.start.dateTime, tz);
@@ -164,9 +169,9 @@ export function UpcomingCard({ today, tz, now, issues }: { today: string; tz: st
         {tab === "deadlines" ? deadlines.slice(0, 8).map(({ i, d }) => (
           <li key={i.id}><Link to={`/issues/${encodeURIComponent(i.key)}`}><Icon name="flag" /><span className="up-main"><strong>{i.title}</strong><small>{i.key}</small></span><span className="up-when">{when(d)}</span></Link></li>
         )) : tab === "classes" ? classes.map(({ e, date }) => (
-          <li key={`${e.id}-${date}`}><Link to="/timetable" className={`hue-${e.hue ?? "iris"}`}><span className="up-dot" /><span className="up-main"><strong>{e.title}</strong><small>{kindLabel[e.kind]}{e.location ? ` · ${e.location}` : ""}</small></span><span className="up-when">{when(date)} · {e.start}</span></Link></li>
+          <li key={`${e.id}-${date}`}><Link to="/timetable" className={`hue-${blockHue(e, modules.get(e.moduleId ?? ""), timetable.data ?? noLook, colourBy)}`}><span className="up-dot" /><span className="up-main"><strong>{e.title}</strong><small>{blockLabel(e, timetable.data ?? noLook)}{e.location ? ` · ${e.location}` : ""}</small></span><span className="up-when">{when(date)} · {clockText(e.start)}</span></Link></li>
         )) : upcomingEvents.map(({ ev, date, time }) => (
-          <li key={`${ev.id}-${date}`}><Link to={`/calendar?view=day&date=${date}`}><Icon name="calendar" /><span className="up-main"><strong>{ev.title}</strong>{ev.location ? <small>{ev.location}</small> : null}</span><span className="up-when">{when(date)}{time === "All day" ? "" : ` · ${time}`}</span></Link></li>
+          <li key={`${ev.id}-${date}`}><Link to={`/calendar?view=day&date=${date}`}><Icon name="calendar" /><span className="up-main"><strong>{ev.title}</strong>{ev.location ? <small>{ev.location}</small> : null}</span><span className="up-when">{when(date)}{time === "All day" ? "" : ` · ${clockText(time)}`}</span></Link></li>
         ))}
         {counts[tab] === 0 ? <li className="home-empty">Nothing in the next two weeks.</li> : null}
       </ul>
@@ -174,9 +179,9 @@ export function UpcomingCard({ today, tz, now, issues }: { today: string; tz: st
   );
 }
 
-/** Issues due this week (Monday to Sunday): how many are done. */
+/** Issues due this week (from Settings' first day of the week): how many are done. */
 export function ThisWeekCard({ today, tz, issues }: { today: string; tz: string; issues: Issue[] }) {
-  const week = weekOf(today);
+  const week = weekDates(today, usePreferences().weekStart);
   const due = issues.filter((i) => { const d = dueLocalDate(i.due, tz); return d !== null && d >= week[0]! && d <= week[6]!; });
   const done = due.filter((i) => i.status === "done").length;
   const pct = due.length ? Math.round((done / due.length) * 100) : 0;
@@ -193,32 +198,34 @@ export function ThisWeekCard({ today, tz, issues }: { today: string; tz: string;
   );
 }
 
-/** The week's timetable in miniature, 07:00 to 22:00. */
+/** The week's timetable in miniature, in Settings' hours (07:00 to 22:00 unless changed) and week. */
 export function WeekOverview({ today }: { today: string }) {
   const timetable = useTimetable();
+  const prefs = usePreferences();
   const modules = new Map((timetable.data?.modules ?? []).map((m) => [m.id, m]));
-  const days = weekOf(today);
-  const FIRST = 7 * 60, LAST = 22 * 60;
+  const days = weekDates(today, prefs.weekStart).filter((d) => prefs.timetable.weekends || weekdayOf(d) <= 5);
+  const FIRST = prefs.timetable.dayStart * 60, LAST = prefs.timetable.dayEnd * 60;
+  const hourMarks = Array.from({ length: prefs.timetable.dayEnd - prefs.timetable.dayStart + 1 }, (_, i) => prefs.timetable.dayStart + i);
   const pct = (m: number) => `${((Math.min(Math.max(m, FIRST), LAST) - FIRST) / (LAST - FIRST)) * 100}%`;
   return (
     <section className="home-card home-overview" aria-labelledby="overview-h">
       <div className="home-card-head"><h2 id="overview-h"><Icon name="timetable" />Week overview</h2><Link className="link" to="/timetable">Open timetable</Link></div>
-      <div className="overview-grid">
-        <ol className="overview-hours" aria-hidden="true">{[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].map((h) => <li key={h} style={{ top: pct(h * 60) }}>{String(h).padStart(2, "0")}:00</li>)}</ol>
-        {days.map((date, i) => {
-          const entries = (timetable.data?.entries ?? []).filter((e) => e.owner === "me" && appliesOn(e, date));
+      <div className="overview-grid" style={{ "--days": days.length } as CSSProperties}>
+        <ol className="overview-hours" aria-hidden="true">{hourMarks.map((h) => <li key={h} style={{ top: pct(h * 60) }}>{clockText(h * 60)}</li>)}</ol>
+        {days.map((date) => {
+          const entries = (timetable.data?.entries ?? []).filter((e) => e.owner === "me" && appliesOn(e, date, timetable.data?.terms ?? []));
           const laid = lanes(entries, (e) => [toMin(e.start), toMin(e.end)], (e) => e.id);
           return (
             <div key={date} className={`overview-day${date === today ? " is-today" : ""}`}>
-              <p className="overview-head"><span>{WEEKDAYS[i]!.slice(0, 3)}</span> <strong>{Number(date.slice(8))}</strong></p>
+              <p className="overview-head"><span>{weekdayName(date).slice(0, 3)}</span> <strong>{Number(date.slice(8))}</strong></p>
               <div className="overview-col">
                 {laid.map(({ item: e, lane, lanes: n }) => {
-                  const hue = e.hue ?? (e.moduleId ? modules.get(e.moduleId)?.hue : undefined) ?? "iris";
+                  const hue = blockHue(e, e.moduleId ? modules.get(e.moduleId) : undefined, timetable.data ?? noLook, prefs.timetable.colourBy);
                   return (
-                    <Link key={e.id} to="/timetable" className={`overview-block hue-${hue}${isClass(e) ? "" : " is-personal"}`} title={`${e.title}, ${e.start} – ${e.end}`}
+                    <Link key={e.id} to="/timetable" className={`overview-block hue-${hue}${isClass(e) ? "" : " is-personal"}`} title={`${e.title}, ${clockText(e.start)} – ${clockText(e.end)}`}
                       style={{ top: pct(toMin(e.start)), height: `calc(${pct(toMin(e.end))} - ${pct(toMin(e.start))})`, left: `${(lane / n) * 100}%`, width: `${100 / n}%` } as CSSProperties}>
                       <span>{e.title}</span>
-                      <small>{e.start} – {e.end}</small>
+                      <small>{clockText(e.start)} – {clockText(e.end)}</small>
                     </Link>
                   );
                 })}

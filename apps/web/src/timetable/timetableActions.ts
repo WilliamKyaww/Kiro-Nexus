@@ -13,7 +13,7 @@ type Fields = Omit<TimetableEntry, "id" | "revision" | "createdAt" | "updatedAt"
 /** The fields that add an entry again, or put a changed one back. */
 export const entryFields = (e: TimetableEntry): Fields => ({
   title: e.title, kind: e.kind, moduleId: e.moduleId, owner: e.owner, weekday: e.weekday, start: e.start, end: e.end,
-  location: e.location, notes: e.notes, from: e.from, until: e.until, hue: e.hue,
+  location: e.location, notes: e.notes, from: e.from, until: e.until, hue: e.hue, typeId: e.typeId ?? null, weeks: e.weeks ?? null,
 });
 
 async function latest(id: string): Promise<TimetableEntry> {

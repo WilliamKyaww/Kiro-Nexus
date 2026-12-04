@@ -1,0 +1,56 @@
+/* Settings' rows (DEC-143), after Temporal's: a filled card of settings, each with its title and a
+   line of help on the left and its control on the right. Fills, never borders (DEC-057). */
+.settings-nav-group { margin: 14px 0 4px; padding: 0 12px; color: var(--ink-3); font-size: 11.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.settings-nav-group:first-child { margin-top: 0; }
+
+.set-prefs { display: grid; gap: 2px; overflow: hidden; border-radius: 12px; }
+.set-pref { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 13px 16px; background: var(--fill-1); }
+.set-pref-text { min-width: 0; }
+.set-pref-title { margin: 0; font-weight: 600; color: var(--ink); }
+.set-pref-hint { max-width: 56ch; margin: 2px 0 0; color: var(--ink-3); font-size: 13px; }
+.set-pref-control { display: flex; flex: none; align-items: center; gap: 8px; }
+.set-pref-control select.input, .set-hours select.input { min-width: 128px; height: 32px; }
+.set-pref-control .segmented button .i { width: 15px; height: 15px; margin-right: 6px; }
+.set-hours { display: flex; align-items: center; gap: 8px; }
+.set-hours select.input { min-width: 104px; }
+
+/* A category with more than one part: the first is the page's heading, the rest are h3s. */
+.set-stack { display: grid; gap: 28px; }
+.settings-body .set-stack > .set-group { margin: 0; padding: 0; border: 0; }
+.settings-body .set-stack > .set-group:first-child > h2 { margin: 0 0 20px; padding-bottom: 14px; color: var(--ink); font: 700 26px/1.2 var(--font-display); letter-spacing: -0.015em; }
+.set-sub > h3, .set-sub-head > h3 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
+.set-sub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.set-sub-head > h3 { margin: 0; }
+.set-empty { margin: 0; padding: 16px; border-radius: 12px; background: var(--fill-1); color: var(--ink-3); }
+
+/* Term dates: one filled card per term, its dates in a row. */
+.set-terms { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.set-term { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--fill-1); }
+.set-term-fields { display: grid; grid-template-columns: minmax(140px, 1.3fr) repeat(4, minmax(130px, 1fr)); gap: 10px; }
+.set-term-fields label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.set-term-fields .input { height: 32px; }
+.set-term-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.set-term-foot p { margin: 0; font-size: 13px; }
+
+/* Block types: a swatch and colour, the name, the category, how many blocks use it, a tool. */
+.set-types { display: grid; gap: 2px; margin: 0; padding: 4px; border-radius: 12px; background: var(--fill-1); list-style: none; }
+.set-type { display: grid; grid-template-columns: 150px minmax(0, 1fr) 160px 84px 32px; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; }
+.set-type:hover { background: var(--fill-2); }
+.set-type .input { height: 32px; }
+.set-type-cat { color: var(--ink-3); font-size: 13px; }
+select.set-type-cat { color: var(--ink); }
+.set-type-count { color: var(--ink-3); font-size: 13px; text-align: right; }
+.set-hue { display: inline-flex; align-items: center; gap: 8px; }
+.set-hue .mod-dot { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+.set-hue select.input { min-width: 0; width: 112px; height: 32px; }
+
+.sample-status { display: grid; justify-items: start; gap: 12px; padding: 16px; border-radius: 12px; background: var(--fill-1); }
+.sample-status p { max-width: 68ch; margin: 0; color: var(--ink-2); }
+
+@media (max-width: 760px) {
+  .set-pref { flex-direction: column; align-items: stretch; gap: 8px; }
+  .set-pref-control { flex-wrap: wrap; }
+  .set-term-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .set-type { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .set-type-count { text-align: left; }
+}

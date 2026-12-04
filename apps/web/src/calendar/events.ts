@@ -111,9 +111,16 @@ export interface EventForm {
 /** The zone a timed event's times are typed in: its own, or the workspace's for a new one. */
 export const formZone = (e: EventView | null, workspaceTimeZone: string) => (e && "dateTime" in e.start ? e.start.timeZone : workspaceTimeZone);
 
-export function formFor(e: EventView | null, defaults: { date: string; start?: string; projectId?: string; issueId?: string; title?: string }): EventForm {
+/** A new timed event's end: Settings' default event length after its start (DEC-143), or none. */
+function endAfter(start: string | undefined, length: number | undefined): string {
+  if (!start || !length) return "";
+  const minutes = Math.min(23 * 60 + 59, Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5)) + length);
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+export function formFor(e: EventView | null, defaults: { date: string; start?: string; projectId?: string; issueId?: string; title?: string; length?: number }): EventForm {
   if (!e) return { title: defaults.title ?? "", allDay: !defaults.start, date: defaults.date, start: defaults.start ?? "09:00",
-    end: "", notePath: "", reminder: true, projectId: defaults.projectId, issueId: defaults.issueId, category: defaults.issueId ? "focus" : undefined };
+    end: endAfter(defaults.start, defaults.length), notePath: "", reminder: true, projectId: defaults.projectId, issueId: defaults.issueId, category: defaults.issueId ? "focus" : undefined };
   const common = { title: e.title, notePath: e.notePath ?? "", reminder: e.reminder !== false,
     category: e.category, projectId: e.projectId, issueId: e.issueId, location: e.location, description: e.description, repeatCount: e.repeatCount };
   if ("date" in e.start) {

@@ -20,7 +20,7 @@
 .tt-daypick { display: none; }
 
 .tt-scroll { flex: 1; min-height: 360px; overflow: auto; border: 1px solid var(--grid); border-radius: 12px 12px 0 0; border-bottom: 0; background: var(--surface); }
-.tt-grid { position: relative; display: grid; grid-template-columns: 56px repeat(7, minmax(110px, 1fr)); grid-template-rows: auto calc(var(--hours) * var(--hour-px)); min-width: 860px; user-select: none; }
+.tt-grid { position: relative; display: grid; grid-template-columns: 56px repeat(var(--days, 7), minmax(110px, 1fr)); grid-template-rows: auto calc(var(--hours) * var(--hour-px)); min-width: 860px; user-select: none; }
 .tt-grid.is-dragging { cursor: grabbing; }
 .tt-corner { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--grid); background: var(--surface); }
 .tt-dayhead { position: sticky; top: 0; z-index: 3; display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 62px; padding: 8px 4px 6px; border-bottom: 1px solid var(--grid); border-left: 1px solid var(--grid); background: var(--surface); }
@@ -136,3 +136,5 @@
 .tt-dayhead { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; align-content: center; gap: 3px 6px; min-height: 38px; padding: 5px 4px; }
 .tt-dom { width: 24px; height: 24px; font-size: 13.5px; }
 .tt-allday { flex-basis: 100%; }
+/* The teaching week of the week shown, from Settings' term dates (DEC-144). */
+.tt-week { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12.5px; font-weight: 650; white-space: nowrap; }

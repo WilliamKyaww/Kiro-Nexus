@@ -17,7 +17,8 @@ export interface PageEntry {
 }
 
 export const sections: PageEntry[] = [
-  { to: "/", label: "Home", end: true, needsWorkspace: true, icon: "home" },
+  // Home opens with no workspace too: it welcomes a new user and offers the sample data (DEC-145).
+  { to: "/", label: "Home", end: true, needsWorkspace: false, icon: "home" },
   { to: "/chat", label: "Chat", needsWorkspace: true, icon: "chat" },
   { to: "/agents", label: "Agents", needsWorkspace: true, icon: "sparkle", group: "Agent tools" },
   { to: "/capabilities", label: "Capabilities", needsWorkspace: true, icon: "shield", group: "Agent tools" },
@@ -39,7 +40,7 @@ export const sections: PageEntry[] = [
 export const pages: PageEntry[] = [...sections, { to: "/workspace", label: "Workspace", needsWorkspace: false, icon: "folder" }];
 
 /** Paths that render without a workspace; every other path goes to Settings' Workspace. */
-export const opensWithoutWorkspace = (pathname: string) => pathname === "/workspace" || pathname === "/settings" || pathname === "/keys";
+export const opensWithoutWorkspace = (pathname: string) => pathname === "/" || pathname === "/workspace" || pathname === "/settings" || pathname === "/keys";
 
 /**
  * Navigation state for Settings' Workspace: it moves focus to its first field when it sees this,

@@ -13,6 +13,7 @@ import { priorityLabel, statusLabel } from "../format";
 import { STATUSES } from "./board";
 import { useWorkspaceDay } from "./DueTag";
 import { notifyIssueAdded } from "./issueActions";
+import { getPreferences } from "../prefs/preferences";
 
 const PRIORITIES: IssuePriority[] = ["low", "medium", "high", "urgent"];
 
@@ -131,6 +132,7 @@ export function NewIssueDialog({ open, onClose, projectId, status = "todo", due 
   );
 }
 
+/** A new issue starts with Settings' default priority (DEC-143), medium unless changed. */
 function blank(projectId: string | undefined, status: IssueStatus, date: string) {
-  return { title: "", description: "", projectId: projectId ?? "", status, priority: "medium" as IssuePriority, date, time: "", assignee: "", labels: "", checklist: [] as IssueCheck[] };
+  return { title: "", description: "", projectId: projectId ?? "", status, priority: getPreferences().projects.defaultPriority as IssuePriority, date, time: "", assignee: "", labels: "", checklist: [] as IssueCheck[] };
 }

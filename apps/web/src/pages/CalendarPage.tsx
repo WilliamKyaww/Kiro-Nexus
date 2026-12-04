@@ -11,7 +11,8 @@ import { api, ApiError } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, StatusIcon } from "../components/Icon";
 import { statusLabel } from "../format";
-import { dayTitle, monthOf, monthTitle, monthWeeks, weekTitle } from "../calendar/month";
+import { dayTitle, monthOf, monthTitle, monthWeeks, weekTitle, weekdayNames } from "../calendar/month";
+import { usePreferences } from "../prefs/preferences";
 import { agendaDays, baseValuesFor, editFromForm, eventDays, firstDay, formFor, lastDay, type IssueEntry } from "../calendar/events";
 import { minuteClock } from "../calendar/timeBlocks";
 import { eventsKey } from "../calendar/useEvents";
@@ -28,7 +29,6 @@ import { dueView } from "../issues/proposed";
 import { useOpenChanges } from "../review/review";
 import { useNow } from "../shell/time";
 import { notifyEventChanged } from "../calendar/eventActions";
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 type Item = IssueEntry<Issue>;
 /** An open date editor, kept by issue ID with its unsaved state (R5-11). */
 interface OpenEditor { key: string; edit: DueEdit }
@@ -185,7 +185,8 @@ export function CalendarPage() {
     await client.invalidateQueries({ queryKey: eventsKey }).catch(() => undefined);
   };
   // Each event on the days of this month's grid that it covers, however long it is (R7-15).
-  const weeks = monthWeeks(month);
+  const weekStart = usePreferences().weekStart;
+  const weeks = monthWeeks(month, weekStart);
   const gridFrom = timed ? dates[0]! : weeks[0]![0]!.date;
   const gridTo = timed ? dates.at(-1)! : weeks.at(-1)!.at(-1)!.date;
   const eventsByDate = new Map<string, EventView[]>();
@@ -302,7 +303,7 @@ export function CalendarPage() {
       ) : null}
       {view === "month" ? (
         <div className="month" role="group" aria-labelledby="month-h">
-          <div className="weekdays" aria-hidden="true">{WEEKDAYS.map((w) => <span key={w}>{w}</span>)}</div>
+          <div className="weekdays" aria-hidden="true">{weekdayNames(weekStart).map((w) => <span key={w}>{w}</span>)}</div>
           {/* The rows share the height left in the window (DESIGN.md, the Bar Never Covers Rule). */}
           <ol className="days" style={{ "--weeks": weeks.length } as CSSProperties}>
             {weeks.flat().map((day, i) => {

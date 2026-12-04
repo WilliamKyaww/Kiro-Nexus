@@ -106,7 +106,12 @@ decision that explains it.
 - **Undo from the latest copy.** An undo reads the item first and changes only the fields the
   action changed, so it never overwrites a later edit.
 - **Empty pages offer a way in.** An empty list says what goes there and offers Add; Agents,
-  Scheduled jobs and Capabilities also offer Add examples.
+  Scheduled jobs and Capabilities also offer Add examples. Home with no workspace open welcomes a
+  new user with Add sample data and Open a folder, and an empty workspace offers Add sample data
+  on Home (DEC-145).
+- **Settings save as they change (DEC-143).** A Settings row is its title and a line of help on
+  the left and its control on the right; the change is saved at once, with no Save button, and a
+  failed save puts the old value back and says why in a corner card.
 
 ## Checking a change
 

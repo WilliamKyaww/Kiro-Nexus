@@ -367,6 +367,23 @@ export function eventHasChange(event: EventView, patch: EventPatch): boolean {
   return FIELDS.every((field) => patch[field] === undefined || sameValue(meaning(field, event[field]), meaning(field, patch[field])));
 }
 
+/**
+ * The file's next text with rows added and rows taken away by ID, as one write, for the sample
+ * data (DEC-145). Every other row is written back exactly as it was read. Refuses, as every write
+ * does, while any row fails the strict check. Returns null when nothing would change.
+ */
+export function calendarWithRows(current: string | null, add: readonly StoredEvent[], removeIds: ReadonlySet<string>): string | null {
+  const rows = rowsFor(current);
+  const kept = rows.filter((r) => !removeIds.has(r.value.id));
+  if (!add.length && kept.length === rows.length) return null;
+  const known = new Set(kept.map((r) => r.value.id));
+  const added = add.map((e) => {
+    if (known.has(e.id)) throw new NexusError("CONFLICT", "An event with that ID is already in the calendar.");
+    return row({}, { ...e, end: e.end ?? null });
+  });
+  return write([...kept, ...added]);
+}
+
 export async function deleteEvent(service: WorkspaceService, id: string, baseRevision: number): Promise<void> {
   await writeOne(service, (rows) => {
     const i = target(rows, id, baseRevision);

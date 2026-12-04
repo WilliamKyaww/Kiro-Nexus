@@ -228,7 +228,7 @@
 .up-main small { color: var(--ink-3); font-size: 12px; }
 .up-when { flex: none; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* The week at a glance */
-.overview-grid { display: grid; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
+.overview-grid { display: grid; grid-template-columns: 44px repeat(var(--days, 7), minmax(0, 1fr)); }
 .overview-hours { position: relative; grid-column: 1; height: 240px; margin: 26px 0 0; padding: 0; list-style: none; }
 .overview-hours li { position: absolute; right: 8px; transform: translateY(-50%); color: var(--ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .overview-day { min-width: 0; }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import type { WorkspaceView } from "@nexus/schema";
+import type { Preferences, WorkspaceView } from "@nexus/schema";
 import { api, onSessionChange, subscribeEvents, type SessionState } from "./api";
 import { HomePage } from "./pages/HomePage";
 import { NotesPage } from "./pages/NotesPage";
@@ -35,6 +35,7 @@ import { DesktopWebPane } from "./notes/DesktopWebPane";
 import { extraShell } from "./slices";
 import { ThemeSwitch } from "./theme/ThemeSwitch";
 import { loadAppearance, receiveAppearance } from "./theme/appearance";
+import { loadPreferences, receivePreferences } from "./prefs/preferences";
 // Wireframe features, stream C: search, the New menu, the workspace switcher and the lists.
 import { CommandPalette, SearchButton } from "./shell/CommandPalette";
 import { NewMenu } from "./shell/NewMenu";
@@ -54,9 +55,17 @@ const queryClient = new QueryClient({
 
 export function App({ initialSession }: { initialSession: SessionState }) {
   const [session, setSession] = useState(initialSession);
+  // The planning preferences (DEC-143) are read before the first page, so a calendar or timetable
+  // never draws one week and then another.
+  const [prefsReady, setPrefsReady] = useState(false);
   useEffect(() => onSessionChange(setSession), []);
-  useEffect(() => { if (session.status === "ready") void loadAppearance(); }, [session.status]);
+  useEffect(() => {
+    if (session.status !== "ready") return;
+    void loadAppearance();
+    void loadPreferences().finally(() => setPrefsReady(true));
+  }, [session.status]);
   if (session.status !== "ready") return <LaunchScreen reason={session.reason} />;
+  if (!prefsReady) return null;
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -92,6 +101,7 @@ function useLiveUpdates(): boolean {
       void client.invalidateQueries({ queryKey: ["notes"] }); void client.invalidateQueries({ queryKey: ["tree-times"] }); return;
     }
     if (event.type === "appearance.changed") { receiveAppearance(event.appearance); return; }
+    if (event.type === "preferences.changed") { receivePreferences(event.preferences as Preferences); return; }
     if (event.type === "file.changed" && typeof event.path === "string") {
       if (event.path.startsWith(".nexus/")) {
         void client.invalidateQueries({ queryKey: ["issues"] });
@@ -99,7 +109,7 @@ function useLiveUpdates(): boolean {
         void client.invalidateQueries({ queryKey: ["projects"] });
         void client.invalidateQueries({ queryKey: ["note"] });
         // Wireframe features (design, "Shared seams"): events, reminders, activity and the graph.
-        for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all", "timetable"]) void client.invalidateQueries({ queryKey: [key] });
+        for (const key of ["events", "upcoming", "activity", "people", "graph", "search-all", "timetable", "sample-data"]) void client.invalidateQueries({ queryKey: [key] });
         if (event.path === ".nexus/agents.json") {
           void client.invalidateQueries({ queryKey: ["agent-roster"] });
           void client.invalidateQueries({ queryKey: ["capabilities"] });
@@ -116,7 +126,7 @@ function useLiveUpdates(): boolean {
         void client.invalidateQueries({ queryKey: ["note", event.path] });
         void client.invalidateQueries({ queryKey: ["search"] });
         void client.invalidateQueries({ queryKey: ["backlinks"] }); // any note's links may point at the open one
-        for (const key of ["recent-notes", "graph", "search-all"]) void client.invalidateQueries({ queryKey: [key] });
+        for (const key of ["recent-notes", "graph", "search-all", "sample-data"]) void client.invalidateQueries({ queryKey: [key] });
       }
       void client.invalidateQueries({ queryKey: ["review"] }); // pending markers follow the new content
     }

@@ -12,6 +12,7 @@ import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, PriorityIcon, StatusIcon } from "../components/Icon";
 import { priorityLabel, statusLabel } from "../format";
+import { usePreferences } from "../prefs/preferences";
 import { AssigneeBadge } from "../issues/Assignee";
 import { initialOf } from "../issues/avatar";
 import { STATUSES, columnOf, dragPayload, dropMove, heldIssue, isCurrentPlace, keyboardMove, moveSentence, slotAt, type MoveTarget } from "../issues/board";
@@ -43,7 +44,10 @@ type Day = ReturnType<typeof useWorkspaceDay>;
 export function BoardPage() {
   const { key = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "backlog" ? "backlog" : "board";
+  // The board or its Backlog, as the URL says, else as Settings' Projects says (DEC-143).
+  const opensAs = usePreferences().projects.defaultView;
+  const asked = params.get("view");
+  const view = asked === "backlog" || asked === "board" ? asked : opensAs;
   const client = useQueryClient();
   const navigate = useNavigate();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
@@ -67,7 +71,7 @@ export function BoardPage() {
   const selectView = (view: "board" | "backlog") => {
     setAnnounce("");
     const next = new URLSearchParams(params);
-    if (view === "board") next.delete("view");
+    if (view === opensAs) next.delete("view");
     else next.set("view", view);
     setParams(next);
   };

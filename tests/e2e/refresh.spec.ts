@@ -33,7 +33,7 @@ test("autosave: a note saves after typing stops, history keeps it, and the switc
 
   // Settings → Editing → Save automatically off: typing stays a draft.
   await sections(page).getByRole("link", { name: "Settings", exact: true }).click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Editing" }).click();
+  await page.getByRole("navigation", { name: "Settings categories" }).getByRole("link", { name: "Editing" }).click();
   const toggle = page.getByRole("switch", { name: "Save automatically" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();

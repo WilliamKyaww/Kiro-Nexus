@@ -14,6 +14,8 @@ without Nexus. The authoritative schemas are the Zod definitions in
     calendar.json         calendar events
     reminders.json        reminder settings
     activity.json         manual issue changes (a log, not a source of truth)
+    timetable.json        the weekly timetable, its terms and block types (DEC-049, DEC-144)
+    sample.json           what the sample data added, while it is here (DEC-145)
     conversations/        Ask, Edit and Chat conversations
     trash/                notes in Recently deleted (30 days)
     archive/              archived notes (until restored)
@@ -439,6 +441,76 @@ One record per reminder occurrence, shared by every surface (DEC-009):
   reached. It never goes back, so a delivery log lost after the clock was
   set back still keeps its boundary (R6-8). Files from before it have none,
   and then `lastTickAt` stands in.
+
+## `timetable.json`: terms, teaching weeks and block types (DEC-144)
+
+Schema: `packages/schema/src/timetable.ts`. Besides `modules` and `entries` (DEC-049), the file may
+hold three optional parts, each left out while empty, so a timetable that uses none of them is
+written as before:
+
+```json
+{
+  "schemaVersion": 1,
+  "modules": [],
+  "entries": [
+    { "id": "tte_…", "title": "Formal Methods seminar", "kind": "seminar", "weeks": [1, 3, 5, 7, 9, 11], "…": "…" },
+    { "id": "tte_…", "title": "Mock exam", "kind": "lecture", "typeId": "typ_…", "…": "…" }
+  ],
+  "types": [{ "id": "typ_…", "label": "Exam", "hue": "rose", "category": "classes" }],
+  "kinds": { "lecture": { "label": "Talk", "hue": "gold" } },
+  "terms": [{ "id": "trm_…", "name": "Semester 1", "start": "2026-09-28", "end": "2027-02-05",
+              "breakStart": "2026-12-21", "breakEnd": "2027-01-10" }]
+}
+```
+
+- **`terms`.** Week 1 starts on `start`; each seven days after is the next teaching week. The days
+  from `breakStart` to `breakEnd` (both optional, given together) are not counted, so the first
+  week back carries on the numbering. `end` (optional) is the term's last day.
+- **`weeks`** on an entry: the teaching weeks it runs in, distinct and in order. An entry without
+  it runs every week. On a date no term covers, an entry with weeks does not show.
+- **`types`**: block types of the workspace's own. An entry of one has `typeId`, and its `kind` is
+  the built-in kind the type's category counts as (`classes` is stored as `lecture`, every other
+  category as the kind of the same name), so a reader that knows only the built-in kinds still
+  files it right. Changing a type's category changes its entries' `kind`; deleting a type takes
+  `typeId` off its entries and leaves their `kind`.
+- **`kinds`**: a built-in kind's own name or colour in this workspace; an absent field keeps the
+  built-in one.
+
+## `sample.json`: the sample data (DEC-145)
+
+Written by Settings' or Home's Add sample data before anything else, and removed by Remove sample
+data. It names every ID and note the sample added, so Remove takes away exactly those:
+
+```json
+{
+  "schemaVersion": 1, "pack": "term", "version": 1, "state": "added", "addedAt": "2026-12-04T19:00:00.000Z",
+  "folder": "Sample data",
+  "projects": ["prj_…"], "issues": ["iss_…"], "events": ["evt_…"], "modules": ["mod_…"],
+  "entries": ["tte_…"], "types": ["typ_…"], "terms": ["trm_…"],
+  "notes": ["Sample data/Start here.md"]
+}
+```
+
+- `state` is `adding` until every file is written; an import that stopped part-way is removed,
+  then added again, never resumed.
+- Remove keeps a sample board that holds an issue of the user's, and the folder if it holds a note
+  of the user's. The sample's notes go to Recently deleted.
+- A workspace without the file has no sample data in it, and Add is offered.
+
+## The profile's preferences (DEC-143)
+
+`preferences.json` in the profile (beside `appearance.json`, not in a workspace) holds Settings'
+Date and time, Projects, Calendar and Timetable choices. Schema: `packages/schema/src/preferences.ts`.
+
+```json
+{ "schemaVersion": 1, "weekStart": "monday", "clock": "24h",
+  "projects": { "defaultPriority": "medium", "defaultView": "board" },
+  "calendar": { "defaultView": "month", "dayStart": 8, "dayEnd": 18, "interval": 15, "eventLength": 60 },
+  "timetable": { "dayStart": 7, "dayEnd": 22, "interval": 15, "blockLength": 60, "weekends": true, "colourBy": "module" } }
+```
+
+A field that a newer or hand-edited file got wrong falls back to its default on its own.
+`eventLength` 0 means a new event has no end.
 
 ## `lock`
 

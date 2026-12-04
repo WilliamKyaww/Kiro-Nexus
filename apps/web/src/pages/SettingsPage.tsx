@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 import type { ReminderSettings, WorkspaceView } from "@nexus/schema";
+import { CalendarSettings, DateTimeSettings, ProjectsSettings } from "../settings/PlanningSettings";
+import { TimetableSettings } from "../settings/TimetableSettings";
+import { SampleDataSettings } from "../sample/sampleData";
+import "../settings/settings.css";
 import { ApiError, api } from "../api";
 import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
@@ -40,13 +44,20 @@ async function storeKey(profileId: string, key: string): Promise<void> {
 }
 
 /** Settings' categories. One shows at a time, chosen from the list beside it and kept in the URL's
- *  hash, so a link such as /settings#reminders opens that category (Will, 2 December). */
-const CATEGORIES: Array<{ id: string; label: string; icon: IconName; needsWorkspace?: boolean }> = [
+ *  hash, so a link such as /settings#reminders opens that category (Will, 2 December). Those for the
+ *  whole app come first; Projects, Calendar and Timetable form the Project management group, as
+ *  the side bar's Plan group holds those pages (Will, 4 December 2026, DEC-143). */
+const CATEGORIES: Array<{ id: string; label: string; icon: IconName; needsWorkspace?: boolean; group?: string }> = [
   { id: "appearance", label: "Appearance", icon: "sun" },
+  { id: "settings-datetime", label: "Date and time", icon: "clock" },
   { id: "settings-workspace", label: "Workspace", icon: "folder" },
   { id: "settings-editing", label: "Editing", icon: "edit", needsWorkspace: true },
   { id: "settings-ai", label: "AI", icon: "sparkle" },
   { id: "reminders", label: "Reminders", icon: "bell" },
+  { id: "settings-sample", label: "Sample data", icon: "star" },
+  { id: "settings-projects", label: "Projects", icon: "board", group: "Project management" },
+  { id: "settings-calendar", label: "Calendar", icon: "calendar", group: "Project management" },
+  { id: "settings-timetable", label: "Timetable", icon: "timetable", group: "Project management" },
 ];
 
 /**
@@ -92,16 +103,24 @@ export function SettingsPage() {
 
       <div className="settings-layout">
       {/* The categories, Linear-style: choosing one shows only its settings (2 December). */}
-      <nav className="settings-nav" aria-label="Settings sections">
-        {available.map((c) => (
-          <Link key={c.id} to={{ hash: c.id }} replace aria-current={c.id === current.id ? "page" : undefined}>
-            <Icon name={c.icon} /><span>{c.label}</span>
-          </Link>
+      <nav className="settings-nav" aria-label="Settings categories">
+        {available.map((c, i) => (
+          <Fragment key={c.id}>
+            {c.group && c.group !== available[i - 1]?.group ? <p className="settings-nav-group" aria-hidden="true">{c.group}</p> : null}
+            <Link to={{ hash: c.id }} replace aria-current={c.id === current.id ? "page" : undefined}>
+              <Icon name={c.icon} /><span>{c.label}</span>
+            </Link>
+          </Fragment>
         ))}
       </nav>
       <div className="settings-body">
 
       {current.id === "appearance" ? <AppearanceSettings /> : null}
+      {current.id === "settings-datetime" ? <DateTimeSettings /> : null}
+      {current.id === "settings-sample" ? <SampleDataSettings hasWorkspace={!!ws} /> : null}
+      {current.id === "settings-projects" ? <ProjectsSettings /> : null}
+      {current.id === "settings-calendar" ? <CalendarSettings /> : null}
+      {current.id === "settings-timetable" ? <TimetableSettings /> : null}
 
       {/* The open workspace, then opening another, the sample and the recent list: the old
           Workspace page lives here now (Will, 4 December, DEC-130). */}

@@ -88,6 +88,8 @@ Each package owns its unit tests beside the source (`*.test.ts`).
 | API keys (desktop) | `%APPDATA%\Nexus\secrets.bin` | Electron main | Encrypted with `safeStorage` (DPAPI) |
 | API keys (browser) | Service memory only | Service | Cleared when the service stops |
 | Recent workspaces | `%APPDATA%\Nexus\recent.json` | Service | Paths only |
+| Planning preferences | `%APPDATA%\Nexus\preferences.json` (the local profile) | Service | Settings' Date and time, Projects, Calendar and Timetable choices; field patches under `preferences.json.lock`, published as `preferences.changed` (DEC-143) |
+| Sample data list | `.nexus/sample.json` | WorkspaceService | Every record and note the sample data added, written before them; Remove takes away exactly those (DEC-145) |
 | Appearance | `%APPDATA%\Nexus\appearance.json` (the local profile) | Service | Mode and the light and dark palettes; no workspace data. The service writes it into the app shell's `<html>` so the first paint is themed (PRD-081, DEC-028). Every service process on the profile changes it only while holding `appearance.json.lock` (an exclusive create, taken over after 10 s or once its process has exited), re-reading the file under the lock; a save that cannot get the lock within 5 s fails with `LOCKED` and saves nothing (R7-16) |
 
 Everything under `.nexus/` except `lock` and `state/` is meaningful user

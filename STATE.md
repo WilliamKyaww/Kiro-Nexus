@@ -1,5 +1,20 @@
 # State
 
+- **Planning settings and sample data (4 December 2026, Kiro, Claude Opus 5.5).** Will asked for
+  Temporal's useful Settings in a Project management area, Google Calendar left out, and a way for
+  a new user, a judge say, to fill an empty Nexus with sample data from Settings and Home. Kiro
+  worked from his six screenshots of Temporal's Settings; Temporal was not run or read.
+  - **Will's answers:** a Project management group of three pages with a general Date and time;
+    everything relevant from Temporal; a welcome on Home when no workspace is open.
+  - **Done** (DEC-143 to DEC-145): Date and time; Projects, Calendar and Timetable settings; term
+    dates, teaching weeks and block types; the sample data, added and removed in one click.
+    Details and checks are in FEATURES.md.
+  - **Left out, with reasons in DEC-143:** Google Calendar, profiles, export and import, Clear all
+    data and Simulate date and time.
+  - **Not yet updated:** `README.md` and the project page (`site/`) still describe v0.1.0's first
+    run (Settings' Workspace, Try the sample, Copy and open). A new release needs both changed to
+    Home's Add sample data; `scripts/first-run.mjs` and the zip's `README.txt` already follow it.
+
 - **Linux packages, and a download for each visitor's system (4 December 2026, Claude Code,
   Opus 5.5).** Will passed on a friend's request: the page should offer the download for the
   visitor's system, and Nexus should have a Linux version (DEC-142).

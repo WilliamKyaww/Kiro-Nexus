@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { dueLocalDate, localDateOf, localTimeOf, type Due, type EventsView, type Issue, type Project, type TimetableView, type WorkspaceView } from "@nexus/schema";
+import { blockHue, dueLocalDate, localDateOf, localTimeOf, type Due, type EventsView, type Issue, type Project, type TimetableView, type WorkspaceView } from "@nexus/schema";
 import { api, notePathParam } from "../api";
 import { extraHome } from "../homeSlots";
 import { Composer } from "../ask/Composer";
@@ -12,8 +12,15 @@ import { dueView } from "../issues/proposed";
 import { useOpenChanges } from "../review/review";
 import { exactTime, relativeTime, useNow } from "../shell/time";
 import { greeting, HeroSummary, NextClassCard, ThisWeekCard, TodayTasksCard, UpcomingCard, WeekOverview } from "./HomeDashboard";
+import { SampleWorkspaceForm, countsText, useAddSample, useSampleData } from "../sample/sampleData";
+import { MANAGE_WORKSPACES } from "../shell/WorkspaceMenu";
+import { focusFirstField } from "../shell/pages";
+import { clockText, usePreferences } from "../prefs/preferences";
+import "../sample/sample.css";
 
 const SAMPLE_NOTE = "meetings/2026-11-24 kickoff.md";
+/** The sample data's first note (DEC-145), which "Open …" offers before any other. */
+const SAMPLE_START = /^Sample data( \d+)?\/Start here\.md$/;
 /** The lede counts open issues due within this many days of today (UI port, stream E). */
 const HORIZON_DAYS = 14;
 const DUE_SOON_LIMIT = 5;
@@ -83,12 +90,12 @@ function Lede({ today, open, horizon, dueByHorizon }: { today: string | null; op
 function StartActions() {
   const notes = useQuery({ queryKey: ["notes"], queryFn: () => api.get<{ notes: string[] }>("/notes") });
   const list = notes.data?.notes ?? [];
-  const first = list.includes(SAMPLE_NOTE) ? SAMPLE_NOTE : list[0];
+  const first = list.find((n) => SAMPLE_START.test(n)) ?? (list.includes(SAMPLE_NOTE) ? SAMPLE_NOTE : list[0]);
   return (
     <div className="start-actions" role="group" aria-label="Get started">
       {first ? (
         <Link className="btn" to={notePathParam(first)}>
-          <Icon name="note" />{first === SAMPLE_NOTE ? "Open the kickoff meeting note" : `Open ${first.replace(/\.md$/i, "")}`}
+          <Icon name="note" />{first === SAMPLE_NOTE ? "Open the kickoff meeting note" : SAMPLE_START.test(first) ? "Open the sample's Start here" : `Open ${first.replace(/\.md$/i, "")}`}
         </Link>
       ) : (
         <Link className="btn btn-primary" to="/notes?new=note"><Icon name="plus" />Add your first note</Link>
@@ -166,7 +173,7 @@ function DueSoon({ rows, today, ready }: { rows: DueRow[]; today: string | null;
 
 
 function Clock({ now, zone }: { now: Date; zone: string }) {
-  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone }).format(now);
+  const time = clockText(localTimeOf(now, zone));
   const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: zone }).format(now);
   return <div className="home-clock" aria-hidden="true"><span className="home-time">{time}</span><span className="home-day">{day}</span></div>;
 }
@@ -177,12 +184,13 @@ interface TodayItem { key: string; start: string; end: string; title: string; de
 function TodayCard({ today, zone, now }: { today: string | null; zone: string | null; now: Date }) {
   const timetable = useQuery({ queryKey: ["timetable"], queryFn: () => api.get<TimetableView>("/timetable"), retry: false });
   const events = useQuery({ queryKey: ["events", today, today], enabled: !!today, queryFn: () => api.get<EventsView>(`/calendar/events?from=${today}&to=${today}`), retry: false });
+  const colourBy = usePreferences().timetable.colourBy;
   if (!today || !zone) return <section className="home-card" aria-labelledby="today-h"><h2 id="today-h">Today's schedule</h2></section>;
   const modules = new Map((timetable.data?.modules ?? []).map((m) => [m.id, m]));
   const items: TodayItem[] = [
-    ...(timetable.data?.entries ?? []).filter((e) => e.owner === "me" && appliesOn(e, today)).map((e) => {
+    ...(timetable.data?.entries ?? []).filter((e) => e.owner === "me" && appliesOn(e, today, timetable.data?.terms ?? [])).map((e) => {
       const m = e.moduleId ? modules.get(e.moduleId) : undefined;
-      return { key: e.id, start: e.start, end: e.end, title: e.title, detail: [m?.code, e.location].filter(Boolean).join(" · "), hue: e.hue ?? m?.hue ?? "iris", href: "/timetable" };
+      return { key: e.id, start: e.start, end: e.end, title: e.title, detail: [m?.code, e.location].filter(Boolean).join(" · "), hue: blockHue(e, m, timetable.data!, colourBy), href: "/timetable" };
     }),
     ...(events.data?.events ?? []).filter((ev) => "dateTime" in ev.start).map((ev) => {
       const s = localTimeOf((ev.start as { dateTime: string }).dateTime, zone);
@@ -201,7 +209,7 @@ function TodayCard({ today, zone, now }: { today: string | null; zone: string | 
             return (
               <li key={it.key} className={`today-item hue-${it.hue} is-${state}`}>
                 <Link to={it.href}>
-                  <span className="today-time">{it.start}<small>{it.end}</small></span>
+                  <span className="today-time">{clockText(it.start)}<small>{clockText(it.end)}</small></span>
                   <span className="today-main"><strong>{it.title}</strong>{it.detail ? <small>{it.detail}</small> : null}</span>
                   {state === "now" ? <span className="today-tag">Now</span> : state === "done" ? <span className="today-done"><Icon name="check" /> Done</span> : null}
                 </Link>
@@ -230,7 +238,65 @@ function SetUpAi() {
   );
 }
 
+/**
+ * Home. With no workspace open it welcomes a new user, a hackathon judge say, and offers the
+ * sample data first (Will, 4 December 2026, DEC-145); otherwise it is the dashboard.
+ */
 export function HomePage() {
+  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => api.get<WorkspaceView>("/workspace") });
+  if (!workspace.data) return null;
+  return workspace.data.workspace ? <HomeDashboardPage /> : <HomeWelcome />;
+}
+
+function HomeWelcome() {
+  return (
+    <section className="page home home-welcome" aria-labelledby="home-h">
+      <div className="welcome-card">
+        <img className="welcome-logo" src="/logo.png" alt="" aria-hidden="true" />
+        <h1 id="home-h">Welcome to Nexus</h1>
+        <p className="welcome-lede">Notes, boards, a calendar and a timetable in one place, kept as files on this computer, with an AI that suggests changes for you to accept or reject.</p>
+        <div className="welcome-options">
+          <div className="welcome-option is-main">
+            <h2>Start with sample data</h2>
+            <p>A fictional student's term to explore: linked notes, three boards of issues, a calendar of meetings and deadlines, and a timetable of classes. Every date is counted from today, and Settings removes it all in one go.</p>
+            <SampleWorkspaceForm />
+          </div>
+          <div className="welcome-option">
+            <h2>Use your own folder</h2>
+            <p>Open a folder of Markdown notes, such as an Obsidian vault, or an empty folder to start from nothing. Nexus keeps its own data in a .nexus folder inside it.</p>
+            <Link className="btn" to={MANAGE_WORKSPACES} state={focusFirstField}><Icon name="folder" />Open a folder</Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** An empty workspace offers the sample data prominently; one with the sample says how to remove it. */
+function SampleOffer() {
+  const sample = useSampleData();
+  const addSample = useAddSample();
+  const v = sample.data;
+  if (!v) return null;
+  if (v.state !== "none") {
+    return (
+      <p className="home-sample-note"><Icon name="star" />This workspace has the sample data in it. <Link className="link" to="/settings#settings-sample">Remove it in Settings</Link> when you are done.</p>
+    );
+  }
+  if (!v.empty) return null;
+  return (
+    <section className="home-sample" aria-labelledby="home-sample-h">
+      <Icon name="star" />
+      <div>
+        <h2 id="home-sample-h">This workspace is empty</h2>
+        <p>Add the sample data to see what Nexus does: a fictional term of {countsText(v.counts)}, all linked, with every date counted from today. It is marked as sample data, and Settings removes it in one go.</p>
+      </div>
+      <button type="button" className="btn btn-primary" disabled={addSample.isPending} onClick={() => addSample.mutate()}><Icon name="plus" />{addSample.isPending ? "Adding" : "Add sample data"}</button>
+    </section>
+  );
+}
+
+function HomeDashboardPage() {
   const home = useHomeIssues();
   const now = useNow(30_000);
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
@@ -255,6 +321,7 @@ export function HomePage() {
         <Lede today={home.today} open={home.open} horizon={home.horizon} dueByHorizon={home.dueByHorizon} />
       </div>
       <Composer />
+      <SampleOffer />
       <StartActions />
       <SetUpAi />
       {ready ? (

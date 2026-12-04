@@ -23,6 +23,8 @@ import { projectLifecycleRoutes } from "./projects/lifecycle";
 import { folderRoutes } from "./workspace/folders";
 import { previewRoutes } from "./ask/preview";
 import { recoverSkillInstalls, skillRoutes } from "./skills/routes";
+import { preferenceRoutes } from "./preferences";
+import { sampleRoutes } from "./sample";
 import type { AppState } from "./state";
 
 export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx: RouteContext) => void> {
@@ -44,6 +46,9 @@ export function extraPlugins(state: AppState): Array<(app: FastifyInstance, ctx:
     projectLifecycleRoutes(state),
     folderRoutes(),
     previewRoutes(),
+    // Will, 4 December 2026: the planning preferences (DEC-143) and the sample data (DEC-145).
+    preferenceRoutes(state),
+    sampleRoutes(state),
   ];
 }
 

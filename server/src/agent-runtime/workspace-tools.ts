@@ -82,7 +82,7 @@ export function workspaceReads(state: AppState, service: WorkspaceService, now: 
       const personal = view.entries.filter(entry => entry.owner === "me" && (!classesOnly || isClass(entry.kind)));
       const localTime = localTimeOf(now, zone);
       const window = Array.from({ length: days ?? 7 }, (_, offset) => addDays(from ?? today, offset));
-      const slots = window.flatMap(date => personal.filter(entry => appliesOn(entry, date) && (from || date > today || entry.start > localTime))
+      const slots = window.flatMap(date => personal.filter(entry => appliesOn(entry, date, view.terms) && (from || date > today || entry.start > localTime))
         .sort((a, b) => a.start.localeCompare(b.start)).map(entry => ({ entry, date }))).slice(0, 20);
       const result = slots.map(({ entry, date }) => ({ title: entry.title, kind: entry.kind, date, start: entry.start, end: entry.end, module: modules.get(entry.moduleId ?? "") ?? null }));
       const citations = slots.map(({ entry, date }): AgentRunCitation => ({ kind: "timetable", label: entry.title, id: entry.id, date }));

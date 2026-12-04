@@ -102,12 +102,16 @@ export function trashNote(service: WorkspaceService, engine: ReviewEngine, works
   return service.exclusive(() => trashNoteUnlocked(service, engine, workspaceId, path, revision, bin));
 }
 
-export async function trashNoteUnlocked(service: WorkspaceService, engine: ReviewEngine, workspaceId: string, path: string, revision: string, bin: Bin = "trash") {
+/**
+ * `checkLinks: false` is for removing the sample data (DEC-145), which takes away notes that only
+ * the sample links to by name: a link of the user's to one of them reads as missing afterwards.
+ */
+export async function trashNoteUnlocked(service: WorkspaceService, engine: ReviewEngine, workspaceId: string, path: string, revision: string, bin: Bin = "trash", opts: { checkLinks?: boolean } = {}) {
     if (workspaceId !== service.manifest.workspaceId) throw new NexusError("CONFLICT", "The workspace changed.");
     const src = await checkedNotePath(service.root, path);
     if (!(await info(src.abs))?.isFile()) throw new NexusError("NOT_FOUND", "The note is missing.");
     if (engine.unsettledChanges().some(c => c.file.toLowerCase() === src.rel.toLowerCase())) throw new NexusError("CONFLICT", `Resolve the pending review before ${bin === "archive" ? "archiving this note" : "moving this note to trash"}.`);
-    const { notes } = await service.listNoteTree(true);
+    const { notes } = opts.checkLinks === false ? { notes: [] as string[] } : await service.listNoteTree(true);
     const remaining = notes.filter(n => n !== src.rel);
     for (const other of remaining) {
       const raw = await service.readNoteRaw(other);

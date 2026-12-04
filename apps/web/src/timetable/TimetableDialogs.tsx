@@ -1,6 +1,10 @@
 // Adding and editing a timetable entry, and managing modules (nexus-refresh, DEC-049).
 import { useEffect, useState, type FormEvent } from "react";
-import { HUES, TIMETABLE_KINDS, isClass, type Hue, type TimetableEntry, type TimetableKind, type TimetableModule } from "@nexus/schema";
+import {
+  CATEGORY_LABELS, HUES, KIND_LABELS, TIMETABLE_KINDS, formatWeeks, isClass, kindForCategory, parseWeeks,
+  type Hue, type KindStyle, type TimetableEntry, type TimetableKind, type TimetableModule, type TimetableType,
+} from "@nexus/schema";
+import { Link } from "react-router";
 import { api, ApiError } from "../api";
 import { Icon } from "../components/Icon";
 import { ConfirmDelete } from "../components/ConfirmDelete";
@@ -9,10 +13,8 @@ import { WEEKDAYS } from "./layout";
 import { useQueryClient } from "@tanstack/react-query";
 import { entryFields, timetableCards } from "./timetableActions";
 
-export const kindLabel: Record<TimetableKind, string> = {
-  lecture: "Lecture", lab: "Lab", seminar: "Seminar", tutorial: "Tutorial", workshop: "Workshop", drop_in: "Drop-in",
-  extracurricular: "Extracurricular", social: "Social", wellbeing: "Wellbeing", life_admin: "Life admin", work: "Work", other: "Other",
-};
+/** The built-in names; a workspace may rename them (DEC-144), so pages use `blockLabel`. */
+export const kindLabel: Record<TimetableKind, string> = KIND_LABELS;
 
 function HuePicker({ value, onChange, allowNone }: { value: Hue | null; onChange: (h: Hue | null) => void; allowNone?: boolean }) {
   return (
@@ -23,22 +25,28 @@ function HuePicker({ value, onChange, allowNone }: { value: Hue | null; onChange
   );
 }
 
-const blank = (weekday: number, start: string, owner: string) => {
+/** A new entry's fields: it starts at `start` and lasts Settings' default block length (DEC-143). */
+const blank = (weekday: number, start: string, owner: string, length = 60) => {
   const [h, m] = start.split(":").map(Number);
-  const endMin = Math.min(23 * 60 + 59, h! * 60 + m! + 60);
+  const endMin = Math.min(23 * 60 + 59, h! * 60 + m! + length);
   return {
-    title: "", kind: "lecture" as TimetableKind, moduleId: "" as string, owner, weekday, start, end: `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`,
-    location: "", notes: "", from: "", until: "", hue: null as Hue | null,
+    title: "", kind: "lecture" as string, moduleId: "" as string, owner, weekday, start, end: `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`,
+    location: "", notes: "", from: "", until: "", hue: null as Hue | null, weeks: "",
   };
 };
 
-/** Adds an entry (from a copy's fields when duplicating, DEC-124) or edits one. */
-export function EntryDialog({ open, entry, copy, weekday, start, owner, modules, owners, onClose, onSaved }: {
+/**
+ * Adds an entry (from a copy's fields when duplicating, DEC-124) or edits one. The Type list holds
+ * the built-in kinds, by the workspace's names for them, and its own types (DEC-144); Teaching weeks
+ * limits a class to some weeks of the term.
+ */
+export function EntryDialog({ open, entry, copy, weekday, start, owner, modules, owners, types = [], kinds = {}, hasTerms = false, length = 60, onClose, onSaved }: {
   open: boolean; entry: TimetableEntry | null; copy?: TimetableEntry | null; weekday: number; start: string; owner: string; modules: TimetableModule[]; owners: string[];
+  types?: TimetableType[]; kinds?: Partial<Record<TimetableKind, KindStyle>>; hasTerms?: boolean; length?: number;
   onClose: () => void; onSaved: (message: string) => void;
 }) {
   const client = useQueryClient();
-  const [form, setForm] = useState(blank(weekday, start, owner));
+  const [form, setForm] = useState(blank(weekday, start, owner, length));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -46,18 +54,23 @@ export function EntryDialog({ open, entry, copy, weekday, start, owner, modules,
     setError(null);
     const from = entry ?? copy;
     setForm(from ? {
-      title: from.title, kind: from.kind, moduleId: from.moduleId ?? "", owner: from.owner, weekday: from.weekday, start: from.start, end: from.end,
-      location: from.location ?? "", notes: from.notes ?? "", from: from.from ?? "", until: from.until ?? "", hue: from.hue,
-    } : blank(weekday, start, owner));
-  }, [open, entry, copy, weekday, start, owner]);
+      title: from.title, kind: from.typeId && types.some((t) => t.id === from.typeId) ? from.typeId : from.kind, moduleId: from.moduleId ?? "", owner: from.owner, weekday: from.weekday, start: from.start, end: from.end,
+      location: from.location ?? "", notes: from.notes ?? "", from: from.from ?? "", until: from.until ?? "", hue: from.hue, weeks: from.weeks?.length ? formatWeeks(from.weeks).replace(/–/g, "-") : "",
+    } : blank(weekday, start, owner, length));
+  }, [open, entry, copy, weekday, start, owner, length]); // types only name the choice; they do not reset the form
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const own = types.find((t) => t.id === form.kind);
+  const kind = (own ? kindForCategory(own.category) : form.kind) as TimetableKind;
+  const weeks = parseWeeks(form.weeks);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (weeks.error) { setError(weeks.error); return; }
     setSaving(true);
     setError(null);
     const body = {
-      title: form.title.trim(), kind: form.kind, moduleId: form.moduleId || null, owner: form.owner, weekday: Number(form.weekday), start: form.start, end: form.end,
+      title: form.title.trim(), kind, typeId: own ? own.id : null, moduleId: form.moduleId || null, owner: form.owner, weekday: Number(form.weekday), start: form.start, end: form.end,
       location: form.location.trim() || null, notes: form.notes.trim() || null, from: form.from || null, until: form.until || null, hue: form.hue,
+      weeks: hasTerms || entry?.weeks?.length ? weeks.weeks : null,
     };
     try {
       // A corner card says so, with Undo (DEC-131).
@@ -70,7 +83,8 @@ export function EntryDialog({ open, entry, copy, weekday, start, owner, modules,
       onClose();
     } catch (err) { setError(err instanceof ApiError ? err.message : "Could not save it."); } finally { setSaving(false); }
   };
-  const personal = !isClass(form.kind);
+  const personal = !isClass(kind);
+  const name = (k: TimetableKind) => kinds[k]?.label ?? KIND_LABELS[k];
   return (
     <Modal open={open} onClose={onClose} title={entry ? "Edit entry" : "Add to your timetable"} wide footer={
       <>
@@ -82,9 +96,10 @@ export function EntryDialog({ open, entry, copy, weekday, start, owner, modules,
         <label>Title<input className="input" value={form.title} onChange={(e) => set("title", e.target.value)} placeholder={personal ? "Gym, Society meet-up, Shopping…" : "Distributed Systems lecture"} required autoFocus /></label>
         <div className="form-grid">
           <label>Type
-            <select className="input" value={form.kind} onChange={(e) => set("kind", e.target.value as TimetableKind)}>
-              <optgroup label="Classes">{TIMETABLE_KINDS.filter((k) => isClass(k)).map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</optgroup>
-              <optgroup label="Personal">{TIMETABLE_KINDS.filter((k) => !isClass(k)).map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</optgroup>
+            <select className="input" value={form.kind} onChange={(e) => set("kind", e.target.value)}>
+              <optgroup label="Classes">{TIMETABLE_KINDS.filter((k) => isClass(k)).map((k) => <option key={k} value={k}>{name(k)}</option>)}</optgroup>
+              <optgroup label="Personal">{TIMETABLE_KINDS.filter((k) => !isClass(k)).map((k) => <option key={k} value={k}>{name(k)}</option>)}</optgroup>
+              {types.length ? <optgroup label="Your types">{types.map((t) => <option key={t.id} value={t.id}>{t.label} ({CATEGORY_LABELS[t.category]})</option>)}</optgroup> : null}
             </select>
           </label>
           <label>Module
@@ -112,7 +127,14 @@ export function EntryDialog({ open, entry, copy, weekday, start, owner, modules,
         <div className="form-grid">
           <label>From <span className="muted">(optional)</span><input className="input" type="date" value={form.from} onChange={(e) => set("from", e.target.value)} /></label>
           <label>Until <span className="muted">(optional)</span><input className="input" type="date" value={form.until} onChange={(e) => set("until", e.target.value)} /></label>
+          <label>Teaching weeks <span className="muted">(optional)</span>
+            <input className="input" value={form.weeks} onChange={(e) => set("weeks", e.target.value)} placeholder={hasTerms ? "1-6, 8-11, 13" : "Needs term dates"} disabled={!hasTerms && !form.weeks}
+              aria-invalid={!!weeks.error} aria-describedby="tt-weeks-hint" />
+          </label>
         </div>
+        <p className="muted tt-weeks-hint" id="tt-weeks-hint">{weeks.error ?? (hasTerms
+          ? "Leave it empty for every week. Weeks are counted from your term dates, without the break."
+          : <>To run a class in some weeks only, add term dates in <Link className="link" to="/settings#settings-timetable">Settings → Timetable</Link>.</>)}</p>
         <div className="field"><span className="field-label">Colour</span><HuePicker value={form.hue} onChange={(h) => set("hue", h)} allowNone /></div>
         <label>Notes <span className="muted">(optional)</span><textarea className="input textbox" value={form.notes} onChange={(e) => set("notes", e.target.value)} /></label>
         {error ? <p className="form-error" role="alert">{error}</p> : null}

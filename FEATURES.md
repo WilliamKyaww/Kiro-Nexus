@@ -6,6 +6,57 @@ not features.
 
 ## Product behaviour
 
+### Planning settings after Temporal's, and sample data for a new user (verified by Kiro, 4 December 2026)
+
+Will sent six screenshots of Temporal's Settings and asked for what Nexus lacked, in a Project
+management area, without Google Calendar, and for sample data that a new user, such as a judge,
+can add from Home and Settings.
+- **Date and time (DEC-143).** The first day of the week (Monday, Sunday or Saturday) and the
+  clock (24-hour or 12-hour), for the calendar, the timetable and Home. Saved in the profile as
+  they change, and sent to every open window.
+- **Project management: Projects, Calendar and Timetable (DEC-143).** Settings' list has a
+  Project management group. Projects: Add issue's default priority, and whether a project opens
+  as its board or its Backlog. Calendar: the view it opens on, the hours of its Week and Day
+  views, the drag step and the default event length. Timetable: the hours shown, the drag and
+  click step, the default block length, Show weekends and Colour blocks by module or type.
+- **Term dates and teaching weeks (DEC-144).** Settings' Timetable adds terms (week 1, a last day
+  and a break), shows which week it is now, and the timetable's header says "Week 10" or
+  "Break". A class can run in some weeks only ("1-6, 8-11"), and then shows only in them, on the
+  timetable, on Home and in the agents' reads.
+- **Block types (DEC-144).** The built-in types can be renamed and recoloured, and a workspace can
+  add its own (Exam, Revision) in a category, with Add type in a popup and Delete type asking
+  first. The timetable, its popup and Home use the workspace's names and colours.
+- **Sample data (DEC-145).** With no workspace open, Home welcomes a new user: Add sample data
+  makes a folder (Documents\Nexus sample unless changed), fills it and opens it; Open a folder
+  leads to Settings' Workspace. An empty workspace shows the same offer on Home. Settings' Sample
+  data adds the sample to the open workspace, or removes it, asking first. The sample is one
+  fictional term: 14 linked notes, 3 boards marked "(sample)" with 19 issues, 10 events and 21
+  timetable blocks with a term, a type of its own and an odd-weeks class, every date counted from
+  today. Nothing of the user's is changed; a second Add adds nothing; Remove takes away exactly
+  what was added, sends the notes to Recently deleted, and keeps a sample board or folder the user
+  has added to. Add's corner card has Undo.
+
+Checks:
+- Typecheck and build passed.
+- Unit tests (`npx vitest run`): 832 of 833 in 136 files passed, including 26 new. The one
+  failure was the search's page list, which expected Home to be locked without a workspace; it was
+  updated for Home's welcome and passes.
+  - `packages/schema/src/planning.test.ts`: teaching weeks with Will's term from Temporal
+    (4 December is Week 10, the break, the week after it), weeks typed and shown, block names and
+    colours, and the preferences' merge and damaged-file reading.
+  - `server/src/timetable/planning.test.ts`: types, kinds and terms in the timetable file, which
+    stays as before until they are used, and the profile's preferences.
+  - `server/src/sample/sample.test.ts`: the sample beside a copy of the meeting sample (every
+    record of the user's kept, every link of the sample resolving, week 10 and the odd-weeks
+    seminar), no second import, free keys and folder, the refusal when a user's link would move,
+    and Remove keeping what the user added, with the notes in Recently deleted.
+- Edge journeys: `planning-settings.spec.ts` (2 new: Home's offer in an empty workspace, then
+  Settings' Remove; every planning setting reaching the timetable, calendar and board, and kept
+  in the profile) and `wf-shell.spec.ts` (Home's welcome with no workspace, its sample folder, and
+  the Settings list) passed.
+- Not run: the package smoke checks, which need a new package; `scripts/first-run.mjs` follows the
+  new first run.
+
 ### Will's twelve screenshots: a round graph, a steady composer, one way to delete, one way to add and Manuscript's folder menu (verified by Claude Code, 4 December 2026)
 
 Will looked at the graph round and sent twelve screenshots. Manuscript was run and used, never

@@ -1,4 +1,6 @@
-// Pure month arithmetic for the calendar: plain local dates (YYYY-MM-DD), Monday first.
+// Pure month arithmetic for the calendar: plain local dates (YYYY-MM-DD), Monday first unless
+// Settings starts the week on another day (DEC-143).
+import type { WeekStart } from "@nexus/schema";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -22,14 +24,24 @@ export function daysInMonth(month: string): number {
   return new Date(Date.UTC(y!, m!, 0)).getUTCDate();
 }
 
+/** Monday-first index (0 = Monday) of the day a week starts on, from Settings (DEC-143). */
+export const startOffset = (start: WeekStart): number => (start === "monday" ? 0 : start === "sunday" ? 6 : 5);
+
+/** The days' short names in the order a week shows them. */
+export const weekdayNames = (start: WeekStart = "monday"): string[] => {
+  const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const at = startOffset(start);
+  return [...names.slice(at), ...names.slice(0, at)];
+};
+
 /**
- * The weeks shown for a month: Monday to Sunday, padded with the neighbouring months' days,
- * each day as { date, inMonth }.
+ * The weeks shown for a month: from Settings' first day (Monday unless changed), padded with the
+ * neighbouring months' days, each day as { date, inMonth }.
  */
-export function monthWeeks(month: string): Array<Array<{ date: string; inMonth: boolean }>> {
+export function monthWeeks(month: string, start: WeekStart = "monday"): Array<Array<{ date: string; inMonth: boolean }>> {
   const [y, m] = month.split("-").map(Number);
   const first = `${month}-01`;
-  const lead = weekdayOf(first);
+  const lead = (weekdayOf(first) - startOffset(start) + 7) % 7;
   const count = daysInMonth(month);
   const cells: Array<{ date: string; inMonth: boolean }> = [];
   const dateAt = (offset: number) => {

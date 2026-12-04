@@ -2723,3 +2723,84 @@ on that ... make linux version").
   notes and `docs/tech-stack.md` say Nexus was made mainly with Kiro, with a bit of help from
   Claude and Codex when Kiro's credits ran out. The project records keep naming the tool behind
   each entry, as `AGENTS.md` asks.
+
+## DEC-143: Settings gets Date and time and a Project management group, after Temporal's Settings
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "a dedicated Project Management
+Settings page covering Projects, Calendar, Timetable", from six screenshots of Temporal's Settings,
+with Google Calendar left out; Will chose the layout and "everything relevant").
+- **What.** Settings' list gains **Date and time** (first day of the week and the clock, 24- or
+  12-hour) for the whole app, and a **Project management** group of three pages:
+  - **Projects:** the default priority of Add issue, and whether a project opens as its board or
+    its Backlog.
+  - **Calendar:** the view it opens on, the hours its Week and Day views show, the drag step and
+    the length Add event gives a timed event.
+  - **Timetable:** the hours shown, the drag and click step, the default block length, Show
+    weekends and Colour blocks by module or type, then the workspace's term dates and block types
+    (DEC-144).
+- **Where they live.** Like Appearance, these belong to the person on this computer:
+  `preferences.json` in the profile, changed by field patches under `preferences.json.lock`, sent
+  to every window as `preferences.changed`, and read before the first page draws. A damaged file
+  falls back field by field. Each change is saved at once, as Temporal's are.
+- **The week everywhere.** The calendar's month and week, the timetable and Home's week follow
+  the first day; the timetable and Home's week overview leave out the weekend when it is off.
+  Times on the timetable, the calendar's hours and Home follow the clock; a time typed in a field
+  follows the computer's own setting.
+- **The tests keep their meaning.** A new timed event has an hour's end by default now (Temporal's
+  default); the browser tests start the service with `NEXUS_EVENT_LENGTH_DEFAULT=0`, the old "no
+  end", as they do for autosave.
+- **Left out.** Google Calendar (Will). Profiles: Nexus has workspaces and the switcher. Export
+  and import: a workspace is a folder of Markdown and JSON, so copying it is the backup. Clear all
+  data: it destroys data, and Remove sample data covers the demo. Simulate date and time: it would
+  move reminders and scheduled jobs; the sample's dates are counted from today instead.
+
+## DEC-144: Term dates, teaching weeks and block types of a workspace's own
+4 December 2026 (Claude Code, Opus 5.5; Will: "everything relevant" of Temporal's Settings).
+- **Term dates.** `.nexus/timetable.json` may hold terms: a name, the day week 1 starts, an
+  optional last day and an optional break. Weeks are counted in sevens from week 1, and the break's
+  days are not counted, so the first week back carries on the numbering (Will's term in Temporal:
+  week 1 on 28 September, so 4 December is Week 10). The timetable's header shows the week, and
+  Settings shows each term's current week.
+- **Teaching weeks.** A class may run in some weeks only ("1-6, 8-11, 13"), kept as `weeks` on
+  the entry. `appliesOn` checks them wherever terms are passed: the timetable, Home and the
+  agents' timetable reads. Without a term covering the date such a class does not show.
+- **Block types.** The built-in kinds can be renamed and recoloured (`kinds`), and a workspace can
+  add types of its own (`types`: a name, a colour and one of the timetable's categories). An entry
+  of an own type keeps `typeId` and is stored as the built-in kind its category counts as
+  (Classes as Lecture), so filters, Home, agents and an older Nexus read it right; changing a
+  type's category moves its entries with it, and deleting it keeps them as that kind.
+- **Colours.** A block's colour is its own, then its module's or its type's, as Settings' Colour
+  blocks by says, then the other (Temporal's "Colour events by"). Each built-in kind now has a
+  colour of its own, used for a block with neither.
+- **Older files.** All three are optional and left out of the file while empty, so a timetable
+  that uses none of them is written exactly as before.
+
+## DEC-145: Sample data, added and removed in one click, beside the user's own
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "Someone downloads Nexus for the first
+time. Perhaps they're one of our hackathon judges ... everything is empty"; Will chose a welcome
+on Home with no workspace and an Add sample data card in an empty one).
+- **One dataset.** A fictional term for a student who is also building a ferry departures app at a
+  hackathon with three friends: 14 linked notes (meetings, a demo script, coursework, a reading
+  list, tags, tables and issue keys), three boards marked "(sample)" with 19 issues (due dates
+  around today, checklists, labels, note links), 10 calendar events tied to the boards, notes and
+  issues (one weekly), and a timetable of 5 modules and 21 blocks with a term, a type of its own
+  and a class in odd weeks. Its shape follows the making-of sample (DEC-035), with fictional
+  people, as `AGENTS.md` asks; the making-of folder's own history and its copies of the
+  repository's documents are not imported. Every date is counted from today in the workspace's
+  zone, so the sample never looks stale. One dataset, not several: it already shows every page.
+- **Beside the user's own data.** It goes into its own folder ("Sample data", or "Sample data 2"
+  if taken), its board keys and module codes step aside from the user's, and every issue has the
+  label Sample. The import is refused, with nothing written, if one of the user's links would lead
+  to a sample note instead, or if the calendar or timetable file has a problem.
+- **Clean removal, no duplicates.** `.nexus/sample.json` names every record and note before
+  anything is written, and the whole import runs in one hold of the workspace's write lock. A
+  second Add adds nothing. Remove takes away exactly what the list names: the notes go to Recently
+  deleted, and a sample board or folder the user has added to stays, with the user's things in
+  it. It is refused while a change to the sample awaits review. Add's corner card offers Undo.
+- **Where.** With no workspace open, Home welcomes a new user with Add sample data (it makes the
+  folder, `Documents\Nexus sample` unless changed, fills it and opens it) and Open a folder. An
+  empty workspace shows the offer on Home. Settings' Sample data adds it to the open workspace or
+  removes it, and can start a workspace of its own. Settings' Workspace points there: its old
+  Try the sample, which copied the one-note meeting sample, is gone from the page. The tests'
+  `--init-sample` still copies that small sample.
+- **The package's first run** (`scripts/first-run.mjs`) now follows Home's welcome, the sample's
+  Start here note and its board.
