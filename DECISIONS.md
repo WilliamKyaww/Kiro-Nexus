@@ -2493,3 +2493,9 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   canvas's lower corners, as a map's key does, instead of taking a row each under and above the
   drawing; the clusters' key stays above it. At 1360 × 816 the drawing is 544 px high, where it
   was 480.
+- **Labels are regular weight and cut at a word.** A label's type is regular, not medium, and a
+  little lighter than body text, so a drawing of twenty labels no longer reads as a wall of bold
+  type. A title longer than 28 characters is cut at the last word that fits, with an ellipsis
+  after it (“Personal agent platform…”), where before a title over 26 characters was cut
+  after its 25th, often in the middle of a word. The side panel and the node's accessible name
+  still give the whole title.

@@ -12,6 +12,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import "./graph.css";
 import { Icon } from "../components/Icon";
 import { COLOUR_CLASS, type NodeColour } from "./colours";
+import { graphLabel } from "./label";
 import type { Point } from "./layout";
 import { neighbourTowards, pairKey, type Direction, type GraphItem, type LinkKind } from "./model";
 import { fit, pan, zoomAt, type Camera } from "./viewport";
@@ -36,7 +37,7 @@ export interface DisplaySettings { arrows: boolean; textFade: number; nodeSize: 
 export const DEFAULT_DISPLAY: DisplaySettings = { arrows: false, textFade: 0, nodeSize: 1, linkThickness: 1 };
 
 export const nodeRadius = (item: Pick<GraphItem, "neighbours">, scale = 1) => scale * (SIZE.base + SIZE.perLink * Math.sqrt(Math.min(item.neighbours.length, SIZE.maxLinks)));
-const shortLabel = (item: GraphItem) => (item.kind === "issue" ? item.key ?? item.label : item.label.length > 26 ? `${item.label.slice(0, 25)}…` : item.label);
+const shortLabel = (item: GraphItem) => (item.kind === "issue" ? item.key ?? item.label : graphLabel(item.label));
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 interface NodeProps {

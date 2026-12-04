@@ -126,8 +126,9 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-ring { fill: none; stroke: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .graph-node.is-selected .graph-ring { stroke: var(--accent); }
 .graph-node:focus-visible .graph-ring { stroke: var(--focus); stroke-width: 3px; }
-/* Labels sit beside their nodes, as in Manuscript's graph; the drawing sets which side. */
-.graph-label { fill: color-mix(in srgb, var(--ink) 88%, var(--graph-bg)); stroke: var(--graph-bg); paint-order: stroke; stroke-linejoin: round; font-family: var(--font); font-weight: 500; pointer-events: none; }
+/* Labels sit beside their nodes, as in Manuscript's graph; the drawing sets which side. They are
+   regular weight (DEC-135): at 500 a drawing of twenty labels read as a wall of bold type. */
+.graph-label { fill: color-mix(in srgb, var(--ink) 84%, var(--graph-bg)); stroke: var(--graph-bg); paint-order: stroke; stroke-linejoin: round; font-family: var(--font); font-weight: 400; pointer-events: none; }
 .graph-label.is-near { fill: var(--ink); }
 .graph-label.is-strong { fill: var(--ink); font-weight: 600; }
 /* While a node is highlighted, the rest of the drawing turns a quiet grey and its links fade
