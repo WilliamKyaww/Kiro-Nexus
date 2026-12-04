@@ -2235,13 +2235,15 @@ nicer (screenshot 22 and 23) compared to ours (screenshot 24 and 25).")
   - *Bridge:* an item whose links reach two or more other clusters ("Explain how “X” connects
     its cluster with the “Y” and “Z” clusters").
   - *Connection:* two items, not both issues, that share at least two links but do not link to
-    each other. They are ranked by Adamic and Adar's score, so a shared hub counts for little
-    ("A connection you might have missed: “A” and “B”").
+    each other. They are ranked by Adamic and Adar's score, so a shared hub counts for little,
+    weighed by how much of the two items' links they share ("A connection you might have
+    missed: “A” and “B”").
   - *Cluster:* a cluster of six or more members joined by under a quarter of the links they
     could have ("Tie together the “X” cluster", with its cohesion).
 
-  Show in graph selects the subject, lights up the nodes it is about and centres the view. Open
-  opens it.
+  An index, an item linked with over a quarter of the rest and with 30 links or more, is never
+  a bridge or one end of a connection: it joins everything by design. Show in graph selects the
+  subject, lights up the nodes it is about and centres the view. Open opens it.
 - **A quieter drawing.** The drawing sits on the page, not in a box. Links are a neutral grey,
   labels sit beside their nodes, and hubs grow a little more with their links. A note with no
   links is a plain ring: the dashed ring drew as broken arcs at small sizes.

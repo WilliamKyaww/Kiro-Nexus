@@ -72,6 +72,22 @@ describe("insights", () => {
     expect(cluster.nodes).toHaveLength(10);
   });
 
+  it("leaves an index, linked with a quarter of everything, out of the bridges", () => {
+    const notes = Array.from({ length: 40 }, (_, i) => `Note ${i + 1}`);
+    const indexed = buildModel(graph(["Map", ...notes], [
+      ...notes.map((note): [string, string] => ["Map", note]),
+      ...clique(notes.slice(0, 4)), ...clique(notes.slice(4, 8)), ...clique(notes.slice(8, 12)),
+    ]));
+    const suggested = insights(indexed, clusterGraph(indexed));
+    expect(suggested.some((i) => i.kind === "bridge" && i.focus === id("Map"))).toBe(false);
+    // The same map with fewer notes is no index, and bridges its clusters.
+    const small = buildModel(graph(["Map", ...notes.slice(0, 12)], [
+      ...notes.slice(0, 12).map((note): [string, string] => ["Map", note]),
+      ...clique(notes.slice(0, 4)), ...clique(notes.slice(4, 8)), ...clique(notes.slice(8, 12)),
+    ]));
+    expect(insights(small, clusterGraph(small)).some((i) => i.kind === "bridge" && i.focus === id("Map"))).toBe(true);
+  });
+
   it("has nothing to suggest in a graph with no links", () => {
     const empty = buildModel(graph(["One", "Two"], []));
     expect(clusterGraph(empty).clusters).toEqual([]);

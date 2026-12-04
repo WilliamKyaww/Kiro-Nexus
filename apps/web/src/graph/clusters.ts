@@ -170,6 +170,11 @@ const MIN_CLUSTER = 3;
 const LOOSE = { members: 6, cohesion: 0.25 } as const;
 /** Hubs with more links than this say little about what their neighbours have in common. */
 const MAX_SHARED_DEGREE = 200;
+/**
+ * An item linked with more than this share of the clustered items, and with at least `min`
+ * links, is an index: it joins everything by design, so it is no bridge and needs no more links.
+ */
+const INDEX = { share: 0.25, min: 30 } as const;
 
 /**
  * Suggestions from the clusters, in turn: an item that bridges clusters, a connection that may
@@ -180,9 +185,11 @@ export function insights(model: Pick<GraphModel, "items" | "byId">, clustering: 
   const order = new Map(model.items.map((item, i) => [item.id, i]));
   const name = (id: string) => shortName(model.byId.get(id)!);
   const linksOf = (id: string) => (model.byId.get(id)?.neighbours ?? []).filter((n) => of.has(n));
+  const degree = new Map([...of.keys()].map((id) => [id, linksOf(id).length]));
+  const isIndex = (id: string) => degree.get(id)! >= INDEX.min && degree.get(id)! > INDEX.share * of.size;
 
-  // Bridges: items whose links reach two or more other clusters of some size.
-  const bridges = [...of.keys()].flatMap((id) => {
+  // Bridges: items, not indexes, whose links reach two or more other clusters of some size.
+  const bridges = [...of.keys()].filter((id) => !isIndex(id)).flatMap((id) => {
     const own = of.get(id)!;
     const reach = new Map<number, number>();
     const links = linksOf(id);
@@ -205,7 +212,9 @@ export function insights(model: Pick<GraphModel, "items" | "byId">, clustering: 
       open: b.id,
     }));
 
-  // Missed connections: two items, not both issues, that share links but not a link (Adamic and Adar's score).
+  // Missed connections: two items, not both issues nor an index, that share links but not a link.
+  // Each shared link counts for less the more links it has (Adamic and Adar's score), and the
+  // sum is weighed by how much of the two items' links they share (the cosine of their links).
   const scores = new Map<string, { a: string; b: string; shared: string[]; score: number }>();
   for (const w of of.keys()) {
     const links = linksOf(w);
@@ -216,7 +225,7 @@ export function insights(model: Pick<GraphModel, "items" | "byId">, clustering: 
         let a = links[x]!, b = links[y]!;
         if (order.get(a)! > order.get(b)!) [a, b] = [b, a];
         const ia = model.byId.get(a)!, ib = model.byId.get(b)!;
-        if ((ia.kind === "issue" && ib.kind === "issue") || ia.relations.has(b)) continue;
+        if ((ia.kind === "issue" && ib.kind === "issue") || ia.relations.has(b) || isIndex(a) || isIndex(b)) continue;
         const key = `${a}\u0000${b}`;
         const entry = scores.get(key) ?? { a, b, shared: [], score: 0 };
         entry.shared.push(w);
@@ -225,6 +234,7 @@ export function insights(model: Pick<GraphModel, "items" | "byId">, clustering: 
       }
     }
   }
+  for (const s of scores.values()) s.score *= s.shared.length / Math.sqrt(degree.get(s.a)! * degree.get(s.b)!);
   const used = new Set<string>();
   const connections = [...scores.values()].filter((s) => s.shared.length >= 2)
     .sort((p, q) => q.score - p.score || q.shared.length - p.shared.length || order.get(p.a)! - order.get(q.a)! || order.get(p.b)! - order.get(q.b)!)
