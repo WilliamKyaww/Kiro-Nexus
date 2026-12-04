@@ -9,6 +9,7 @@ import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:
 import { existsSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assembleApp, writeLicences } from "./package-app.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -36,51 +37,14 @@ await rename(join(folder, "electron.exe"), join(folder, "Nexus.exe"));
 await rm(join(folder, "resources", "default_app.asar"), { force: true });
 await rename(join(folder, "LICENSE"), join(folder, "LICENSE.electron.txt"));
 
-// 3. The app, in the repository's layout, without source maps.
-const noMaps = (src) => !src.endsWith(".map");
-const copyInto = (rel, filter = noMaps) => cp(join(root, rel), join(app, rel), { recursive: true, filter });
-await copyInto("apps/desktop/dist");
-await copyInto("apps/desktop/assets", () => true);
-await copyInto("server/dist");
-await copyInto("apps/web/dist");
-await copyInto("samples/meeting-workspace", () => true);
-await writeFile(join(app, "package.json"), JSON.stringify({
-  name: "nexus", productName: "Nexus", version: pkg.version, description: pkg.description,
-  license: pkg.license, private: true, main: "apps/desktop/dist/main.cjs",
-}, null, 2) + "\n");
+// 3. The app, in the repository's layout, without source maps (package-app.mjs).
+await assembleApp(root, app);
 
 // 4. Licences: Nexus's, Electron's and Chromium's (shipped with the runtime), and those of every
 // production dependency, whose code is inside the bundles.
-await writeFile(join(folder, "LICENSE.txt"), (await readFile(join(root, "LICENSE"), "utf8")).replace(/\r?\n/g, "\r\n"));
-// `npm run` sets npm_execpath, so npm's own script runs under this Node without a shell.
-const lsArgs = ["ls", "--omit=dev", "--all", "--parseable", "--long"];
-const lsOutput = process.env.npm_execpath?.endsWith(".js")
-  ? execFileSync(process.execPath, [process.env.npm_execpath, ...lsArgs], { cwd: root, encoding: "utf8" })
-  : execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", lsArgs, { cwd: root, encoding: "utf8", shell: process.platform === "win32" });
-const seen = new Map();
-// Each line is `<folder>:<name>@<version>`, perhaps with `:<status>` after it, and the folder may
-// start with a drive letter. The first line is Nexus itself.
-for (const line of lsOutput.split(/\r?\n/).filter(Boolean).slice(1)) {
-  const match = /^((?:[A-Za-z]:)?[^:]*):([^:]+)/.exec(line);
-  if (!match) continue;
-  const [, dir, id] = match;
-  if (seen.has(id) || !existsSync(join(dir, "package.json"))) continue;
-  const meta = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
-  const file = (await readdir(dir)).find((f) => /^(licen[cs]e|copying)(\.|$)/i.test(f));
-  const text = file ? (await readFile(join(dir, file), "utf8")).trim() : `No licence file was included in the package. Its package.json gives: ${meta.license ?? "no licence"}.`;
-  seen.set(id, { license: typeof meta.license === "string" ? meta.license : JSON.stringify(meta.license ?? null), text });
-}
-const notices = [
-  "Third-party software in Nexus for Windows",
-  "",
-  `The Electron runtime (${electronVersion}) is under the MIT licence in LICENSE.electron.txt, and the`,
-  "Chromium components it contains are listed in LICENSES.chromium.html.",
-  "",
-  "The packages below are bundled into Nexus's own JavaScript files.",
-  ...[...seen].sort(([a], [b]) => a.localeCompare(b)).flatMap(([id, n]) => ["", "=".repeat(72), `${id} (${n.license})`, "=".repeat(72), "", n.text]),
-  "",
-].join("\r\n");
-await writeFile(join(folder, "THIRD-PARTY-NOTICES.txt"), notices);
+const bundled = await writeLicences(root, folder, {
+  title: "Third-party software in Nexus for Windows", electronVersion, electronLicence: "LICENSE.electron.txt", eol: "\r\n",
+});
 
 // 5. How to run it.
 await writeFile(join(folder, "README.txt"), [
@@ -118,7 +82,7 @@ const folderSize = async (dir) => {
   return total;
 };
 const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
-console.log(`Packaged Nexus ${pkg.version} with Electron ${electronVersion}, ${seen.size} bundled packages' licences:`);
+console.log(`Packaged Nexus ${pkg.version} with Electron ${electronVersion}, ${bundled} bundled packages' licences:`);
 console.log(`  ${relative(root, folder)}  ${mb(await folderSize(folder))}`);
 console.log(`  ${relative(root, zip)}  ${mb(await size(zip))}`);
 console.log(`Run ${join(basename(folder), "Nexus.exe")}.`);

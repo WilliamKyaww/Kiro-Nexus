@@ -141,6 +141,18 @@ machines and nothing of theirs is committed or shipped:
 The installer and the zip are attached to the GitHub release `v0.1.0`, with the notices listed
 above inside them.
 
+## Redistributed in the Linux packages (DEC-142)
+
+`npm run package:linux` makes a `.deb` and an AppImage, which are not committed. Both hold the
+same app and the same notices as the Windows package: Electron's licence as
+`LICENSE.electron.txt`, Chromium's as `LICENSES.chromium.html`, `THIRD-PARTY-NOTICES.txt` (written
+the same way, by `scripts/package-app.mjs`) and `LICENSE.txt`. electron-builder (MIT) adds the
+`.deb`'s install scripts and AppArmor profile from its own templates, and the AppImage's start-up
+runtime. The tools it downloads to make them stay in its cache on the build machine.
+
+The Linux packages workflow also uses `actions/setup-node` v7 and `actions/upload-artifact` v7,
+both MIT, on GitHub's machines; nothing of theirs is committed or shipped.
+
 ## Pre-existing work
 
 None. The repository history before 24 November 2026 holds only a one-line

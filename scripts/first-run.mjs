@@ -14,9 +14,11 @@ import { _electron as electron } from "@playwright/test";
  *   `base` is a temporary folder for the profile and the sample's copy; `where` names the copy
  *   being checked ("the unzipped copy", "the installed copy"). Another check can add steps
  *   (package-smoke.mjs --agent-receipts): `env` joins the app's environment, `afterLaunch` runs
- *   once the app is running and `afterBoard` after the board, before quitting.
+ *   once the app is running and `afterBoard` after the board, before quitting. `ranFrom` replaces
+ *   the check that the app runs from `exe` and `appDir`, for a package that runs from elsewhere,
+ *   such as an AppImage, which mounts itself first.
  */
-export async function firstRun({ exe, appDir, where, version, base, shots, check, env: extraEnv = {}, afterLaunch, afterBoard }) {
+export async function firstRun({ exe, appDir, where, version, base, shots, check, env: extraEnv = {}, afterLaunch, afterBoard, ranFrom }) {
   const profile = join(base, "profile");
   const sample = join(base, "Nexus sample");
   const env = { ...process.env, NEXUS_PROFILE_DIR: profile };
@@ -26,7 +28,7 @@ export async function firstRun({ exe, appDir, where, version, base, shots, check
   try {
     app = await electron.launch({ executablePath: exe, args: [], env, cwd: base, timeout: 60_000 });
     const info = await app.evaluate(({ app: a }) => ({ name: a.getName(), version: a.getVersion(), appPath: a.getAppPath(), exe: process.execPath, electron: process.versions.electron }));
-    check(`runs from ${where}`, info.exe === exe && info.appPath === appDir, `${info.exe}, app ${info.appPath}`);
+    check(`runs from ${where}`, ranFrom ? ranFrom(info) : info.exe === exe && info.appPath === appDir, `${info.exe}, app ${info.appPath}`);
     check("name and version", info.name === "Nexus" && info.version === version, `${info.name} ${info.version}, Electron ${info.electron}`);
     if (afterLaunch) await afterLaunch(app);
 

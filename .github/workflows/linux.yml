@@ -1,0 +1,72 @@
+# Builds and checks Nexus's Linux packages on Ubuntu (DEC-142): Linux packages are built on Linux.
+# It publishes nothing. The packages and the first-run screenshots are kept as the run's artifact;
+# once they are checked, they are attached to a release by hand (gh release upload).
+name: Linux packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Typecheck and unit tests on Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  package:
+    name: Build and first-run checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run package:linux
+      - name: Install a virtual display and FUSE for the checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libfuse2t64
+      # Ubuntu 24.04 keeps its default here: no unprivileged user namespaces, so Electron's sandbox
+      # needs the .deb's setuid helper or its AppArmor profile.
+      - name: The .deb, installed as a person would, on Ubuntu's default rules
+        run: |
+          sudo apt-get install -y "./out/linux/nexus_$(node -p "require('./package.json').version")_amd64.deb"
+          xvfb-run -a npm run package:linux-smoke -- deb
+      - name: The AppImage on Ubuntu's default rules
+        id: appimage-ubuntu
+        continue-on-error: true
+        run: xvfb-run -a npm run package:linux-smoke -- appimage
+      - name: The AppImage where unprivileged namespaces are allowed, as on Debian, Fedora and Arch
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a npm run package:linux-smoke -- appimage
+      - name: Secret scan
+        run: npm run scan:secrets
+      - name: Summary
+        run: |
+          {
+            echo "AppImage on Ubuntu 24.04's default rules: ${{ steps.appimage-ubuntu.outcome }}"
+            ls -l out/linux/*.deb out/linux/*.AppImage
+            sha256sum out/linux/*.deb out/linux/*.AppImage
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nexus-linux
+          path: |
+            out/linux/*.deb
+            out/linux/*.AppImage
+            out/linux-smoke/
+          if-no-files-found: error
+          retention-days: 14

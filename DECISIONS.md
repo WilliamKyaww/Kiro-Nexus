@@ -2679,3 +2679,27 @@ push `main` first.)
   and found none (an open GitHub issue, actions/deploy-pages#451). Rerunning cannot help, because
   a rerun uploads a second artifact of the same name. The upload and the deploy are now separate
   jobs, and a failed deploy is tried once more after 30 seconds.
+
+## DEC-142: Linux packages, a .deb and an AppImage, built and checked on Ubuntu by a workflow
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, passing on a friend's: "its for windows
+only bro ... make the web page detect your operating system and change download button depending
+on that ... make linux version").
+- **What.** `npm run package:linux` makes a `.deb` (Debian, Ubuntu, Mint) and an AppImage (other
+  distributions) with electron-builder 26, which Nexus already uses for the Windows installer. No
+  new dependency. Both hold the same app as the Windows packages: the steps that assemble it and
+  its notices moved from `package-win.mjs` to `scripts/package-app.mjs`, which both use.
+- **Why it can work.** Nexus was written with other systems in mind: off Windows the key vault
+  keeps its master key in a local key file and the Keys page says so (DEC-045), the profile is
+  `~/.config/Nexus`, links open with `xdg-open`, and paths compare case by case.
+- **Where it is built.** Linux packages are built on Linux, so `.github/workflows/linux.yml` builds
+  them on GitHub's Ubuntu 24.04 machines when run by hand. It runs the typecheck and the unit tests
+  there, installs the `.deb` as a person would and follows the Windows package's first run on it
+  (`scripts/package-linux-smoke.mjs`), and does the same with the AppImage. It publishes nothing:
+  the packages are attached to a release by hand once the run is checked.
+- **Ubuntu's sandbox rule.** Ubuntu 24.04 stops programs from making unprivileged user namespaces,
+  which Electron's sandbox uses. The `.deb`'s install script handles it (a setuid helper, and an
+  AppArmor profile where needed), so the `.deb` is the download for Ubuntu. The workflow checks the
+  AppImage both under Ubuntu's rule and without it.
+- **Not Mac.** A Mac build would need a Mac to build on and Apple's signing to open without a
+  fight; Mac visitors are pointed at running Nexus from the source.

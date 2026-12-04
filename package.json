@@ -21,6 +21,8 @@
     "package:smoke": "node scripts/package-smoke.mjs",
     "package:installer": "node scripts/package-installer.mjs",
     "package:installer-smoke": "node scripts/installer-smoke.mjs",
+    "package:linux": "node scripts/package-linux.mjs",
+    "package:linux-smoke": "node scripts/package-linux-smoke.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --config config/vitest.config.ts",
     "test:hooks": "node --test scripts/hook-guards.test.mjs",
