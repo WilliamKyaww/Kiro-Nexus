@@ -1,5 +1,20 @@
 # State
 
+- **Published on GitHub (4 December 2026, Claude Code, Opus 5.5).** Will asked for Nexus "deployed
+  as a github.io". Pages serves static files only and Nexus needs its local service, so he chose
+  a project page with the download, and to push `main` first (DEC-141).
+  - **`main` pushed** at Will's request: 40 commits, `4fe5092..2f0512f`, a fast-forward, after the
+    secret scan passed (1,078 files).
+  - **Release `v0.1.0`** at `2f0512f`, with `Nexus-Setup-0.1.0-x64.exe` (107.4 MB) and
+    `Nexus-0.1.0-win32-x64.zip` (153.1 MB), both built from that commit:
+    <https://github.com/WilliamKyaww/Kiro-Nexus/releases/tag/v0.1.0>.
+  - **The page** is `site/`, published by `.github/workflows/pages.yml` to
+    <https://williamkyaww.github.io/Kiro-Nexus/>. Its six screenshots are the real app on a
+    throwaway copy of the making-of sample. It was checked in Edge at 1440 px light and dark and
+    at 390 px: no failed request, no sideways scroll.
+  - **Next:** Will's demo. A later installer goes in a new release, and the page's download links
+    move to it.
+
 - **Will's twelve screenshots (4 December 2026, Claude Code, Opus 5.5).** After the graph round
   Will asked for:
   - a darker ground and a rounder graph, as Manuscript's;

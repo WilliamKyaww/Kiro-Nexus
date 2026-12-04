@@ -121,6 +121,26 @@ itself is a build tool and is not shipped. One package, `abstract-logging`
 2.0.1, ships no licence file; its `package.json` gives MIT, and the notice
 says so.
 
+## The project page (DEC-141)
+
+`site/` is the page published at <https://williamkyaww.github.io/Kiro-Nexus/>. Its text,
+stylesheet and screenshots are Nexus's own work, under its MIT licence: the screenshots show
+Nexus on a throwaway copy of the making-of sample, and the logo and icons are Nexus's own
+(DEC-128). It uses no web font, script or third-party file.
+
+`.github/workflows/pages.yml` publishes it with GitHub's own actions. They run on GitHub's
+machines and nothing of theirs is committed or shipped:
+
+| Action | Version | Licence |
+| --- | --- | --- |
+| `actions/checkout` | v7 | MIT |
+| `actions/configure-pages` | v6 | MIT |
+| `actions/upload-pages-artifact` | v5 | MIT |
+| `actions/deploy-pages` | v5 | MIT |
+
+The installer and the zip are attached to the GitHub release `v0.1.0`, with the notices listed
+above inside them.
+
 ## Pre-existing work
 
 None. The repository history before 24 November 2026 holds only a one-line

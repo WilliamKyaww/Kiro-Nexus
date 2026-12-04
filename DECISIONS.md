@@ -2653,3 +2653,24 @@ Nexus's menu was looked at in the screenshots only; Manuscript's code was not re
 - Routes: `POST /folders/move` (`{ workspaceId, path, parent, name }`) and `POST /folders/trash`
   (`{ workspaceId, path }`). Tests: `server/src/workspace/folder-actions.test.ts` (with the
   watcher running) and `tests/e2e/folder-menu.spec.ts`. `docs/ui-rules.md` holds the menu rule.
+
+## DEC-141: The github.io site is a project page with a download, not the app
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "I want this deployed as a github.io
+if possible". Asked what the site should be, Will chose a project page with the download, and to
+push `main` first.)
+- **Why not the app.** GitHub Pages serves static files only, and every page of Nexus reads and
+  writes through its local service (Fastify on `127.0.0.1`, DEC-005). The UI alone would load
+  and then fail on every request. A browser demo would need an in-browser stand-in for the service
+  and a spec of its own, which did not fit before the 22:00 deadline.
+- **What is published.** `site/` is a static page with no build step: what Nexus is, six
+  screenshots of the real app on a throwaway copy of the making-of sample, the AI review story and
+  the download. Its colours are the app's Porcelain and Graphite tokens, with fills instead of
+  borders (DEC-057). It claims only what `README.md` and `FEATURES.md` record as working, so the
+  Telegram and Discord connections, still awaiting their live checks, are left out.
+- **How.** `.github/workflows/pages.yml` uploads `site/` with GitHub's own Pages actions on every
+  push to `main` that changes it, and Pages' source is GitHub Actions. The address is
+  <https://williamkyaww.github.io/Kiro-Nexus/>.
+- **The download** is the GitHub release `v0.1.0` at `2f0512f`: the installer and the portable
+  zip built from that commit at 17:10 to 17:15. A later build goes in a new release, and the
+  page's links name the file, so they change with it.

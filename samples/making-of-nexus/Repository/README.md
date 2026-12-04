@@ -5,6 +5,11 @@ workspace. It runs in a normal browser and in an Electron desktop window,
 and both are useful with AI switched off. It is Will and Hein's entry in the
 Frankenstein category of Kiroween 2026.
 
+**Download:** the Windows installer and a portable zip are on the
+[project page](https://williamkyaww.github.io/Kiro-Nexus/) and in the
+[v0.1.0 release](https://github.com/WilliamKyaww/Kiro-Nexus/releases/tag/v0.1.0). Nothing else
+needs installing.
+
 **Status:** working with AI on or off. With AI off you get:
 
 - notes that save as you type, with section search, backlinks, `[[` link completion, tabs,

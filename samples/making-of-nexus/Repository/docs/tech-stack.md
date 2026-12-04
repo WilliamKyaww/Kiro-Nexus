@@ -31,6 +31,7 @@ this page and `docs/licences.md` in the same commit (`AGENTS.md`,
 | Desktop (`apps/desktop`) | Electron: `utilityProcess` for the service, `WebContentsView` for the web pane, native notifications |
 | Build | Vite 8 for the UI; esbuild 0.28 for the service, desktop main and preload |
 | Packaging | Nexus's own zip script, and electron-builder 26 (NSIS) for the installer |
+| Publishing | GitHub Releases for the installer and zip; a static project page on GitHub Pages, deployed by GitHub Actions (DEC-141) |
 | Tests | Vitest 5, fast-check 4, Playwright 1.65 (Microsoft Edge and Electron), a local provider double |
 | AI | Any OpenAI-compatible chat completions endpoint, through plain `fetch` |
 
@@ -167,6 +168,18 @@ Nexus calls these only when the user acts or has scheduled something.
 | `npm run package:smoke`, `package:installer-smoke` | First-run checks of the zip and the installer | DEC-037, DEC-061 |
 
 The app is unsigned, so Windows SmartScreen asks once.
+
+## Publishing (DEC-141)
+
+| Service | What it holds |
+| --- | --- |
+| GitHub Releases | The installer and the portable zip, one release per build (`v0.1.0` at `2f0512f`) |
+| GitHub Pages | The project page in `site/`, at <https://williamkyaww.github.io/Kiro-Nexus/>: plain HTML and CSS with no build step, no script and no web font |
+| GitHub Actions | `.github/workflows/pages.yml` publishes `site/` on a push to `main` that changes it, with `actions/checkout` v7, `actions/configure-pages` v6, `actions/upload-pages-artifact` v5 and `actions/deploy-pages` v5 |
+
+The page's screenshots were taken with Playwright in Microsoft Edge, on a throwaway copy of the
+making-of sample, and turned into WebP with Edge's own encoder, as the avatars were. Neither is a
+new dependency. Pages cannot run Nexus itself, because every page needs the local service.
 
 ## Tests and checks
 
