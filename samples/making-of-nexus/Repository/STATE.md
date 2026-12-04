@@ -25,7 +25,8 @@
   - **The graph** (DEC-135): `docs/design/graph-comparison-2026-12-04.md` lists 50 differences
     from Manuscript's graph, the six that made Nexus's look worse first, and eight commits
     (`3bc530a` to `f91f3a0`) changed the layout, sizes, colours, canvas, hover, room and labels.
-    Details and checks are in FEATURES.md.
+    The full suite then passed (251 passed, 4 skipped), with all 799 unit tests and the 32 hook
+    tests. Details and checks are in FEATURES.md.
   - **Will's answers:** one Add examples button per page, each filling just that page; demo from
     `%USERPROFILE%\Documents\The making of Nexus`, with the repository's test copy cleared; the
     tree menu drops only the "…"; and the graph gets a list of differences and changes, each in

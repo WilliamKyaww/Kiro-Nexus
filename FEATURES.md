@@ -38,6 +38,7 @@ Checks:
   change, with `agents` (11 passed) and with `graph-settings` (16 passed). `wf-graph` gains two
   checks, each seen failing on the old build first: no hover tip over a node, and the highlight
   ending when the pointer leaves for empty canvas.
+- The full suite once all the changes were in: 251 passed and 4 skipped, in 13.5 minutes.
 
 ### Will's morning round: corner cards, notes in Edit, hover groups, full-width pages and examples (verified by Claude Code, 4 December 2026)
 
