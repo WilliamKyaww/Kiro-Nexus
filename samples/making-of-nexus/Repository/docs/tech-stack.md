@@ -76,12 +76,14 @@ Built by hand, with no library:
 
 Images, imported through Vite:
 - **Agent avatars.** Twelve 256 px WebP files in `agents/avatars/`, copies
-  of Will's art (DEC-069).
+  of Will's art, whose 1254 px originals are in `assets/avatars/` (DEC-069).
 - **Telegram and Discord marks.** The companies' own SVGs in
   `assets/brands/`, unchanged (DEC-114, and their terms in
   [Licences](licences.md)).
-- **The Nexus logo.** `logo.png`, cut from `assets/brand/nexus-logo-source.png`
-  (DEC-065).
+- **The Nexus logo.** `logo.png` and the window, taskbar, installer and favicon
+  icons, cut from `assets/brand/Nexus logo background removed.png` by
+  `scripts/brand-icons.ps1`, with Windows' own System.Drawing (DEC-128). The
+  Apple touch icon is still cut from `nexus-logo-source.png` (DEC-065).
 
 ## Local service (`server`)
 

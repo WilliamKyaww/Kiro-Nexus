@@ -33,11 +33,13 @@ out of a workspace.
 - [Telegram pilot setup](docs/telegram-pilot.md)
 - [Toolchain: what actually runs (DEC-013)](docs/toolchain.md)
 - [Kiro development tooling (W4)](docs/tooling.md)
+- [UI rules](docs/ui-rules.md)
 
 ## `docs/design/`
 
 - [Nexus personal agent platform research](docs/design/AGENTIC_PLATFORM_INVENTORY.md)
 - [Assistant apps and conversation controls](docs/design/ASSISTANT_APPS_FEATURE_INVENTORY.md)
+- [Graph comparison with Manuscript, 4 December 2026](docs/design/graph-comparison-2026-12-04.md)
 - [MausBot and personal agent feature inventory](docs/design/MAUSBOT_FEATURE_INVENTORY.md)
 - [Temporal feature inventory](docs/design/TEMPORAL_FEATURE_INVENTORY.md)
 
@@ -190,4 +192,5 @@ out of a workspace.
 - [Source boundaries](kiro/steering/source-boundaries.md)
 - [Nexus architecture and repository structure](kiro/steering/structure.md)
 - [Nexus technology stack](kiro/steering/tech.md)
+- [Nexus UI rules](kiro/steering/ui.md)
 - [Nexus workflow](kiro/steering/workflow.md)

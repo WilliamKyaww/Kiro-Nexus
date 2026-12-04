@@ -1441,7 +1441,8 @@ prettier", after a YouTube walkthrough of Obsidian's graph view).
   words): plain words match a title, path, key or tag. Animate builds the drawing outward from
   the most linked nodes, not in the order files were created.
 - **Superseded in part.** DEC-060 replaces the Tags point and the Not taken from Obsidian
-  point.
+  point, and DEC-135 the layout point: the Issues and Unlinked notes switches re-form the
+  drawing, while a search still only hides.
 
 ## DEC-060: The graph searches the notes' text, and #tags in the text are tags
 
@@ -1663,8 +1664,10 @@ the user to select the agent's colour/profile picture").
   lime, leaf green, teal, sky blue, blue, indigo, violet, rose pink and slate.
 - **Small copies ship.** Each original is a 1254 px PNG of 1.4 to 1.7 MB (18.8 MB in all).
   Nexus ships 256 px WebP copies of 4.7 to 6.5 KB (71 KB in all), in
-  `apps/web/src/agents/avatars/`. The originals stay in Will's `Nexus Agent Avatars` folder,
-  outside Git, because Git would keep every byte of them for good.
+  `apps/web/src/agents/avatars/`. The originals stayed in Will's `Nexus Agent Avatars` folder,
+  outside Git, because Git would keep every byte of them for good. On 4 December Will asked
+  for them to be in `assets/` instead, so they are committed in `assets/avatars/`, beside the
+  logo's source: the art travels with the project, for 18.8 MB once.
 - **Chosen when made, and changeable.** The agent editor shows the chosen avatar beside the
   name, with all twelve in a row below it. Each is a radio button named by its colour, so the
   arrow keys move between them, and the colour's name shows on hover. A new agent is offered
@@ -2274,3 +2277,235 @@ use to develop it.")
 - **The graph.** The index links every document, so it is an index in DEC-126's sense: never a
   bridge or one end of a suggested connection. The sample's insights then suggest, for example,
   linking DECISIONS with the source-of-truth map, and FEATURES with STATE.
+
+## DEC-128: Nexus's icons come from Will's logo on a transparent background
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "I've added a background removed
+version for our Nexus logo … Can you change the in-app logo icon and taskbar icon to it. If I like
+it we'll keep it, if not we won't.")
+- **The source** is `assets/brand/Nexus logo background removed.png`: the N alone, 1254 px, on a
+  transparent background. The navy-field logo (`nexus-logo-source.png`, DEC-065) stays as the
+  Apple touch icon's source, as iOS fills transparency with black.
+- **Cut from it**, with the N filling nine tenths of the side and no tile: the window, taskbar
+  and installer icon (`icon.ico`, 16 to 256 px, and `icon.png`), the favicons, and the side bar
+  mark (`logo.png`). The N stays clear on light, dark and Nexus's own side bar at 16 px.
+- **Made by** `scripts/brand-icons.ps1`, which Windows runs with its own System.Drawing, so a
+  new logo needs one command. Pixels are scaled premultiplied, so the N's edges keep their colour.
+- **On trial.** It is one commit, so reverting it brings the navy tiles back. An installed Nexus
+  shows the new taskbar icon once its installer is rebuilt.
+
+## DEC-129: The desktop window has no menu bar
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, a screenshot of File, Edit, View and
+Window circled: "remove".)
+- **No menu.** On Windows and Linux the desktop app sets no application menu, so the window shows
+  only its title bar above Nexus's own side bar, and Alt shows nothing. macOS keeps its menu,
+  which sits in the system's bar.
+- **The useful keys stay.** The page keeps its own editing keys (copy, paste, undo and the rest
+  work in text without a menu). The window handles the few the default menu gave: Ctrl+= or
+  Ctrl++ to zoom in, Ctrl+- to zoom out, Ctrl+0 to reset, F11 for full screen, and, in a run
+  from the repository only, Ctrl+R to reload and Ctrl+Shift+I or F12 for the developer tools.
+- **Ctrl+W no longer closes the window,** which the default menu's Close did.
+
+## DEC-130: Switch workspaces from a popover, and manage them in Settings
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, with screenshots of Manuscript's vault
+menu and of the Workspace page: "allow the user to switch workspace (vaults) without having to
+also go to a dedicated workspace. Do so like Manuscript", and "Settings -> Workspace page is
+redundant… Remove that page".)
+- **One popover, two buttons.** The side bar's workspace button and the notes tree's foot open the
+  same menu: Open now (the workspace's name and folder), Show the workspace folder (in a browser
+  tab, Copy the folder path, since a page cannot open a folder), Recent workspaces (one click
+  opens one), Open folder as workspace (the folder dialog) and Manage workspaces. From the side
+  bar, a switch goes Home; from the notes tree it stays in Notes, as Manuscript's does.
+- **Settings' Workspace is the only Workspace page.** It shows the open workspace's name, folder
+  and time zone, then Open a folder, Try the sample and Recent. The old page's address,
+  /workspace, and every link that led there, including the sections that need a workspace while
+  none is open, now open Settings at #settings-workspace, with focus in Folder path where it was
+  before. Manage workspaces goes there too.
+- **Show the workspace folder** asks the desktop app's main process to open the folder in the
+  file manager. It accepts only an absolute path to an existing folder, never a file, so it
+  cannot be used to run anything.
+- **The keyboard shortcuts button moved** from Home's header to the side bar's fixed head, beside
+  the collapse button, so it is on every page and does not scroll away. In the collapsed rail the
+  two buttons stack above the workspace tile and nothing overlaps.
+
+## DEC-131: Corner cards say what was done, with Undo and Redo
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, with Temporal's "Task deleted · Undo"
+and "Undone: Deleted task · Redo" cards for reference: "when an action is done like
+creating/adding, deleting/removing, changing/updating, undoing and re-doing, a card should pop up
+in the bottom right temporarily… this isnt just restricted to removing a workspace".)
+- **A card for each action.** Adding, deleting, removing, changing, undoing and redoing show a
+  short card at the bottom right, above the agent activity card, saying what happened in words
+  (Removed “second” from the list. The folder is still on disk.). At most three show at once; a
+  card goes after five seconds, or nine when it offers a button, and stays while the pointer or
+  focus is on it. Errors are cards too, announced as alerts; the rest are status messages.
+- **Undo where it can be undone.** An action that can be reversed offers Undo; Undo shows
+  Undone: … with Redo, and Redo shows Redone: … with Undo again. Ctrl+Z undoes the latest one and
+  Ctrl+Shift+Z or Ctrl+Y redoes it, outside text fields, the editor, dialogs and menus, where the
+  keys keep their own meaning. Nexus remembers the last 30 actions this way, until the page
+  reloads.
+- **Removing a workspace from the list can be undone.** Undo puts the entry back in its place by
+  when it was opened, through a new POST /api/v1/workspace/remember, which takes the path and the
+  time it was last opened.
+- **Every page, the same day.** The cards replace the board's own Undo bar and the lines that
+  said what was done under a page's heading or in a dialog.
+  - Board and issues: moving an issue, by drag, keys or menu, can be undone and redone. So can
+    a change to its title, status, priority, assignee or due date, renaming a project and
+    archiving a board. Undo on a new issue deletes it. Deleting an issue or a board says so,
+    without Undo.
+  - Notes: moving a note to Recently deleted or the archive, restoring it, moving it, renaming
+    it and bookmarking it can all be undone and redone. A new note, folder, duplicate, merge,
+    extracted note, restored version and a note deleted for good say so.
+  - Calendar and timetable: adding, changing, dragging and deleting an event or a block can be
+    undone and redone. Undoing a deletion adds the event again, with a new id.
+  - Scheduled jobs and Capabilities: pausing or resuming a job and turning a tool or skill on or
+    off can be undone and redone. Saving, running, removing, installing and uninstalling say
+    so, as do agents, keys, providers, artefacts, chats (renaming a chat can be undone) and
+    messaging.
+- **An undo works from the latest copy.** It reads the item first and changes only the fields
+  the action changed. Issues and events also check that those fields still hold what the action
+  left, so an undo never overwrites a later edit to them. When an undo cannot be done, for
+  example because the item has gone, a card says why (Could not undo: …).
+
+## DEC-132: Notes open in Edit, in the tab in view, with folders folded on a first visit
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "When a file note is opened in the
+Notes page, it should always be opened in edit mode with live preview on", "when the user has a
+file open, and another file is clicked, the new file should be opened (in the same tab), not as a
+new tab", "When a new workspace is opened/opened for the first time, always have the folders
+collasped", "Format, Paragraph, Insert should open on the side when hovered" and "Also no "..."
+in buttons".)
+- **Edit with live preview.** A note opens in Edit, with live preview on unless it was turned
+  off with the pilcrow, which Nexus remembers for the profile. A link to a heading, a line or a
+  reviewed change still opens Preview at that place, as the jump needs the rendered note.
+- **The tab in view.** A note opened from the tree, a link, search or Recent notes replaces the
+  note in the tab in view, as Manuscript's tabs do. A note that has a tab switches to it. Ctrl,
+  Cmd or the middle button, the tree's Open in new tab, a new note and a reopened tab give the
+  note a tab of its own, and a tab with an unsaved draft is never replaced.
+- **Folders folded on a first visit.** The first time a workspace's notes are shown, every folder
+  is folded. After that the tree opens as it was left, remembered for each workspace in this
+  browser profile, so opening a folder once keeps it open.
+- **Format, Paragraph and Insert open beside the menu.** In the editor's right-click menu each
+  group is a row with a chevron. Resting the pointer on it opens its items beside the menu, to
+  the right, or to the left where the window ends, and higher where it would run off the bottom,
+  so it is never cut off. A click on the row does nothing else. A click, → or Enter opens the
+  group and moves into it, and ← or Escape come back. Each item has an icon and its shortcut or
+  Markdown mark (Ctrl+B, `#`, `- [ ]`, `---`). Search for "…" drops Markdown's marks, so a search
+  finds the words.
+- **No "…" in buttons or menu items.** A button or item names its action: Rename, Delete, Add
+  project, Choose a folder, Saving. The "…" stays only where text is cut short and in loading
+  lines (Opening editor…).
+- **The browser journeys** keep Preview and open folders through two test-only variables,
+  NEXUS_NOTE_OPENS_IN and NEXUS_FOLDERS_START, as they do for autosave and live preview, and
+  tests/e2e/notes-defaults.spec.ts runs with the product's defaults.
+
+## DEC-133: A UI rules file, and pages that fill the width
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, with a screenshot of the Agenda in a
+narrow column: "should take up whole space. I feel this is a repeated UI issue. Make sure other
+pages are also take up the full screen where appropriate", and "Honestly we might need to create
+a UI rules file at this point".)
+- **`docs/ui-rules.md`** lists every rule for what a person sees, grouped as words, look,
+  layout, feedback and checking a change, each with the decision behind it. `AGENTS.md`'s UI
+  rules point to it as part of the project rules and repeat the three most often missed;
+  `DESIGN.md`'s standing rules point to it; `.kiro/steering/ui.md` brings it into Kiro's context
+  for files under `apps/`, `tests/e2e/` and the specs' designs.
+- **Pages fill the width.** A page of lists, tiles, a board, a calendar view or a table uses the
+  whole content area: the Agenda, Agents, Scheduled jobs, Capabilities, Artefacts, Keys,
+  Notifications and Projects no longer stop at 720 px to 76 rem. Only running text keeps a
+  reading width: a note, a chat transcript, a paragraph of help. Settings, Messaging (Will, 3
+  December: "bigger and in the centre") and Home stay centred columns by design.
+
+## DEC-134: Examples to start from: Chat's questions and Add examples
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "in the chat page show example sample
+questions. Especially the artefact related bit", and "remove all agents, scheduling and
+capabilties that I have created installed… Leave those pages as blank, and have a button where if
+the user clicks some present agents, scheduling and capabilities are placed/populated. This is so
+that the demo can be easier". Will chose one button per page, each filling just that page.)
+- **Chat's examples** sit under a new chat's composer in two groups. Make something: an HTML
+  poster and an HTML bar chart, which Chat previews beside their code (DEC-055), and a note it
+  drafts for Create. Ask about this workspace: recent decisions and open work (Ask, with
+  citations) and what is due across projects, calendar and timetable (Chat, which asks to read
+  the workspace first). A click puts the words in the composer in the mode that answers them
+  and remembers that mode; nothing is sent until Send. The words avoid the ones that make a chat
+  turn reach for tools, so the page and the chart stream in as they are written.
+- **Add examples** is on the empty Agents, Scheduled jobs and Capabilities pages, beside Add.
+  - Agents: a Morning briefer, a Project tracker and a Note gardener, each with a persona,
+    sources and an avatar, on Auto routing.
+  - Scheduled jobs: a daily morning brief at 08:00, a daily "Plan tomorrow" reminder at 21:00
+    and a Friday "Weekly review" reminder at 16:00, all delivered in Nexus. The brief adds the
+    Morning briefer when the workspace has none.
+  - Capabilities: three skills Nexus wrote (Meeting notes, Status report and Weekly review)
+    in the workspace's skill library, switched on for the agent in view, or for a Project
+    tracker added when there is no agent.
+  Nexus wrote every example, and nothing is fetched, so they work offline. The button shows only
+  while its page is empty; an agent the workspace already has by name is reused, not added
+  again, and a note that already has a skill's name is kept as it is.
+- **The composer's placeholder** no longer names the kickoff sample in every workspace: Ask
+  says "Ask about your notes, issues and projects", and Edit "Describe the change to your notes
+  or issues".
+
+## DEC-135: The graph laid out and drawn after a side-by-side look at Manuscript's
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "Please compare Manuscript's graph in
+detail. Then look at ours. Create a list of everything that's different in a detail granular
+fashion… why our graph looks ugly compared to Manuscript's when on the same workspace vault
+(unlinked notes removed)". Will chose a list and the changes, each change in its own commit.)
+- **How it was compared.** Claude Code ran Manuscript with a throwaway profile on a copy of the
+  making-of sample, opened its graph with unlinked notes hidden, and took screenshots of its window
+  as opened, hovered and zoomed, beside Nexus's graph of the same copy at the same size. Nothing
+  of Manuscript's was read (DEC-116). `docs/design/graph-comparison-2026-12-04.md` lists every
+  difference found and what became of it.
+- **The layout is a velocity simulation in an open plane**, as d3-force and Obsidian's graph are,
+  in place of Fruchterman and Reingold's inside the box. Every node pushes every other away,
+  computed with Barnes and Hut's quadtree, a well-linked node a little harder. A link pulls its
+  ends to a rest length, more weakly between well-linked nodes, and the end with fewer links
+  moves more. Each cluster's members are drawn gently towards the cluster's middle. A pull to the
+  middle, a little harder up and down, gives the drawing the box's shape, and the result is
+  fitted to the box. With the old layout, a cluster linked to a hub sat on the hub and pushed the
+  hub's own notes out into a ring round it (Repository index in the sample); each cluster now has
+  a place of its own, and a hub's notes gather round it. The same graph still gives the same
+  drawing, 500 nodes still lay out in well under the 1.5 s the tests allow, and drags, warm starts,
+  the opening glide and Animate work as before.
+- **The layout covers what the switches show.** With Issues or Unlinked notes off, those nodes no
+  longer keep their places in the layout, so the drawing has no holes where they were and fills
+  the canvas. Turning a switch re-forms the drawing from where it is. A search still only hides,
+  so typing never moves the drawing. This replaces DEC-059's layout point.
+- **Sizes say how linked a node is.** A node's radius grows with the square root of its links
+  from a smaller start, up to 80 links: a note with one link has a radius of about 3.5 px and a
+  hub of 60 about 14 px, where before every radius was 5 to 14 px and the drawing looked like a
+  field of dots of one size.
+- **A canvas, and deeper colours.** The drawing sits on a soft fill with rounded corners, as the
+  Insights and side panels beside it do, so it reads as one surface. In the light themes a
+  cluster's or a group's colour is its data hue with a sixth of the ink mixed in, so a drawing
+  of many nodes reads as ink rather than as bright dots; the key's dots, the settings panel's
+  colours and the local graph match. The dark themes keep the hues as they are.
+- **Hover keeps the colours.** The node under the pointer, or in focus, keeps its own colour
+  inside its ring, where it used to turn the accent colour behind a blurred glow; its neighbours
+  keep theirs, its links are drawn in dark ink, and the rest of the drawing turns a quiet grey
+  with its links faded. Before, the rest faded to a fifth of its strength and left pastel
+  ghosts of every colour. A selected node no longer turns black, and an insight or a cluster
+  lights its nodes up the same way.
+- **More room for the drawing.** The zoom controls and the key to the kinds of line float in the
+  canvas's lower corners, as a map's key does, instead of taking a row each under and above the
+  drawing; the clusters' key stays above it. At 1360 × 816 the drawing is 544 px high, where it
+  was 480.
+- **Labels are regular weight and cut at a word.** A label's type is regular, not medium, and a
+  little lighter than body text, so a drawing of twenty labels no longer reads as a wall of bold
+  type. A title longer than 28 characters is cut at the last word that fits, with an ellipsis
+  after it (“Personal agent platform…”), where before a title over 26 characters was cut
+  after its 25th, often in the middle of a word. The side panel and the node's accessible name
+  still give the whole title.
+- **No hover tip on the drawing.** The app's hover tip, which names an icon-only control after a
+  moment, also named the node under the pointer (“Note: Repository index, 108 links”) in a dark
+  box over the labels of its neighbours. The drawing already labels that node in bold and the
+  side panel describes it, so nothing inside the drawing shows a hover tip now; the tips
+  elsewhere are unchanged.
+- **The highlight ends when the pointer leaves the node.** Before, it lasted until the pointer
+  left the whole drawing, so after one hover the drawing stayed grey while the pointer crossed
+  empty canvas, and through a zoom. Now it ends 150 ms after the pointer leaves the node, unless
+  the pointer reaches another node first, so crossing the gap between two nodes does not flash.
+  The node stays selected, and a node with keyboard focus keeps the highlight its focus gave it.

@@ -23,11 +23,13 @@
 | What did an independent reviewer find? | `docs/reviews/YYYY-MM-DD-topic.md` |
 | Which third-party work is incorporated? | `docs/licences.md` (created with the first dependency) |
 | Who is the product for, as Impeccable records it? | `PRODUCT.md` |
+| Which rules must every screen follow? | [UI rules](ui-rules.md) |
 | What does the proposed visual system look like? | `DESIGN.md` and `.impeccable/design.json` (a proposal from the wireframe, DEC-026) |
 | What is the wireframe's design brief? | `.impeccable/surfaces/wireframe-index-html.md` |
 | Which UI references were used? | `docs/design/references/README.md` (local only, ignored by Git) |
 | Which Manuscript behaviours were observed and which does Nexus already have? | [Reference inventory](../kiro/specs/manuscript-inspired/requirements.md) |
 | Which reference features can we implement next? | [Design](../kiro/specs/manuscript-inspired/design.md) and [implementation checklist](../kiro/specs/manuscript-inspired/tasks.md) |
+| How does the graph differ from Manuscript's, detail by detail, and what changed? | [Graph comparison, 4 December 2026](design/graph-comparison-2026-12-04.md) |
 | Where did Kiro stop, and what did the subsequent audit verify? | [28 November audit](journal/2026-11-28.md) |
 | Which development hooks run and how can I check them? | [Development tooling](tooling.md) |
 | Which React hooks handle dates, board filtering and updates? | [Frontend hooks](frontend-hooks.md) |

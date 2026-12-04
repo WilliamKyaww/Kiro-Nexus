@@ -22,6 +22,10 @@
 
   The results:
   - **Done** (DEC-128 to DEC-134). Details and checks are in FEATURES.md.
+  - **The graph** (DEC-135): `docs/design/graph-comparison-2026-12-04.md` lists 50 differences
+    from Manuscript's graph, the six that made Nexus's look worse first, and eight commits
+    (`3bc530a` to `f91f3a0`) changed the layout, sizes, colours, canvas, hover, room and labels.
+    Details and checks are in FEATURES.md.
   - **Will's answers:** one Add examples button per page, each filling just that page; demo from
     `%USERPROFILE%\Documents\The making of Nexus`, with the repository's test copy cleared; the
     tree menu drops only the "…"; and the graph gets a list of differences and changes, each in
@@ -35,7 +39,7 @@
   - **The full suite** on the corner cards and notes changes: 245 passed, 4 skipped and 3 failed,
     each fixed and passing since, with the later changes' journeys (96 passed, 2 skipped). All
     793 unit tests and the 32 hook tests passed.
-  - **Next:** the graph comparison and its changes, then the installer and Will's demo.
+  - **Next:** the installer and Will's demo.
 
 - **Will's night round (3 and 4 December 2026, Claude Code, Opus 5.5).** Will sent 26
   screenshots comparing Nexus with Manuscript and Temporal, with leave to run and use both but

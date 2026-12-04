@@ -233,7 +233,10 @@ Listed in value order in the plan; each becomes a task here when started.
     buttons or menu items (DEC-132);
   - pages that fill the width, and `docs/ui-rules.md` (DEC-133);
   - Chat's examples, Add examples on Agents, Scheduled jobs and Capabilities, and the
-    timetable's half-hour mark (DEC-134).
+    timetable's half-hour mark (DEC-134);
+  - the graph laid out and drawn after a side-by-side look at Manuscript's, with every
+    difference listed in `docs/design/graph-comparison-2026-12-04.md` (`3bc530a` to
+    `f91f3a0`, DEC-135).
 
   Checks are in FEATURES.md and STATE.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a

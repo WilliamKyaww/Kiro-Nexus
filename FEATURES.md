@@ -6,6 +6,39 @@ not features.
 
 ## Product behaviour
 
+### The graph, compared with Manuscript's detail by detail (verified by Claude Code, 4 December 2026)
+
+Will asked why Nexus's graph looked worse than Manuscript's on the same vault with unlinked
+notes hidden. Both apps drew the making-of sample at 1360 × 816. Manuscript was run and used,
+never read (DEC-116). [The comparison](docs/design/graph-comparison-2026-12-04.md) lists 50
+differences and what became of each (DEC-135).
+- **The layout** is an open plane, as d3-force's and Obsidian's are: each cluster has a place of
+  its own and a hub's notes gather round it, with no cluster on top of another. It covers only
+  what the switches show, so hiding issues or unlinked notes leaves no holes.
+- **Sizes.** A node's radius grows with the square root of its links, from about 3.5 px to about
+  14 px for a hub of 60.
+- **A canvas and deeper colours.** The drawing sits on a soft fill with rounded corners. In the
+  light themes each cluster's hue has a sixth of the ink mixed in, in the drawing, its key, the
+  settings and the local graph.
+- **Hover.** The node keeps its colour inside its ring, its neighbours keep theirs, its lines
+  turn dark and the rest turns grey. No hover tip covers the labels, and the highlight ends
+  150 ms after the pointer leaves the node.
+- **Room.** The zoom controls and the key to the kinds of line float in the canvas's corners,
+  so the drawing is 544 px high at 1360 × 816, where it was 480.
+- **Labels** are regular weight, and a long title is cut at a word, within 28 characters.
+
+Checks:
+- Typecheck and build after each change, with screenshots beside Manuscript's after each and of
+  the dark theme at the end.
+- Unit tests: the layout (3 new: a second cluster beside a hub, clusters drawn together, a held
+  node through a warm start) and the labels (3 new). All 799 unit tests and the 32 hook tests
+  passed.
+- Journeys: `wf-graph`, `graph-settings`, `appearance`, `wireframe-appearance`, `b2-backlinks`
+  and `r7-links` after the label change (40 passed, 2 skipped), then `wf-graph` after each hover
+  change, with `agents` (11 passed) and with `graph-settings` (16 passed). `wf-graph` gains two
+  checks, each seen failing on the old build first: no hover tip over a node, and the highlight
+  ending when the pointer leaves for empty canvas.
+
 ### Will's morning round: corner cards, notes in Edit, hover groups, full-width pages and examples (verified by Claude Code, 4 December 2026)
 
 Will's batch of 4 December, 4 am, with 16 screenshots. Manuscript and Temporal were run and used,

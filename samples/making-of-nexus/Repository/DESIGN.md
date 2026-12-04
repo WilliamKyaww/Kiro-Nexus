@@ -431,7 +431,7 @@ A dashed border marks something not yet real: an empty column, the "Try the revi
 ## Components
 
 ### Standing rules (as built, December 2026)
-These hold on every screen and override older wording below.
+These hold on every screen and override older wording below. `docs/ui-rules.md` lists every UI rule as a checklist (DEC-133).
 - **No borders (DEC-057).** Surfaces are told apart by their fill, never by an outline: a container is `--fill-1`, an item or panel inside it `--fill-2`, and a control on that `--fill-3`. Where a line below says "Hairline border", the app draws a fill instead. Lines stay only where they draw a grid.
 - **Add and create (DEC-066).** Every button that adds or creates something is a primary button: the accent fill, its own text colour, and the plus icon before the label. An icon-only add button (the side bar's +, a board column's +, Add note in the file list) is the same accent square with the plus. Menu items that create carry the plus too.
 - **One word: Add (DEC-118).** Making something new always says "Add", never "New" or "Create": buttons, menu items, commands, shortcut lists, tips, icon buttons' names, empty states and dialog titles (Add note, Add issue, Add event, Add schedule). A popup that adds is titled "Add …" and confirms with "Add …"; editing, it says "Edit …" and "Save". The side bar's + menu is named Add. "New" may still describe a thing, never start one.
@@ -441,6 +441,10 @@ These hold on every screen and override older wording below.
 - **Icon buttons (DEC-064, DEC-067).** Where an action is clear from its symbol (Edit, Delete, History, Download, Close, Check), use an icon button named with `aria-label`; the hover tip comes from that name, or from `data-tip` when a different short tip reads better. Keep tips to a few words: an agent's Check shows "Check now", and what it sends is its accessible description, the corner card and the result. Tips show inside modal dialogs too. Actions with consequences that a symbol would leave unclear keep their words: Connect bot, Confirm private chat, Run now, Disconnect….
 - **Text boxes (DEC-068).** No text box can be resized by hand. A form's text box starts big enough for its job (`textbox`, four lines; `textbox-lg`, eight) and grows with its text up to most of the window, then scrolls.
 - **Agent avatars (DEC-069).** An agent always appears with its avatar, one of Will's twelve pictures, beside its name. The avatar is a rounded square with 26% corners, because each picture has its own background. Sizes: 48px on a tile, 60px beside the name in the editor and 44px in its picker, 24px beside Chat's agent picker and 22px in a Messaging connection. The picture is decorative (empty `alt`), because the name is beside it.
+- **No "…" in controls (DEC-132).** Buttons and menu items name their action (Rename, Delete, Choose a folder). The ellipsis stays only where text is cut short and in loading lines.
+- **Full width (DEC-133).** A page of lists, tiles, a board, a calendar view or a table fills the content area; only running text keeps a reading width. Settings, Messaging and Home are centred columns by design.
+- **Corner cards (DEC-131).** Every add, delete, change, undo and redo shows a card at the bottom right, on `--raised` with the pop shadow, at most three at once, with Undo or Redo as a text button.
+- **Menus stay in the window (DEC-132).** A menu, popover or flyout flips or moves to stay inside the window. A menu's group (the editor's Format, Paragraph and Insert) opens beside it on hover, with a chevron on its row.
 - **Platform marks (DEC-114).** Telegram and Discord appear with their own marks, always beside the service's name: on the Messaging tabs, at the head of each panel and on the Connectors cards. The marks are never edited, recoloured or tinted to the theme, and never stand for Nexus.
 
 ### Buttons

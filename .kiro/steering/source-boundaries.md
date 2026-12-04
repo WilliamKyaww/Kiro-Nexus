@@ -85,6 +85,10 @@ at it's source code and copy, as I worked on those projects before this hackatho
 - Run either app and use it as a person would: open its windows, click, type and look.
 - Use a copy of a fictional sample workspace or vault, or what Will already shows on screen.
   Never change Will's real data in them.
+- Manuscript can open a vault other than the copy, even on a throwaway profile: on 4 December,
+  started a second time, it opened another vault, probably one of Will's. Before a screenshot,
+  check that the window shows the copy. If it does not, close the app without clicking in it,
+  delete any screenshot of it, and record nothing of what it showed.
 - Never open, read, search or copy their source, configuration, prompts, assets, packaged
   bundles (`app.asar` and its JavaScript) or Git history.
 - Build Nexus's version fresh, with Nexus's own names, tokens, controls and code.
