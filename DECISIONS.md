@@ -2504,3 +2504,8 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   box over the labels of its neighbours. The drawing already labels that node in bold and the
   side panel describes it, so nothing inside the drawing shows a hover tip now; the tips
   elsewhere are unchanged.
+- **The highlight ends when the pointer leaves the node.** Before, it lasted until the pointer
+  left the whole drawing, so after one hover the drawing stayed grey while the pointer crossed
+  empty canvas, and through a zoom. Now it ends 150 ms after the pointer leaves the node, unless
+  the pointer reaches another node first, so crossing the gap between two nodes does not flash.
+  The node stays selected, and a node with keyboard focus keeps the highlight its focus gave it.

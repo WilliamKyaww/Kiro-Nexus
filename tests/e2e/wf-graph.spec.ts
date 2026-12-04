@@ -438,6 +438,15 @@ test("stays usable with 500 notes and 1,000 links", async ({ page }) => {
   await expect(side(page).getByRole("heading", { level: 2 })).toHaveText(/^Fictional Note \d{3}$/);
   expect(Date.now() - hovered, "the hover highlight").toBeLessThan(2000);
   expect(await page.locator(".graph-label").count()).toBeLessThan(40);
+  // Leaving the node for the empty canvas, still inside the drawing, ends the highlight after a
+  // moment; the node stays selected (DEC-135).
+  const svgBox = (await page.locator(".graph-svg").boundingBox())!;
+  const empty = { x: svgBox.x + 3, y: svgBox.y + 3 };
+  expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest(".graph-svg"), empty)).toBe(true);
+  await page.mouse.move(empty.x, empty.y);
+  await expect(page.locator(".graph-svg.is-focusing")).toHaveCount(0);
+  await expect(page.locator(".graph-node.is-hot")).toHaveCount(0);
+  await expect(side(page).getByRole("heading", { level: 2 })).toHaveText(/^Fictional Note \d{3}$/);
   await target.focus();
   await page.keyboard.press("Tab");
   await expect(page.locator(".graph-svg .graph-node.is-note").nth(251)).toBeFocused();

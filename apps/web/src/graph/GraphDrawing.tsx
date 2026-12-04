@@ -25,13 +25,21 @@ export type EdgeStyle = "link" | "mention" | "extra";
 export const edgeStyle = (kind: LinkKind | undefined): EdgeStyle => (kind === "mention" ? "mention" : kind === "tag" || kind === "file" ? "extra" : "link");
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
-/** Screen sizes in CSS pixels; the drawing converts them to its own units. */
-/** A node grows with the square root of its links (DEC-135): a note with one link is small and a hub of 60 about four times as wide. */
+/**
+ * Screen sizes in CSS pixels; the drawing converts them to its own units. A node grows with the
+ * square root of its links (DEC-135): a note with one link is small and a hub of 60 about four
+ * times as wide.
+ */
 const SIZE = { base: 2, perLink: 1.55, maxLinks: 80, ring: 3.5, hit: 11, label: 12, labelGap: 5, arrow: 5.5 } as const;
 /** Below this count the canvas has room to show labels for all nodes. */
 export const ALL_LABELS_UP_TO = 40;
 /** A press that moves further than this, in CSS pixels, drags the node instead of opening it. */
 const DRAG_START = 4;
+/**
+ * Leaving a node ends its highlight after this many milliseconds (DEC-135), unless the pointer
+ * reaches another node first, so crossing the gap between two nodes does not flash.
+ */
+const LEAVE_MS = 150;
 
 export interface DisplaySettings { arrows: boolean; textFade: number; nodeSize: number; linkThickness: number }
 export const DEFAULT_DISPLAY: DisplaySettings = { arrows: false, textFade: 0, nodeSize: 1, linkThickness: 1 };
@@ -53,6 +61,7 @@ interface NodeProps {
   lit: boolean;
   colour: NodeColour | null;
   onEnter: (id: string) => void;
+  onLeave: (id: string) => void;
   onOpen: (item: GraphItem, event: MouseEvent<Element>) => void;
   onKey: (item: GraphItem, event: KeyboardEvent<Element>) => void;
 }
@@ -70,7 +79,7 @@ function labelPosition(text: string, at: Point, r: number, px: number, width: nu
   return { x, y: at.y + size * 0.36, anchor: left ? "end" as const : "start" as const, cx: left ? x - long / 2 : x + long / 2, cy: at.y, half: long / 2 + 3 * px, size };
 }
 
-const NodeMark = memo(function NodeMark({ item, at, r, px, state, selected, lit, colour, onEnter, onOpen, onKey }: NodeProps) {
+const NodeMark = memo(function NodeMark({ item, at, r, px, state, selected, lit, colour, onEnter, onLeave, onOpen, onKey }: NodeProps) {
   const ring = r + SIZE.ring * px;
   const side = r * 0.9; // a square's half side, so it looks about as big as a circle of radius r
   const classes = ["graph-node", `is-${item.kind}`, item.unlinked ? "is-unlinked" : null, state ? `is-${state}` : null, selected ? "is-selected" : null,
@@ -91,6 +100,7 @@ const NodeMark = memo(function NodeMark({ item, at, r, px, state, selected, lit,
       aria-label={item.name}
       draggable={false}
       onMouseEnter={() => onEnter(item.id)}
+      onMouseLeave={() => onLeave(item.id)}
       onFocus={() => onEnter(item.id)}
       onClick={(e) => onOpen(item, e)}
       onKeyDown={(e) => onKey(item, e)}
@@ -243,11 +253,24 @@ export function GraphDrawing({ items: allItems, pairs, kinds, directed, highligh
 
   // The handlers read the latest props through a ref, so they stay the same function and the
   // memoised nodes re-render only when their own state changes (500 nodes, Requirement 12.6).
-  const latest = useRef({ selected, positions, visible, onSelect, onHot, onOpen });
-  latest.current = { selected, positions, visible, onSelect, onHot, onOpen };
+  const latest = useRef({ selected, hot, positions, visible, onSelect, onHot, onOpen });
+  latest.current = { selected, hot, positions, visible, onSelect, onHot, onOpen };
+  const leaving = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(leaving.current), []);
   const enter = useCallback((id: string) => {
+    window.clearTimeout(leaving.current);
     if (gesture.current?.moved) return;
     latest.current.onSelect(id); latest.current.onHot(id);
+  }, []);
+  // The pointer leaving a node for the empty canvas ends the highlight, so the drawing does not
+  // stay grey until the pointer leaves it (DEC-135). The node stays selected, and a node with
+  // keyboard focus keeps the highlight its focus gave it.
+  const leave = useCallback((id: string) => {
+    window.clearTimeout(leaving.current);
+    leaving.current = window.setTimeout(() => {
+      if (gesture.current || latest.current.hot !== id) return;
+      latest.current.onHot(svg.current?.querySelector<SVGElement>(".graph-node:focus")?.dataset.id ?? null);
+    }, LEAVE_MS);
   }, []);
   const open = useCallback((item: GraphItem, e: MouseEvent<Element>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -385,6 +408,7 @@ export function GraphDrawing({ items: allItems, pairs, kinds, directed, highligh
               lit={!!lit?.has(item.id)}
               colour={colours?.get(item.id) ?? null}
               onEnter={enter}
+              onLeave={leave}
               onOpen={open}
               onKey={key}
             />
