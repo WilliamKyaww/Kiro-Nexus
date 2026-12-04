@@ -2,6 +2,7 @@
 // switcher (wireframe features, Requirement 13). The button opens the menu and focuses its
 // first item; the arrow keys, Home and End move; Escape closes and returns focus to the button.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Icon, type IconName } from "../components/Icon";
 
 export interface MenuItem {
   key: string;
@@ -9,11 +10,16 @@ export interface MenuItem {
   /** A second line, such as a folder path. Part of the item's name. */
   detail?: string;
   title?: string;
+  icon?: IconName;
   onSelect: () => void;
 }
-export type MenuEntry = MenuItem | { key: string; separator: true };
+/** A small heading over the items that follow, and a block of text that is read, not chosen
+ *  (the workspace popover's "Open now", DEC-130). Neither takes focus. */
+export type MenuEntry = MenuItem | { key: string; separator: true } | { key: string; heading: string } | { key: string; note: ReactNode };
 
 const isSeparator = (e: MenuEntry): e is { key: string; separator: true } => "separator" in e;
+const isHeading = (e: MenuEntry): e is { key: string; heading: string } => "heading" in e;
+const isNote = (e: MenuEntry): e is { key: string; note: ReactNode } => "note" in e;
 
 export function MenuButton({ label, ariaLabel, items, className, menuClassName, testId }: {
   label: ReactNode;
@@ -99,9 +105,12 @@ export function MenuButton({ label, ariaLabel, items, className, menuClassName, 
       {open ? (
         <ul role="menu" id={menuId} aria-labelledby={buttonId} ref={menu} className={menuClassName ? `menu ${menuClassName}` : "menu"} onKeyDown={onMenuKey}
           style={place ?? undefined}>
-          {items.map((item) => isSeparator(item) ? <li key={item.key} role="separator" className="menu-separator" /> : (
+          {items.map((item) => isSeparator(item) ? <li key={item.key} role="separator" className="menu-separator" />
+            : isHeading(item) ? <li key={item.key} role="presentation" className="menu-heading">{item.heading}</li>
+            : isNote(item) ? <li key={item.key} role="presentation" className="menu-note">{item.note}</li> : (
             <li key={item.key} role="none">
-              <button type="button" role="menuitem" tabIndex={-1} title={item.title} onClick={() => { close(); item.onSelect(); }}>
+              <button type="button" role="menuitem" tabIndex={-1} title={item.title} className={item.icon ? "has-icon" : undefined} onClick={() => { close(); item.onSelect(); }}>
+                {item.icon ? <Icon name={item.icon} className="menu-icon" /> : null}
                 <span className="menu-label">{item.label}</span>
                 {item.detail ? <span className="menu-detail">{item.detail}</span> : null}
               </button>

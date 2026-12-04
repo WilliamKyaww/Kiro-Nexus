@@ -61,6 +61,16 @@ export async function removeRecent(profile: string, path: string): Promise<Recen
   return recent;
 }
 
+/** Puts a removed workspace back on the list, in its place by when it was opened (DEC-131). */
+export async function restoreRecent(profile: string, entry: RecentEntry): Promise<RecentEntry[]> {
+  const existing = (await readRecent(profile)).filter((r) => resolve(r.path) !== resolve(entry.path));
+  const recent = [...existing, { path: resolve(entry.path), openedAt: entry.openedAt }]
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt)).slice(0, 10);
+  await mkdir(profile, { recursive: true });
+  await atomicWrite(join(profile, "recent.json"), JSON.stringify({ recent }, null, 2) + "\n");
+  return recent;
+}
+
 export async function addRecent(profile: string, path: string): Promise<RecentEntry[]> {
   const existing = (await readRecent(profile)).filter((r) => resolve(r.path) !== resolve(path));
   const recent = [{ path: resolve(path), openedAt: new Date().toISOString() }, ...existing].slice(0, 10);

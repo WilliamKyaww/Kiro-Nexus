@@ -9,7 +9,7 @@ import fastifyStatic from "@fastify/static";
 import type { ServerResponse } from "node:http";
 import type { z } from "zod";
 import {
-  CreateFolderRequest, CreateIssueRequest, CreateNoteRequest, CreateProjectRequest, OpenWorkspaceRequest, SampleWorkspaceRequest,
+  CreateFolderRequest, CreateIssueRequest, CreateNoteRequest, CreateProjectRequest, OpenWorkspaceRequest, RememberWorkspaceRequest, SampleWorkspaceRequest,
   RenameProjectRequest, SaveNoteRequest, SessionRequest, UpdateIssueRequest, type WorkspaceView,
 } from "@nexus/schema";
 import { injectAppearance, readAppearance } from "./appearance";
@@ -146,6 +146,12 @@ export function createApp(options: AppOptions): FastifyInstance {
   app.post("/api/v1/workspace/forget", async (request) => {
     const { path } = parseBody(OpenWorkspaceRequest, request.body);
     return { recent: await state.forget(path) };
+  });
+  // Undo for Remove from the list (DEC-131): the entry goes back with the time it was opened.
+  app.post("/api/v1/workspace/remember", async (request) => {
+    const entry = parseBody(RememberWorkspaceRequest, request.body);
+    if (!isAbsolute(entry.path)) throw new NexusError("BAD_PATH", "Enter the full folder path.");
+    return { recent: await state.remember(entry) };
   });
   app.post("/api/v1/workspace/sample", async (request) => {
     const { targetPath } = parseBody(SampleWorkspaceRequest, request.body);

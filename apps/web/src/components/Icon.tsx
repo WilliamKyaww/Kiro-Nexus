@@ -92,6 +92,14 @@ const PATHS = {
   pin: <><path d="M12 20.5s-6.5-5.4-6.5-10.5a6.5 6.5 0 0 1 13 0c0 5.1-6.5 10.5-6.5 10.5z" /><circle cx="12" cy="10" r="2.4" /></>,
   repeat: <path d="M16.5 3.5 19 6l-2.5 2.5M5 11.5V10a4 4 0 0 1 4-4h10M7.5 20.5 5 18l2.5-2.5M19 12.5V14a4 4 0 0 1-4 4H5" />,
   book: <path d="M5 18.5V5.5a2 2 0 0 1 2-2h11.5v13H7a2 2 0 0 0-2 2 2 2 0 0 0 2 2h11.5M9 7.5h6" />,
+  // The corner cards for actions (Will, 4 December, DEC-131): done, undone or failed, and Undo and Redo.
+  "check-circle": <><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12.2 2.4 2.4 4.8-4.9" /></>,
+  info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.6v.4" /></>,
+  alert: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5.5M12 16.2v.4" /></>,
+  undo: <path d="M9 14 4.5 9.5 9 5M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-2.5" />,
+  redo: <path d="m15 14 4.5-4.5L15 5M19.5 9.5H10a5.5 5.5 0 0 0 0 11h2.5" />,
+  // The workspace popover (DEC-130): show the folder, and manage workspaces.
+  "folder-open": <path d="M4 18.5V6.5a1 1 0 0 1 1-1h4.5l2 2H18a1 1 0 0 1 1 1v2M4 18.5l2.6-7.2a1 1 0 0 1 .95-.65H20.2a.8.8 0 0 1 .75 1.07L18.6 18a1 1 0 0 1-.95.5z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

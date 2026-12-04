@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { WorkspaceMenu } from "../shell/WorkspaceMenu";
 import type { BacklinkView, Issue, IssueStatus, NoteView, WorkspaceView } from "@nexus/schema";
 import { lineInDraft, parseHeadings } from "@nexus/markdown";
 import { ApiError, api, notePathParam } from "../api";
@@ -147,8 +148,8 @@ export function NotesPage() {
         {(preferenceChange.error || preferences.error) && <ErrorNote error={preferenceChange.error ?? preferences.error} />}
         {showFiles && attachments.error && <ErrorNote error={attachments.error} />}
         {showFiles && attachments.data?.truncated && <p>Showing the first 10,000 attachments.</p>}
-        {workspace.data?.workspace && <Link className="note-workspace" to="/workspace" title="Manage workspace">
-          <Icon name="folder" /><span>{workspace.data.workspace.name}</span><Icon name="expand" /></Link>}
+        {/* As Manuscript's vault switcher: switch workspace from here (Will, 4 December, DEC-130). */}
+        {workspace.data?.workspace && <WorkspaceMenu view={workspace.data} variant="foot" />}
       </aside>
       {file ? <FileViewer key={`${wsId}:${file}`} path={file} workspaceId={wsId} /> : path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={paths} folders={folders}
         showDetails={showDetails} toggleDetails={() => setShowDetails(value => !value)} newNote={newNote}

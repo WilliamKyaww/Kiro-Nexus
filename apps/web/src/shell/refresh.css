@@ -39,7 +39,9 @@
   .sidebar-foot { grid-row: 5; }
   .sidebar-brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; margin: 0 0 8px; padding: 0 2px 0 6px; }
   .sidebar-brand .brand { width: auto; gap: 9px; }
-  .rail-btn { color: var(--ink-3); }
+  .rail-btn, .shortcuts-btn { color: var(--ink-3); }
+  /* Keyboard shortcuts and Collapse, side by side in the head (DEC-130). */
+  .sidebar-brand-tools { display: flex; flex: none; align-items: center; gap: 2px; }
   .sidebar-top { gap: 0; }
   .workspace-switch { margin-bottom: 8px; padding: 6px 8px; border-color: var(--line); box-shadow: none; background: var(--surface); }
   .sidebar-quick { display: flex; gap: 6px; margin: 0 0 4px; }
@@ -72,6 +74,10 @@
   .app.rail .sidebar { align-items: stretch; padding: 10px 8px; }
   .app.rail .sidebar-brand { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 0; }
   .app.rail .rail-btn { flex: none; }
+  /* Collapsed, the head is one column: the logo, Expand, then Keyboard shortcuts, none on top
+     of another (Will, 4 December). */
+  .app.rail .sidebar-brand-tools { flex-direction: column; gap: 6px; }
+  .app.rail .sidebar-brand-tools .rail-btn { order: -1; }
   .app.rail .brand-name, .app.rail .nav-group-label, .app.rail .sidebar-lists, .app.rail .keys,
   .app.rail .workspace-switch > .i, .app.rail .theme-switch-track, .app.rail .badge { display: none; }
   /* Names stay for assistive technology and the tooltips; only the text is hidden. */
@@ -150,3 +156,22 @@
 /* Recent notes keeps its heading in place while its list scrolls (Will, 2 December). */
 .sidebar-lists .nav-group { position: sticky; top: 0; z-index: 1; margin-top: 0; padding-top: 10px; padding-bottom: 4px; background: var(--rail); }
 @media (max-width: 900px) { .sidebar-lists .nav-group { background: var(--shell); } }
+
+/* ---------- Corner cards (Will, 4 December 2026, DEC-131) ----------
+   After an action, a card in the bottom right says what was done, with Undo or Redo, as
+   Temporal's do. Agent checks' cards share the corner, so the two never overlap. */
+.corner-cards { position: fixed; right: 20px; bottom: calc(var(--review-bar-h, 0px) + 20px); z-index: 60; display: grid; justify-items: end; gap: 8px; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
+.corner-cards > * { pointer-events: auto; }
+.corner-cards .agent-activity { position: static; width: 100%; }
+.action-toasts { display: grid; justify-items: end; gap: 8px; width: 100%; }
+.action-toast { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 44px; padding: 7px 7px 7px 14px; border-radius: 10px; background: var(--raised); color: var(--ink); font-size: 13px; line-height: 1.4; box-shadow: var(--pop); animation: action-toast-in 0.16s ease-out; }
+.action-toast-text { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.action-toast-icon { flex: none; width: 17px; height: 17px; color: var(--ok); }
+.action-toast.is-info .action-toast-icon { color: var(--accent); }
+.action-toast.is-error .action-toast-icon { color: var(--bad); }
+.action-toast-act { flex: none; min-height: 28px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--accent-ink); font-weight: 650; }
+.action-toast-act:hover:not(:disabled) { background: var(--hover); color: var(--accent-ink); }
+.action-toast-close { flex: none; width: 28px; height: 28px; min-height: 28px; color: var(--ink-3); }
+@keyframes action-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .action-toast { animation: none; } }
+@media (max-width: 720px) { .corner-cards { right: 12px; left: 12px; width: auto; } }

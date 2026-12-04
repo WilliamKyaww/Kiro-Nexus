@@ -34,16 +34,17 @@ export const sections: PageEntry[] = [
   { to: "/settings", label: "Settings", needsWorkspace: false, icon: "settings" },
 ];
 
-/** Every page the search dialog offers before any typing: the sections, then the Workspace page. */
+/** Every page the search dialog offers before any typing: the sections, then Workspace, whose
+ *  old address opens Settings' Workspace (DEC-130). */
 export const pages: PageEntry[] = [...sections, { to: "/workspace", label: "Workspace", needsWorkspace: false, icon: "folder" }];
 
-/** Paths that render without a workspace; every other path goes to the Workspace page. */
+/** Paths that render without a workspace; every other path goes to Settings' Workspace. */
 export const opensWithoutWorkspace = (pathname: string) => pathname === "/workspace" || pathname === "/settings" || pathname === "/keys";
 
 /**
- * Navigation state for the Workspace page: it moves focus to its first field when it sees this,
- * as an unavailable section link and "Open another folder…" ask (Requirements 1.2 and 13.2).
- * Use as `navigate("/workspace", { state: focusFirstField })`.
+ * Navigation state for Settings' Workspace: it moves focus to its first field when it sees this,
+ * as an unavailable section link asks (Requirements 1.2 and 13.2).
+ * Use as `navigate(MANAGE_WORKSPACES, { state: focusFirstField })`.
  */
 export const focusFirstField = { focusFirstField: true } as const;
 export const wantsFirstField = (state: unknown) => !!(state && typeof state === "object" && (state as { focusFirstField?: unknown }).focusFirstField === true);

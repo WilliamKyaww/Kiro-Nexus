@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld("nexusWeb", {
 contextBridge.exposeInMainWorld("nexusNative", {
   appInfo: (): { version: string; platform: string } => ipcRenderer.sendSync("nexus:app-info"),
   pickWorkspaceFolder: (): Promise<string | null> => ipcRenderer.invoke("nexus:pick-workspace-folder"),
+  /** The workspace popover's Show the workspace folder (DEC-130): opens a folder, never a file. */
+  showFolder: (path: string): Promise<boolean> => ipcRenderer.invoke("nexus:show-folder", path),
   /** B4: a click on a native reminder notification; the path is a /notifications/open link. */
   onNavigate: (listener: (path: string) => void): (() => void) => {
     const handler = (_event: unknown, path: unknown) => { if (typeof path === "string" && path.startsWith("/notifications/open?")) listener(path); };

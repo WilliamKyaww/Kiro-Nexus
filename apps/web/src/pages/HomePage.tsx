@@ -11,7 +11,7 @@ import { statusLabel } from "../format";
 import { dueView } from "../issues/proposed";
 import { useOpenChanges } from "../review/review";
 import { exactTime, relativeTime, useNow } from "../shell/time";
-import { greeting, HeroSummary, NextClassCard, ShortcutsButton, ThisWeekCard, TodayTasksCard, UpcomingCard, WeekOverview } from "./HomeDashboard";
+import { greeting, HeroSummary, NextClassCard, ThisWeekCard, TodayTasksCard, UpcomingCard, WeekOverview } from "./HomeDashboard";
 
 const SAMPLE_NOTE = "meetings/2026-11-24 kickoff.md";
 /** The lede counts open issues due within this many days of today (UI port, stream E). */
@@ -247,7 +247,6 @@ export function HomePage() {
           {ready ? <HeroSummary today={home.today!} tz={home.tz!} now={now} issues={all} /> : null}
         </div>
         <div className="home-hero-side">
-          <ShortcutsButton />
           {home.tz ? <Clock now={now} zone={home.tz} /> : null}
         </div>
       </header>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
@@ -9,11 +9,22 @@ import { wantsFirstField } from "../shell/pages";
 import { exactTime, relativeTime, useNow } from "../shell/time";
 import "../shell/shell.css";
 import { FolderBrowser } from "../shell/OpenFolderDialog";
-import { folderName } from "../shell/WorkspaceMenu";
+import { MANAGE_WORKSPACES, folderName } from "../shell/WorkspaceMenu";
 import { Modal } from "../components/Modal";
+import { notify } from "../shell/actionCards";
 
-/** Open a folder, copy the sample or reopen a recent one, in Settings-like groups (UI port, stream E). */
-export function WorkspacePage() {
+/** The old Workspace page's address, and every link to it, open Settings' Workspace (DEC-130). */
+export function WorkspaceRedirect() {
+  const location = useLocation();
+  return <Navigate to={MANAGE_WORKSPACES} replace state={location.state} />;
+}
+
+/**
+ * Settings' Workspace (Will, 4 December 2026, DEC-130): the open workspace's name, folder and
+ * time zone, then Open a folder, Try the sample and Recent, in Settings' groups. It replaced the
+ * separate Workspace page, whose address now leads here.
+ */
+export function WorkspaceSettings() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,18 +37,27 @@ export function WorkspacePage() {
   const sampleValue = samplePath ?? workspace.data?.suggestedSamplePath ?? "";
   // The shell sends every page that needs a workspace back here until it knows one is open, so
   // wait for the workspace to be read again before leaving (found by wf-shell.spec.ts).
-  const done = async () => {
+  const done = async (path: string) => {
     await client.invalidateQueries({ queryKey: ["workspace"] });
     void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "workspace" });
+    notify(`Opened “${folderName(path)}”`);
     navigate("/notes");
   };
-  const open = useMutation({ mutationFn: (p: string) => api.post("/workspace/open", { path: p }), onSuccess: done });
-  const sample = useMutation({ mutationFn: (p: string) => api.post("/workspace/sample", { targetPath: p }), onSuccess: done });
+  const open = useMutation({ mutationFn: (p: string) => api.post("/workspace/open", { path: p }), onSuccess: (_, p) => done(p) });
+  const sample = useMutation({ mutationFn: (p: string) => api.post("/workspace/sample", { targetPath: p }), onSuccess: (_, p) => done(p) });
   // Remove from the list (Will, 3 December, DEC-122): only the list changes; the folder stays.
-  const [removed, setRemoved] = useState<string | null>(null);
+  // A corner card says so, with Undo, which puts it back in its place (DEC-131).
   const forget = useMutation({
     mutationFn: (p: string) => api.post("/workspace/forget", { path: p }),
-    onSuccess: async (_, p) => { setRemoved(folderName(p)); await client.invalidateQueries({ queryKey: ["workspace"] }); },
+    onSuccess: async (_, p) => {
+      const entry = workspace.data?.recent.find((r) => r.path === p);
+      const refresh = () => client.invalidateQueries({ queryKey: ["workspace"] });
+      await refresh();
+      notify(`Removed “${folderName(p)}” from the list. The folder is still on disk.`, entry ? {
+        undo: async () => { await api.post("/workspace/remember", entry); await refresh(); },
+        redo: async () => { await api.post("/workspace/forget", { path: p }); await refresh(); },
+      } : {});
+    },
   });
   const ws = workspace.data?.workspace;
   // Browse: the system's folder picker on the desktop; in a browser tab, Nexus's own folder
@@ -48,22 +68,24 @@ export function WorkspacePage() {
     const picked = await window.nexusNative.pickWorkspaceFolder();
     if (picked) setPath(picked);
   };
-  // An unavailable section, or "Open another folder…", lands here with focus in the first field
-  // (Requirements 1.2 and 13.2). Each arrival is a new location, so a second one focuses again.
+  // An unavailable section lands here with focus in the first field (Requirements 1.2 and
+  // 13.2). Each arrival is a new location, so a second one focuses again.
   const firstField = useRef<HTMLInputElement>(null);
   useEffect(() => { if (wantsFirstField(location.state)) firstField.current?.focus(); }, [location.key, location.state]);
 
   return (
-    <section className="page set-view workspace-view" aria-labelledby="ws-h">
-      <header className="view-head">
-        <div>
-          <h1 id="ws-h">Workspace</h1>
-          {ws
-            ? <p className="sub">Open now: <strong>{ws.name}</strong> <span className="ws-root">({ws.root})</span></p>
-            : <p className="sub">No workspace is open. Choose a folder to keep your notes and projects in.</p>}
-        </div>
-      </header>
-      {workspace.data?.openError ? <p className="error" role="alert">{workspace.data.openError.message}</p> : null}
+    <div className="workspace-view">
+      <section className="set-group" aria-labelledby="settings-workspace-h" id="settings-workspace">
+        <h2 id="settings-workspace-h">Workspace</h2>
+        {ws ? (
+          <dl className="set-list">
+            <div><dt>Name</dt><dd>{ws.name}</dd></div>
+            <div><dt>Folder</dt><dd><code>{ws.root}</code></dd></div>
+            <div><dt>Time zone</dt><dd>{ws.timeZone}</dd></div>
+          </dl>
+        ) : <p className="set-intro">No workspace is open. Choose a folder to keep your notes and projects in.</p>}
+        {workspace.data?.openError ? <p className="error" role="alert">{workspace.data.openError.message}</p> : null}
+      </section>
 
       <section className="set-group" aria-labelledby="ws-open-h">
         <form className="ws-form" onSubmit={(e: FormEvent) => { e.preventDefault(); open.mutate(path.trim()); }} aria-label="Open a folder">
@@ -71,7 +93,7 @@ export function WorkspacePage() {
           <label>Folder path<input ref={firstField} value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus" required /></label>
           <p className="set-hint">Nexus stores notes as .md files and project data in a .nexus folder inside it.</p>
           <div className="ws-actions">
-            <button type="button" className="btn" onClick={() => void browse()}><Icon name="folder" />Browse…</button>
+            <button type="button" className="btn" onClick={() => void browse()}><Icon name="folder" />Browse</button>
             <button type="submit" className="btn btn-primary" disabled={open.isPending}>Open</button>
           </div>
           {open.error ? <ErrorNote error={open.error} /> : null}
@@ -112,10 +134,9 @@ export function WorkspacePage() {
               </li>
             ))}
           </ul>
-          {removed ? <p className="set-hint" role="status">Removed {removed} from the list. The folder is still on disk, and Open a folder brings it back.</p> : null}
           {forget.error ? <ErrorNote error={forget.error} /> : null}
         </section>
       ) : null}
-    </section>
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { notificationsKey, useNotifications } from "../notifications/notifications";
 import { AppearanceSettings } from "../theme/AppearanceSettings";
 import { Toggle } from "../components/Toggle";
+import { WorkspaceSettings } from "./WorkspacePage";
 
 type Cap = "unknown" | "yes" | "no" | "error";
 export interface ProviderView {
@@ -96,17 +97,9 @@ export function SettingsPage() {
 
       {current.id === "appearance" ? <AppearanceSettings /> : null}
 
-      {current.id === "settings-workspace" ? <section className="set-group" aria-labelledby="settings-workspace-h" id="settings-workspace">
-        <h2 id="settings-workspace-h">Workspace</h2>
-        {ws ? (
-          <dl className="set-list">
-            <div><dt>Name</dt><dd>{ws.name}</dd></div>
-            <div><dt>Folder</dt><dd><code>{ws.root}</code></dd></div>
-            <div><dt>Time zone</dt><dd>{ws.timeZone}</dd></div>
-          </dl>
-        ) : <p className="set-intro">No workspace is open.</p>}
-        <p className="set-foot"><Link className="link" to="/workspace">{ws ? "Change workspace" : "Open a workspace"}</Link></p>
-      </section> : null}
+      {/* The open workspace, then opening another, the sample and the recent list: the old
+          Workspace page lives here now (Will, 4 December, DEC-130). */}
+      {current.id === "settings-workspace" ? <WorkspaceSettings /> : null}
 
       {ws && current.id === "settings-editing" ? <EditingSettings workspaceId={ws.workspaceId} /> : null}
 

@@ -10,14 +10,14 @@ import { BoardPage } from "./pages/BoardPage";
 import { CalendarPage } from "./pages/CalendarPage";
 import { GraphPage } from "./pages/GraphPage";
 import { IssuePage } from "./pages/IssuePage";
-import { WorkspacePage } from "./pages/WorkspacePage";
+import { WorkspaceRedirect } from "./pages/WorkspacePage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ConversationPage } from "./pages/ConversationPage";
 import { KeysPage } from "./keys/KeysPage";
 import { ChatPage } from "./chat/ChatPage";
 import { TimetablePage } from "./timetable/TimetablePage";
-import { ShortcutsSheet } from "./shell/Shortcuts";
+import { SHORTCUTS_EVENT, ShortcutsSheet } from "./shell/Shortcuts";
 import { Tooltips } from "./shell/Tooltips";
 import { AgentsPage } from "./agents/AgentsPage";
 import { AgentActivity } from "./agents/AgentActivity";
@@ -39,7 +39,9 @@ import { loadAppearance, receiveAppearance } from "./theme/appearance";
 import { CommandPalette, SearchButton } from "./shell/CommandPalette";
 import { NewMenu } from "./shell/NewMenu";
 import { RailLists } from "./shell/RailLists";
-import { WorkspaceMenu } from "./shell/WorkspaceMenu";
+import { MANAGE_WORKSPACES, WorkspaceMenu } from "./shell/WorkspaceMenu";
+import { ActionToasts } from "./shell/ActionToasts";
+import { historyKey, redoLatest, undoLatest } from "./shell/actionCards";
 import { isPaletteShortcut } from "./shell/palette";
 import { NEEDS_WORKSPACE, focusFirstField, opensWithoutWorkspace, sections, type PageEntry } from "./shell/pages";
 import { Icon } from "./components/Icon";
@@ -222,7 +224,17 @@ function Shell() {
     window.addEventListener("nexus:palette", onAsk);
     return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("keydown", onPlainKey); window.removeEventListener("nexus:palette", onAsk); };
   }, [navigate]);
-  const toWorkspace = (e: ReactMouseEvent) => { e.preventDefault(); navigate("/workspace", { state: focusFirstField }); };
+  const toWorkspace = (e: ReactMouseEvent) => { e.preventDefault(); navigate(MANAGE_WORKSPACES, { state: focusFirstField }); };
+  // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) outside a text field take back or redo the latest action
+  // that offered Undo (DEC-131): a deleted note, a board move, a removed workspace and the rest.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const kind = historyKey(e);
+      if (kind && (kind === "undo" ? undoLatest() : redoLatest())) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // The drawer: the menu button opens it and focus moves in; Escape, the scrim and choosing a
   // link close it, and focus returns to the menu button.
@@ -322,7 +334,13 @@ function Shell() {
             {!narrow ? (
               <div className="sidebar-brand">
                 <span className="brand"><img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" /><span className="brand-name">Nexus</span></span>
-                <button type="button" className="icon-btn rail-btn" onClick={toggleRail} aria-label={rail ? "Expand the side bar" : "Collapse the side bar"} title={`${rail ? "Expand" : "Collapse"} the side bar (Ctrl+\\)`}><Icon name="panel-left" /></button>
+                {/* The shortcuts list sits here, in the head that never scrolls, rather than on
+                    Home (Will, 4 December, DEC-130). Collapsed, it stacks under Expand. */}
+                <span className="sidebar-brand-tools">
+                  <button type="button" className="icon-btn shortcuts-btn" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts (?)"
+                    onClick={() => window.dispatchEvent(new Event(SHORTCUTS_EVENT))}><Icon name="keyboard" /></button>
+                  <button type="button" className="icon-btn rail-btn" onClick={toggleRail} aria-label={rail ? "Expand the side bar" : "Collapse the side bar"} title={`${rail ? "Expand" : "Collapse"} the side bar (Ctrl+\\)`}><Icon name="panel-left" /></button>
+                </span>
               </div>
             ) : null}
             <WorkspaceMenu view={workspace.data} />
@@ -364,10 +382,10 @@ function Shell() {
         {ws ? <ChatPanel key={`chat:${ws.workspaceId}`} workspaceId={ws.workspaceId} slot={chatSlot} enabled={chatHere} /> : null}
         <ChatSlotContext.Provider value={setChatSlot}>
         <main id="main" className="panel" tabIndex={-1}>
-          {needsWorkspace ? <Navigate to="/workspace" replace /> : (
+          {needsWorkspace ? <Navigate to={MANAGE_WORKSPACES} replace /> : (
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/workspace" element={<WorkspacePage />} />
+              <Route path="/workspace" element={<WorkspaceRedirect />} />
               <Route path="/chat" element={<ChatPage />} />
               <Route path="/agents" element={ws && <AgentsPage key={ws.workspaceId} workspaceId={ws.workspaceId} />} />
               <Route path="/capabilities" element={ws && <CapabilitiesPage key={ws.root} workspaceId={ws.workspaceId} workspaceRoot={ws.root} />} />
@@ -396,7 +414,11 @@ function Shell() {
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
       <CommandPalette open={paletteOpen} initial={paletteText} hasWorkspace={!!ws} onClose={() => { setPaletteOpen(false); setPaletteText(""); }} />
       <ShortcutsSheet />
-      {ws ? <AgentActivity workspaceId={ws.workspaceId} /> : null}
+      {/* Agent checks and what was just done share the bottom right corner (DEC-131). */}
+      <div className="corner-cards">
+        {ws ? <AgentActivity workspaceId={ws.workspaceId} /> : null}
+        <ActionToasts />
+      </div>
       <Tooltips />
     </>
   );

@@ -41,7 +41,7 @@ has been verified, and `STATE.md` what comes next.
 - It checks for Node.js, installs the dependencies the first time, builds Nexus and opens
   it in your browser. A Nexus already running for your profile is stopped first, so the new
   build takes over.
-- On the first run, the Workspace page lets you choose a folder or copy the fictional
+- On the first run, Settings' Workspace lets you choose a folder or copy the fictional
   sample.
 - To stop Nexus, press Ctrl+C in its window, or close the window. If it has no window, or to
   free the workspace for the desktop app, double-click `Stop Nexus.bat`.
@@ -70,8 +70,8 @@ from **Settings > Apps > Installed apps**; your notes and `%APPDATA%\Nexus` stay
 
 To run the zip, unzip the folder anywhere you can write to and double-click `Nexus.exe`. The
 build (installer or zip) is not signed, so Windows SmartScreen may say it protected your PC: choose **More
-info**, then **Run anyway**. On the Workspace page, under **Try the sample**, choose **Copy
-and open**. The package keeps its settings in `%APPDATA%\Nexus`, the same profile as
+info**, then **Run anyway**. In Settings' Workspace, which opens first, under **Try the
+sample**, choose **Copy and open**. The package keeps its settings in `%APPDATA%\Nexus`, the same profile as
 `npm start`. To remove it, delete the folder. `README.txt` inside the zip says the same.
 
 ### A second sample: the making of Nexus
@@ -81,8 +81,9 @@ folders, three projects with 31 issues, and a calendar running up to the submiss
 the kickoff sample, it is real project history, condensed from this repository's documents
 (DEC-035). Its `Repository` folder holds those documents themselves, with the same words;
 `node scripts/sample-docs.mjs` refreshes it after they change (DEC-127). Copy the sample
-somewhere first, so the repository's copy stays unchanged, then type the copy's path on the
-Workspace page:
+somewhere first, so the repository's copy stays unchanged, then open the copy from the
+workspace menu at the top of the side bar (**Open folder as workspace**), or type its path in
+**Settings > Workspace**:
 
 ```powershell
 Copy-Item -Recurse samples\making-of-nexus "$HOME\Documents\The making of Nexus"
@@ -190,8 +191,8 @@ Desktop app on the same try workspace:
 npm run desktop      # close the browser service first: one writer per workspace
 ```
 
-If the browser service is still running, the desktop app opens on the
-Workspace page with a message that the workspace is in use. This is the
+If the browser service is still running, the desktop app opens on
+Settings' Workspace with a message that the workspace is in use. This is the
 single-writer lock at work.
 
 Start again from a clean sample with `npm run try:reset`.

@@ -2305,3 +2305,46 @@ Window circled: "remove".)
   Ctrl++ to zoom in, Ctrl+- to zoom out, Ctrl+0 to reset, F11 for full screen, and, in a run
   from the repository only, Ctrl+R to reload and Ctrl+Shift+I or F12 for the developer tools.
 - **Ctrl+W no longer closes the window,** which the default menu's Close did.
+
+## DEC-130: Switch workspaces from a popover, and manage them in Settings
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, with screenshots of Manuscript's vault
+menu and of the Workspace page: "allow the user to switch workspace (vaults) without having to
+also go to a dedicated workspace. Do so like Manuscript", and "Settings -> Workspace page is
+redundant… Remove that page".)
+- **One popover, two buttons.** The side bar's workspace button and the notes tree's foot open the
+  same menu: Open now (the workspace's name and folder), Show the workspace folder (in a browser
+  tab, Copy the folder path, since a page cannot open a folder), Recent workspaces (one click
+  opens one), Open folder as workspace (the folder dialog) and Manage workspaces. From the side
+  bar, a switch goes Home; from the notes tree it stays in Notes, as Manuscript's does.
+- **Settings' Workspace is the only Workspace page.** It shows the open workspace's name, folder
+  and time zone, then Open a folder, Try the sample and Recent. The old page's address,
+  /workspace, and every link that led there, including the sections that need a workspace while
+  none is open, now open Settings at #settings-workspace, with focus in Folder path where it was
+  before. Manage workspaces goes there too.
+- **Show the workspace folder** asks the desktop app's main process to open the folder in the
+  file manager. It accepts only an absolute path to an existing folder, never a file, so it
+  cannot be used to run anything.
+- **The keyboard shortcuts button moved** from Home's header to the side bar's fixed head, beside
+  the collapse button, so it is on every page and does not scroll away. In the collapsed rail the
+  two buttons stack above the workspace tile and nothing overlaps.
+
+## DEC-131: Corner cards say what was done, with Undo and Redo
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, with Temporal's "Task deleted · Undo"
+and "Undone: Deleted task · Redo" cards for reference: "when an action is done like
+creating/adding, deleting/removing, changing/updating, undoing and re-doing, a card should pop up
+in the bottom right temporarily… this isnt just restricted to removing a workspace".)
+- **A card for each action.** Adding, deleting, removing, changing, undoing and redoing show a
+  short card at the bottom right, above the agent activity card, saying what happened in words
+  (Removed “second” from the list. The folder is still on disk.). At most three show at once; a
+  card goes after five seconds, or nine when it offers a button, and stays while the pointer or
+  focus is on it. Errors are cards too, announced as alerts; the rest are status messages.
+- **Undo where it can be undone.** An action that can be reversed offers Undo; Undo shows
+  Undone: … with Redo, and Redo shows Redone: … with Undo again. Ctrl+Z undoes the latest one and
+  Ctrl+Shift+Z or Ctrl+Y redoes it, outside text fields, the editor, dialogs and menus, where the
+  keys keep their own meaning. Nexus remembers the last 30 actions this way, until the page
+  reloads.
+- **Removing a workspace from the list can be undone.** Undo puts the entry back in its place by
+  when it was opened, through a new POST /api/v1/workspace/remember, which takes the path and the
+  time it was last opened.

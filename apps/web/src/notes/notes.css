@@ -511,6 +511,10 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 /* The workspace at the foot, as Manuscript's vault switcher: quiet, with the up and down chevrons. */
 .note-workspace { border-top: 0; color: var(--ink-2); font-size: 12.5px; font-weight: 550; border-radius: 6px; }
 .note-workspace:hover { background: var(--hover); }
+/* It opens the workspace popover (DEC-130), so it is a button in a menu wrapper at the foot. */
+.menu-wrap:has(> .note-workspace) { margin-top: auto; }
+button.note-workspace { justify-content: flex-start; width: 100%; margin-top: 0; border: 0; background: none; text-align: left; }
+button.note-workspace:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
 
 /* Delete in a note's right-click menu (2 December). */
 .note-context button.is-danger { color: var(--bad); }

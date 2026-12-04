@@ -2,6 +2,8 @@
 interface NexusNative {
   appInfo(): { version: string; platform: string };
   pickWorkspaceFolder(): Promise<string | null>;
+  /** Opens a folder in the system's file manager (DEC-130). False if it is not a folder. */
+  showFolder(path: string): Promise<boolean>;
   /** B4: called with a reminder path when a native notification is clicked. Returns an unsubscribe function. */
   onNavigate?(listener: (path: string) => void): () => void;
 }

@@ -113,6 +113,8 @@ export function serialise<T>(schema: z.ZodType<T>, value: unknown): string {
 
 export const SessionRequest = z.strictObject({ launchCode: z.string().min(16).max(64) });
 export const OpenWorkspaceRequest = z.strictObject({ path: z.string().min(1).max(1024) });
+/** Undo for Remove from the list (DEC-122, DEC-131): the entry goes back with its time. */
+export const RememberWorkspaceRequest = z.strictObject({ path: z.string().min(1).max(1024), openedAt: z.iso.datetime() });
 export const SampleWorkspaceRequest = z.strictObject({ targetPath: z.string().min(1).max(1024) });
 export const CreateNoteRequest = z.strictObject({ path: z.string().min(1).max(512), content: z.string().max(2_000_000) });
 export const CreateFolderRequest = z.strictObject({

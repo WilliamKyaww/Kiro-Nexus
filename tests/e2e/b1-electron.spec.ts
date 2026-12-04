@@ -69,7 +69,7 @@ test("desktop window is sandboxed, shows the same UI and keeps a note across rel
   await expect.poll(zoom).toBe(0);
   expect(await win.evaluate(() => typeof (window as unknown as { require?: unknown }).require)).toBe("undefined");
   // onNavigate (B4) only receives reminder paths from main; it cannot reach anything else.
-  expect(await win.evaluate(() => Object.keys(window.nexusNative ?? {}).sort())).toEqual(["appInfo", "onNavigate", "pickWorkspaceFolder"]); // keys go to the service vault over HTTP (DEC-045)
+  expect(await win.evaluate(() => Object.keys(window.nexusNative ?? {}).sort())).toEqual(["appInfo", "onNavigate", "pickWorkspaceFolder", "showFolder"]); // keys go to the service vault over HTTP (DEC-045)
 
   await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
   await win.getByRole("button", { name: "Add a note" }).click();
@@ -102,7 +102,7 @@ test("desktop app refuses a workspace the browser service already holds, and say
     const lockBefore = await readFile(join(ws, ".nexus", "lock"), "utf8");
     const app = await launch(join(base, "desktop-profile"), ws);
     const win = await app.firstWindow();
-    await expect(win.getByRole("heading", { name: "Workspace" })).toBeVisible({ timeout: 30_000 });
+    await expect(win.getByRole("heading", { name: "Workspace", exact: true })).toBeVisible({ timeout: 30_000 }); // Settings' Workspace (DEC-130)
     await expect(win.getByRole("alert")).toContainText(`open in another Nexus instance (pid ${browserService.child.pid}, port ${browserService.port})`);
     await app.close();
     expect(await readFile(join(ws, ".nexus", "lock"), "utf8")).toBe(lockBefore);

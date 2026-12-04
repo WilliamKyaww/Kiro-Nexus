@@ -2,8 +2,8 @@
 // code and loads the same web UI in a sandboxed window (architecture 4.2).
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, safeStorage, shell, utilityProcess, type IpcMainInvokeEvent, type UtilityProcess } from "electron";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { AgentNotificationId, appearanceFromText, effectiveTheme, NativeAgentNotification, type Appearance } from "@nexus/schema";
 import { installWebPane } from "./web-pane";
@@ -276,6 +276,15 @@ ipcMain.handle("nexus:pick-workspace-folder", async (event) => {
     ? await dialog.showOpenDialog(win, { title: "Choose a Nexus workspace folder", properties: ["openDirectory", "createDirectory"] })
     : await dialog.showOpenDialog({ title: "Choose a Nexus workspace folder", properties: ["openDirectory", "createDirectory"] });
   return result.canceled ? null : (result.filePaths[0] ?? null);
+});
+
+// The workspace popover's Show the workspace folder (DEC-130). Only an existing folder is opened:
+// shell.openPath would run a file with its default program.
+ipcMain.handle("nexus:show-folder", async (event, path: unknown) => {
+  if (!fromAppOrigin(event)) throw new Error("Invalid sender.");
+  if (typeof path !== "string" || !path || !isAbsolute(path)) return false;
+  try { if (!statSync(path).isDirectory()) return false; } catch { return false; }
+  return (await shell.openPath(path)) === "";
 });
 
 async function stopService(): Promise<void> {

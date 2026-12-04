@@ -25,10 +25,12 @@ async function sampleCopy(name = "ws"): Promise<string> {
 }
 
 test.describe("with no workspace open", () => {
-  test("the sections that need a workspace say why, and lead to the Workspace page's first field", async ({ page }) => {
+  test("the sections that need a workspace say why, and lead to Settings' Workspace and its first field", async ({ page }) => {
     svc = await startService(join(base, "profile"));
     await page.goto(await launchUrl(svc));
-    await expect(page.getByRole("heading", { name: "Workspace", level: 1 })).toBeVisible();
+    // The Workspace page is Settings' Workspace now (DEC-130).
+    await expect(page).toHaveURL(/\/settings#settings-workspace$/);
+    await expect(page.getByRole("heading", { name: "Workspace", level: 2 })).toBeVisible();
     for (const name of ["Home", "Notes", "Graph", "Projects", "Calendar", "Notifications"]) {
       const link = sections(page).getByRole("link", { name, exact: true });
       await expect(link, name).toHaveAttribute("aria-disabled", "true");
@@ -37,22 +39,25 @@ test.describe("with no workspace open", () => {
     await expect(sections(page).getByText("Open a workspace first")).toBeVisible();
     await expect(sections(page).getByRole("link", { name: "Settings", exact: true })).not.toHaveAttribute("aria-disabled", "true");
 
-    // From another page, by keyboard: the link keeps the user on the Workspace page and moves focus.
+    // From another category, by keyboard: the link leads to Settings' Workspace and moves focus.
     await sections(page).getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(page.getByLabel("Folder path")).toHaveCount(0);
     await sections(page).getByRole("link", { name: "Notes", exact: true }).focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/workspace$/);
+    await expect(page).toHaveURL(/\/settings#settings-workspace$/);
     await expect(page.getByLabel("Folder path")).toBeFocused();
-    // And by pointer, from the Workspace page itself.
-    await page.getByRole("heading", { name: "Workspace", level: 1 }).click();
+    // And by pointer, from Settings' Workspace itself.
+    await page.getByRole("heading", { name: "Settings", level: 1 }).click();
     await sections(page).getByRole("link", { name: "Calendar", exact: true }).click({ force: true });
-    await expect(page).toHaveURL(/\/workspace$/);
+    await expect(page).toHaveURL(/\/settings#settings-workspace$/);
     await expect(page.getByLabel("Folder path")).toBeFocused();
 
-    // A direct address still goes to the Workspace page.
+    // A direct address goes there too, and so does the old Workspace page's address.
     await page.goto(`http://127.0.0.1:${svc.port}/notes`);
-    await expect(page).toHaveURL(/\/workspace$/);
+    await expect(page).toHaveURL(/\/settings#settings-workspace$/);
+    await page.goto(`http://127.0.0.1:${svc.port}/workspace`);
+    await expect(page).toHaveURL(/\/settings#settings-workspace$/);
   });
 
   test("Settings works: appearance and providers, and says no workspace is open for the rest", async ({ page }) => {
@@ -302,18 +307,23 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     const switcher = page.getByRole("button", { name: `Workspace: ${firstName}` });
     await expect(switcher).toHaveAttribute("aria-haspopup", "menu");
     await switcher.click();
+    // As Manuscript's vault menu (DEC-130): the workspace open now, its folder, the recent ones,
+    // Open folder as workspace and Manage workspaces. A browser tab copies the folder's path.
     const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem")).toHaveText([/^second/, "Open another folder…", "Manage workspaces…"]);
-    await expect(menu.getByRole("menuitem").first()).toContainText(second);
+    await expect(menu.locator(".menu-heading")).toHaveText(["Open now", "Recent workspaces"]);
+    await expect(menu.locator(".menu-note")).toContainText(first);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Copy the folder path", /^second/, "Open folder as workspace", "Manage workspaces"]);
+    await expect(menu.getByRole("menuitem", { name: /^second/ })).toContainText(second);
     await menu.getByRole("menuitem", { name: /^second/ }).click();
     await expect(page.getByRole("button", { name: "Workspace: Fictional second team" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
+    await expect(page.getByTestId("action-toast")).toContainText("Opened “second”");
     expect((await api("GET", "/workspace")).body.workspace.root).toBe(second);
 
     await page.getByRole("button", { name: "Workspace: Fictional second team" }).click();
-    // Open another folder… is a popup, as Manuscript's (2 December): choose a folder in Nexus's
+    // Open folder as workspace is a popup, as Manuscript's (2 December): choose a folder in Nexus's
     // own folder browser (a browser tab cannot learn a picked folder's path), then open it.
-    await page.getByRole("menuitem", { name: "Open another folder…" }).click();
+    await page.getByRole("menuitem", { name: "Open folder as workspace" }).click();
     const dialog = page.getByRole("dialog", { name: "Open folder as workspace" });
     await expect(dialog.getByLabel("Or type its path")).toBeFocused();
     await dialog.getByRole("button", { name: "Choose a folder…" }).click();
@@ -327,19 +337,30 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     expect((await api("GET", "/workspace")).body.workspace.root).toBe(first);
 
     // Remove from the list (DEC-122): the folder stays on disk, and the open one cannot go.
+    // Manage workspaces is Settings' Workspace (DEC-130).
     await page.getByRole("button", { name: `Workspace: ${firstName}` }).click();
-    await page.getByRole("menuitem", { name: "Manage workspaces…" }).click();
+    await page.getByRole("menuitem", { name: "Manage workspaces" }).click();
+    await expect(page).toHaveURL(/\/settings#settings-workspace$/);
     const recent = page.getByRole("list", { name: "Recent workspaces" });
     await expect(recent.getByRole("button", { name: `Remove ${first} from the list` })).toHaveCount(0);
     await recent.getByRole("button", { name: `Remove ${second} from the list` }).click();
-    await expect(page.getByText("Removed second from the list. The folder is still on disk")).toBeVisible();
+    // A corner card says so, with Undo, which puts it back; Redo takes it off again (DEC-131).
+    const card = page.getByTestId("action-toast").filter({ hasText: "Removed “second” from the list. The folder is still on disk." });
+    await expect(card).toBeVisible();
+    await expect(recent.getByText(second)).toHaveCount(0);
+    expect((await api("GET", "/workspace")).body.recent.map((r: { path: string }) => r.path)).toEqual([first]);
+    await card.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByTestId("action-toast").filter({ hasText: "Undone: Removed “second”" })).toBeVisible();
+    await expect(recent.getByText(second)).toBeVisible();
+    expect((await api("GET", "/workspace")).body.recent.map((r: { path: string }) => r.path)).toEqual([first, second]);
+    await page.getByTestId("action-toast").filter({ hasText: "Undone:" }).getByRole("button", { name: "Redo" }).click();
     await expect(recent.getByText(second)).toHaveCount(0);
     expect((await api("GET", "/workspace")).body.recent.map((r: { path: string }) => r.path)).toEqual([first]);
     await expect(readFile(manifest, "utf8")).resolves.toContain("Fictional second team");
     const refused = await api("POST", "/workspace/forget", { path: first });
     expect([refused.status, refused.body.error.code]).toEqual([409, "CONFLICT"]);
     await page.getByRole("button", { name: `Workspace: ${firstName}` }).click();
-    await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Open another folder…", "Manage workspaces…"]);
+    await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Copy the folder path", "Open folder as workspace", "Manage workspaces"]);
   });
 
   test("at 390 px the shell stays usable: search, New, the lists behind one button and the Dark mode switch", async ({ page }) => {
@@ -414,7 +435,7 @@ test("evidence: screenshots of the shell in both themes, at desktop and 390 px",
     await page.setViewportSize({ width: 1360, height: 900 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(await launchUrl(bare));
-    await expect(page.getByRole("heading", { name: "Workspace", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Workspace", level: 2 })).toBeVisible();
     await shoot("desktop-light-no-workspace");
     await page.setViewportSize({ width: 390, height: 844 });
     await shoot("mobile-light-no-workspace");
