@@ -325,6 +325,21 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await dialog.getByRole("button", { name: "Open", exact: true }).click();
     await expect(page.getByRole("button", { name: `Workspace: ${firstName}` })).toBeVisible();
     expect((await api("GET", "/workspace")).body.workspace.root).toBe(first);
+
+    // Remove from the list (DEC-122): the folder stays on disk, and the open one cannot go.
+    await page.getByRole("button", { name: `Workspace: ${firstName}` }).click();
+    await page.getByRole("menuitem", { name: "Manage workspaces…" }).click();
+    const recent = page.getByRole("list", { name: "Recent workspaces" });
+    await expect(recent.getByRole("button", { name: `Remove ${first} from the list` })).toHaveCount(0);
+    await recent.getByRole("button", { name: `Remove ${second} from the list` }).click();
+    await expect(page.getByText("Removed second from the list. The folder is still on disk")).toBeVisible();
+    await expect(recent.getByText(second)).toHaveCount(0);
+    expect((await api("GET", "/workspace")).body.recent.map((r: { path: string }) => r.path)).toEqual([first]);
+    await expect(readFile(manifest, "utf8")).resolves.toContain("Fictional second team");
+    const refused = await api("POST", "/workspace/forget", { path: first });
+    expect([refused.status, refused.body.error.code]).toEqual([409, "CONFLICT"]);
+    await page.getByRole("button", { name: `Workspace: ${firstName}` }).click();
+    await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Open another folder…", "Manage workspaces…"]);
   });
 
   test("at 390 px the shell stays usable: search, New, the lists behind one button and the Dark mode switch", async ({ page }) => {

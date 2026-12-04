@@ -2,7 +2,7 @@
 import { EventEmitter } from "node:events";
 import { resolve } from "node:path";
 import { NexusError } from "./errors";
-import { addRecent, readRecent } from "./profile";
+import { addRecent, readRecent, removeRecent } from "./profile";
 import { WorkspaceService, type ChangeEvent } from "./workspace/service";
 
 export type Logger = (line: string) => void;
@@ -85,5 +85,11 @@ export class AppState {
 
   async recent() {
     return readRecent(this.profileDir);
+  }
+
+  /** Takes a workspace off the recent list, never the open one; its folder stays (DEC-122). */
+  async forget(path: string) {
+    if (this.service && this.service.root === resolve(path)) throw new NexusError("CONFLICT", "This workspace is open. Open another one before you remove it from the list.");
+    return removeRecent(this.profileDir, path);
   }
 }

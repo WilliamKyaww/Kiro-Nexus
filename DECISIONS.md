@@ -2136,6 +2136,19 @@ the type as a separate choice and the category optional.)
   question put to Will listed one. The category shows as a chip beside the job's name. It is
   optional in the schema (`category`), so existing jobs read unchanged.
 
+## DEC-122: Remove a workspace from the list
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Also add a feature to remove
+workspaces." Will chose Remove from list: the folder stays on disk.)
+- The Workspace page's Recent list has a remove button (×, named "Remove <path> from the list")
+  at the end of every row but the open workspace's. It takes the path off the profile's
+  `recent.json`. The folder, its notes and its `.nexus` data stay as they are, and a note says
+  so: "Removed … from the list. The folder is still on disk, and Open a folder brings it back."
+- The open workspace cannot be removed. The service refuses with 409 CONFLICT: "This
+  workspace is open. Open another one before you remove it from the list."
+- The switcher's list then leaves it out. Opening the folder again puts it back at the top.
+- New route: `POST /api/v1/workspace/forget` with `{ path }`, answering `{ recent }`.
+
 ## DEC-124: A timetable block opens a popup, as Temporal's
 
 3 December 2026 (Claude Code, Opus 5.5, at Will's request: "May be a full popup is better for

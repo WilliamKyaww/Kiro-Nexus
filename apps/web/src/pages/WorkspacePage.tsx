@@ -9,6 +9,7 @@ import { wantsFirstField } from "../shell/pages";
 import { exactTime, relativeTime, useNow } from "../shell/time";
 import "../shell/shell.css";
 import { FolderBrowser } from "../shell/OpenFolderDialog";
+import { folderName } from "../shell/WorkspaceMenu";
 import { Modal } from "../components/Modal";
 
 /** Open a folder, copy the sample or reopen a recent one, in Settings-like groups (UI port, stream E). */
@@ -32,6 +33,12 @@ export function WorkspacePage() {
   };
   const open = useMutation({ mutationFn: (p: string) => api.post("/workspace/open", { path: p }), onSuccess: done });
   const sample = useMutation({ mutationFn: (p: string) => api.post("/workspace/sample", { targetPath: p }), onSuccess: done });
+  // Remove from the list (Will, 3 December, DEC-122): only the list changes; the folder stays.
+  const [removed, setRemoved] = useState<string | null>(null);
+  const forget = useMutation({
+    mutationFn: (p: string) => api.post("/workspace/forget", { path: p }),
+    onSuccess: async (_, p) => { setRemoved(folderName(p)); await client.invalidateQueries({ queryKey: ["workspace"] }); },
+  });
   const ws = workspace.data?.workspace;
   // Browse: the system's folder picker on the desktop; in a browser tab, Nexus's own folder
   // browser, since a page cannot learn a picked folder's path (DEC-054).
@@ -89,7 +96,7 @@ export function WorkspacePage() {
       {workspace.data?.recent.length ? (
         <section className="set-group" aria-labelledby="ws-recent-h">
           <h2 id="ws-recent-h">Recent</h2>
-          <ul className="rows-boxed ws-recent">
+          <ul className="rows-boxed ws-recent" aria-label="Recent workspaces">
             {workspace.data.recent.map((r) => (
               <li key={r.path}>
                 <button type="button" className="row" onClick={() => open.mutate(r.path)}>
@@ -100,9 +107,13 @@ export function WorkspacePage() {
                   </span>
                   {ws?.root === r.path ? <span className="row-meta">Open now</span> : <Icon name="chevron-right" className="row-go" />}
                 </button>
+                {ws?.root !== r.path ? <button type="button" className="icon-btn ws-forget" aria-label={`Remove ${r.path} from the list`}
+                  data-tip="Remove from the list. The folder stays on disk." disabled={forget.isPending} onClick={() => forget.mutate(r.path)}><Icon name="x" /></button> : null}
               </li>
             ))}
           </ul>
+          {removed ? <p className="set-hint" role="status">Removed {removed} from the list. The folder is still on disk, and Open a folder brings it back.</p> : null}
+          {forget.error ? <ErrorNote error={forget.error} /> : null}
         </section>
       ) : null}
     </section>

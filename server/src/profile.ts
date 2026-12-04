@@ -51,6 +51,16 @@ export async function readRecent(profile: string): Promise<RecentEntry[]> {
   }
 }
 
+/** Takes a workspace off the recent list (DEC-122). Its folder is left as it is. */
+export async function removeRecent(profile: string, path: string): Promise<RecentEntry[]> {
+  const before = await readRecent(profile);
+  const recent = before.filter((r) => resolve(r.path) !== resolve(path));
+  if (recent.length === before.length) return recent;
+  await mkdir(profile, { recursive: true });
+  await atomicWrite(join(profile, "recent.json"), JSON.stringify({ recent }, null, 2) + "\n");
+  return recent;
+}
+
 export async function addRecent(profile: string, path: string): Promise<RecentEntry[]> {
   const existing = (await readRecent(profile)).filter((r) => resolve(r.path) !== resolve(path));
   const recent = [{ path: resolve(path), openedAt: new Date().toISOString() }, ...existing].slice(0, 10);

@@ -142,6 +142,11 @@ export function createApp(options: AppOptions): FastifyInstance {
     await state.open(path);
     return { ok: true };
   });
+  // Remove from the list (DEC-122): the folder and everything in it stay on disk.
+  app.post("/api/v1/workspace/forget", async (request) => {
+    const { path } = parseBody(OpenWorkspaceRequest, request.body);
+    return { recent: await state.forget(path) };
+  });
   app.post("/api/v1/workspace/sample", async (request) => {
     const { targetPath } = parseBody(SampleWorkspaceRequest, request.body);
     if (!isAbsolute(targetPath)) throw new NexusError("BAD_PATH", "Enter the full path of a new, empty folder.");
