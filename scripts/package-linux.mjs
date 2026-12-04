@@ -24,6 +24,10 @@ const electronVersion = JSON.parse(await readFile(join(root, "node_modules", "el
 const electronDist = join(root, "node_modules", "electron", "dist");
 
 if (process.platform !== "linux") throw new Error("The Linux packages are built on Linux (the GitHub workflow linux.yml does it on Ubuntu).");
+// Electron 45 fetches its runtime when asked (its install.js), not when npm installs it.
+if (!existsSync(join(electronDist, "electron"))) {
+  execFileSync(process.execPath, [join(root, "node_modules", "electron", "install.js")], { cwd: root, stdio: "inherit" });
+}
 if (!existsSync(join(electronDist, "electron"))) throw new Error(`No Linux Electron runtime at ${electronDist}`);
 
 const out = join(root, "out", "linux");
