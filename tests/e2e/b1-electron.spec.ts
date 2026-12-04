@@ -58,6 +58,15 @@ test("desktop window is sandboxed, shows the same UI and keeps a note across rel
     return { sandbox: p?.sandbox, contextIsolation: p?.contextIsolation, nodeIntegration: p?.nodeIntegration, webSecurity: p?.webSecurity };
   });
   expect(prefs).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true });
+  // No menu bar (DEC-129), yet Ctrl+= still zooms and Ctrl+0 resets, as the default menu did.
+  expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu() === null)).toBe(true);
+  // Keys are sent as Electron's own input, as a keyboard's are: Playwright's skip before-input-event.
+  const zoom = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomLevel());
+  const press = (keyCode: string) => app.evaluate(({ BrowserWindow }, key) => { BrowserWindow.getAllWindows()[0]!.webContents.sendInputEvent({ type: "keyDown", keyCode: key, modifiers: ["control"] }); }, keyCode);
+  await press("=");
+  await expect.poll(zoom).toBe(0.5);
+  await press("0");
+  await expect.poll(zoom).toBe(0);
   expect(await win.evaluate(() => typeof (window as unknown as { require?: unknown }).require)).toBe("undefined");
   // onNavigate (B4) only receives reminder paths from main; it cannot reach anything else.
   expect(await win.evaluate(() => Object.keys(window.nexusNative ?? {}).sort())).toEqual(["appInfo", "onNavigate", "pickWorkspaceFolder"]); // keys go to the service vault over HTTP (DEC-045)

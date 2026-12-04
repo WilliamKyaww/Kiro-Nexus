@@ -2292,3 +2292,16 @@ it we'll keep it, if not we won't.")
   new logo needs one command. Pixels are scaled premultiplied, so the N's edges keep their colour.
 - **On trial.** It is one commit, so reverting it brings the navy tiles back. An installed Nexus
   shows the new taskbar icon once its installer is rebuilt.
+
+## DEC-129: The desktop window has no menu bar
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, a screenshot of File, Edit, View and
+Window circled: "remove".)
+- **No menu.** On Windows and Linux the desktop app sets no application menu, so the window shows
+  only its title bar above Nexus's own side bar, and Alt shows nothing. macOS keeps its menu,
+  which sits in the system's bar.
+- **The useful keys stay.** The page keeps its own editing keys (copy, paste, undo and the rest
+  work in text without a menu). The window handles the few the default menu gave: Ctrl+= or
+  Ctrl++ to zoom in, Ctrl+- to zoom out, Ctrl+0 to reset, F11 for full screen, and, in a run
+  from the repository only, Ctrl+R to reload and Ctrl+Shift+I or F12 for the developer tools.
+- **Ctrl+W no longer closes the window,** which the default menu's Close did.

@@ -1,6 +1,6 @@
 // Electron main: starts the local service in a utilityProcess, mints a launch
 // code and loads the same web UI in a sandboxed window (architecture 4.2).
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, safeStorage, shell, utilityProcess, type IpcMainInvokeEvent, type UtilityProcess } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, safeStorage, shell, utilityProcess, type IpcMainInvokeEvent, type UtilityProcess } from "electron";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -191,6 +191,29 @@ function windowBackground(): string {
   const a = appearanceFromText(text);
   return effectiveTheme(a, nativeTheme.shouldUseDarkColors) === "dark" ? CANVAS[a.dark] : CANVAS[a.light];
 }
+// Nexus's window has no menu bar (Will, 4 December 2026, DEC-129). Outside macOS, whose menu sits in
+// the system's bar, the menu is removed; the page keeps its own editing keys, and the few the
+// default menu gave are handled here: zoom (Ctrl+= or Ctrl++, Ctrl+-, Ctrl+0), full screen (F11)
+// and, in a run from the repository, reload (Ctrl+R) and the developer tools (Ctrl+Shift+I, F12).
+// Ctrl+W no longer closes the window.
+function windowKeys(win: BrowserWindow): void {
+  if (process.platform === "darwin") return;
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.alt) return;
+    const wc = win.webContents;
+    const mod = input.control || input.meta;
+    const key = input.key.toLowerCase();
+    if (mod && (key === "=" || key === "+")) wc.setZoomLevel(Math.min(wc.getZoomLevel() + 0.5, 5));
+    else if (mod && key === "-") wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3));
+    else if (mod && key === "0") wc.setZoomLevel(0);
+    else if (!mod && key === "f11") win.setFullScreen(!win.isFullScreen());
+    else if (!app.isPackaged && mod && !input.shift && key === "r") wc.reload();
+    else if (!app.isPackaged && ((mod && input.shift && key === "i") || (!mod && key === "f12"))) wc.toggleDevTools();
+    else return;
+    event.preventDefault();
+  });
+}
+
 async function createWindow(): Promise<void> {
   const port = servicePort ?? (servicePort = await startService());
   const origin = `http://127.0.0.1:${port}`;
@@ -220,6 +243,7 @@ async function createWindow(): Promise<void> {
     mainWindow.setAppDetails({ appId: APP_ID, appIconPath: appIcon, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: "Nexus" });
   }
   const wc = mainWindow.webContents;
+  windowKeys(mainWindow);
   installWebPane(mainWindow, origin);
   wc.setWindowOpenHandler(({ url }) => {
     if (webUrl(url)) void shell.openExternal(url);
@@ -270,6 +294,7 @@ if (!singleInstance) {
 } else {
   app.on("second-instance", () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
   app.whenReady().then(() => {
+    if (process.platform !== "darwin") Menu.setApplicationMenu(null);
     if (process.platform === "win32") Notification.handleActivation(details => {
       if (details.type !== "click") return;
       const [id, workspaceId, ...extra] = details.arguments.split(":");
