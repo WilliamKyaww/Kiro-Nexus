@@ -191,6 +191,22 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .preview table { display: block; max-width: 100%; margin: 0 0 14px; overflow-x: auto; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
 .preview :is(th, td) { padding: 6px 12px; border: 1px solid var(--grid); text-align: left; vertical-align: top; }
 .preview th { background: var(--sunk); color: var(--ink); font-weight: 600; }
+/* GitHub links as Manuscript shows them (DEC-123): GitHub's mark, unchanged, in black or in white
+   on a dark theme as GitHub's logo terms ask, then a short bold name on a soft fill. */
+.gh-mark { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 0; vertical-align: -2px; }
+[data-theme="dark"] .gh-mark { filter: invert(1); }
+.gh-chip { display: inline-flex; align-items: center; gap: 5px; }
+.gh-chip.is-bare, .live-markdown .live-gh { padding: 0 7px; border-radius: 6px; background: var(--fill-2); color: var(--ink); }
+.preview a:has(> .gh-chip.is-bare) { text-decoration: none; }
+.preview a:has(> .gh-chip.is-bare):hover .gh-chip { background: var(--fill-3); }
+.gh-chip.is-bare strong, .live-markdown .live-gh strong { font-weight: 650; }
+.live-markdown .live-gh { display: inline-flex; align-items: center; gap: 5px; line-height: 1.6; cursor: text; }
+.live-markdown .live-gh-mark { margin-inline-end: 4px; }
+/* Tables away from the cursor, drawn as the preview draws them (DEC-123). */
+.live-markdown .live-table { max-width: 100%; margin: 4px 0 10px; overflow-x: auto; cursor: text; }
+.live-markdown .live-table table { border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.live-markdown .live-table :is(th, td) { padding: 6px 12px; border: 1px solid var(--grid); text-align: left; vertical-align: top; }
+.live-markdown .live-table th { background: var(--sunk); color: var(--ink); font-weight: 600; }
 
 /* Checklists: the wireframe's drawn boxes, iris when checked, amber when the check awaits review. */
 .preview ul.contains-task-list { padding-left: 0; list-style: none; }

@@ -2149,6 +2149,26 @@ workspaces." Will chose Remove from list: the folder stays on disk.)
 - The switcher's list then leaves it out. Opening the folder again puts it back at the top.
 - New route: `POST /api/v1/workspace/forget` with `{ path }`, answering `{ recent }`.
 
+## DEC-123: GitHub links and tables in a note, as Manuscript shows them
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "in the notes page, make it show
+GitHub links better and also tables like Manuscript", with screenshots of a note in each app.)
+- **GitHub addresses.** A bare address on github.com (`https://…` or `<https://…>`) shows as
+  GitHub's mark and a short bold name on a soft fill, in the preview and in Live Markdown away
+  from the cursor. The name follows Manuscript's: the repository (`harbour-survey`), with its
+  branch (`harbour-survey (main)`), a folder or file in it (`tides · harbour-survey`), an issue
+  or pull request (`harbour-survey#12`), a commit (`harbour-survey@0123456`) or the account. A
+  link with its own words (`[project board](https://github.com/…)`) keeps them, led by the mark.
+- **Opening one.** In the preview a click opens it as any link does. In the editor a click puts
+  the cursor there, which shows the address to edit; Ctrl+click (Cmd+click) opens it.
+- **The mark** is GitHub's own Octicons `mark-github`, unchanged: black in light themes, white in
+  dark ones, as GitHub's logo terms ask, and only beside a link to GitHub (`docs/licences.md`).
+- **Tables.** In Live Markdown a GitHub-flavoured table away from the cursor is drawn as a table,
+  as the preview draws it, with each column's alignment and its cells' bold, italics, code,
+  strikethrough, links and note links. A click in it, or the cursor reaching it, shows the
+  Markdown to edit. The table is built from elements, never from HTML.
+- Other bare addresses in Live Markdown are now coloured as links.
+
 ## DEC-124: A timetable block opens a popup, as Temporal's
 
 3 December 2026 (Claude Code, Opus 5.5, at Will's request: "May be a full popup is better for

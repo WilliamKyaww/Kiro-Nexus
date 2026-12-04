@@ -11,6 +11,8 @@ import { completableLinkAt, completion, headingNoteProblem, headingSuggestions, 
 import { api } from "../api";
 import type { NoteView } from "@nexus/schema";
 import { parseWikilinks, tagMatches } from "@nexus/markdown";
+import { githubLabel } from "./github";
+import { GitHubChip, GitHubMarkWidget, liveTables } from "./livePreview";
 
 const marks = new Set(["HeaderMark", "EmphasisMark", "CodeMark", "StrikethroughMark"]);
 
@@ -105,7 +107,26 @@ function presentation(view: EditorView): DecorationSet {
         // Away from the cursor a link shows its label only: [label](url) reads as label.
         const close = node.node.getChildren("LinkMark").find((m) => view.state.sliceDoc(m.from, m.to) === "]");
         if (close && view.state.sliceDoc(node.from, node.from + 1) === "[" && !active(node.from, node.to)) {
-          ranges.push(Decoration.replace({}).range(node.from, node.from + 1), Decoration.replace({}).range(close.from, node.to));
+          // A link to GitHub is led by GitHub's mark (DEC-123).
+          const target = node.node.getChild("URL");
+          const github = target ? githubLabel(view.state.sliceDoc(target.from, target.to)) : null;
+          ranges.push((github ? Decoration.replace({ widget: new GitHubMarkWidget() }) : Decoration.replace({})).range(node.from, node.from + 1),
+            Decoration.replace({}).range(close.from, node.to));
+        }
+      } else if (kind === "URL" && !["Link", "Image", "Autolink"].includes(node.node.parent?.name ?? "")) {
+        // A bare address (DEC-123): a GitHub one shows as the mark and a short name, as
+        // Manuscript's; any other reads as a link.
+        const url = view.state.sliceDoc(node.from, node.to);
+        const label = githubLabel(url);
+        if (label && !active(node.from, node.to)) ranges.push(Decoration.replace({ widget: new GitHubChip(url, label) }).range(node.from, node.to));
+        else ranges.push(Decoration.mark({ class: "live-link" }).range(node.from, node.to));
+      } else if (kind === "Autolink") {
+        const inner = node.node.getChild("URL");
+        const url = inner ? view.state.sliceDoc(inner.from, inner.to) : "";
+        const label = githubLabel(url);
+        if (label && !active(node.from, node.to)) {
+          ranges.push(Decoration.replace({ widget: new GitHubChip(url, label) }).range(node.from, node.to));
+          return false;
         }
       } else if (kind === "InlineCode") {
         ranges.push(Decoration.mark({ class: "live-code" }).range(node.from, node.to));
@@ -179,7 +200,7 @@ export default function LiveMarkdownEditor(props: Props) {
       })) };
     }
     const view = new EditorView({ parent: host.current, state: EditorState.create({ doc: value, extensions: [
-      markdown({ base: markdownLanguage }), history(), livePresentation, EditorView.lineWrapping,
+      markdown({ base: markdownLanguage }), history(), livePresentation, liveTables, EditorView.lineWrapping,
       EditorView.cspNonce.of(document.querySelector<HTMLMetaElement>('meta[name="nexus-style"]')?.nonce ?? ""),
       EditorView.contentAttributes.of({ id: "note-editor", "aria-label": "Markdown for " + path, "aria-describedby": "save-help", spellcheck: "true" }),
       autocompletion({ override: [complete], activateOnTypingDelay: 80, interactionDelay: 0 }),

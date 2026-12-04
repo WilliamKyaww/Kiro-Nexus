@@ -7,6 +7,8 @@ import { parseHeadings, placePreviewLinks, resolveNoteTarget, slugOf } from "@ne
 import type { IssueStatus } from "@nexus/schema";
 import { notePathParam } from "../api";
 import { attachmentUrl, relativeAttachment } from "../notes/attachments";
+import { githubLabel } from "../notes/github";
+import githubMark from "../assets/brands/github.svg";
 import { statusLabel } from "../format";
 import { StatusIcon } from "./Icon";
 
@@ -110,6 +112,12 @@ function LinkRenderer({ href, children }: { href?: string; children?: ReactNode 
   }
   const attachment = from && href ? relativeAttachment(href, from) : null;
   if (attachment) return <Link to={attachmentUrl(attachment)}>{children}</Link>;
+  // GitHub, as Manuscript shows it (DEC-123): its mark, then a short name for a bare address
+  // or the link's own words. The mark is GitHub's own, unchanged (docs/licences.md).
+  const github = href ? githubLabel(href) : null;
+  const words = typeof children === "string" ? children : Array.isArray(children) && children.length === 1 && typeof children[0] === "string" ? children[0] as string : null;
+  const bare = !!github && words !== null && [href, href?.replace(/^https?:\/\//, "")].includes(words);
+  if (github) children = <span className={`gh-chip${bare ? " is-bare" : ""}`}><img className="gh-mark" src={githubMark} alt="" width={14} height={14} draggable={false} />{bare ? <strong>{github}</strong> : children}</span>;
   return <span className="link-inspection"><a href={href} title={href} target="_blank" rel="noreferrer noopener" onClick={e => {
     if (from && window.nexusWeb && href?.startsWith("https://") && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault(); window.dispatchEvent(new CustomEvent("nexus-open-web", { detail: href }));

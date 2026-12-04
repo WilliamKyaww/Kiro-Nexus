@@ -192,3 +192,31 @@ test("the editor's menu has an icon on every item, searches for the selection an
     expect(await readFile(join(ws, "Field", "Tide tables.md"), "utf8")).toBe("Tide tables\n");
   } finally { await service.stop(); await rm(dir, { recursive: true, force: true }); }
 });
+
+test("GitHub addresses show as GitHub's mark and a short name, and tables as tables, in the preview and the live editor", async ({ page }) => {
+  const dir = await tempDir("nexus-live-github-");
+  const ws = join(dir, "ws");
+  const service = await startService(join(dir, "profile"), ws, ["--init-sample"]);
+  try {
+    const api = await apiSession(service);
+    const text = "# Links\n\nCode: https://github.com/fictional-lab/harbour-survey/tree/main\n\n| Tide | Height |\n| :--- | ---: |\n| High | 4.2 |\n\nAfter.\n";
+    await api("POST", "/notes", { path: "Links.md", content: text });
+    await page.goto(await launchUrl(service));
+    await page.goto(`http://127.0.0.1:${service.port}/notes?path=Links.md`);
+    // As Manuscript shows them (DEC-123).
+    await expect(page.locator(".preview .gh-chip.is-bare")).toHaveText("harbour-survey (main)");
+    await expect(page.locator(".preview a").filter({ hasText: "harbour-survey (main)" })).toHaveAttribute("href", "https://github.com/fictional-lab/harbour-survey/tree/main");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByLabel("Live Markdown").check();
+    const content = page.locator(".cm-content");
+    await content.click({ position: { x: 4, y: 4 } });
+    await expect(page.locator(".live-gh")).toHaveText("harbour-survey (main)");
+    await expect(page.locator(".live-table th")).toHaveText(["Tide", "Height"]);
+    await expect(page.locator(".live-table td").nth(1)).toHaveCSS("text-align", "right");
+    // A click in the table puts the cursor there, which shows its Markdown to edit.
+    await page.locator(".live-table").click();
+    await expect(page.locator(".live-table")).toHaveCount(0);
+    await expect(content).toContainText("| :--- | ---: |");
+    expect(await readFile(join(ws, "Links.md"), "utf8")).toBe(text);
+  } finally { await service.stop(); await rm(dir, { recursive: true, force: true }); }
+});
