@@ -1,9 +1,10 @@
-/* The graph has a fixed viewport and an independently scrolling connection list. */
+/* The graph has a fixed viewport and an independently scrolling connection list. Since DEC-126
+   (after Manuscript's graph) the drawing sits on the page itself, its links in a quiet grey. */
 .graph-page {
-  --graph-bg: color-mix(in srgb, var(--shell) 48%, var(--panel));
+  --graph-bg: var(--panel);
   --graph-note: color-mix(in srgb, var(--violet) 75%, var(--accent-icon));
   --graph-issue: var(--teal);
-  --graph-edge: color-mix(in srgb, var(--teal) 32%, var(--line-3));
+  --graph-edge: color-mix(in srgb, var(--ink-3) 46%, transparent);
   --graph-tag: var(--hue-green, #16a34a);
   --graph-file: var(--hue-gold, #d97706);
   --graph-hot: var(--accent);
@@ -18,8 +19,16 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-title h1 { margin: 0; }
 .graph-summary { max-width: 62ch; }
 
-/* The filters as the wireframe's toggles, then "Show as list". */
-.graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Find and "Show as list" beside the title; under it the filters, Colour nodes and the counts. */
+.graph-toolbar { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; margin-left: auto; }
+.graph-toolbar .graph-find { flex: 0 1 260px; width: 260px; min-width: 160px; margin: 0; }
+.graph-toolbar .graph-list-button { flex: none; }
+.graph-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 10px; }
+.graph-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.graph-check { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 13.5px; cursor: pointer; user-select: none; }
+.graph-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.graph-colour-by { width: auto; min-width: 0; height: 32px; padding-block: 0; }
+.graph-filter-row .graph-summary { margin: 0 0 0 auto; color: var(--ink-3); font-size: 12.5px; }
 .graph-filters { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .graph-toggle { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--raised); color: var(--ink); font-size: 13px; font-weight: 550; cursor: pointer; transition: background-color 0.12s, border-color 0.12s; }
 .graph-toggle:hover { border-color: var(--line-3); background: var(--sunk); }
@@ -29,21 +38,38 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-list-button { min-height: 30px; }
 .graph-list-button[aria-pressed="true"], .graph-list-button[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
 
-/* The canvas and the side panel. */
-.graph-body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(212px, 22%, 280px); overflow: hidden; border: 1px solid var(--line-2); border-radius: 12px; }
-.graph-canvas { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; height: var(--graph-stage); background: var(--graph-bg); }
-.graph-none { margin: 0; padding: 32px 24px; text-align: center; }
-.graph-svg { grid-row: 1; display: block; width: 100%; height: 100%; min-height: 0; cursor: grab; touch-action: none; }
+/* The drawing and, beside it, the Insights panel over the selected item. */
+.graph-body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 26%, 340px); gap: 18px; }
+.graph-canvas { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; height: var(--graph-stage); background: var(--graph-bg); }
+.graph-none { grid-row: 2; margin: 0; padding: 32px 24px; text-align: center; }
+.graph-svg { grid-row: 2; display: block; width: 100%; height: 100%; min-height: 0; cursor: grab; touch-action: none; }
+/* Above the drawing: the clusters, each lighting its members up when pressed, and the kinds of line. */
+.graph-canvas-head { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 32px; padding: 0 48px 4px 0; }
+.graph-clusters { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.graph-cluster { display: inline-flex; align-items: center; gap: 6px; height: 26px; min-height: 0; padding: 0 9px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: 550 12.5px/1 var(--font); cursor: pointer; }
+.graph-cluster:hover { background: var(--hover); }
+.graph-cluster[aria-pressed="true"] { background: color-mix(in srgb, var(--hue) 20%, transparent); }
+.graph-cluster:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.graph-cluster-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--hue); }
+.graph-cluster-name { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-cluster-count { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.graph-unlight { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
+.graph-lines { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 0 auto; padding: 0; color: var(--ink-3); font-size: 12px; list-style: none; }
+.graph-lines li { display: inline-flex; align-items: center; gap: 6px; }
+.graph-lines svg { width: 24px; height: 8px; flex: none; }
+.graph-line-key { stroke: var(--ink-3); stroke-width: 1.5px; }
+.graph-line-key.is-mention { stroke-dasharray: 4 3; }
+.graph-line-key.is-extra { stroke-dasharray: 1.5 2.5; }
 .graph-svg:active { cursor: grabbing; }
 /* The drawing fades in as it opens, nearly settled, rather than appearing at once. */
 @keyframes graph-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) { .graph-svg { animation: graph-in 320ms ease-out; } }
 .graph-svg:focus-visible { outline-offset: -3px; }
-.graph-viewport-tools { grid-row: 2; display: flex; align-items: center; justify-self: end; gap: 2px; margin: 0 12px 12px; padding: 3px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--raised); color: var(--ink-2); }
+.graph-viewport-tools { grid-row: 3; display: flex; align-items: center; justify-self: end; gap: 2px; margin: 0 12px 12px; padding: 3px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--raised); color: var(--ink-2); }
 .graph-viewport-tools .btn { width: 32px; min-height: 30px; padding: 0; border: 0; background: transparent; color: var(--ink-2); }
 .graph-viewport-tools output { min-width: 42px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .graph-fit { margin-left: 5px; }
-.graph-find { position: relative; width: min(100%, 300px); margin: 0 0 10px; }
+.graph-find { position: relative; width: min(100%, 300px); margin: 0; }
 .graph-connection { padding: 10px 0; }
 .graph-connection summary { cursor: pointer; }
 .graph-connection .row { margin-top: 8px; }
@@ -56,6 +82,10 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 
 /* Links are hairlines, as in Obsidian's graph; the settings' link thickness scales them. */
 .graph-edge { stroke: var(--graph-edge, var(--control-line)); stroke-width: var(--graph-link-width, 1px); stroke-opacity: 0.8; vector-effect: non-scaling-stroke; }
+/* A mention of an issue's key is dashed, a tag's or attachment's line dotted (DEC-126). With the
+   stroke not scaling, the dashes are in screen pixels. */
+.graph-edge.is-mention { stroke-dasharray: 5 4; }
+.graph-edge.is-extra { stroke-dasharray: 1.5 3; }
 .graph-edge.is-hot { stroke: var(--graph-hot); stroke-width: calc(var(--graph-link-width, 1px) * 1.6); stroke-opacity: 1; }
 .graph-arrow { fill: var(--graph-edge); fill-opacity: 0.9; }
 .graph-arrow.is-hot { fill: var(--graph-hot); fill-opacity: 1; }
@@ -73,12 +103,13 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-node.is-tag .graph-shape { fill: var(--graph-tag); }
 .graph-node.is-file .graph-shape { fill: var(--graph-file); }
 /* A note not yet written: a faint dotted ring, like Obsidian's unresolved links. */
-.graph-node.is-missing .graph-shape { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.5px; }
-/* A colour group's hue, over the kind's own colour. */
+.graph-node.is-missing .graph-shape { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.5px; stroke-dasharray: 1.5 2; }
+/* A colour group's hue, over the kind's own colour; a cluster's, a note's or an issue's (DEC-126). */
 .graph-page .graph-node.is-grouped:not(.is-missing) .graph-shape { fill: var(--hue); }
+.graph-page .graph-node.is-clustered:not(.is-unlinked, .is-missing) .graph-shape { fill: var(--hue); }
 .graph-page .graph-node.is-grouped.is-unlinked .graph-shape { fill: var(--graph-bg); stroke: var(--hue); }
-/* A note with no links: a hollow, dashed ring, so it stands out without relying on colour. */
-.graph-node.is-unlinked.is-note .graph-shape { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 2px; }
+/* A note with no links: a hollow ring, so it stands out without relying on colour. */
+.graph-node.is-unlinked.is-note .graph-shape { fill: var(--graph-bg); stroke: color-mix(in srgb, var(--ink-3) 85%, transparent); stroke-width: 1.5px; }
 /* Hovered or focused: the node lights up in the accent colour, as in Obsidian. */
 .graph-node.is-selected:not(.is-unlinked) .graph-shape { fill: var(--ink); }
 .graph-page .graph-svg .graph-node.is-hot:not(.is-missing) .graph-shape { fill: var(--graph-hot); stroke: var(--graph-bg); stroke-width: 1.5px; }
@@ -86,12 +117,16 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-ring { fill: none; stroke: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .graph-node.is-selected .graph-ring { stroke: var(--accent); }
 .graph-node:focus-visible .graph-ring { stroke: var(--focus); stroke-width: 3px; }
-.graph-label { fill: var(--ink-2); stroke: var(--graph-bg); paint-order: stroke; stroke-linejoin: round; font-family: var(--font); font-weight: 500; text-anchor: middle; pointer-events: none; }
+/* Labels sit beside their nodes, as in Manuscript's graph; the drawing sets which side. */
+.graph-label { fill: color-mix(in srgb, var(--ink) 88%, var(--graph-bg)); stroke: var(--graph-bg); paint-order: stroke; stroke-linejoin: round; font-family: var(--font); font-weight: 500; pointer-events: none; }
 .graph-label.is-near { fill: var(--ink); }
 .graph-label.is-strong { fill: var(--ink); font-weight: 600; }
 /* While a node is highlighted, the rest of the drawing steps well back. */
 .graph-svg.is-focusing .graph-node:not(.is-hot, .is-near, .is-selected), .graph-svg.is-focusing .graph-label.is-dim { opacity: 0.2; }
 .graph-svg.is-focusing .graph-edge:not(.is-hot), .graph-svg.is-focusing .graph-arrow:not(.is-hot) { opacity: 0.12; }
+/* An insight or a cluster lights its nodes up, and the rest steps back the same way. */
+.graph-svg.is-lighting .graph-node:not(.is-lit, .is-selected) { opacity: 0.16; }
+.graph-svg.is-lighting .graph-edge:not(.is-lit), .graph-svg.is-lighting .graph-arrow { opacity: 0.08; }
 
 @media (prefers-reduced-motion: no-preference) {
   .graph-edge, .graph-shape, .graph-ring { transition: stroke 0.15s ease-out, stroke-width 0.15s ease-out, fill 0.15s ease-out; }
@@ -142,8 +177,23 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .gs-hue[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
 .gs-wide { width: 100%; justify-content: center; }
 
+/* Beside the drawing: Insights (DEC-126, after Manuscript's study prompts) over the selected item. */
+.graph-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0; height: var(--graph-stage); }
+.graph-insights { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; max-height: 58%; }
+.graph-insights h2 { margin: 6px 0 8px; color: var(--ink-3); font-size: 11.5px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.graph-insight-list { display: grid; gap: 8px; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior-y: contain; list-style: none; }
+.graph-insight { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--fill-1); }
+.graph-insight.is-lit { background: color-mix(in srgb, var(--accent) 9%, var(--fill-1)); }
+.graph-insight-title { margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.graph-insight-kind { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; background: var(--hover); color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 1.6; vertical-align: 1px; }
+.graph-insight.is-bridge .graph-insight-kind { background: color-mix(in srgb, var(--hue-sky) 17%, transparent); color: color-mix(in srgb, var(--hue-sky) 70%, var(--ink)); }
+.graph-insight.is-connection .graph-insight-kind { background: color-mix(in srgb, var(--hue-green) 17%, transparent); color: color-mix(in srgb, var(--hue-green) 70%, var(--ink)); }
+.graph-insight-detail { margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
+.graph-insight-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.graph-insight-actions .btn { min-height: 28px; padding: 0 11px; font-size: 12.5px; }
+.graph-insight-none { margin: 0; font-size: 12.5px; }
 /* The side panel: the selected item, its kind and place, and what it is linked with. */
-.graph-side { min-width: 0; max-height: var(--graph-stage); padding: 18px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; border-left: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+.graph-side { flex: 1 1 0; min-width: 0; min-height: 150px; padding: 16px 18px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; border-radius: 10px; background: var(--fill-1); font-size: 13px; }
 .graph-side h2 { margin: 0 0 2px; color: var(--ink); font: 650 15px/1.35 var(--font-display); overflow-wrap: anywhere; }
 .graph-side h3 { margin: 18px 0 6px; color: var(--ink-3); font-size: 12px; font-weight: 600; }
 .graph-side p { margin: 0; font-size: 13px; }
@@ -179,10 +229,12 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-legend svg { width: 14px; height: 14px; flex: none; }
 .graph-legend-note { fill: var(--graph-note); }
 .graph-legend-issue { fill: var(--graph-issue); }
-.graph-legend-unlinked { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.6; }
+.graph-legend-unlinked { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.4; }
+/* While colour shows clusters or folders, the key shows the shapes alone. */
+.graph-legend.is-plain .graph-legend-note, .graph-legend.is-plain .graph-legend-issue { fill: var(--ink-3); }
 .graph-legend-tag { fill: var(--graph-tag); }
 .graph-legend-file { fill: var(--graph-file); }
-.graph-legend-missing { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.4; }
+.graph-legend-missing { fill: var(--graph-bg); stroke: var(--ink-3); stroke-width: 1.4; stroke-dasharray: 1 1.8; }
 .graph-keys-hint { margin-left: auto; }
 
 /* Nothing to draw yet: a dashed placeholder, as for anything not yet real. */
@@ -194,7 +246,10 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 @media (max-width: 900px) {
   .graph-head { align-items: flex-start; }
   .graph-body { grid-template-columns: minmax(0, 1fr); }
-  .graph-side { max-height: 310px; border-top: 1px solid var(--line); border-left: 0; }
+  .graph-rail { height: auto; }
+  .graph-insights { max-height: 360px; }
+  .graph-side { flex: none; max-height: 310px; }
+  .graph-filter-row .graph-summary { margin-left: 0; }
   .graph-keys-hint { margin-left: 0; }
 }
 @media (max-width: 640px) {
@@ -212,8 +267,8 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .local-node circle { fill: color-mix(in srgb, var(--violet) 75%, var(--accent-icon)); stroke: color-mix(in srgb, var(--shell) 48%, var(--panel)); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .local-node.is-issue circle { fill: var(--teal); }
 .local-node.is-tag circle { fill: var(--graph-tag); }
-/* The graph's colour groups and folder colours. */
-.local-node.is-grouped circle, .local-node.is-note.is-foldered circle { fill: var(--hue); }
+/* The graph's colour groups, clusters and folder colours. */
+.local-node.is-grouped circle, .local-node.is-clustered circle, .local-node.is-note.is-foldered circle { fill: var(--hue); }
 .local-graph .local-node.is-root circle, .local-graph .local-node.is-hot circle { fill: var(--accent); }
 .local-node.is-root { cursor: default; }
 .local-node text { fill: var(--ink-2); font: 500 9.5px var(--font); text-anchor: middle; paint-order: stroke; stroke: color-mix(in srgb, var(--shell) 48%, var(--panel)); stroke-width: 2.5px; stroke-linejoin: round; pointer-events: none; }

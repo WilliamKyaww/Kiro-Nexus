@@ -5,17 +5,27 @@
 // dotted rings. Hovering or focusing a node selects it, lights it with its neighbours and links,
 // and the rest of the drawing steps back; arrow keys move along a link; Enter opens. A node can be
 // dragged, and the others respond. Labels fade in as the view zooms in, after the text fade
-// threshold; arrows show which way each link points.
+// threshold; arrows show which way each link points. After Manuscript's graph (DEC-126) labels
+// sit beside their nodes, a mention's line is dashed and a tag's dotted, and the nodes an insight
+// or a cluster lights up stay bright while the rest steps back.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import "./graph.css";
 import { Icon } from "../components/Icon";
+import { COLOUR_CLASS, type NodeColour } from "./colours";
 import type { Point } from "./layout";
-import { neighbourTowards, type Direction, type GraphItem } from "./model";
+import { neighbourTowards, pairKey, type Direction, type GraphItem, type LinkKind } from "./model";
 import { fit, pan, zoomAt, type Camera } from "./viewport";
+
+/**
+ * How a link is drawn (DEC-126, after Manuscript's stated, inferred and ambiguous lines): a link
+ * someone made is solid, a mention of an issue's key dashed, a tag or attachment dotted.
+ */
+export type EdgeStyle = "link" | "mention" | "extra";
+export const edgeStyle = (kind: LinkKind | undefined): EdgeStyle => (kind === "mention" ? "mention" : kind === "tag" || kind === "file" ? "extra" : "link");
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 /** Screen sizes in CSS pixels; the drawing converts them to its own units. */
-const SIZE = { base: 3.5, perLink: 1.6, maxLinks: 40, ring: 3.5, hit: 11, label: 12, labelGap: 11, arrow: 5.5 } as const;
+const SIZE = { base: 3.5, perLink: 1.7, maxLinks: 40, ring: 3.5, hit: 11, label: 12, labelGap: 5, arrow: 5.5 } as const;
 /** Below this count the canvas has room to show labels for all nodes. */
 export const ALL_LABELS_UP_TO = 40;
 /** A press that moves further than this, in CSS pixels, drags the node instead of opening it. */
@@ -23,8 +33,6 @@ const DRAG_START = 4;
 
 export interface DisplaySettings { arrows: boolean; textFade: number; nodeSize: number; linkThickness: number }
 export const DEFAULT_DISPLAY: DisplaySettings = { arrows: false, textFade: 0, nodeSize: 1, linkThickness: 1 };
-/** A node's colour: a data hue, from a colour group or its folder. */
-export interface NodeColour { hue: string; grouped: boolean }
 
 export const nodeRadius = (item: Pick<GraphItem, "neighbours">, scale = 1) => scale * (SIZE.base + SIZE.perLink * Math.sqrt(Math.min(item.neighbours.length, SIZE.maxLinks)));
 const shortLabel = (item: GraphItem) => (item.kind === "issue" ? item.key ?? item.label : item.label.length > 26 ? `${item.label.slice(0, 25)}…` : item.label);
@@ -39,46 +47,40 @@ interface NodeProps {
   px: number;
   state: "hot" | "near" | null;
   selected: boolean;
+  /** Lit by an insight or a cluster while the rest steps back. */
+  lit: boolean;
   colour: NodeColour | null;
   onEnter: (id: string) => void;
   onOpen: (item: GraphItem, event: MouseEvent<Element>) => void;
   onKey: (item: GraphItem, event: KeyboardEvent<Element>) => void;
 }
 
-function labelPosition(text: string, at: Point, r: number, px: number, width: number, height: number) {
+/**
+ * A label beside its node, as Manuscript draws them (DEC-126): to the right, or to the left when
+ * it would run past the drawing's right edge. `cx`, `cy` and `half` are its box, for overlaps.
+ */
+function labelPosition(text: string, at: Point, r: number, px: number, width: number) {
   const size = SIZE.label * px;
-  const half = text.length * size * 0.3;
-  const margin = 4 * px;
-  const x = 2 * (half + margin) >= width ? width / 2 : Math.min(Math.max(at.x, half + margin), width - half - margin);
-  const below = at.y + r + SIZE.labelGap * px;
-  const y = below + margin <= height ? below : at.y - r - 6 * px;
-  return { x, y, half: half + margin, size };
+  const long = text.length * size * 0.56;
+  const gap = SIZE.labelGap * px;
+  const left = at.x + r + gap + long > width && at.x - r - gap - long >= 0;
+  const x = left ? at.x - r - gap : at.x + r + gap;
+  return { x, y: at.y + size * 0.36, anchor: left ? "end" as const : "start" as const, cx: left ? x - long / 2 : x + long / 2, cy: at.y, half: long / 2 + 3 * px, size };
 }
 
-/** A note's colour group: its top-level folder, hashed to one of the data hues (nexus-refresh). */
-const FOLDER_HUES = ["iris", "teal", "rose", "sky", "gold", "green", "violet", "slate"];
-export function folderHue(path: string | null | undefined): string | null {
-  if (!path || !path.includes("/")) return null;
-  const folder = path.split("/")[0]!.toLowerCase();
-  let h = 0;
-  for (const ch of folder) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return FOLDER_HUES[h % FOLDER_HUES.length]!;
-}
-
-const NodeMark = memo(function NodeMark({ item, at, r, px, state, selected, colour, onEnter, onOpen, onKey }: NodeProps) {
+const NodeMark = memo(function NodeMark({ item, at, r, px, state, selected, lit, colour, onEnter, onOpen, onKey }: NodeProps) {
   const ring = r + SIZE.ring * px;
   const side = r * 0.9; // a square's half side, so it looks about as big as a circle of radius r
   const classes = ["graph-node", `is-${item.kind}`, item.unlinked ? "is-unlinked" : null, state ? `is-${state}` : null, selected ? "is-selected" : null,
-    colour ? `${colour.grouped ? "is-grouped" : "is-foldered"} hue-${colour.hue}` : null].filter(Boolean).join(" ");
+    lit ? "is-lit" : null, colour ? `${COLOUR_CLASS[colour.source]} hue-${colour.hue}` : null].filter(Boolean).join(" ");
   const square = (half: number, round: number, className: string) => <rect className={className} x={at.x - half} y={at.y - half} width={2 * half} height={2 * half} rx={round} />;
   const diamond = (half: number, className: string) => <path className={className} d={`M${at.x} ${at.y - half}L${at.x + half} ${at.y}L${at.x} ${at.y + half}L${at.x - half} ${at.y}Z`} />;
   let shape;
   if (item.kind === "issue") shape = <>{square(side + SIZE.ring * px, 4 * px, "graph-ring")}{square(side, 2.5 * px, "graph-shape")}</>;
   else if (item.kind === "file") shape = <>{diamond(r * 1.25 + SIZE.ring * px, "graph-ring")}{diamond(r * 1.25, "graph-shape")}</>;
-  else {
-    const dash = item.kind === "missing" ? `${1.2 * px} ${2 * px}` : item.unlinked ? `${3 * px} ${2.5 * px}` : undefined;
-    shape = <><circle className="graph-ring" cx={at.x} cy={at.y} r={ring} /><circle className="graph-shape" cx={at.x} cy={at.y} r={r} strokeDasharray={dash} /></>;
-  }
+  // A note with no links is a plain ring and one not yet written a dotted ring, the dots set in
+  // screen pixels by the style sheet (the stroke does not scale with the view).
+  else shape = <><circle className="graph-ring" cx={at.x} cy={at.y} r={ring} /><circle className="graph-shape" cx={at.x} cy={at.y} r={r} /></>;
   return (
     <a
       href={item.href}
@@ -97,8 +99,9 @@ const NodeMark = memo(function NodeMark({ item, at, r, px, state, selected, colo
   );
 });
 
-const EdgeLine = memo(function EdgeLine({ a, b, hot }: { a: Point; b: Point; hot: boolean }) {
-  return <line className={hot ? "graph-edge is-hot" : "graph-edge"} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+const EdgeLine = memo(function EdgeLine({ a, b, hot, lit, style }: { a: Point; b: Point; hot: boolean; lit: boolean; style: EdgeStyle }) {
+  const classes = ["graph-edge", style === "link" ? null : `is-${style}`, hot ? "is-hot" : null, lit ? "is-lit" : null].filter(Boolean).join(" ");
+  return <line className={classes} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
 });
 
 /** An arrowhead at the edge of the node a link points to. */
@@ -117,8 +120,14 @@ export interface GraphDrawingProps {
   centreOn?: { id: string };
   items: GraphItem[];
   pairs: ReadonlyArray<readonly [string, string]>;
+  /** Each pair's kind, by `pairKey`, for the line's style. */
+  kinds?: ReadonlyMap<string, LinkKind>;
   /** Each link's direction, for arrows. */
   directed?: ReadonlyArray<readonly [string, string]>;
+  /** Nodes an insight or a cluster lights up; the rest step back until it is cleared. */
+  highlight?: ReadonlySet<string> | null;
+  /** A click on the empty canvas, or Escape there. */
+  onBackground?: () => void;
   positions: ReadonlyMap<string, Point>;
   width: number;
   height: number;
@@ -138,7 +147,7 @@ export interface GraphDrawingProps {
   onRelease?: (id: string) => void;
 }
 
-export function GraphDrawing({ items: allItems, pairs, directed, positions, width, height, selected, hot, onSelect, onHot, onOpen, centreOn, path, display = DEFAULT_DISPLAY, colours, settling = false, revealed, onGrab, onDrag, onRelease }: GraphDrawingProps) {
+export function GraphDrawing({ items: allItems, pairs, kinds, directed, highlight, onBackground, positions, width, height, selected, hot, onSelect, onHot, onOpen, centreOn, path, display = DEFAULT_DISPLAY, colours, settling = false, revealed, onGrab, onDrag, onRelease }: GraphDrawingProps) {
   const svg = useRef<SVGSVGElement>(null);
   const [camera, setCameraState] = useState<Camera>(fit);
   /** The node Find asked for, kept centred while the layout settles, until the user moves the view. */
@@ -197,6 +206,8 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
   const route = useMemo(() => new Map(path?.map((id, i) => [id, i])), [path]);
   const hotItem = hot ? byId.get(hot) ?? null : null;
   const near = new Set(hotItem?.neighbours ?? []);
+  // An insight's or a cluster's nodes, while the pointer is not on a node of its own.
+  const lit = highlight && highlight.size && !hotItem ? highlight : null;
   const area = viewport.width * viewport.height;
   // From 1 down to 0.45: smaller shapes when many nodes share little screen space.
   const crowd = area > 0 ? Math.min(1, Math.max(0.45, Math.sqrt(area / Math.max(1, items.length)) / 44)) : 1;
@@ -214,17 +225,17 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
     const at = positions.get(item.id);
     if (!at) return [];
     const strong = route.has(item.id) || item.id === hot || item.id === selected;
-    const isNear = near.has(item.id);
-    const opacity = strong || isNear ? 1 : hotItem ? 0 : fade(showAll || prominent.has(item.id) ? 0.35 : 0.7);
+    const isNear = near.has(item.id) || !!lit?.has(item.id);
+    const opacity = strong || isNear ? 1 : hotItem || lit ? 0 : fade(showAll || prominent.has(item.id) ? 0.35 : 0.7);
     if (opacity <= 0.02) return [];
     if (!strong && (at.x < view.x || at.x > view.x + view.width || at.y < view.y || at.y > view.y + view.height)) return [];
     const text = shortLabel(item);
-    return [{ id: item.id, text, strong, near: isNear, opacity, links: item.neighbours.length, ...labelPosition(text, at, radius(item), px, width, height) }];
+    return [{ id: item.id, text, strong, near: isNear, opacity, links: item.neighbours.length, ...labelPosition(text, at, radius(item), px, width) }];
   }).sort((a, b) => Number(b.strong) - Number(a.strong) || Number(b.near) - Number(a.near) || b.opacity - a.opacity || b.links - a.links);
   const placed: typeof labels = [];
   for (const label of labels) {
     if (!label.strong && (placed.length >= labelBudget || placed.some(other =>
-      Math.abs(label.x - other.x) < label.half + other.half && Math.abs(label.y - other.y) < label.size + 3 * px))) continue;
+      Math.abs(label.cx - other.cx) < label.half + other.half && Math.abs(label.cy - other.cy) < label.size + 2 * px))) continue;
     placed.push(label);
   }
 
@@ -275,7 +286,7 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
       <button className="btn" type="button" aria-label="Centre selected" title="Centre selected" disabled={!selected || !visible.has(selected)} onClick={() => centre(selected)}><Icon name="target" /></button>
     </div><svg
       ref={svg}
-      className={["graph-svg", hotItem ? "is-focusing" : null, gesture.current?.moved && gesture.current.node ? "is-dragging" : null].filter(Boolean).join(" ")}
+      className={["graph-svg", hotItem ? "is-focusing" : lit ? "is-lighting" : null, gesture.current?.moved && gesture.current.node ? "is-dragging" : null].filter(Boolean).join(" ")}
       style={{ ["--graph-link-width" as string]: `${display.linkThickness}px` }}
       tabIndex={0}
       viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
@@ -286,6 +297,7 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
         else if (e.key === "+" || e.key === "=") setCamera(c => zoomAt(c, 1.25));
         else if (e.key === "-") setCamera(c => zoomAt(c, 0.8));
         else if (ARROWS[e.key]) setCamera(c => pan(c, e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0, e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0));
+        else if (e.key === "Escape" && highlight?.size && onBackground) onBackground();
         else return;
         e.preventDefault();
       }}
@@ -322,6 +334,8 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
         if (!g || g.id !== e.pointerId) return;
         gesture.current = null;
         if (g.node && g.moved) onRelease?.(g.node);
+        // A click on the empty canvas puts out what an insight or a cluster lit.
+        if (!g.node && !g.moved) onBackground?.();
       }}
       onLostPointerCapture={e => {
         const g = gesture.current;
@@ -338,7 +352,8 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
         {pairs.map(([a, b]) => {
           const pa = positions.get(a), pb = positions.get(b);
           if (!pa || !pb || !visible.has(a) || !visible.has(b)) return null;
-          return <EdgeLine key={`${a}\u0000${b}`} a={pa} b={pb} hot={hotEdge(a, b)} />;
+          const key = pairKey(a, b);
+          return <EdgeLine key={key} a={pa} b={pb} hot={hotEdge(a, b)} lit={!!lit && lit.has(a) && lit.has(b)} style={edgeStyle(kinds?.get(key))} />;
         })}
       </g>
       {display.arrows && directed ? (
@@ -366,6 +381,7 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
               px={px}
               state={state}
               selected={item.id === selected}
+              lit={!!lit?.has(item.id)}
               colour={colours?.get(item.id) ?? null}
               onEnter={enter}
               onOpen={open}
@@ -376,7 +392,7 @@ export function GraphDrawing({ items: allItems, pairs, directed, positions, widt
       </g>
       {/* Labels above every node, so a neighbour drawn later cannot cover them. */}
       <g className="graph-labels" aria-hidden="true">
-        {placed.map(label => <text key={label.id} x={label.x} y={label.y} fontSize={label.size} strokeWidth={2.5 * px} opacity={label.strong || label.near ? undefined : Math.round(label.opacity * 100) / 100}
+        {placed.map(label => <text key={label.id} x={label.x} y={label.y} textAnchor={label.anchor} fontSize={label.size} strokeWidth={2.5 * px} opacity={label.strong || label.near ? undefined : Math.round(label.opacity * 100) / 100}
           className={label.strong ? "graph-label is-strong" : label.near ? "graph-label is-near" : "graph-label"}>{label.text}</text>)}
       </g>
     </svg></>

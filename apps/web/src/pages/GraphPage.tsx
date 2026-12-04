@@ -3,6 +3,9 @@
 // (graph/useSimulation.ts) from `GET /graph`; `?focus=<node id>` selects a node and
 // `?search=<query>` sets the search filter. The gear in the canvas corner opens the settings:
 // filters, colour groups, display and forces, kept per workspace.
+// After Manuscript's graph (Will, 3 December 2026, DEC-126): a row of filters and Colour by under
+// the title, nodes coloured by cluster with a key of the clusters and of the kinds of line, and an
+// Insights panel beside the drawing whose suggestions light up their nodes.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -10,23 +13,28 @@ import type { GraphCreatedView, GraphTextView, GraphView, WorkspaceView } from "
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import "../graph/graph.css";
-import { nodeColours } from "../graph/colours";
-import { GraphDrawing } from "../graph/GraphDrawing";
+import { clusterGraph, insights, type Insight } from "../graph/clusters";
+import { clusterHue, nodeColours } from "../graph/colours";
+import { edgeStyle, GraphDrawing, type EdgeStyle } from "../graph/GraphDrawing";
 import { GraphList } from "../graph/GraphList";
 import { GraphFind } from "../graph/GraphFind";
 import { connectionPath } from "../graph/traversal";
 import { GraphSide } from "../graph/GraphSide";
 import { GraphSettingsButton, GraphSettingsPanel } from "../graph/GraphSettings";
 import type { Point } from "../graph/layout";
-import { buildModel, summary, visibleItems, type GraphItem } from "../graph/model";
+import { buildModel, pairKey, summary, visibleItems, type GraphItem } from "../graph/model";
 import { matchesQuery, needsText, parseQuery } from "../graph/query";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GraphSettings } from "../graph/settings";
+import { COLOUR_BY, COLOUR_BY_WORDS, DEFAULT_SETTINGS, loadSettings, saveSettings, type ColourBy, type GraphSettings } from "../graph/settings";
 import { ANIMATE_UP_TO, useReducedMotion, useSimulation } from "../graph/useSimulation";
 import { ChatBesidePage } from "../ask/chatSlot";
 
 /** Below this width the drawing is turned to portrait, so it fills a phone screen. */
 const NARROW = "(max-width: 640px)";
 const PANEL_KEY = "nexus.graph.panel";
+/** The clusters named in the key under the filters: those with a hue of their own. */
+const KEYED_CLUSTERS = 7;
+const INSIGHT_WORDS: Record<Insight["kind"], string> = { bridge: "Bridge", connection: "Connection", cluster: "Cluster" };
+const EDGE_WORDS: Record<EdgeStyle, string> = { link: "link", mention: "mention", extra: "tag or attachment" };
 
 function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(NARROW).matches);
@@ -99,9 +107,15 @@ export function GraphPage() {
   });
   const texts = wantsText ? text.data?.texts : undefined;
   const textOf = useCallback((id: string) => texts?.[id], [texts]);
-  // A node's colour: the first colour group whose search finds it, otherwise its folder's hue.
-  const { groups, folderColours } = settings;
-  const colours = useMemo(() => nodeColours(model, { groups, folderColours }, textOf), [model, groups, folderColours, textOf]);
+  // Clusters of the notes and issues, and what they suggest (DEC-126). The filters do not change them.
+  const clustering = useMemo(() => (model ? clusterGraph(model) : null), [model]);
+  const suggestions = useMemo(() => (model && clustering ? insights(model, clustering) : []), [model, clustering]);
+  // A node's colour: the first colour group whose search finds it, otherwise as Colour by says.
+  const { groups, colourBy } = settings;
+  const colours = useMemo(() => nodeColours(model, { groups, colourBy }, textOf, clustering), [model, groups, colourBy, textOf, clustering]);
+  // The nodes an insight or a cluster in the key lights up, until a click on the empty canvas.
+  const [lit, setLit] = useState<{ key: string; nodes: ReadonlySet<string> } | null>(null);
+  const clearLit = useCallback(() => setLit(null), []);
 
   // The layout covers every node, so the filters hide nodes without moving the others.
   const ids = useMemo(() => model?.items.map((i) => i.id) ?? [], [model]);
@@ -166,23 +180,53 @@ export function GraphPage() {
       extrasShown={extras ? { tags: extras.tags, files: extras.files ?? 1, missing: extras.missing } : undefined} />
   ) : null;
   const kinds = new Set(items.map((i) => i.kind));
+  // The kinds of line in view, for the key above the drawing.
+  const lines = new Set<EdgeStyle>();
+  for (const [a, b] of model?.pairs ?? []) if (inView.has(a) && inView.has(b)) lines.add(edgeStyle(model!.kinds.get(pairKey(a, b))));
+  const keyed = colourBy === "cluster" ? clustering?.clusters.slice(0, KEYED_CLUSTERS) ?? [] : [];
+  /** Show in graph: light up the insight's nodes, select its subject and bring it to the centre. */
+  const show = (insight: Insight) => {
+    const item = model?.byId.get(insight.focus);
+    if (!item) return;
+    if (item.kind === "issue" && !settings.issues) update({ issues: true });
+    if (query && !matchesQuery(query, item, textOf(item.id))) update({ search: "" });
+    setAsList(false); setMissing(null); setHot(null);
+    setSelected(item.id);
+    setLit({ key: insight.id, nodes: new Set(insight.nodes) });
+    setCentreOn({ id: item.id });
+    applied.current = item.id;
+    setParams({ focus: item.id }, { replace: true });
+  };
+  const toggleCluster = (key: string, nodes: string[]) => setLit((now) => (now?.key === key ? null : { key, nodes: new Set(nodes) }));
 
-  // The wireframe's view: the title and summary with "Show as list" beside them, then the canvas
-  // and its side panel, with the key under the canvas (UI port, phase 2).
+  const find = drawn && model ? (
+    <GraphFind items={model.items} visible={inView} choose={item => {
+      if (item.kind === "issue") update({ issues: true });
+      if (item.kind === "note" && item.unlinked) update({ unlinked: true });
+      if (query && !matchesQuery(query, item, textOf(item.id))) update({ search: "" });
+      setAsList(false); setSelected(item.id); setHot(item.id); setMissing(null); setCentreOn({ id: item.id }); setLit(null);
+      applied.current = item.id;
+      setParams({ focus: item.id }, { replace: true });
+      requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(item.id)}"]`)?.focus({ preventScroll: true }));
+    }} />
+  ) : null;
+  const check = (label: string, key: "issues" | "tags" | "attachments" | "unlinked", hint: string) => (
+    <label className="graph-check" title={hint}><input type="checkbox" checked={settings[key]} onChange={(e) => update({ [key]: e.target.checked })} />{label}</label>
+  );
+
+  // After Manuscript's graph (DEC-126): the title and what the page is for, with Find and "Show as
+  // list" beside them; a row of filters and Colour by; then the drawing, with its clusters and
+  // kinds of line above it, beside the Insights panel and the selected item.
   return (
     <section className="page graph-page" aria-labelledby="graph-h">
       <header className="view-head graph-head">
         <div className="graph-title">
           <h1 id="graph-h">Graph</h1>
-          {drawn ? (
-            <p className="sub graph-summary">
-              {summary(model!)}
-              {hidden > 0 ? ` ${hidden === 1 ? "1 item is" : `${hidden} items are`} hidden by the filters.` : ""}
-            </p>
-          ) : null}
+          <p className="sub">How your notes and issues connect, and what that suggests looking at.</p>
         </div>
         {drawn ? (
           <div className="graph-toolbar">
+            {find}
             <button type="button" className="btn graph-list-button" aria-pressed={asList} onClick={() => setAsList((v) => !v)}>Show as list</button>
           </div>
         ) : null}
@@ -198,15 +242,21 @@ export function GraphPage() {
       ) : null}
       {drawn && model ? (
         <>
-          <GraphFind items={model.items} visible={inView} choose={item => {
-            if (item.kind === "issue") update({ issues: true });
-            if (item.kind === "note" && item.unlinked) update({ unlinked: true });
-            if (query && !matchesQuery(query, item, textOf(item.id))) update({ search: "" });
-            setAsList(false); setSelected(item.id); setHot(item.id); setMissing(null); setCentreOn({ id: item.id });
-            applied.current = item.id;
-            setParams({ focus: item.id }, { replace: true });
-            requestAnimationFrame(() => drawingBox.current?.querySelector<SVGAElement>(`[data-id="${CSS.escape(item.id)}"]`)?.focus({ preventScroll: true }));
-          }} />
+          <div className="graph-filter-row">
+            <div className="graph-checks" role="group" aria-label="Show in the graph">
+              {check("Issues", "issues", "Issues, joined to the notes that mention them or that they link to")}
+              {check("Tags", "tags", "Each tag of the notes and issues, as a node")}
+              {check("Attachments", "attachments", "Files that notes link to")}
+              {check("Unlinked notes", "unlinked", "Notes with no links")}
+            </div>
+            <select className="graph-colour-by" aria-label="Colour nodes" value={colourBy} onChange={(e) => update({ colourBy: e.target.value as ColourBy })}>
+              {COLOUR_BY.map((by) => <option key={by} value={by}>{COLOUR_BY_WORDS[by]}</option>)}
+            </select>
+            <p className="graph-summary">
+              {summary(model)}
+              {hidden > 0 ? ` ${hidden === 1 ? "1 item is" : `${hidden} items are`} hidden by the filters.` : ""}
+            </p>
+          </div>
           {missing ? <p className="notice" role="status">The item asked for is not in this workspace’s graph.</p> : null}
           {asList ? (
             <div className="graph-list-wrap">
@@ -220,6 +270,34 @@ export function GraphPage() {
             <>
               <div className="graph-body">
                 <div className="graph-canvas" ref={drawingBox}>
+                  <div className="graph-canvas-head">
+                    {keyed.length ? (
+                      <ul className="graph-clusters" aria-label="Clusters">
+                        {keyed.map((cluster) => {
+                          const key = `cluster:${cluster.hub}`;
+                          return (
+                            <li key={key}>
+                              <button type="button" className={`graph-cluster hue-${clusterHue(cluster.index)}`} aria-pressed={lit?.key === key}
+                                title={lit?.key === key ? "Show every cluster" : `Light up this cluster, named after ${cluster.name}, its most linked member`}
+                                onClick={() => toggleCluster(key, cluster.members)}>
+                                <span className="graph-cluster-dot" aria-hidden="true" />
+                                <span className="graph-cluster-name">{cluster.name}</span>
+                                <span className="graph-cluster-count"><span className="visually-hidden">, </span>{cluster.members.length}<span className="visually-hidden"> items</span></span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                    {lit ? <button type="button" className="btn graph-unlight" onClick={clearLit}>Show all</button> : null}
+                    {lines.size ? (
+                      <ul className="graph-lines" aria-label="Kinds of link">
+                        {(["link", "mention", "extra"] as const).filter((style) => lines.has(style)).map((style) => (
+                          <li key={style}><svg aria-hidden="true" viewBox="0 0 24 8"><line className={`graph-line-key is-${style}`} x1="1" y1="4" x2="23" y2="4" /></svg>{EDGE_WORDS[style]}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
                   <div className="graph-settings-anchor">
                     <GraphSettingsButton open={panelOpen} onToggle={togglePanel} />
                     {panel}
@@ -228,7 +306,10 @@ export function GraphPage() {
                     <GraphDrawing
                       items={items}
                       pairs={model.pairs}
+                      kinds={model.kinds}
                       directed={model.directed}
+                      highlight={lit?.nodes ?? null}
+                      onBackground={clearLit}
                       positions={shown.positions}
                       width={shown.width}
                       height={shown.height}
@@ -249,15 +330,37 @@ export function GraphPage() {
                     />
                   ) : <p className="graph-none muted">The filters hide every item.</p>}
                 </div>
-                <GraphSide item={selectedItem} model={model} hiddenByFilter={!!selectedItem && !inView.has(selectedItem.id)} />
+                <div className="graph-rail">
+                  <section className="graph-insights" aria-labelledby="graph-insights-h">
+                    <h2 id="graph-insights-h">Insights</h2>
+                    {suggestions.length ? (
+                      <ul className="graph-insight-list">
+                        {suggestions.map((insight) => {
+                          const target = insight.open ? model.byId.get(insight.open) : undefined;
+                          return (
+                            <li key={insight.id} className={`graph-insight is-${insight.kind}${lit?.key === insight.id ? " is-lit" : ""}`}>
+                              <p className="graph-insight-title"><span className="graph-insight-kind">{INSIGHT_WORDS[insight.kind]}</span> {insight.title}</p>
+                              <p className="graph-insight-detail">{insight.detail}</p>
+                              <div className="graph-insight-actions">
+                                <button type="button" className="btn" aria-pressed={lit?.key === insight.id} onClick={() => show(insight)}>Show in graph</button>
+                                {target ? <Link className="btn" to={target.href}>Open</Link> : null}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : <p className="muted graph-insight-none">Suggestions appear here once notes and issues link to each other.</p>}
+                  </section>
+                  <GraphSide item={selectedItem} model={model} hiddenByFilter={!!selectedItem && !inView.has(selectedItem.id)} />
+                </div>
               </div>
-              <ul className="graph-legend" aria-label="Key">
+              <ul className={colourBy === "kind" ? "graph-legend" : "graph-legend is-plain"} aria-label="Key">
                 <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-note" cx="8" cy="8" r="5" /></svg>Note</li>
                 <li><svg aria-hidden="true" viewBox="0 0 16 16"><rect className="graph-legend-issue" x="3" y="3" width="10" height="10" rx="2.5" /></svg>Issue</li>
-                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-unlinked" cx="8" cy="8" r="5" strokeDasharray="2.6 2" /></svg>Note with no links</li>
+                <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-unlinked" cx="8" cy="8" r="5" /></svg>Note with no links</li>
                 {kinds.has("tag") ? <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-tag" cx="8" cy="8" r="4" /></svg>Tag</li> : null}
                 {kinds.has("file") ? <li><svg aria-hidden="true" viewBox="0 0 16 16"><path className="graph-legend-file" d="M8 2.5L13.5 8L8 13.5L2.5 8Z" /></svg>Attachment</li> : null}
-                {kinds.has("missing") ? <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-missing" cx="8" cy="8" r="4.5" strokeDasharray="1 1.8" /></svg>Note not yet written</li> : null}
+                {kinds.has("missing") ? <li><svg aria-hidden="true" viewBox="0 0 16 16"><circle className="graph-legend-missing" cx="8" cy="8" r="4.5" /></svg>Note not yet written</li> : null}
                 <li className="graph-keys-hint" id="graph-keys">Drag a node to move it. On the canvas, arrow keys pan. On a node, arrow keys follow links and Enter opens.</li>
               </ul>
             </>

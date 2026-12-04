@@ -9,7 +9,11 @@ import type { Point } from "./layout";
 import { matchesQuery, type Query } from "./query";
 
 export type ItemKind = GraphNodeKind | "tag" | "file" | "missing";
-type LinkKind = GraphEdgeKind | "tag" | "file" | "missing";
+export type LinkKind = GraphEdgeKind | "tag" | "file" | "missing";
+/** Which kind a pair's line is drawn as, when it has several: a link the writer made comes first (DEC-126). */
+const KIND_RANK: Record<LinkKind, number> = { wikilink: 0, "note-link": 1, missing: 2, mention: 3, file: 4, tag: 5 };
+/** A pair's key in `kinds`: its two ids, in the graph's order. */
+export const pairKey = (a: string, b: string) => `${a}\u0000${b}`;
 
 export interface GraphItem extends Omit<GraphNode, "kind"> {
   kind: ItemKind;
@@ -30,6 +34,8 @@ export interface GraphModel {
   byId: Map<string, GraphItem>;
   /** Each linked pair once, whatever the number and kinds of edges between them. */
   pairs: Array<readonly [string, string]>;
+  /** Each pair's kind of line, by `pairKey`. */
+  kinds: Map<string, LinkKind>;
   /** Each direction of each pair once, for arrows: [from, to]. */
   directed: Array<readonly [string, string]>;
   notes: number;
@@ -126,6 +132,7 @@ export function buildModel(view: GraphView, options: ModelOptions = {}): GraphMo
   const order = new Map(all.map((n, i) => [n.id, i]));
   const relations = new Map<string, Map<string, string[]>>(all.map((n) => [n.id, new Map()]));
   const pairs = new Map<string, readonly [string, string]>();
+  const kinds = new Map<string, LinkKind>();
   const directed = new Map<string, readonly [string, string]>();
   let links = 0;
   const relate = (node: string, other: string, phrase: string) => {
@@ -140,9 +147,11 @@ export function buildModel(view: GraphView, options: ModelOptions = {}): GraphMo
     relate(e.from, e.to, out);
     relate(e.to, e.from, back);
     const [a, b] = order.get(e.from)! < order.get(e.to)! ? [e.from, e.to] : [e.to, e.from];
-    const key = `${a}\u0000${b}`;
+    const key = pairKey(a, b);
     if (!pairs.has(key) && (e.kind === "wikilink" || e.kind === "mention" || e.kind === "note-link")) links++;
     pairs.set(key, [a, b]);
+    const had = kinds.get(key);
+    if (had === undefined || KIND_RANK[e.kind] < KIND_RANK[had]) kinds.set(key, e.kind);
     directed.set(`${e.from}\u0000${e.to}`, [e.from, e.to]);
   }
   const outOf = new Map<string, Set<string>>(), inOf = new Map<string, Set<string>>();
@@ -165,6 +174,7 @@ export function buildModel(view: GraphView, options: ModelOptions = {}): GraphMo
     items,
     byId: new Map(items.map((i) => [i.id, i])),
     pairs: [...pairs.values()],
+    kinds,
     directed: [...directed.values()],
     notes: items.filter((i) => i.kind === "note").length,
     issues: items.filter((i) => i.kind === "issue").length,

@@ -172,8 +172,11 @@ test("extras: ? lists the shortcuts, today's note opens from Ctrl+K, a card open
   await expect(chat.getByRole("textbox")).toHaveValue(/> Fictional line about the sample week/);
   await page.keyboard.press("Escape");
 
-  // The graph colours notes by their top-level folder.
+  // The graph colours nodes by cluster (DEC-126), and notes by their top-level folder when asked.
   await page.goto(`http://127.0.0.1:${svc.port}/graph`);
+  const colourBy = page.getByRole("combobox", { name: "Colour nodes" });
+  await expect(colourBy).toHaveValue("cluster");
+  await colourBy.selectOption("folder");
   await expect(page.locator(".graph-node.is-note.is-foldered")).toHaveCount(2);
   await expect(page.locator(".graph-node.is-note:not(.is-foldered)")).toHaveCount(1);
 });

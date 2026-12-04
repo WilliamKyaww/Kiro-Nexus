@@ -114,9 +114,15 @@ test("the settings panel searches, adds tags, attachments and unwritten notes, c
   await expect(heather).toHaveClass(/is-grouped/);
   await settings.getByRole("radiogroup", { name: "Group 1 colour" }).getByRole("radio", { name: "Rose" }).click();
   await expect(heather).toHaveClass(/hue-rose/);
+  // The rest take their cluster's colour (DEC-126), or their folder's, or their type's.
+  const colourBy = page.getByRole("combobox", { name: "Colour nodes" });
+  await expect(colourBy).toHaveValue("cluster");
+  await expect(tide).toHaveClass(/is-clustered/);
+  await colourBy.selectOption("folder");
   await expect(tide).toHaveClass(/is-foldered/);
-  await settings.getByRole("switch", { name: "Colour by folder" }).click();
-  await expect(tide).not.toHaveClass(/is-foldered/);
+  await colourBy.selectOption("kind");
+  await expect(tide).not.toHaveClass(/is-foldered|is-clustered/);
+  await expect(heather).toHaveClass(/is-grouped/);
 
   // Display: arrows, node size; Animate is off when the system asks for reduced motion.
   await openSection(settings, "Display");
@@ -135,14 +141,69 @@ test("the settings panel searches, adds tags, attachments and unwritten notes, c
   await expect(again.getByRole("switch", { name: "Tags" })).toBeChecked();
   await expect(again.getByLabel("Group 1 search")).toHaveValue("path:moor");
   await expect(heather).toHaveClass(/hue-rose/);
+  await expect(page.getByRole("combobox", { name: "Colour nodes" })).toHaveValue("kind");
   await expect(nodes(page)).toHaveCount(8);
   await again.getByRole("button", { name: "Restore default settings" }).click();
+  await expect(page.getByRole("combobox", { name: "Colour nodes" })).toHaveValue("cluster");
   await expect(again.getByRole("switch", { name: "Tags" })).not.toBeChecked();
   await expect(again.getByLabel("Group 1 search")).toHaveCount(0);
   await expect(nodes(page)).toHaveCount(4);
   await expect(page.locator(".graph-arrow")).toHaveCount(0);
   await again.getByRole("button", { name: "Close graph settings" }).click();
   await expect(again).toHaveCount(0);
+});
+
+const FELL: Record<string, string> = {
+  "fell/Cairn.md": "# Cairn\n\nAbove the [[Peat bog]], by the [[Sheep fold]], on from [[Heather walk]].\n",
+  "fell/Peat bog.md": "# Peat bog\n\nSee [[Sheep fold]] and [[Cairn]].\n",
+  "fell/Sheep fold.md": "# Sheep fold\n\nUp to [[Cairn]].\n",
+  "fell/Fold notes.md": "# Fold notes\n\nThe [[Peat bog]] drains past the [[Sheep fold]].\n",
+};
+
+test("nodes take their cluster's colour, the key lights a cluster up, and an insight shows the nodes it is about (DEC-126)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page, FELL);
+  await page.goto(graphUrl());
+  // Two clusters, the fell's four notes and the harbour's three, each in a hue of its own.
+  const clusters = page.getByRole("list", { name: "Clusters" }).getByRole("button");
+  await expect(clusters).toHaveCount(2);
+  await expect(clusters.first()).toContainText("4");
+  await expect(clusters.last()).toContainText("3");
+  const cairn = byId(page, "note:fell/Cairn.md"), tide = byId(page, "note:harbour/Tide table.md");
+  await expect(cairn).toHaveClass(/is-clustered/);
+  await expect(tide).toHaveClass(/is-clustered/);
+  const hue = async (node: typeof cairn) => /hue-(\w+)/.exec((await node.getAttribute("class")) ?? "")?.[1];
+  expect(await hue(cairn)).not.toBe(await hue(tide));
+  await expect(byId(page, "note:Loose ends.md")).not.toHaveClass(/is-clustered/);
+  // A mention of nothing here: every line is a link someone made.
+  await expect(page.getByRole("list", { name: "Kinds of link" }).getByRole("listitem")).toHaveText(["link"]);
+
+  // A cluster in the key lights its members up; Show all puts them out.
+  await clusters.first().click();
+  await expect(clusters.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".graph-svg.is-lighting")).toHaveCount(1);
+  await expect(page.locator(".graph-node.is-lit")).toHaveCount(4);
+  await expect(cairn).toHaveClass(/is-lit/);
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await expect(page.locator(".graph-node.is-lit")).toHaveCount(0);
+
+  // The Insights panel: two notes that share links but do not link to each other.
+  const insights = page.getByRole("region", { name: "Insights" });
+  const card = insights.getByRole("listitem").filter({ hasText: "A connection you might have missed" });
+  await expect(card).toContainText(/“(Cairn|Fold notes)” and “(Cairn|Fold notes)”/);
+  await expect(card).toContainText("Both link with “Peat bog” and “Sheep fold”, but not with each other.");
+  // Show in graph selects one of them and lights up the four notes; a click on the empty canvas puts them out.
+  await card.getByRole("button", { name: "Show in graph" }).click();
+  await expect(page.locator(".graph-node.is-lit")).toHaveCount(4);
+  await expect(page.getByRole("complementary", { name: "Selected item" }).getByRole("heading", { level: 2 })).toHaveText(/^(Cairn|Fold notes)$/);
+  const corner = (await page.locator(".graph-svg").boundingBox())!;
+  await page.mouse.move(corner.x + 3, corner.y + 3);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator(".graph-svg.is-lighting")).toHaveCount(0);
+  // Open goes to the note.
+  await card.getByRole("link", { name: "Open" }).click();
+  await expect(page).toHaveURL(/\/notes\?path=fell%2F(Cairn|Fold%20notes)\.md/);
 });
 
 test("forces move the layout, a dragged node moves without opening, and Animate builds the drawing again", async ({ page }) => {

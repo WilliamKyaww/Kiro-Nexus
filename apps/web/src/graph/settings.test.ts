@@ -15,6 +15,15 @@ describe("the graph settings", () => {
     expect(sanitiseSettings({ centre: Number.NaN }).centre).toBe(DEFAULT_SETTINGS.centre);
   });
 
+  it("colours by cluster unless told otherwise, and reads the old Colour by folder switch (DEC-126)", () => {
+    expect(DEFAULT_SETTINGS.colourBy).toBe("cluster");
+    expect(sanitiseSettings({ colourBy: "folder" }).colourBy).toBe("folder");
+    expect(sanitiseSettings({ colourBy: "rainbow" }).colourBy).toBe("cluster");
+    expect(sanitiseSettings({ folderColours: false }).colourBy).toBe("kind");
+    expect(sanitiseSettings({ folderColours: true }).colourBy).toBe("cluster");
+    expect(sanitiseSettings({ folderColours: false, colourBy: "folder" }).colourBy).toBe("folder");
+  });
+
   it("keeps well-formed colour groups, up to the limit", () => {
     const groups = [{ query: "path:meetings", hue: "rose" }, { query: "x", hue: "purple" }, { hue: "teal" }, null];
     expect(sanitiseSettings({ groups }).groups).toEqual([{ query: "path:meetings", hue: "rose" }]);

@@ -66,7 +66,9 @@ Built by hand, with no library:
   `borderless.css` loaded last), system fonts (Segoe UI Variable), and
   Nexus's own SVG icons (`components/Icon.tsx`). See `DESIGN.md`.
 - **The graph.** Nexus's own force layout (`graph/useSimulation.ts`), drawn
-  in SVG.
+  in SVG. Its clusters come from Nexus's own Louvain community detection, and
+  its suggested connections from the Adamic–Adar score (`graph/clusters.ts`,
+  DEC-126).
 - **Board drag and drop.** Native HTML drag and drop, with keyboard moves
   (DEC-019, DEC-033).
 - **Dates and time zones.** `Intl` with IANA zones (DEC-023). There is no date

@@ -2211,3 +2211,43 @@ similar to manscript (like icons etc)", with screenshots of both menus.)
 - **Paste** replaces Paste as plain text. The editor holds Markdown, so every paste is plain text.
 - **Left out:** Manuscript's Make a card, Generate and AI items. Nexus has no cards, and Ask
   covers the chat.
+
+## DEC-126: The graph, as Manuscript's: clusters, a quieter drawing and insights
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Manuscript's graph views are so much
+nicer (screenshot 22 and 23) compared to ours (screenshot 24 and 25).")
+- **Clusters.** The notes and issues fall into clusters: groups linked more among themselves than
+  with the rest. Louvain community detection finds them, taking the nodes in a fixed order, so
+  the same graph always gives the same clusters. Each cluster is named after its hub, the member
+  with the most links inside it. Tags, attachments and notes not yet written take no part, so
+  the filters never change a cluster.
+- **Colour nodes**, under the title, chooses what a node's colour shows: its cluster (the
+  default), its top-level folder (the old Colour by folder) or its type. The seven largest
+  clusters have a hue each and the rest are slate. Colour groups still come first. A stored
+  Colour by folder switch that was off reads as Colour by type. The local graph beside a note
+  takes the same colours.
+- **The key above the drawing** lists the clusters, largest first, with their sizes. Pressing one
+  lights its members up while the rest steps back. Pressing it again, Show all, a click on the
+  empty canvas or Escape puts them out. Beside it are the kinds of line in view: a link someone
+  made is solid, a mention of an issue's key dashed, and a tag's or attachment's line dotted.
+- **Insights**, beside the drawing and above the selected item, after Manuscript's study
+  prompts. Up to eight suggestions, taking each kind in turn:
+  - *Bridge:* an item whose links reach two or more other clusters ("Explain how “X” connects
+    its cluster with the “Y” and “Z” clusters").
+  - *Connection:* two items, not both issues, that share at least two links but do not link to
+    each other. They are ranked by Adamic and Adar's score, so a shared hub counts for little
+    ("A connection you might have missed: “A” and “B”").
+  - *Cluster:* a cluster of six or more members joined by under a quarter of the links they
+    could have ("Tie together the “X” cluster", with its cohesion).
+
+  Show in graph selects the subject, lights up the nodes it is about and centres the view. Open
+  opens it.
+- **A quieter drawing.** The drawing sits on the page, not in a box. Links are a neutral grey,
+  labels sit beside their nodes, and hubs grow a little more with their links. A note with no
+  links is a plain ring: the dashed ring drew as broken arcs at small sizes.
+- **The filters** (Issues, Tags, Attachments, Unlinked notes) are checkboxes under the title, as
+  well as in the settings panel. Find in graph and Show as list moved beside the title, and the
+  counts sit at the end of the filter row.
+- **Left out:** Manuscript's module filter and its Between modules tab (Nexus has no modules), and
+  its inferred and ambiguous relations (every link in Nexus is written). Unlinked notes stay
+  shown at first, as Obsidian shows orphans, where Manuscript hides them.

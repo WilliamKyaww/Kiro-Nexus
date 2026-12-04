@@ -2,7 +2,8 @@
 // it links with, laid out by the same forces as the full graph, with labels. Depth goes from
 // one to five steps; incoming and outgoing links can each be left out; neighbour links add the
 // links among nodes the same number of steps out; tags add the note's tags as nodes. Colours
-// follow the graph's colour groups and folders. The drawing is for the pointer; the list
+// follow the graph's colour groups and its Colour nodes choice: cluster, folder or type (DEC-126).
+// The drawing is for the pointer; the list
 // under it holds the same items as links, for the keyboard and screen readers.
 import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +14,8 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
 import "./graph.css";
-import { nodeColours } from "./colours";
+import { clusterGraph } from "./clusters";
+import { COLOUR_CLASS, nodeColours } from "./colours";
 import { Simulation } from "./layout";
 import { buildModel } from "./model";
 import { DEFAULT_SETTINGS, loadSettings } from "./settings";
@@ -54,10 +56,14 @@ export function LocalGraph({ path }: { path: string }) {
   const graph = useQuery({ queryKey: ["graph"], enabled: open, queryFn: () => api.get<GraphView>("/graph") });
   const model = useMemo(() => graph.data && buildModel(graph.data, { tags: prefs.tags }), [graph.data, prefs.tags]);
   // The graph's own colours: its colour groups (by name; a group that searches text needs the
-  // graph page) and Colour by folder, as last set for this workspace.
+  // graph page) and Colour nodes, as last set for this workspace. The clusters come from the
+  // whole graph, so a note keeps the colour it has there.
   const workspace = useQuery({ queryKey: ["workspace"], enabled: open, queryFn: () => api.get<WorkspaceView>("/workspace") });
   const workspaceId = workspace.data?.workspace?.workspaceId;
-  const colours = useMemo(() => nodeColours(model, workspaceId ? loadSettings(workspaceId) : DEFAULT_SETTINGS), [model, workspaceId]);
+  const colours = useMemo(() => {
+    const settings = workspaceId ? loadSettings(workspaceId) : DEFAULT_SETTINGS;
+    return nodeColours(model, settings, undefined, model && settings.colourBy === "cluster" ? clusterGraph(model) : null);
+  }, [model, workspaceId]);
   const root = noteNodeId(path);
   const directions = useMemo(() => ({ incoming: prefs.incoming, outgoing: prefs.outgoing }), [prefs.incoming, prefs.outgoing]);
   const visits = useMemo(() => (model ? neighbourhood(model, root, prefs.depth, directions) : []), [model, root, prefs.depth, directions]);
@@ -96,7 +102,7 @@ export function LocalGraph({ path }: { path: string }) {
               const r = v.depth === 0 ? 5.5 : 2.5 + 0.9 * Math.sqrt(Math.min(item.neighbours.length, 30));
               const state = v.id === hot ? " is-hot" : near.has(v.id) ? " is-near" : "";
               const colour = colours.get(v.id);
-              const hue = colour ? ` ${colour.grouped ? "is-grouped" : "is-foldered"} hue-${colour.hue}` : "";
+              const hue = colour ? ` ${COLOUR_CLASS[colour.source]} hue-${colour.hue}` : "";
               return <g key={v.id} className={`local-node is-${item.kind}${v.depth === 0 ? " is-root" : ""}${state}${hue}`}
                 onMouseEnter={() => setHot(v.id)} onClick={() => { if (v.depth > 0) navigate(item.href); }}>
                 <circle cx={p.x} cy={p.y} r={r}><title>{item.label}</title></circle>

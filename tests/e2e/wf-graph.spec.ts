@@ -260,12 +260,21 @@ test("filters hide issues and unlinked notes; hover and focus show the side pane
 
   // Tab reaches the nodes, in note then issue order, and the side panel follows.
   await expect(side(page)).toHaveAttribute("aria-live", "polite");
-  await page.getByRole("button", { name: "Show as list" }).focus();
-  // The header's chat button comes next (2 December), then the graph's own controls.
+  // The header: Find, Show as list and the chat button (2 December); then the filters, Colour
+  // nodes and the clusters' key (DEC-126); then the graph's own controls.
+  await page.getByRole("searchbox", { name: "Find in graph" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Show as list" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Chat panel" })).toBeFocused();
+  for (const name of ["Issues", "Tags", "Attachments", "Unlinked notes"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("checkbox", { name, exact: true })).toBeFocused();
+  }
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("searchbox", { name: "Find in graph" })).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Colour nodes" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("list", { name: "Clusters" }).getByRole("button")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Graph settings", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");

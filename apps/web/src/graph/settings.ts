@@ -5,6 +5,10 @@
 export const HUES = ["iris", "teal", "rose", "sky", "gold", "green", "violet", "slate"] as const;
 export type Hue = (typeof HUES)[number];
 export interface GraphGroup { query: string; hue: Hue }
+/** What a node's colour shows, when no colour group finds it (DEC-126; Manuscript's "Colour by cluster"). */
+export const COLOUR_BY = ["cluster", "folder", "kind"] as const;
+export type ColourBy = (typeof COLOUR_BY)[number];
+export const COLOUR_BY_WORDS: Record<ColourBy, string> = { cluster: "Colour by cluster", folder: "Colour by folder", kind: "Colour by type" };
 
 export interface GraphSettings {
   // Filters
@@ -16,7 +20,7 @@ export interface GraphSettings {
   existingOnly: boolean;
   // Groups
   groups: GraphGroup[];
-  folderColours: boolean;
+  colourBy: ColourBy;
   // Display
   arrows: boolean;
   textFade: number;
@@ -31,7 +35,7 @@ export interface GraphSettings {
 
 export const DEFAULT_SETTINGS: GraphSettings = {
   search: "", issues: true, unlinked: true, tags: false, attachments: false, existingOnly: true,
-  groups: [], folderColours: true,
+  groups: [], colourBy: "cluster",
   arrows: false, textFade: 0, nodeSize: 1, linkThickness: 1,
   centre: 0.5, repel: 10, linkForce: 1, linkDistance: 250,
 };
@@ -57,12 +61,15 @@ export function sanitiseSettings(raw: unknown): GraphSettings {
   for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof GraphSettings>) {
     const value = r[key], fallback = DEFAULT_SETTINGS[key];
     if (typeof fallback === "boolean" && typeof value === "boolean") (out[key] as boolean) = value;
-    if (typeof fallback === "string" && typeof value === "string") (out[key] as string) = value.slice(0, 500);
+    if (key === "search" && typeof value === "string") out.search = value.slice(0, 500);
     if (typeof fallback === "number" && typeof value === "number" && Number.isFinite(value)) {
       const { min, max } = RANGES[key as NumberKey];
       (out[key] as number) = Math.min(max, Math.max(min, value));
     }
   }
+  // Colour by folder was a switch until DEC-126: off now means colour by type.
+  if (typeof r.colourBy === "string" && (COLOUR_BY as readonly string[]).includes(r.colourBy)) out.colourBy = r.colourBy as ColourBy;
+  else if (r.folderColours === false) out.colourBy = "kind";
   if (Array.isArray(r.groups)) {
     out.groups = r.groups.flatMap((g): GraphGroup[] => {
       if (!g || typeof g !== "object") return [];
