@@ -197,13 +197,15 @@ function Shell() {
   const noWorkspace = workspace.isSuccess && !ws;
   const needsWorkspace = noWorkspace && !opensWithoutWorkspace(location.pathname);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // What the search starts with: the editor's "Search for …" passes its selection (DEC-125).
+  const [paletteText, setPaletteText] = useState("");
   // Ctrl+K and Cmd+K open search from anywhere, text fields included (Requirement 3.3).
   useEffect(() => {
     // Ctrl+O, Manuscript's "Go to a note", opens the same search (nexus-refresh); so does the
     // Notes page's empty state, through an event.
     const goTo = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "o";
     const onKey = (e: KeyboardEvent) => { if (isPaletteShortcut(e) || goTo(e)) { e.preventDefault(); setPaletteOpen(true); } };
-    const onAsk = () => setPaletteOpen(true);
+    const onAsk = (e: Event) => { const detail = (e as CustomEvent<unknown>).detail; setPaletteText(typeof detail === "string" ? detail : ""); setPaletteOpen(true); };
     // As Temporal's: outside a text field, "/" searches and 1 to 9 open the side bar's sections
     // in order (Settings is the last section, so 9 reaches the ninth of the rest).
     const onPlainKey = (e: KeyboardEvent) => {
@@ -392,7 +394,7 @@ function Shell() {
         {ws && window.nexusWeb && <DesktopWebPane key={`web:${ws.workspaceId}`} workspaceId={ws.workspaceId} />}
       </div>
       {extraShell.overlays.map((Overlay, i) => <Overlay key={i} />)}
-      <CommandPalette open={paletteOpen} hasWorkspace={!!ws} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette open={paletteOpen} initial={paletteText} hasWorkspace={!!ws} onClose={() => { setPaletteOpen(false); setPaletteText(""); }} />
       <ShortcutsSheet />
       {ws ? <AgentActivity workspaceId={ws.workspaceId} /> : null}
       <Tooltips />

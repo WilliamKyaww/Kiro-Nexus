@@ -58,10 +58,11 @@ export function ContextActions({ at, label, dismiss, children }: {
   </div>;
 }
 
-export function ContextAction({ children, icon, hint, disabled, danger, onClick }: {
-  children: ReactNode; icon?: IconName; hint?: string; disabled?: boolean; danger?: boolean; onClick: () => void;
+/** One item: its icon, its name, then its shortcut, or a chevron when it opens a group (`more`). */
+export function ContextAction({ children, icon, hint, disabled, danger, more, onClick }: {
+  children: ReactNode; icon?: IconName; hint?: string; disabled?: boolean; danger?: boolean; more?: boolean; onClick: () => void;
 }) {
-  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onClick} className={danger ? "is-danger" : undefined}>
-    {icon && <Icon name={icon} />}<span>{children}</span>{hint && <kbd>{hint}</kbd>}
+  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onClick} className={danger ? "is-danger" : undefined} aria-haspopup={more ? "menu" : undefined}>
+    {icon && <Icon name={icon} />}<span>{children}</span>{hint && <kbd>{hint}</kbd>}{more && <Icon name="chevron-right" className="ctx-more" />}
   </button>;
 }

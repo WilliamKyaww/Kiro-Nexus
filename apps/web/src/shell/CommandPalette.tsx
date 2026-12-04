@@ -36,7 +36,7 @@ export function SearchButton({ onOpen, hasWorkspace = true }: { onOpen: () => vo
   );
 }
 
-export function CommandPalette({ open, hasWorkspace, onClose }: { open: boolean; hasWorkspace: boolean; onClose: () => void }) {
+export function CommandPalette({ open, initial = "", hasWorkspace, onClose }: { open: boolean; initial?: string; hasWorkspace: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
   // Where focus was before the dialog opened; cleared when a result navigates elsewhere.
@@ -78,14 +78,14 @@ export function CommandPalette({ open, hasWorkspace, onClose }: { open: boolean;
       ref={dialog} className="command-palette" aria-label={PALETTE_NAME} onClose={onDialogClose}
       onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}
     >
-      {open ? <PaletteBody hasWorkspace={hasWorkspace} onOpen={go} /> : null}
+      {open ? <PaletteBody initial={initial} hasWorkspace={hasWorkspace} onOpen={go} /> : null}
     </dialog>
   );
 }
 
-function PaletteBody({ hasWorkspace, onOpen }: { hasWorkspace: boolean; onOpen: (to: string) => void }) {
-  const [text, setText] = useState("");
-  const [query, setQuery] = useState("");
+function PaletteBody({ initial, hasWorkspace, onOpen }: { initial: string; hasWorkspace: boolean; onOpen: (to: string) => void }) {
+  const [text, setText] = useState(initial);
+  const [query, setQuery] = useState(initial.trim());
   const [active, setActive] = useState(0);
   useEffect(() => {
     const t = setTimeout(() => setQuery(text.trim()), DEBOUNCE_MS);

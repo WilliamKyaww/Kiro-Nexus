@@ -2170,3 +2170,24 @@ Copy Temporal's UI where relevant and applicable", with a screenshot of Temporal
   first ("Delete … from every week?", Keep or Delete). Duplicate opens Add to your timetable
   filled from the block, so nothing is added until Add to timetable.
 - Temporal's module link is left out: Nexus has no page per module.
+
+## DEC-125: The editor's right-click menu, as Manuscript's
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Make right clicking on a note more
+similar to manscript (like icons etc)", with screenshots of both menus.)
+- **Icons on every item.** Format, Paragraph and Insert have their own icons and a chevron at
+  the end, as groups.
+- **The menu reads:** Add note link (`[[`), Add external link (Ctrl+Shift+K), Search for "…";
+  Extract selection to a new note…, Ask about the selection; Format, Paragraph, Insert; Cut,
+  Copy, Paste, Select all.
+- **Search for "…"** opens search with the selection's first line typed in. Without a selection
+  it reads Search notes.
+- **Extract selection to a new note…** asks for a name. It suggests the selection's first line,
+  without Markdown marks and cut at a word. It adds the note beside the open one, with the
+  selection as its text, and puts a link to it in place of the selection. The link uses the
+  note's name, or its path when another note has that name. A taken name is refused under the
+  field.
+- **Ask about the selection**, the floating bar's chat button, is in the menu too.
+- **Paste** replaces Paste as plain text. The editor holds Markdown, so every paste is plain text.
+- **Left out:** Manuscript's Make a card, Generate and AI items. Nexus has no cards, and Ask
+  covers the chat.

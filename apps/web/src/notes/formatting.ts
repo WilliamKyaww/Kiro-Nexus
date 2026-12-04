@@ -50,3 +50,12 @@ export function formatSelection(text: string, from: number, to: number, format: 
   }).join("\n");
   return edit(block);
 }
+
+/** A new note's name from a passage: its first line without Markdown marks, cut at a word. */
+export const extractName = (text: string) => {
+  const line = (text.trim().split(/\r?\n/)[0] ?? "").replace(/^\s*(?:#+|[-*+]|\d+[.)]|>)\s+/, "")
+    .replace(/[\\/:*?"<>|#^[\]`*_~]+/g, " ").replace(/\s+/g, " ").trim();
+  if (line.length <= 60) return line;
+  const cut = line.slice(0, 60);
+  return (cut.lastIndexOf(" ") > 20 ? cut.slice(0, cut.lastIndexOf(" ")) : cut).trim();
+};

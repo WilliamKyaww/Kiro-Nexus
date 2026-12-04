@@ -148,3 +148,47 @@ test("live syntax follows the selection and composition, completion, undo and sa
     await service.stop(); await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("the editor's menu has an icon on every item, searches for the selection and extracts it to a new note", async ({ page }) => {
+  const dir = await tempDir("nexus-editor-menu-");
+  const ws = join(dir, "ws");
+  const service = await startService(join(dir, "profile"), ws, ["--init-sample"]);
+  try {
+    const api = await apiSession(service);
+    await api("POST", "/folders", { workspaceId: (await api("GET", "/workspace")).body.workspace.workspaceId, parent: "", name: "Field" });
+    await api("POST", "/notes", { path: "Field/Harbour.md", content: "# Harbour\n\nTide tables\n\nKeep the rest.\n" });
+    await page.goto(await launchUrl(service));
+    await page.goto(`http://127.0.0.1:${service.port}/notes?path=${encodeURIComponent("Field/Harbour.md")}&edit=1`);
+    const source = page.getByRole("textbox", { name: /^Markdown for / });
+    const pick = async () => {
+      await source.click();
+      await source.press("Control+Home");
+      await source.press("ArrowDown");
+      await source.press("ArrowDown");
+      await source.press("Home");
+      await source.press("Shift+End");
+    };
+    // As Manuscript's (DEC-125): an icon on every item, then Search for the selection.
+    await pick();
+    await source.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Editor actions" });
+    await expect(menu.getByRole("menuitem")).toHaveText([/^Add note link/, /^Add external link/, "Search for “Tide tables”", "Extract selection to a new note…",
+      "Ask about the selection", "Format", "Paragraph", "Insert", /^Cut/, /^Copy/, /^Paste/, /^Select all/]);
+    await expect(menu.locator('[role="menuitem"]:not(:has(svg))')).toHaveCount(0);
+    await menu.getByRole("menuitem", { name: "Search for “Tide tables”" }).click();
+    await expect(page.getByRole("dialog", { name: "Search notes, issues and pages" }).getByRole("combobox")).toHaveValue("Tide tables");
+    await page.keyboard.press("Escape");
+
+    // Extract: the selection becomes a note beside this one, and a link takes its place.
+    await pick();
+    await source.press("Shift+F10");
+    await menu.getByRole("menuitem", { name: "Extract selection to a new note…" }).click();
+    const extract = page.getByRole("dialog", { name: "Extract to a new note" });
+    await expect(extract.getByLabel("Note name")).toHaveValue("Tide tables");
+    await extract.getByRole("button", { name: "Add note" }).click();
+    await expect(extract).toBeHidden();
+    await expect(source).toHaveValue("# Harbour\n\n[[Tide tables]]\n\nKeep the rest.\n");
+    await expect(page.getByRole("status").filter({ hasText: "Added Tide tables." })).toBeVisible();
+    expect(await readFile(join(ws, "Field", "Tide tables.md"), "utf8")).toBe("Tide tables\n");
+  } finally { await service.stop(); await rm(dir, { recursive: true, force: true }); }
+});

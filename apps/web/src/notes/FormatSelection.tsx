@@ -1,26 +1,43 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { noteTargetFor } from "@nexus/markdown";
 import { ContextAction, ContextActions, menuPoint, type MenuPoint } from "./ContextActions";
-import { Icon } from "../components/Icon";
-import { blockFormats, formats, inlineFormats, type Format } from "./formatting";
+import { Icon, type IconName } from "../components/Icon";
+import { api, ApiError } from "../api";
+import { blockFormats, extractName, formats, inlineFormats, type Format } from "./formatting";
 
 const quick = [{ format: "Bold", label: "B" }, { format: "Italic", label: "I" }, { format: "Inline code", label: "{}" }] as const;
+// The right-click menu's groups, each led by an icon as Manuscript's (Will, 3 December, DEC-125).
+const groupIcon = { Format: "bold", Paragraph: "heading", Insert: "insert" } as const satisfies Record<string, IconName>;
+/** Asks about a passage in the chat beside the page (nexus-refresh, after Manuscript's "Ask AI"). */
+const askAbout = (text: string) => window.dispatchEvent(new CustomEvent("nexus:chat-draft", { detail: `About this passage:\n\n> ${text.slice(0, 1200).replace(/\n/g, "\n> ")}\n\n` }));
+/** A selection as the menu names it: its first line, cut short. */
+const quoted = (text: string) => { const line = text.trim().split(/\r?\n/)[0] ?? ""; return line.length > 24 ? `${line.slice(0, 23).trimEnd()}…` : line; };
 
-export function FormatSelection({ apply, focus, selection, replace, selectAll, children }: {
+export function FormatSelection({ apply, focus, selection, replace, selectAll, path, children }: {
   apply: (format: Format, url?: string) => void;
   focus: () => void;
   selection: () => string;
   replace: (text: string) => void;
   selectAll: () => void;
+  /** The note being edited, so Extract can put the new note beside it. */
+  path?: string;
   children: ReactNode;
 }) {
+  const client = useQueryClient();
   const [choice, setChoice] = useState<Format>("Bold");
   const [url, setUrl] = useState("");
   const [menu, setMenu] = useState<MenuPoint | null>(null);
   const [group, setGroup] = useState<"Format" | "Paragraph" | "Insert" | null>(null);
-  const [selected, setSelected] = useState(false);
+  // The selection when the menu opened: what Search, Extract and Ask work on.
+  const [selected, setSelected] = useState("");
   const [floating, setFloating] = useState<{ left: number; top: number } | null>(null);
   const [message, setMessage] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  // Extract selection to a new note (DEC-125): a name, then the note beside this one, and a link
+  // to it in place of the selection.
+  const extractDialog = useRef<HTMLDialogElement>(null);
+  const [extract, setExtract] = useState<{ text: string; name: string; error: string; busy: boolean }>({ text: "", name: "", error: "", busy: false });
   useEffect(() => {
     if (!floating) return;
     const hide = () => setFloating(null);
@@ -47,7 +64,7 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, c
     {/* Ask about the selection in the chat beside the page (nexus-refresh, after Manuscript's "Ask AI"). */}
     <button className="format-quick format-ask" type="button" aria-label="Ask about the selection" title="Ask about the selection (opens the chat beside the page)"
       onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.preventDefault()}
-      onClick={() => { const text = selection().trim(); if (text) window.dispatchEvent(new CustomEvent("nexus:chat-draft", { detail: `About this passage:\n\n> ${text.slice(0, 1200).replace(/\n/g, "\n> ")}\n\n` })); }}><Icon name="chat" /></button>
+      onClick={() => { const text = selection().trim(); if (text) askAbout(text); }}><Icon name="chat" /></button>
   </>;
   const showGroup = (next: typeof group) => {
     setGroup(next);
@@ -63,6 +80,32 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, c
     }
     try { const text = await navigator.clipboard.readText(); if (text) replace(text); }
     catch { setMessage("Use Ctrl+V to paste."); }
+  };
+  const startExtract = () => {
+    setMenu(null);
+    const text = selected.trim();
+    if (!text) return;
+    setExtract({ text, name: extractName(text), error: "", busy: false });
+    extractDialog.current?.showModal();
+  };
+  const finishExtract = async () => {
+    const name = extract.name.trim().replace(/\.md$/i, "");
+    if (!name || extract.busy) return;
+    const folder = path && path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+    const target = `${folder}${name}.md`;
+    setExtract(value => ({ ...value, busy: true, error: "" }));
+    try {
+      await api.post("/notes", { path: target, content: `${extract.text}\n` });
+      const notes = await api.get<{ notes: string[] }>("/notes").then(view => view.notes, () => [target]);
+      extractDialog.current?.close();
+      focus();
+      replace(`[[${noteTargetFor(target, notes)}]]`);
+      setMessage(`Added ${name}. The selection is now a link to it.`);
+      setExtract(value => ({ ...value, busy: false }));
+      void client.invalidateQueries({ queryKey: ["notes"] });
+    } catch (error) {
+      setExtract(value => ({ ...value, busy: false, error: error instanceof ApiError ? error.message : "Could not add the note." }));
+    }
   };
   return <>
     <div className="selection-format" role="group" aria-label="Format selection">
@@ -81,14 +124,14 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, c
     }} onContextMenu={e => {
       e.preventDefault();
       setFloating(null);
-      setSelected(!!selection());
+      setSelected(selection());
       setGroup(null);
       const at = menuPoint(e);
       setMenu({ ...at, trigger: e.currentTarget.querySelector<HTMLElement>("textarea, .cm-content") ?? at.trigger });
     }} onKeyDown={e => {
       if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
         e.preventDefault();
-        setSelected(!!selection());
+        setSelected(selection());
         setGroup(null);
         const at = menuPoint(e);
         setMenu({ ...at, trigger: e.target instanceof HTMLElement ? e.target : at.trigger });
@@ -107,16 +150,21 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, c
           {(group === "Format" ? inlineFormats : group === "Paragraph" ? blockFormats : ["Table", "Horizontal rule", "Code block"] as const)
             .map(format => <ContextAction key={format} onClick={() => run(format)}>{format}</ContextAction>)}
         </> : <>
-          <ContextAction icon="link" onClick={() => run("Note link")}>Add note link</ContextAction>
-          <ContextAction icon="link" hint="Ctrl+Shift+K" onClick={() => run("Link")}>Add external link</ContextAction>
+          <ContextAction icon="link" hint="[[" onClick={() => run("Note link")}>Add note link</ContextAction>
+          <ContextAction icon="external" hint="Ctrl+Shift+K" onClick={() => run("Link")}>Add external link</ContextAction>
+          <ContextAction icon="search" onClick={() => { setMenu(null); window.dispatchEvent(new CustomEvent("nexus:palette", { detail: selected.trim() ? quoted(selected) : "" })); }}>
+            {selected.trim() ? `Search for “${quoted(selected)}”` : "Search notes"}</ContextAction>
+          <hr />
+          <ContextAction icon="extract" disabled={!selected.trim()} onClick={startExtract}>Extract selection to a new note…</ContextAction>
+          <ContextAction icon="sparkle" disabled={!selected.trim()} onClick={() => { setMenu(null); askAbout(selected.trim()); }}>Ask about the selection</ContextAction>
           <hr />
           {(["Format", "Paragraph", "Insert"] as const).map(category =>
-            <ContextAction key={category} icon="chevron-right" onClick={() => showGroup(category)}>{category}</ContextAction>)}
+            <ContextAction key={category} icon={groupIcon[category]} more onClick={() => showGroup(category)}>{category}</ContextAction>)}
           <hr />
-          <ContextAction hint="Ctrl+X" disabled={!selected} onClick={() => void clipboard("cut")}>Cut</ContextAction>
+          <ContextAction icon="scissors" hint="Ctrl+X" disabled={!selected} onClick={() => void clipboard("cut")}>Cut</ContextAction>
           <ContextAction icon="copy" hint="Ctrl+C" disabled={!selected} onClick={() => void clipboard("copy")}>Copy</ContextAction>
-          <ContextAction hint="Ctrl+V" onClick={() => void clipboard("paste")}>Paste as plain text</ContextAction>
-          <ContextAction hint="Ctrl+A" onClick={() => { setMenu(null); selectAll(); }}>Select all</ContextAction>
+          <ContextAction icon="clipboard" hint="Ctrl+V" onClick={() => void clipboard("paste")}>Paste</ContextAction>
+          <ContextAction icon="select-all" hint="Ctrl+A" onClick={() => { setMenu(null); selectAll(); }}>Select all</ContextAction>
         </>}
       </ContextActions>
     </div>}
@@ -127,6 +175,14 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, c
       <label>Destination<input required value={url} onChange={e => setUrl(e.target.value)} /></label>
       <div className="folder-actions"><button type="button" className="btn" onClick={() => { dialog.current?.close(); focus(); }}>Cancel</button>
         <button className="btn btn-primary" disabled={!url.trim()}>Insert link</button></div>
+    </form></dialog>
+    <dialog ref={extractDialog} className="folder-dialog extract-dialog" aria-label="Extract to a new note" onCancel={focus}><form onSubmit={e => { e.preventDefault(); void finishExtract(); }}>
+      <h2>Extract to a new note</h2>
+      <p className="muted">The selection moves to a new note{path && path.includes("/") ? ` in ${path.slice(0, path.lastIndexOf("/"))}` : ""}, and a link to it takes its place.</p>
+      <label>Note name<input required autoFocus value={extract.name} onChange={e => setExtract(value => ({ ...value, name: e.target.value, error: "" }))} /></label>
+      {extract.error ? <p className="form-error" role="alert">{extract.error}</p> : null}
+      <div className="folder-actions"><button type="button" className="btn" onClick={() => { extractDialog.current?.close(); focus(); }}>Cancel</button>
+        <button className="btn btn-primary" disabled={!extract.name.trim() || extract.busy}><Icon name="plus" />{extract.busy ? "Adding…" : "Add note"}</button></div>
     </form></dialog>
   </>;
 }

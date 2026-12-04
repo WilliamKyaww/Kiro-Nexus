@@ -199,7 +199,7 @@ export default function LiveMarkdownEditor(props: Props) {
       changes: { from: 0, to: view.state.doc.length, insert: text }, annotations: Transaction.addToHistory.of(false),
     });
   }, [props.value]);
-  return <FormatSelection apply={format} focus={() => editor.current?.focus()}
+  return <FormatSelection apply={format} focus={() => editor.current?.focus()} path={props.path}
     selection={() => {
       const view = editor.current;
       if (!view) return "";

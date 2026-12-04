@@ -183,7 +183,7 @@ export function WikilinkEditor({ id, value, onChange, notes, path, describedBy }
   };
 
   return (
-    <FormatSelection apply={format} focus={() => ref.current?.focus({ preventScroll: true })}
+    <FormatSelection apply={format} focus={() => ref.current?.focus({ preventScroll: true })} path={path}
       selection={() => { const el = ref.current; return el ? el.value.slice(el.selectionStart, el.selectionEnd) : ""; }}
       replace={replace} selectAll={() => { ref.current?.focus({ preventScroll: true }); ref.current?.select(); }}>
     <div className="wikilink-editor">
