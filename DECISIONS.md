@@ -2674,3 +2674,8 @@ push `main` first.)
 - **The download** is the GitHub release `v0.1.0` at `2f0512f`: the installer and the portable
   zip built from that commit at 17:10 to 17:15. A later build goes in a new release, and the
   page's links name the file, so they change with it.
+- **Amended the same evening: two jobs and a second try.** The first runs failed: `deploy-pages`
+  looked for the artifact a second after `upload-pages-artifact` had finished it, in the same job,
+  and found none (an open GitHub issue, actions/deploy-pages#451). Rerunning cannot help, because
+  a rerun uploads a second artifact of the same name. The upload and the deploy are now separate
+  jobs, and a failed deploy is tried once more after 30 seconds.

@@ -1,5 +1,10 @@
 # Publishes the project page in site/ to GitHub Pages (DEC-141).
 # The page is static: Nexus itself needs its local service, so it is downloaded, not hosted.
+#
+# Upload and deploy are separate jobs, and the deploy is tried a second time after a pause:
+# deploy-pages can miss an artifact uploaded moments earlier in the same job
+# (https://github.com/actions/deploy-pages/issues/451). Rerunning such a run does not help, because
+# it uploads a second artifact of the same name; push again or use Run workflow instead.
 name: Project page
 
 on:
@@ -20,16 +25,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  upload:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
-      - id: deployment
+
+  deploy:
+    needs: upload
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
+    steps:
+      - id: first
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.first.outcome == 'failure'
+        run: sleep 30
+      - id: second
+        if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v5
