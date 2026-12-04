@@ -49,7 +49,7 @@
 .rename-project form { display: grid; gap: 8px; margin: 0; }
 .rename-project h2 { margin: 0 0 4px; }
 .rename-project .row { margin-top: 6px; }
-/* New issue: an inline form at the right of the title. */
+/* Add issue: an inline form at the right of the title. */
 .board-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .board-new label { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 .board-new input { width: 240px; }
@@ -283,7 +283,7 @@
   .pending-change-actions { grid-row: auto; grid-column: 1; }
 }
 
-/* ---------- New issue in a popup (Will, 2 December): the title, description and checklist on
+/* ---------- Add issue in a popup (Will, 2 December): the title, description and checklist on
    the left, the properties in a panel on the right, as Temporal's new-task dialog. ---------- */
 .new-issue-dialog.modal-wide { width: min(920px, calc(100vw - 32px)); }
 .new-issue-dialog .modal-body { padding: 6px 20px 18px; }
@@ -313,7 +313,7 @@
 .ni-hint kbd { padding: 1px 5px; font-size: 11px; }
 @media (max-width: 760px) { .new-issue { grid-template-columns: minmax(0, 1fr); } .ni-hint { display: none; } }
 
-/* The board's New issue button, at the right of its title row. */
+/* The board's Add issue button, at the right of its title row. */
 .board-new { align-items: center; gap: 6px; }
 
 /* Edit and Delete on a card: quiet until the card is hovered or focused (2 December). */

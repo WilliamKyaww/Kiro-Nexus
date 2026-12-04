@@ -13,7 +13,7 @@ const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,
   // Run now: an agent's workspace check (Will, 3 December).
   play: <path d="M8 5.5v13l10.5-6.5z" />,
-  // New folder: every add or create action carries the plus (DEC-066).
+  // Add folder: every add action carries the plus (DEC-066, DEC-118).
   "folder-plus": <path d="M3.5 7.5a1 1 0 0 1 1-1h4.6l2 2h8.4a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM12 11v5M9.5 13.5h5" />,
   minus: <path d="M5 12h14" />,
   // The skills hub (DEC-110): a repository's stars, and a page that opens outside the app.

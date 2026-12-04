@@ -27,6 +27,9 @@
   - **Left out:** Temporal's module link (DEC-124); Manuscript's Make a card, Generate and AI
     menu items (DEC-125); and its module filter, Between modules tab and inferred and ambiguous
     relations (DEC-126).
+  - **The full suite** on `25cdb5e`: 246 passed and 4 skipped, in 22.5 minutes. One journey
+    failed because it looked for the workspace switcher where it was before DEC-120; updated,
+    the appearance journeys pass. All 790 unit tests passed.
   - **On Will's machine.** The installed Nexus had the making-of sample open from a test copy
     in the repository's ignored `.tmp/` folder. A fresh copy to open in Manuscript is at
     `%USERPROFILE%\Documents\The making of Nexus`, outside the repository, so Manuscript's own

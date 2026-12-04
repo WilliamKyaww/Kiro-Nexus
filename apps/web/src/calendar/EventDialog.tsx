@@ -1,4 +1,4 @@
-// The event form (wireframe features, Requirement 4): a modal dialog named "New event" or
+// The event form (wireframe features, Requirement 4): a modal dialog named "Add event" or
 // "Edit event". Saving an edit sends only the fields the user changed, with the revision the
 // edit started from and each changed field's value when the form opened (R7-6, R7-7). A stale
 // save is refused by the service and the dialog offers both versions. Deleting asks first.

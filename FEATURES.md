@@ -57,6 +57,11 @@ Checks:
     Tab order changed with the new filter row and was updated.
 - Screenshots on the making-of sample, in light and dark (`.tmp/visual/probe7/`): the graph,
   an insight lit, a cluster lit and a hover.
+- The full suite on `25cdb5e`: 246 passed, 4 skipped and 1 failed, in 22.5 minutes. The
+  failure, in `appearance.spec.ts`, looked for the workspace switcher inside Sections, which
+  DEC-120 moved it out of. It now finds the switcher in the side bar, and the appearance
+  journeys pass (11 passed, 1 skipped).
+- All 790 unit tests, the typecheck, the secret scan and the 32 hook tests passed.
 
 ### Home's week overview with room to read (verified by Claude Code, 3 December 2026)
 

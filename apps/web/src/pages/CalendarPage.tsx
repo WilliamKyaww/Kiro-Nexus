@@ -2,7 +2,7 @@
 // Dates are local dates in the workspace time zone; a timed entry shows its time in that zone
 // (DEC-023). Events are kept in .nexus/calendar.json (wireframe features, Requirements 4 to 6).
 // Laid out as the wireframe's calendar (UI port): the month's navigation and title on the left,
-// the legend, the view switch and New event on the right, then the month grid or the agenda.
+// the legend, the view switch and Add event on the right, then the month grid or the agenda.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -103,7 +103,7 @@ export function CalendarPage() {
     const next = afterDialog.current;
     if (dialog || !next) return;
     afterDialog.current = null;
-    // What opened the dialog; or the saved event's entry if that moved; or New event after a delete.
+    // What opened the dialog; or the saved event's entry if that moved; or Add event after a delete.
     const saved = next.savedId ? document.querySelector<HTMLElement>(`[data-event-id="${next.savedId}"]`) : null;
     (saved ?? (next.opener?.isConnected ? next.opener : newButton.current))?.focus();
   });

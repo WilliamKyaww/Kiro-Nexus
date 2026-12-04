@@ -1,4 +1,4 @@
-// New issue, in a popup over the board (Will, 2 December), laid out as Temporal's new-task dialog:
+// Add issue, in a popup over the board (Will, 2 December), laid out as Temporal's new-task dialog:
 // the title, description and checklist on the left, the issue's properties in a panel on the
 // right, and Ctrl+Enter to create. The issue is made with one request; the board stays put and
 // says what it made. Nexus's own design, built from the user's view of that layout.

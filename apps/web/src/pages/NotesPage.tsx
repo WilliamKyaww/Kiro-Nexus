@@ -189,7 +189,7 @@ function NewNoteForm({ folders, templates, zone }: {
   const [title, setTitle] = useState("");
   const [folder, setFolder] = useState("");
   const [template, setTemplate] = useState("");
-  // The shell's New note opens /notes?new=note: focus the title, then drop the flag so that a
+  // The shell's Add note opens /notes?new=note: focus the title, then drop the flag so that a
   // reload or Back does not take focus again (wireframe features, Requirement 13.1).
   const [params, setParams] = useSearchParams();
   const titleField = useRef<HTMLInputElement>(null);
