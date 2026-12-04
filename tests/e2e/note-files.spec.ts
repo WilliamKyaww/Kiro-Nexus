@@ -247,13 +247,13 @@ test("trash a linked note, restart, refuse an occupied path and restore exact by
   const go = (p: string) => page.goto(`http://127.0.0.1:${svc.port}/notes?path=${encodeURIComponent(p)}`);
   await go(path);
   await openNoteDetails(page);
-  const trigger = page.getByRole("button", { name: "Move to trash", exact: true });
+  const trigger = page.getByRole("button", { name: "Delete note", exact: true });
   await trigger.click();
-  const confirm = page.getByRole("dialog", { name: "Move to trash?" });
+  const confirm = page.getByRole("dialog", { name: "Delete Moss?" });
   await confirm.getByRole("button", { name: "Cancel" }).click();
   expect(await readFile(join(ws, path), "utf8")).toBe(content);
   await trigger.click();
-  await confirm.getByRole("button", { name: "Move to trash" }).click();
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("list", { name: "Note files", exact: true }).getByTitle(path)).toHaveCount(0);
   await go("Atlas.md");
   await expect(page.getByTitle("No note with this name")).toHaveText("Moss");

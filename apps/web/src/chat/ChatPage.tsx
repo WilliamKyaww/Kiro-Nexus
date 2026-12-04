@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Icon } from "../components/Icon";
 import { Composer } from "../ask/Composer";
 import { useConversations } from "../ask/ask";
@@ -32,6 +33,7 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
   const [title, setTitle] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const list = useMemo(() => (conversations.data?.conversations ?? []).filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase())), [conversations.data, query]);
   const rename = async (id: string) => {
     const was = conversations.data?.conversations.find((c) => c.id === id)?.title;
@@ -50,14 +52,17 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
     await client.invalidateQueries({ queryKey: ["conversation", id] });
   };
   const remove = async (id: string) => {
+    setDeleting(true);
     try {
       await api.del(`/conversations/${encodeURIComponent(id)}`);
       notify(`Deleted the chat “${conversations.data?.conversations.find((c) => c.id === id)?.title ?? "Untitled"}”`);
       if (id === activeId) navigate("/chat");
     } catch (e) { setError(e instanceof ApiError ? e.message : "Could not delete it."); }
+    setDeleting(false);
     setConfirm(null);
     await client.invalidateQueries({ queryKey: ["conversations"] });
   };
+  const asking = conversations.data?.conversations.find((c) => c.id === confirm);
   return (
     <aside className="chat-side chat-list" aria-label="Conversations">
       <header className="side-head">
@@ -78,12 +83,6 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
                 <button type="submit" className="btn btn-sm btn-primary">Save</button>
                 <button type="button" className="btn btn-sm" onClick={() => setRenaming(null)}>Cancel</button>
               </form>
-            ) : confirm === c.id ? (
-              <div className="conv-confirm" role="group" aria-label="Delete this conversation?">
-                <span>Delete “{c.title}”?</span>
-                <button type="button" className="btn btn-sm btn-danger" onClick={() => void remove(c.id)}>Delete</button>
-                <button type="button" className="btn btn-sm" onClick={() => setConfirm(null)}>Keep</button>
-              </div>
             ) : (
               <>
                 <Link to={`/c/${c.id}`} className="conv-link" aria-current={c.id === activeId ? "page" : undefined}>
@@ -92,7 +91,7 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
                 </Link>
                 <span className="conv-actions">
                   <button type="button" className="icon-btn" aria-label={`Rename ${c.title}`} title="Rename" onClick={() => { setRenaming(c.id); setTitle(c.title); }}><Icon name="edit" /></button>
-                  <button type="button" className="icon-btn" aria-label={`Delete ${c.title}`} title="Delete" onClick={() => setConfirm(c.id)}><Icon name="trash" /></button>
+                  <button type="button" className="icon-btn is-delete" aria-label={`Delete ${c.title}`} title="Delete" onClick={() => setConfirm(c.id)}><Icon name="trash" /></button>
                 </span>
               </>
             )}
@@ -100,6 +99,10 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
         ))}
         {conversations.data && !list.length ? <li className="muted conv-empty">{query ? "No conversation matches." : "No conversations yet."}</li> : null}
       </ul>
+      <ConfirmDelete open={!!asking} title="Delete this chat?" action="Delete chat" busy={deleting}
+        onConfirm={() => { if (asking) void remove(asking.id); }} onClose={() => setConfirm(null)}>
+        <p><strong>{asking?.title}</strong> and its {asking?.messages === 1 ? "message are" : `${asking?.messages ?? 0} messages are`} deleted. This cannot be undone.</p>
+      </ConfirmDelete>
     </aside>
   );
 }

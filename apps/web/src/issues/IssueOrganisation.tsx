@@ -35,8 +35,8 @@ export function IssueOrganisation({ labels, checklist, onChange }: {
         <legend>Labels</legend>
         {labels.length ? <ul className="issue-labels">{labels.map((value) => (
           <li key={value}><span>{value}</span>
-            <button type="button" className="link-button" aria-label={`Remove label ${value}`}
-              onClick={() => onChange({ labels: labels.filter((label) => label !== value) })}>Remove</button>
+            <button type="button" className="icon-btn is-delete" aria-label={`Remove label ${value}`} title="Remove label"
+              onClick={() => onChange({ labels: labels.filter((label) => label !== value) })}><Icon name="trash" /></button>
           </li>
         ))}</ul> : null}
         <div className="row issue-add-item">
@@ -55,8 +55,8 @@ export function IssueOrganisation({ labels, checklist, onChange }: {
                 onChange={(event) => edit(item.id, { done: event.target.checked })} />
               <input aria-label={`Checklist item ${index + 1}`} value={item.text} maxLength={200} required pattern=".*\S.*"
                 onChange={(event) => edit(item.id, { text: event.target.value })} />
-              <button type="button" className="link-button" aria-label={`Remove checklist item ${index + 1}`}
-                onClick={() => onChange({ checklist: checklist.filter(({ id }) => id !== item.id) })}>Remove</button>
+              <button type="button" className="icon-btn is-delete" aria-label={`Remove checklist item ${index + 1}`} title="Remove item"
+                onClick={() => onChange({ checklist: checklist.filter(({ id }) => id !== item.id) })}><Icon name="trash" /></button>
             </li>
           ))}
         </ul> : null}

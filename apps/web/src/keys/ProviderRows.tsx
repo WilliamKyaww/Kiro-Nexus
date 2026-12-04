@@ -3,6 +3,7 @@
 // check, delete). A revealed key stays in this component's state for 30 seconds only.
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../api";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Icon } from "../components/Icon";
 import { Popover } from "../components/Popover";
 import { Toggle } from "../components/Toggle";
@@ -99,13 +100,12 @@ function KeyRow({ provider, k, selected, onSelect, notify }: { provider: Provide
             </Popover>
             <button type="button" className={`icon-btn${k.flagged ? " is-set" : ""}`} aria-pressed={k.flagged} onClick={() => void run("flag the key", () => keyApi.patch(k.id, { flagged: !k.flagged }))} aria-label={`Flag ${k.label} as not working`} title="Mark as not working (a note to yourself; routing is unchanged)"><Icon name="flag" /></button>
             <button type="button" className={`icon-btn${busy === "check the key" ? " is-spinning" : ""}`} onClick={check} aria-label={`Check ${k.label}`} title="Check this key now" disabled={!!busy}><Icon name="refresh" /></button>
-            {confirmDelete ? (
-              <span className="confirm-inline">
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => void run("delete the key", () => keyApi.remove(k.id), `Deleted ${k.label}.`)}>Delete</button>
-                <button type="button" className="btn btn-sm" onClick={() => setConfirmDelete(false)}>Keep</button>
-              </span>
-            ) : <button type="button" className="icon-btn" onClick={() => setConfirmDelete(true)} aria-label={`Delete ${k.label}`} title="Delete this key"><Icon name="trash" /></button>}
+            <button type="button" className="icon-btn is-delete" onClick={() => setConfirmDelete(true)} aria-label={`Delete ${k.label}`} title="Delete this key"><Icon name="trash" /></button>
           </span>
+          <ConfirmDelete open={confirmDelete} title={`Delete ${k.label}?`} action="Delete key"
+            onConfirm={() => { setConfirmDelete(false); void run("delete the key", () => keyApi.remove(k.id), `Deleted ${k.label}.`); }} onClose={() => setConfirmDelete(false)}>
+            <p>The key is deleted from this computer's vault, and routing stops using it. This cannot be undone.</p>
+          </ConfirmDelete>
         </>
       )}
     </li>
@@ -156,6 +156,7 @@ export function ProviderRow({ p, open, onToggleOpen, selected, onSelect, notify,
   const refresh = useKeysRefresh();
   const s = providerSummary(p);
   const [renaming, setRenaming] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [editingUrl, setEditingUrl] = useState(false);
   const [name, setName] = useState(p.name);
   const act = async (what: string, fn: () => Promise<unknown>, done?: string) => {
@@ -184,15 +185,19 @@ export function ProviderRow({ p, open, onToggleOpen, selected, onSelect, notify,
         <MenuButton
           label={<Icon name="more" />} ariaLabel={`More for ${p.name}`} className="icon-btn"
           items={[
-            { key: "add", label: "Add a key", onSelect: () => onAddKey(p.id) },
-            { key: "check", label: "Check all its keys", onSelect: () => void act("check the keys", () => keyApi.checkAll(p.id), `Checked ${p.name}'s keys.`) },
-            { key: "models", label: "Refresh models", onSelect: () => void act("refresh the models", async () => { const r = await keyApi.refreshModels(p.id); notify(`${p.name}: ${r.total} models (${r.added} new).`, "ok"); }) },
-            { key: "rename", label: "Rename", onSelect: () => setRenaming(true) },
-            { key: "address", label: "Edit address", onSelect: () => { setEditingUrl(true); if (!open) onToggleOpen(); } },
+            { key: "add", label: "Add a key", icon: "plus", onSelect: () => onAddKey(p.id) },
+            { key: "check", label: "Check all its keys", icon: "check-circle", onSelect: () => void act("check the keys", () => keyApi.checkAll(p.id), `Checked ${p.name}'s keys.`) },
+            { key: "models", label: "Refresh models", icon: "refresh", onSelect: () => void act("refresh the models", async () => { const r = await keyApi.refreshModels(p.id); notify(`${p.name}: ${r.total} models (${r.added} new).`, "ok"); }) },
+            { key: "rename", label: "Rename", icon: "edit", onSelect: () => setRenaming(true) },
+            { key: "address", label: "Edit address", icon: "link", onSelect: () => { setEditingUrl(true); if (!open) onToggleOpen(); } },
             { key: "sep", separator: true },
-            { key: "remove", label: "Remove provider and its keys", onSelect: () => { if (window.confirm(`Remove ${p.name} and its ${p.keys.length} key(s)? This cannot be undone.`)) void act("remove the provider", () => keyApi.removeProvider(p.id), `Removed ${p.name}.`); } },
+            { key: "remove", label: "Remove provider and its keys", icon: "trash", danger: true, onSelect: () => setRemoving(true) },
           ]}
         />
+        <ConfirmDelete open={removing} title={`Remove ${p.name}?`} action="Remove provider"
+          onConfirm={() => { setRemoving(false); void act("remove the provider", () => keyApi.removeProvider(p.id), `Removed ${p.name}.`); }} onClose={() => setRemoving(false)}>
+          <p><strong>{p.name}</strong> and its {p.keys.length === 1 ? "key are" : `${p.keys.length} keys are`} deleted from this computer's vault. This cannot be undone.</p>
+        </ConfirmDelete>
         <button type="button" className="icon-btn chevron" onClick={onToggleOpen} aria-label={open ? `Collapse ${p.name}` : `Expand ${p.name}`} aria-expanded={open}><Icon name={open ? "chevron-down" : "chevron-right"} /></button>
       </div>
       {open ? (

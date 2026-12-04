@@ -10,6 +10,8 @@ import { ApiError, api, notePathParam } from "../api";
 import { baseValuesFor, describeWhen, editFromForm, endNote, eventCategoryLabel, formFor, formZone, noteName, requestFromForm, type EventForm, type FormField } from "./events";
 import { clockMinutes, minuteClock } from "./timeBlocks";
 import { eventsKey } from "./useEvents";
+import { ConfirmDelete } from "../components/ConfirmDelete";
+import { Icon } from "../components/Icon";
 import "./calendar.css";
 import { notifyEventAdded, notifyEventChanged, notifyEventDeleted } from "./eventActions";
 
@@ -154,7 +156,7 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
   const missingIssue = form.issueId && !issues.data?.issues.some(({ id }) => id === form.issueId);
   const timesReady = /^([01]\d|2[0-3]):[0-5]\d$/.test(form.start);
 
-  return (
+  return (<>
     <dialog ref={dialog} className="event-dialog" aria-labelledby={`${id}-h`}
       onCancel={(e) => { e.preventDefault(); if (!busy) cancel(); }}>
       <form className="event-form" onSubmit={onSubmit} noValidate aria-labelledby={`${id}-h`}
@@ -301,17 +303,7 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
           </div>
         ) : null}
         {save.error && !(save.error instanceof ApiError && ["REVISION_MISMATCH", "NOT_FOUND"].includes(save.error.code)) ? <p className="error" role="alert">{message(save.error)}</p> : null}
-        {remove.error && !(remove.error instanceof ApiError && ["REVISION_MISMATCH", "NOT_FOUND"].includes(remove.error.code)) ? <p className="error" role="alert">{message(remove.error)}</p> : null}
 
-        {confirming === "delete" && base ? (
-          <div className="event-confirm" role="group" aria-labelledby={`${id}-confirm`}>
-            <p id={`${id}-confirm`}>Delete {series ? "all occurrences of " : ""}“{base.title}”? This cannot be undone.</p>
-            <div className="row">
-              <button type="button" className="btn danger" disabled={busy} onClick={() => remove.mutate(base)}>{series ? "Yes, delete series" : "Yes, delete event"}</button>
-              <button type="button" className="btn" ref={confirmNo} onClick={cancel}>Don&apos;t delete</button>
-            </div>
-          </div>
-        ) : null}
         {confirming === "discard" ? (
           <div className="event-confirm" role="group" aria-labelledby={`${id}-discard`}>
             <p id={`${id}-discard`}>Discard unsaved event changes?</p>
@@ -324,9 +316,15 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
         <div className="row event-actions">
           <button type="submit" className="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={busy || gone || conflict !== null || confirming !== null}>{editing ? "Save event" : "Add event"}</button>
           <button type="button" className="btn" onClick={cancel} disabled={busy || confirming !== null}>Cancel</button>
-          {editing ? <button type="button" className="btn danger" disabled={busy || gone || confirming !== null} onClick={() => setConfirming("delete")}>{series ? "Delete series" : "Delete event"}</button> : null}
+          {editing ? <button type="button" className="btn btn-delete" disabled={busy || gone || confirming !== null} onClick={() => { remove.reset(); setConfirming("delete"); }}><Icon name="trash" />{series ? "Delete series" : "Delete event"}</button> : null}
         </div>
       </form>
     </dialog>
-  );
+    {/* The delete asks in its own popup, beside this dialog rather than in it (DEC-138). */}
+    <ConfirmDelete open={confirming === "delete" && !!base} title={`Delete ${base?.title ?? "the event"}?`} action={series ? "Delete series" : "Delete event"} busy={busy}
+      error={remove.error && !(remove.error instanceof ApiError && ["REVISION_MISMATCH", "NOT_FOUND"].includes(remove.error.code)) ? remove.error : null}
+      onConfirm={() => { if (base) remove.mutate(base); }} onClose={() => setConfirming(null)}>
+      <p>{series ? "Every occurrence of the series is deleted." : "The event is deleted from the calendar."} You can undo it straight after.</p>
+    </ConfirmDelete>
+  </>);
 }

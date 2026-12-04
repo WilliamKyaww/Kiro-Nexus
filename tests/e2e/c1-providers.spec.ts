@@ -64,6 +64,7 @@ test("browser: add, test, select and remove a provider; the key stays out of the
   await cards.nth(1).getByRole("button", { name: "Use this provider" }).click();
   await expect(cards.nth(1)).toContainText("In use");
   await cards.nth(1).getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("dialog", { name: "Remove Local test double?" }).getByRole("button", { name: "Remove provider" }).click();
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText("In use");
   expect(await filesContaining(join(base, "profile"), FAKE_KEY)).toEqual([]);
@@ -103,6 +104,7 @@ test("Electron: the key is encrypted in the vault, survives a relaunch, and neve
   await card.getByRole("button", { name: "Test" }).click();
   await expect(win.getByText(/Tested Local test double: tool calling yes/)).toBeVisible();
   await card.getByRole("button", { name: "Remove" }).click();
+  await win.getByRole("dialog", { name: "Remove Local test double?" }).getByRole("button", { name: "Remove provider" }).click();
   await expect(card).toHaveCount(0);
   await app.close();
   expect(JSON.parse(await readFile(join(profile, "keys.vault.json"), "utf8")).keys).toEqual({});

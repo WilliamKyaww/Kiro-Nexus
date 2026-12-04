@@ -321,5 +321,4 @@
 .card:hover .card-tools, .card:focus-within .card-tools { opacity: 1; }
 .card-tools .icon-btn { width: 26px; height: 26px; }
 .card-tools .icon-btn .i { width: 14px; height: 14px; }
-.card-tools .card-delete:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
 @media (hover: none) { .card-tools { opacity: 1; } }

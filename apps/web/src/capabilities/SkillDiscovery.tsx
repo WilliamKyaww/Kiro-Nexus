@@ -7,6 +7,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { GitSkillSource, InstalledSkill, SkillCatalogueEntry, SkillCollection, SkillMetadata, SkillPreview, SkillRepositoryView } from "@nexus/schema";
 import { api } from "../api";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, type IconName } from "../components/Icon";
 import { Modal } from "../components/Modal";
@@ -401,7 +402,8 @@ export function InstalledExternalSkill({ item, query, onSaved, onRemoved, childr
   item: InstalledSkillView; query: string; onSaved: (item: InstalledSkill) => Promise<void>; onRemoved: (preserved: boolean) => Promise<void>; children?: ReactNode;
 }) {
   const update = useMutation({ mutationFn: () => api.post<SkillPreview>(`/skill-installs/${item.id}/update-preview?${query}`, {}) });
-  const remove = useMutation({ mutationFn: () => api.del<{ preserved: boolean }>(`/skill-installs/${item.id}?${query}`), onSuccess: (result) => onRemoved(result.preserved) });
+  const [uninstalling, setUninstalling] = useState(false);
+  const remove = useMutation({ mutationFn: () => api.del<{ preserved: boolean }>(`/skill-installs/${item.id}?${query}`), onSuccess: (result) => { setUninstalling(false); onRemoved(result.preserved); } });
   return (
     <div className="cap-installed-source">
       <SkillFacts metadata={item.metadata} source={item.source} commit={item.commit} />
@@ -412,12 +414,16 @@ export function InstalledExternalSkill({ item, query, onSaved, onRemoved, childr
         <button className="btn btn-sm" type="button" disabled={update.isPending || remove.isPending} onClick={() => update.mutate()}>
           <Icon name="refresh" />Check for an update
         </button>
-        <button className="icon-btn agent-tool-danger cap-uninstall" type="button" aria-label="Uninstall skill" disabled={remove.isPending || update.isPending} onClick={() => remove.mutate()}>
+        <button className="icon-btn is-delete cap-uninstall" type="button" aria-label="Uninstall skill" disabled={remove.isPending || update.isPending} onClick={() => { remove.reset(); setUninstalling(true); }}>
           <Icon name="trash" />
         </button>
       </div>
+      <ConfirmDelete open={uninstalling} title={`Uninstall ${item.metadata.name}?`} action="Uninstall skill" busy={remove.isPending} error={remove.error}
+        onConfirm={() => remove.mutate()} onClose={() => setUninstalling(false)}>
+        <p>Its files leave the workspace and no agent uses it any more. Markdown you changed is kept.</p>
+      </ConfirmDelete>
       {update.isPending ? <p role="status" className="sub">Checking the source…</p> : null}
-      {update.error || remove.error ? <ErrorNote error={update.error ?? remove.error} /> : null}
+      {update.error ? <ErrorNote error={update.error} /> : null}
       <SkillProvenance metadata={item.metadata} source={item.source} commit={item.commit} digest={item.digest} />
       {update.data ? <SkillPreviewDialog key={update.data.id} preview={update.data} query={query} onClose={() => update.reset()}
         onSaved={async (saved) => { update.reset(); await onSaved(saved); }} /> : null}

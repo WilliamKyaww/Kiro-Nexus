@@ -11,6 +11,8 @@ export interface MenuItem {
   detail?: string;
   title?: string;
   icon?: IconName;
+  /** Deletes or removes something: red, with the bin (DEC-138). */
+  danger?: boolean;
   onSelect: () => void;
 }
 /** A small heading over the items that follow, and a block of text that is read, not chosen
@@ -109,7 +111,7 @@ export function MenuButton({ label, ariaLabel, items, className, menuClassName, 
             : isHeading(item) ? <li key={item.key} role="presentation" className="menu-heading">{item.heading}</li>
             : isNote(item) ? <li key={item.key} role="presentation" className="menu-note">{item.note}</li> : (
             <li key={item.key} role="none">
-              <button type="button" role="menuitem" tabIndex={-1} title={item.title} className={item.icon ? "has-icon" : undefined} onClick={() => { close(); item.onSelect(); }}>
+              <button type="button" role="menuitem" tabIndex={-1} title={item.title} className={[item.icon ? "has-icon" : "", item.danger ? "is-danger" : ""].filter(Boolean).join(" ") || undefined} onClick={() => { close(); item.onSelect(); }}>
                 {item.icon ? <Icon name={item.icon} className="menu-icon" /> : null}
                 <span className="menu-label">{item.label}</span>
                 {item.detail ? <span className="menu-detail">{item.detail}</span> : null}

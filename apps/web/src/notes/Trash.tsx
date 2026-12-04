@@ -5,12 +5,12 @@ import { api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { drafts } from "./drafts";
 import { Icon } from "../components/Icon";
-import { Modal } from "../components/Modal";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { notify } from "../shell/actionCards";
 import { binNote, noteName, notifyBinned, refreshNotes } from "./noteActions";
 
 export function TrashNote({ workspaceId, path, revision, disabled }: { workspaceId: string; path: string; revision: string; disabled: boolean }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [asking, setAsking] = useState(false);
   const [base, setBase] = useState(revision);
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -20,24 +20,20 @@ export function TrashNote({ workspaceId, path, revision, disabled }: { workspace
       return api.post<{ id: string }>("/trash", { workspaceId, path, revision: base });
     },
     onSuccess: (entry) => {
-      dialog.current?.close();
+      setAsking(false);
       void client.invalidateQueries({ queryKey: ["notes"] });
       void client.invalidateQueries({ queryKey: ["trash"] });
       notifyBinned(client, workspaceId, path, "trash", entry.id);
       navigate("/notes", { replace: true });
     },
   });
+  // The same words and popup as the file list's Delete (DEC-138).
   return <>
-    <button className="link-button" disabled={disabled} onClick={() => { trash.reset(); setBase(revision); dialog.current?.showModal(); }}>Move to trash</button>
-    <dialog ref={dialog} className="folder-dialog" aria-labelledby="trash-confirm-title" onCancel={e => { if (trash.isPending) e.preventDefault(); }}>
-      <h2 id="trash-confirm-title">Move to trash?</h2>
-      <p>{path} will leave the note tree. You can restore it from Trash.</p>
-      {trash.error && <ErrorNote error={trash.error} />}
-      <div className="folder-actions">
-        <button className="btn" disabled={trash.isPending} onClick={() => dialog.current?.close()}>Cancel</button>
-        <button className="btn" disabled={disabled || trash.isPending} onClick={() => trash.mutate()}>Move to trash</button>
-      </div>
-    </dialog>
+    <button type="button" className="btn btn-sm btn-delete" disabled={disabled} onClick={() => { trash.reset(); setBase(revision); setAsking(true); }}><Icon name="trash" />Delete note</button>
+    <ConfirmDelete open={asking} title={`Delete ${noteName(path)}?`} busy={disabled || trash.isPending} error={trash.error}
+      onConfirm={() => trash.mutate()} onClose={() => { if (!trash.isPending) setAsking(false); }}>
+      <p><strong>{path}</strong> moves to Recently deleted, where you can restore it for 30 days.</p>
+    </ConfirmDelete>
   </>;
 }
 
@@ -81,6 +77,7 @@ export function TrashList({ workspaceId, bin = "trash" }: { workspaceId: string;
   });
   const keep = list.data?.keepDays ?? 30;
   const left = (entry: TrashEntry) => Math.max(1, Math.ceil((Date.parse(entry.deletedAt) + keep * DAY - Date.now()) / DAY));
+  const purging = list.data?.entries.find(entry => entry.id === confirming);
   return <>
     <button type="button" className="note-icon" aria-label={title} title={title} disabled={workspaceId === "none"} onClick={() => {
       restore.reset(); purge.reset(); setConfirming(null); setOpen(true); dialog.current?.showModal();
@@ -94,18 +91,17 @@ export function TrashList({ workspaceId, bin = "trash" }: { workspaceId: string;
       {list.data?.entries.length ? <ul className="bin-list">{list.data.entries.map(entry => <li className="trash-entry" key={entry.id}>
         <span className="bin-main"><span className="bin-path">{entry.path}</span>
           <small>{bin === "trash" ? `${left(entry)} day${left(entry) === 1 ? "" : "s"} left` : `Archived ${new Date(entry.deletedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}</small></span>
-        {confirming === entry.id ? <>
-          <button className="btn btn-sm btn-danger" disabled={purge.isPending} onClick={() => purge.mutate(entry)}>Delete for good</button>
-          <button className="btn btn-sm btn-ghost" onClick={() => setConfirming(null)}>Keep</button>
-        </> : <>
-          <button className="btn btn-sm" disabled={restore.isPending} aria-label={`Restore ${entry.path}`} onClick={() => restore.mutate(entry)}>Restore</button>
-          {bin === "trash" ? <button className="btn btn-sm btn-ghost" aria-label={`Delete ${entry.path} now`} onClick={() => setConfirming(entry.id)}>Delete now</button> : null}
-        </>}
+        <button className="btn btn-sm" disabled={restore.isPending} aria-label={`Restore ${entry.path}`} onClick={() => restore.mutate(entry)}>Restore</button>
+        {bin === "trash" ? <button className="btn btn-sm btn-delete" aria-label={`Delete ${entry.path} now`} onClick={() => { purge.reset(); setConfirming(entry.id); }}><Icon name="trash" />Delete now</button> : null}
       </li>)}</ul> : null}
       {restore.error && <ErrorNote error={restore.error} />}
-      {purge.error && <ErrorNote error={purge.error} />}
       <div className="folder-actions"><button className="btn" disabled={restore.isPending} onClick={() => dialog.current?.close()}>Close</button></div>
     </dialog>
+    {/* Beside the list's dialog, not in it, so its Escape closes only itself. */}
+    <ConfirmDelete open={!!purging} title={`Delete ${purging ? noteName(purging.path) : "the note"} for good?`} action="Delete for good"
+      busy={purge.isPending} error={purge.error} onConfirm={() => { if (purging) purge.mutate(purging); }} onClose={() => setConfirming(null)}>
+      <p><strong>{purging?.path}</strong> is deleted now, not in {purging ? left(purging) : keep} days. This cannot be undone.</p>
+    </ConfirmDelete>
   </>;
 }
 
@@ -131,14 +127,10 @@ export function useNoteBins(workspaceId: string, current: string | null) {
     onError: (e, { bin }) => { if (bin === "archive") notify(e instanceof Error ? e.message : "That did not work.", { tone: "error" }); },
   });
   const confirmDialog = (
-    <Modal open={!!asking} onClose={() => { setAsking(null); move.reset(); }} title={asking ? `Delete ${asking.split("/").pop()!.replace(/.md$/i, "")}?` : "Delete note"} className="danger-dialog"
-      footer={<>
-        <button type="button" className="btn btn-ghost" onClick={() => { setAsking(null); move.reset(); }}>Cancel</button>
-        <button type="button" className="btn btn-danger" disabled={move.isPending} onClick={() => asking && move.mutate({ path: asking, bin: "trash" })}>Delete</button>
-      </>}>
+    <ConfirmDelete open={!!asking} onClose={() => { setAsking(null); move.reset(); }} title={asking ? `Delete ${asking.split("/").pop()!.replace(/.md$/i, "")}?` : "Delete note"}
+      busy={move.isPending} error={move.error} onConfirm={() => { if (asking) move.mutate({ path: asking, bin: "trash" }); }}>
       <p><strong>{asking}</strong> moves to Recently deleted, where you can restore it for 30 days.</p>
-      {move.error ? <ErrorNote error={move.error} /> : null}
-    </Modal>
+    </ConfirmDelete>
   );
   return { askDelete: (path: string) => { move.reset(); setAsking(path); }, archive: (path: string) => move.mutate({ path, bin: "archive" }), confirmDialog };
 }

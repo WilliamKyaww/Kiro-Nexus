@@ -194,7 +194,7 @@ p.notice.event-hint { margin: 0; }
 .event-note-link { justify-self: start; font-size: 13px; }
 .event-form .error, .event-form .conflict { margin: 0; }
 .event-actions { margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--grid); }
-.event-actions .danger { margin-left: auto; }
+.event-actions .btn-delete { margin-left: auto; }
 .event-dialog .btn.danger { border-color: var(--bad-line); background: var(--raised); color: var(--bad); }
 .event-dialog .btn.danger:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-soft); }
 .event-confirm { padding: 12px 14px; border: 1px solid var(--bad-line); border-radius: 9px; background: var(--bad-soft); }
@@ -229,7 +229,7 @@ p.notice.event-hint { margin: 0; }
   .day-items .cal-popover, li.day[data-weekday] .day-items .cal-popover { top: auto; right: 0; left: 0; width: auto; min-width: 0; max-width: none; margin-top: 8px; }
   .agenda-entry { grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
   .event-dialog { padding: 16px; }
-  .event-actions .danger { margin-left: 0; }
+  .event-actions .btn-delete { margin-left: 0; }
 }
 
 /* ---------- Drag to move or resize a timed event (nexus-refresh D4) ---------- */

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { AGENT_AVATARS, AGENT_SOURCES, type AgentFields, type AgentModel, type AgentProfile, type AgentSource } from "@nexus/schema";
 import { api, ApiError } from "../api";
+import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import type { ProviderView } from "../keys/keys";
 import { AgentAvatar } from "./AgentAvatar";
@@ -209,11 +210,11 @@ export function DeleteAgentDialog({ agent, query, onClose, refresh }: DialogProp
       className="agents-dialog"
       onClose={close}
       footer={<>
-        <button type="button" className="btn" disabled={busy} onClick={close}>Cancel</button>
-        <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove()}>Delete agent</button>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={close}>Cancel</button>
+        <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove()}><Icon name="trash" />Delete agent</button>
       </>}
     >
-      {agent && <p>Remove <strong>{agent.name}</strong> from this workspace?</p>}
+      {agent && <p><strong>{agent.name}</strong> is deleted from this workspace. This cannot be undone.</p>}
       {failure && failure.agent === agent && <p role="alert" className="agents-error">{failure.message}</p>}
     </Modal>
   );

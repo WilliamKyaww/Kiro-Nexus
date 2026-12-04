@@ -17,8 +17,6 @@
 .job-actions .icon-btn { width: 30px; height: 30px; }
 .job-actions .icon-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .job-actions .btn { margin-inline-end: 4px; }
-.job-confirm { align-items: center; gap: 8px; margin-block-start: 10px; padding: 8px 12px; border-radius: 9px; background: var(--fill-2); }
-.job-confirm p { margin: 0; }
 /* Adding or editing a schedule is a popup, as an event or a class is (Will, 3 December, DEC-121). */
 .schedule-dialog label { display: grid; gap: 4px; min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 /* Name and its category share a line; so do the destination and Enabled. */
@@ -43,5 +41,5 @@
 .job-history ul { margin: 8px 0; padding-inline-start: 20px; }
 .job-history li > * { margin-inline-end: 10px; }
 /* Buttons on the second-step fills take the step above, so they stay visible. */
-:is(.job-preview, .job-confirm) .btn:not(.btn-primary, .btn-danger, .btn-ghost) { background: var(--fill-3); }
-:is(.job-preview, .job-confirm) .btn:not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }
+.job-preview .btn:not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost) { background: var(--fill-3); }
+.job-preview .btn:not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }

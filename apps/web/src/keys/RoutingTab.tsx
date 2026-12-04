@@ -91,7 +91,7 @@ export function RoutingTab({ data, notify }: { data: KeysResponse; notify: Notif
                 <button type="button" className="icon-btn" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${m.id} up`} title="Move up (Alt+↑)"><Icon name="chevron-left" className="rot90" /></button>
                 <button type="button" className="icon-btn" onClick={() => move(i, i + 1)} disabled={i === chain.length - 1} aria-label={`Move ${m.id} down`} title="Move down (Alt+↓)"><Icon name="chevron-right" className="rot90" /></button>
                 <button type="button" className={`icon-btn${testing === `${r.providerId}/${r.modelId}` ? " is-spinning" : ""}`} onClick={() => void test(r)} aria-label={`Test ${m.id}`} title="Test tool calling and structured output"><Icon name="refresh" /></button>
-                <button type="button" className="icon-btn" onClick={() => void save(chain.filter((_, j) => j !== i))} aria-label={`Remove ${m.id} from the chain`} title="Remove from the chain"><Icon name="x" /></button>
+                <button type="button" className="icon-btn is-delete" onClick={() => void save(chain.filter((_, j) => j !== i))} aria-label={`Remove ${m.id} from the chain`} title="Remove from the chain"><Icon name="trash" /></button>
               </span>
             </li>
           );

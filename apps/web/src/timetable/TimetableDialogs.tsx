@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { HUES, TIMETABLE_KINDS, isClass, type Hue, type TimetableEntry, type TimetableKind, type TimetableModule } from "@nexus/schema";
 import { api, ApiError } from "../api";
 import { Icon } from "../components/Icon";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Modal } from "../components/Modal";
 import { WEEKDAYS } from "./layout";
 import { useQueryClient } from "@tanstack/react-query";
@@ -132,19 +133,21 @@ export function ModulesDialog({ open, modules, onClose, onChanged }: { open: boo
     catch (err) { setError(err instanceof ApiError ? err.message : "Could not add the module."); }
   };
   const recolour = async (m: TimetableModule, h: Hue) => { await api.patch(`/timetable/modules/${m.id}`, { hue: h }).catch(() => undefined); onChanged(); };
+  const [removing, setRemoving] = useState<TimetableModule | null>(null);
   const remove = async (m: TimetableModule) => {
-    if (!window.confirm(`Remove ${m.code}? Its classes stay, without a module.`)) return;
+    setRemoving(null);
     await api.del(`/timetable/modules/${m.id}`).catch(() => undefined);
     onChanged();
   };
-  return (
+  // Removing asks in its own popup, beside this one rather than in it (DEC-138).
+  return (<>
     <Modal open={open} onClose={onClose} title="Modules" wide footer={<button type="button" className="btn btn-primary" onClick={onClose}>Done</button>}>
       <ul className="tt-modules">
         {modules.map((m) => (
           <li key={m.id}>
             <span className={`mod-dot hue-${m.hue}`} aria-hidden="true" /><strong>{m.code}</strong><span className="muted">{m.name}</span>
             <HuePicker value={m.hue} onChange={(h) => h && void recolour(m, h)} />
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => void remove(m)} aria-label={`Remove ${m.code}`}>Remove</button>
+            <button type="button" className="btn btn-sm btn-delete" onClick={() => setRemoving(m)} aria-label={`Remove ${m.code}`}><Icon name="trash" />Remove</button>
           </li>
         ))}
         {!modules.length ? <li className="muted">No modules yet. A module groups classes and gives them a colour.</li> : null}
@@ -157,5 +160,9 @@ export function ModulesDialog({ open, modules, onClose, onChanged }: { open: boo
         {error ? <p className="form-error" role="alert">{error}</p> : null}
       </form>
     </Modal>
-  );
+    <ConfirmDelete open={open && !!removing} title={`Remove ${removing?.code ?? "the module"}?`} action="Remove module"
+      onConfirm={() => { if (removing) void remove(removing); }} onClose={() => setRemoving(null)}>
+      <p><strong>{removing?.code} {removing?.name}</strong> is removed. Its classes stay on the timetable, without a module.</p>
+    </ConfirmDelete>
+  </>);
 }

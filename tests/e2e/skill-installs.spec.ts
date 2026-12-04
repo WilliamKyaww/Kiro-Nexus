@@ -159,6 +159,7 @@ test("discovers, installs a pinned skill disabled, uses it when enabled, updates
   await selection.click();
   await expect(selection).toBeChecked();
   await page.getByRole("button", { name: "Uninstall skill" }).click();
+  await page.getByRole("dialog", { name: /^Uninstall / }).getByRole("button", { name: "Uninstall skill" }).click();
   await expect(page.getByText("Uninstalled and disabled for all agents.")).toBeVisible();
   await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
   expect((await api("GET", context)).body.skills).toEqual([]);

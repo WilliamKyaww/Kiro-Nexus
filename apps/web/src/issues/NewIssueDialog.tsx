@@ -88,7 +88,7 @@ export function NewIssueDialog({ open, onClose, projectId, status = "todo", onCr
               <ul>
                 {form.checklist.map((c) => (
                   <li key={c.id}><span className="ni-check-box" aria-hidden="true" />{c.text}
-                    <button type="button" className="icon-btn" aria-label={`Remove ${c.text}`} onClick={() => set({ checklist: form.checklist.filter((x) => x.id !== c.id) })}><Icon name="x" /></button>
+                    <button type="button" className="icon-btn is-delete" aria-label={`Remove ${c.text}`} title="Remove item" onClick={() => set({ checklist: form.checklist.filter((x) => x.id !== c.id) })}><Icon name="trash" /></button>
                   </li>
                 ))}
               </ul>

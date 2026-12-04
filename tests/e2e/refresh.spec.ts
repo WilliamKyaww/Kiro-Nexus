@@ -86,7 +86,7 @@ test("timetable: the sample week, a class added from a slot, filters, the person
   await page.getByLabel("Whose timetable").selectOption("me");
   // A block's popup (DEC-124): its chips and times, notes added in place, Duplicate and Delete.
   await grid.getByRole("button", { name: /^Fictional study group/ }).click();
-  const details = page.getByRole("dialog", { name: "Fictional study group" });
+  const details = page.getByRole("dialog", { name: "Fictional study group", exact: true });
   for (const text of ["Tutorial", "Classes", "Weekly", "14:00 – 15:00", "1 hour", "Every Wednesday", "No notes for this class yet."]) await expect(details).toContainText(text);
   await details.getByRole("button", { name: "Add notes" }).click();
   await details.getByRole("textbox", { name: "Notes" }).fill("Fictional problem sheet 4.");
@@ -101,8 +101,11 @@ test("timetable: the sample week, a class added from a slot, filters, the person
   await page.getByRole("button", { name: "Add to timetable" }).click();
   await expect(grid.getByRole("button", { name: /^Fictional revision group, Wednesday 14:00 to 15:00/ })).toBeVisible();
   await grid.getByRole("button", { name: /^Fictional study group/ }).click();
-  await details.getByRole("button", { name: "Delete" }).click();
-  await details.getByRole("button", { name: "Delete" }).click();
+  // Delete asks in its own popup (DEC-138), which says Undo follows.
+  await details.getByRole("button", { name: "Delete", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete Fictional study group?" });
+  await expect(confirm.getByText("You can undo it straight after.")).toBeVisible();
+  await confirm.getByRole("button", { name: "Delete class" }).click();
   await expect(grid.getByRole("button", { name: /^Fictional study group/ })).toHaveCount(0);
   await expect(grid.getByRole("button", { name: /^Fictional revision group/ })).toHaveCount(1);
 
@@ -585,7 +588,7 @@ test("2 December: Add issue is a popup that keeps the board; a card deletes afte
   const bin = page.getByRole("dialog", { name: "Recently deleted", exact: true });
   await expect(bin).toContainText("30 days left");
   await bin.getByRole("button", { name: "Delete Rowan.md now" }).click();
-  await bin.getByRole("button", { name: "Delete for good" }).click();
+  await page.getByRole("dialog", { name: "Delete Rowan for good?" }).getByRole("button", { name: "Delete for good" }).click();
   await expect(bin).toContainText("Nothing was deleted recently.");
   expect((await api("GET", "/trash")).body.entries).toEqual([]);
 });

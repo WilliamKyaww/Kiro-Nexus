@@ -64,7 +64,7 @@ function PropertyRow({ property, readOnly, onChange, onRemove }: {
             if (e.key === "Enter") { e.preventDefault(); commit(); }
             else if (e.key === "Escape") setValue(shown);
           }} />
-        {readOnly ? null : <button type="button" className="icon-btn note-prop-remove" aria-label={`Remove property ${property.key}`} title="Remove" onClick={onRemove}><Icon name="x" /></button>}
+        {readOnly ? null : <button type="button" className="icon-btn is-delete note-prop-remove" aria-label={`Remove property ${property.key}`} title="Remove property" onClick={onRemove}><Icon name="trash" /></button>}
       </dd>
     </div>
   );

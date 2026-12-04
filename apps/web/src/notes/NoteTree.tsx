@@ -285,7 +285,8 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
           hint={withDrafts.has(context.path) ? "Unsaved" : undefined} onClick={() => { setContext(null); setRenaming(context.path); }}>Rename</ContextAction> : null}
       </>}
       <hr />
-      <ContextAction icon="bookmark" disabled={bookmarksBusy} onClick={() => {
+      {/* Removing a bookmark removes something, so it is red with the bin (DEC-138). */}
+      <ContextAction icon={bookmarks.includes(context.path) ? "trash" : "bookmark"} danger={bookmarks.includes(context.path)} disabled={bookmarksBusy} onClick={() => {
         setBookmark(context.path, !bookmarks.includes(context.path));
         setContext(null);
         context.at.trigger.focus({ preventScroll: true });

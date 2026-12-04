@@ -26,7 +26,7 @@ body:has(.review-bar) .chat-layout { height: calc(100dvh - var(--topbar-h) - var
 .conv-actions { display: none; padding-right: 4px; }
 .conv-list li:hover .conv-actions, .conv-list li:focus-within .conv-actions { display: inline-flex; }
 .conv-actions .icon-btn { width: 26px; height: 26px; }
-.conv-rename, .conv-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12.5px; }
+.conv-rename { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12.5px; }
 .conv-rename input { flex: 1 1 140px; }
 .conv-empty { padding: 12px; font-size: 13px; }
 

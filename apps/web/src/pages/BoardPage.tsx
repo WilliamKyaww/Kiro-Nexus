@@ -25,6 +25,7 @@ import { fieldErrorMessage, useIssueField } from "../issues/useIssueField";
 import { useBoardFilters } from "../issues/useBoardFilters";
 import { moveErrorMessage, moveIssueByKey, useMoveIssue } from "../issues/useMoveIssue";
 import { notify } from "../shell/actionCards";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Modal } from "../components/Modal";
 import { MenuButton } from "../shell/Menu";
 import { ArchiveBoardDialog, DeleteBoardDialog, useBoardLifecycle } from "../issues/BoardLifecycle";
@@ -115,15 +116,15 @@ export function BoardPage() {
                 ]} />
               <MenuButton className="icon-btn board-more" ariaLabel="Board actions" label={<Icon name="more" />}
                 items={[
-                  { key: "rename", label: "Rename project", onSelect: () => document.querySelector<HTMLButtonElement>('.board-page [aria-label="Rename project"]')?.click() },
-                  { key: "view", label: view === "board" ? "Show as a list (Backlog)" : "Show as a board", onSelect: () => selectView(view === "board" ? "backlog" : "board") },
-                  { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(project.id)}`) },
-                  { key: "new", label: "Add project", onSelect: () => navigate("/projects?new=project") },
+                  { key: "rename", label: "Rename project", icon: "edit", onSelect: () => document.querySelector<HTMLButtonElement>('.board-page [aria-label="Rename project"]')?.click() },
+                  { key: "view", label: view === "board" ? "Show as a list (Backlog)" : "Show as a board", icon: view === "board" ? "list" : "board", onSelect: () => selectView(view === "board" ? "backlog" : "board") },
+                  { key: "calendar", label: "Show on the calendar", icon: "calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(project.id)}`) },
+                  { key: "new", label: "Add project", icon: "plus", onSelect: () => navigate("/projects?new=project") },
                   { key: "sep", separator: true },
                   project.archivedAt
-                    ? { key: "restore", label: "Restore board", onSelect: () => archive.mutate({ project, archived: false }) }
-                    : { key: "archive", label: "Archive board", onSelect: () => setBoardDialog("archive") },
-                  { key: "delete", label: <span className="menu-danger">Delete board</span>, onSelect: () => setBoardDialog("delete") },
+                    ? { key: "restore", label: "Restore board", icon: "undo", onSelect: () => archive.mutate({ project, archived: false }) }
+                    : { key: "archive", label: "Archive board", icon: "archive", onSelect: () => setBoardDialog("archive") },
+                  { key: "delete", label: "Delete board", icon: "trash", danger: true, onSelect: () => setBoardDialog("delete") },
                 ]} />
             </>
           ) : null}
@@ -367,7 +368,7 @@ function Card({ issue, changes, overdue, refCallback, onKeyDown, onMove, busy, d
         <span className="card-tools">
           <button type="button" className="icon-btn" aria-label={`Edit ${issue.key}`}
             onClick={() => window.dispatchEvent(new CustomEvent("nexus:peek-issue", { detail: issue.key }))}><Icon name="edit" /></button>
-          <button type="button" className="icon-btn card-delete" aria-label={`Delete ${issue.key}`}
+          <button type="button" className="icon-btn is-delete card-delete" aria-label={`Delete ${issue.key}`}
             onClick={() => window.dispatchEvent(new CustomEvent("nexus:delete-issue", { detail: issue }))}><Icon name="trash" /></button>
         </span>
       </div>
@@ -446,13 +447,9 @@ function DeleteIssue() {
   });
   const close = () => { setIssue(null); remove.reset(); };
   return (
-    <Modal open={!!issue} onClose={close} title={issue ? `Delete ${issue.key}?` : "Delete issue"} className="danger-dialog"
-      footer={<>
-        <button type="button" className="btn btn-ghost" onClick={close}>Cancel</button>
-        <button type="button" className="btn btn-danger" disabled={remove.isPending} onClick={() => issue && remove.mutate(issue)}>Delete issue</button>
-      </>}>
+    <ConfirmDelete open={!!issue} onClose={close} title={issue ? `Delete ${issue.key}?` : "Delete issue"} action="Delete issue"
+      busy={remove.isPending} error={remove.error} onConfirm={() => { if (issue) remove.mutate(issue); }}>
       {issue ? <p><strong>{issue.key} {issue.title}</strong> is deleted from this board. This cannot be undone; its key is not used again.</p> : null}
-      {remove.error ? <ErrorNote error={remove.error} /> : null}
-    </Modal>
+    </ConfirmDelete>
   );
 }

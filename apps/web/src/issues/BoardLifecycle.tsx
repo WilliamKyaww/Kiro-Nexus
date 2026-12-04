@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { notify } from "../shell/actionCards";
 
@@ -76,7 +77,7 @@ export function DeleteBoardDialog({ project, issues, open, onClose, onDeleted }:
         {remove.error ? <ErrorNote error={remove.error} /> : null}
         <div className="row delete-board-actions">
           <button type="button" className="btn btn-ghost" onClick={() => { setTyped(""); remove.reset(); onClose(); }}>Cancel</button>
-          <button type="submit" className="btn btn-danger" disabled={typed !== project.key || remove.isPending}>Delete board</button>
+          <button type="submit" className="btn btn-danger" disabled={typed !== project.key || remove.isPending}><Icon name="trash" />Delete board</button>
         </div>
       </form>
     </Modal>

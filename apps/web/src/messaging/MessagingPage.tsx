@@ -5,6 +5,7 @@ import { MessagingPlatform, type AgentProfile, type TelegramConnection, type Tel
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { api } from "../api";
 import { PlatformMark } from "../components/PlatformMark";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
@@ -151,11 +152,13 @@ function MessagingPanel({ workspaceId, workspaceRoot, platform }: { workspaceId:
         <div className="row messaging-actions">
           <button type="button" className="btn" disabled={action.isPending} onClick={() => action.mutate({ type: ready || connection.status === "offline" ? "pause" : "resume" })}>
             {ready || connection.status === "offline" ? "Pause connection" : "Retry connection"}</button>
-          {disconnect ? <><button type="button" className="btn btn-danger" disabled={action.isPending} onClick={() => action.mutate({ type: "disconnect" })}>Disconnect bot</button>
-            <button type="button" className="btn" onClick={() => setDisconnect(false)}>Keep connection</button></>
-            : <button type="button" className="btn" onClick={() => setDisconnect(true)}>Disconnect</button>}
+          <button type="button" className="btn btn-delete" onClick={() => { action.reset(); setDisconnect(true); }}><Icon name="trash" />Disconnect</button>
         </div>
-        {action.error ? <ErrorNote error={action.error} /> : null}
+        <ConfirmDelete open={disconnect} title={`Disconnect the ${label} bot?`} action="Disconnect bot" busy={action.isPending}
+          error={action.variables?.type === "disconnect" ? action.error : null} onConfirm={() => action.mutate({ type: "disconnect" })} onClose={() => setDisconnect(false)}>
+          <p>Nexus deletes the bot's token and its private chat, and stops sending to {label}. To use it again, connect it again.</p>
+        </ConfirmDelete>
+        {action.error && action.variables?.type !== "disconnect" ? <ErrorNote error={action.error} /> : null}
         {view.data?.deliveries.length ? <section className="messaging-deliveries" aria-label={`${label} deliveries`}><h3>Delivery history</h3><ul>
           {view.data.deliveries.map(item => <Delivery key={item.id} item={item} endpoint={`${base}/deliveries/${item.id}/retry?${query}`} label={label} />)}
         </ul></section> : null}

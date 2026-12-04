@@ -2557,3 +2557,38 @@ change”, “make the boxes even” and “remove the bracket section”.)
 - An end-to-end test switches through the four modes and chooses an agent, and checks that the
   box, the chips, the notes and the examples keep their places and sizes, and that the six tiles
   are one size in three rows.
+
+## DEC-138: Delete and remove are red with the bin, always, and every delete asks in a popup
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “Delete UI should be standardised …
+Bin icon and red colour should be the standard across the whole project. Sometimes there's no
+bin icon, sometimes there's no red colour on the button, sometimes the red colour only appears
+when hovered. Make it standard.” and “when deleting a chat, the confirmation should be a popup.
+All delete confirmations should be a popup across the whole app as a standard.”)
+- **One look.** Every control that deletes or removes something shows the bin and is red all
+  the time: a text button is red on a soft red fill (`btn-delete`), an icon button a red bin
+  (`icon-btn is-delete`), a menu item red with the bin (`danger`). Before, the calendar's Remove
+  date was a plain button, the chat's, the jobs' and the keys' bins were grey, the Agents page's
+  and a board card's bins turned red only under the pointer, a label and a checklist item had a
+  “Remove” link, an x removed a checklist item, a property, an issue's link, a step of the
+  fallback chain, a graph group and a recent workspace, and Delete board was red words with no
+  icon. Menus with a delete have an icon on every item now, so the words line up.
+- **Every delete asks in a popup.** `ConfirmDelete` is the one popup: the question as its title,
+  what goes and whether it can come back, Cancel focused first so Enter does not delete, and a
+  solid red button with the bin that names the action. It replaced the rows of Delete and Keep
+  in the page (a chat, a scheduled job, a key, a timetable block, a calendar event, a note in
+  Recently deleted, a Telegram or Discord bot) and the browser's confirm box (the selected keys,
+  a provider on the Keys page, a timetable module). The popups that already asked (an issue, a
+  board, an agent, a note) have its look. A popup over another popup (an event, a block, the
+  Modules list) stands beside it in the code, so Escape closes only the top one.
+- **Three deletes ask now that did not:** removing an artefact's reference, uninstalling a skill
+  and Settings' Remove provider, which deleted a saved key at once. Removing a part of what is
+  being edited (a label, a checklist item, a property, a graph group, a step of the chain) and
+  taking a folder off the recent workspaces still act at once.
+- **The words match what happens.** A timetable block and a calendar event can be undone from
+  their corner card, so their popups say so; the event's said “This cannot be undone” before.
+  The note panel's Move to trash is Delete note, with the file tree's popup and words.
+- **A guard.** A unit test reads the web app's source with Vite's parser and fails a delete or
+  remove button or menu item without the bin or the red, and any `window.confirm`; it also
+  checks that it catches a planted bad control. `docs/ui-rules.md`, `AGENTS.md`, `DESIGN.md`
+  and the Kiro steering hold the rule.

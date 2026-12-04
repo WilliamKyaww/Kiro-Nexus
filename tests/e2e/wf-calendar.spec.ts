@@ -215,7 +215,7 @@ test("weekly series retains wall time across DST, and the reminder opens the lat
   await expect(second).toBeVisible();
   await page.getByRole("button", { name: "Edit series" }).click();
   await edit.getByRole("button", { name: "Delete series", exact: true }).click();
-  await edit.getByRole("button", { name: "Yes, delete series" }).click();
+  await page.getByRole("dialog", { name: /^Delete .*\?$/ }).getByRole("button", { name: "Delete series" }).click();
   await expect(second).toHaveCount(0);
   expect((await calendarOnDisk(ws)).events).toEqual([]);
 });
@@ -322,16 +322,17 @@ test("events: create one by keyboard, see it on its day, open its note, edit it,
   await expect(day(page, "2026-12-03").getByRole("button", { name: /Demo rehearsal/ })).toBeFocused(); // the entry, where it moved to
   expect((await calendarOnDisk(ws)).events[0]).toMatchObject({ start: { date: "2026-12-03" }, end: { date: "2026-12-04" }, reminder: false, revision: 2 });
 
-  // Delete asks first; "Don't delete" keeps it, and is where focus goes.
+  // Delete asks first, in a popup (DEC-138); Cancel keeps it, and is where focus goes.
   await day(page, "2026-12-03").getByRole("button", { name: /Demo rehearsal/ }).click();
   await day(page, "2026-12-03").getByRole("button", { name: "Edit event" }).click();
   await edit.getByRole("button", { name: "Delete event" }).click();
-  const confirm = edit.getByRole("group", { name: /Delete “Demo rehearsal”\?/ });
-  await expect(confirm.getByRole("button", { name: "Don't delete" })).toBeFocused();
-  await confirm.getByRole("button", { name: "Don't delete" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete Demo rehearsal?" });
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
   expect((await calendarOnDisk(ws)).events).toHaveLength(1);
   await edit.getByRole("button", { name: "Delete event" }).click();
-  await confirm.getByRole("button", { name: "Yes, delete event" }).click();
+  await confirm.getByRole("button", { name: "Delete event" }).click();
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Demo rehearsal/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeFocused();

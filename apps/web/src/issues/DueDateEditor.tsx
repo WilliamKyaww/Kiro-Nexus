@@ -4,6 +4,7 @@ import { localDateOf, localTimeOf, type Due, type Issue, type IssueView, type Wo
 import { ApiError, api } from "../api";
 import { describeDue, dueConflict, dueDayLabel, dueFromInputChecked, dueInputValue, NO_EDIT, type DueEdit } from "./dueEdit";
 import { fieldErrorMessage, useIssueField } from "./useIssueField";
+import { Icon } from "../components/Icon";
 export { dueFromInput, dueFromInputChecked, dueInputValue } from "./dueEdit";
 const zoneName = (zone: string) => zone.split("/").pop()!.replace(/_/g, " ");
 /** An editor's state and its updater. A view that must keep a draft by issue ID passes one in. */
@@ -85,7 +86,7 @@ export function DueDateEditor({ issue, pendingReview, onDone, edit }: { issue: I
       ) : null}
       <div className="row">
         <button type="submit" className="primary" disabled={state.saving || draft === null || value === dueInputValue(draft.base.due)}>Save date</button>
-        {issue.due ? <button type="button" disabled={state.saving} onClick={() => save(null)}>Remove date</button> : null}
+        {issue.due ? <button type="button" className="btn btn-delete" disabled={state.saving} onClick={() => save(null)}><Icon name="trash" />Remove date</button> : null}
         {onDone ? <button type="button" className="link-button" onClick={onDone}>Cancel</button> : null}
       </div>
       {pendingReview ? <p className="muted">A change to this date is awaiting review. Saving a date by hand replaces it, and the review then shows a conflict.</p> : null}

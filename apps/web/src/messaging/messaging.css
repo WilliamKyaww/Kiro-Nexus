@@ -47,5 +47,5 @@
   .messaging-meta dd + dt { margin-block-start: 6px; }
 }
 /* Buttons on the second-step fills take the step above, so they stay visible. */
-.messaging-deliveries .btn:not(.btn-primary, .btn-danger, .btn-ghost) { background: var(--fill-3); }
-.messaging-deliveries .btn:not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }
+.messaging-deliveries .btn:not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost) { background: var(--fill-3); }
+.messaging-deliveries .btn:not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }

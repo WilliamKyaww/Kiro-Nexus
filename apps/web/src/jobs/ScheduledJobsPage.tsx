@@ -6,6 +6,7 @@ import { AGENT_SOURCES, addDays, localDateOf, MessagingPlatform, TIMETABLE_CATEG
 import { SOURCE_LABEL, errorMessage } from "../agents/AgentDialogs";
 import { addExampleJobs } from "../agents/examples";
 import { ApiError, api } from "../api";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
@@ -151,6 +152,7 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
   const [editor, setEditor] = useState<Editor | null>(null);
   const [history, setHistory] = useState<string | null>(params.get("job"));
   const [removing, setRemoving] = useState<string | null>(null);
+  const removingItem = jobs.data?.jobs.find(entry => entry.job.id === removing);
   const manualRequests = useRef(new Map<string, string>());
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const action = useMutation({ mutationFn: ({ item, action, requestId }: { item: AgentJobView; action: "run" | "toggle" | "remove"; requestId?: string }) => {
@@ -233,13 +235,17 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
             {finished ? null : <button className="btn btn-sm" type="button" disabled={action.isPending} onClick={() => action.mutate({ item, action: "toggle" })}>{item.enabled ? "Pause" : "Enable"}</button>}
             <button className="icon-btn" type="button" aria-label={`Edit ${item.job.name}`} onClick={() => setEditor({ defaults: fields(item.job, item.enabled), id: item.job.id })}><Icon name="edit" /></button>
             <button className="icon-btn" type="button" aria-label={`History of ${item.job.name}`} aria-expanded={history === item.job.id} onClick={() => setHistory(id => id === item.job.id ? null : item.job.id)}><Icon name="clock" /></button>
-            <button className="icon-btn" type="button" aria-label={`Delete ${item.job.name}`} onClick={() => setRemoving(item.job.id)}><Icon name="trash" /></button></div>
+            <button className="icon-btn is-delete" type="button" aria-label={`Delete ${item.job.name}`} onClick={() => { action.reset(); setRemoving(item.job.id); }}><Icon name="trash" /></button></div>
         </div>
         {item.upcoming.length > 1 ? <details className="job-history"><summary>Upcoming occurrences</summary><ul>{item.upcoming.map(slot => <li key={slot.instant}>{timeLabel(slot.instant, slot.timeZone)}{slot.adjustedTo ? ` · moved from ${slot.time}` : ""}</li>)}</ul></details> : null}
         {history === item.job.id ? <History job={item.job} query={query} /> : null}
-        {removing === item.job.id ? <div className="row job-confirm" role="group" aria-label={`Delete ${item.job.name}?`}><p>Delete this job?</p><button className="btn btn-sm btn-danger" type="button" onClick={() => action.mutate({ item, action: "remove" })}>Delete job</button><button type="button" className="btn btn-sm" onClick={() => setRemoving(null)}>Keep job</button></div> : null}
       </li>; })}
     </ul>
+    <ConfirmDelete open={!!removingItem} title={`Delete ${removingItem?.job.name ?? "this job"}?`} action="Delete job"
+      busy={action.isPending} error={action.variables?.action === "remove" ? action.error : null}
+      onConfirm={() => { if (removingItem) action.mutate({ item: removingItem, action: "remove" }); }} onClose={() => setRemoving(null)}>
+      <p>It stops running and leaves the schedule. This cannot be undone.</p>
+    </ConfirmDelete>
     {jobs.data?.legacy.length ? <section><h2>Agent check-ins</h2><ul className="job-list">{jobs.data.legacy.map(item => <li key={item.agentId} className="job-row">
       <div><h3>{item.name}</h3><p>{item.schedule.enabled ? "Enabled" : "Paused"} · every {item.schedule.intervalMinutes} minutes</p>
       <p>{item.schedule.nextAt ? `Next ${timeLabel(item.schedule.nextAt, timeZone)}` : "No upcoming check-in"}{item.schedule.last ? ` · ${item.schedule.last.status}` : ""}</p></div><Link to="/agents">Open Agents</Link>

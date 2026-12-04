@@ -386,6 +386,10 @@ label > input, label > select, label > textarea { font-weight: 400; }
 .menu [role="menuitem"].has-icon .menu-icon { grid-row: 1 / span 2; width: 15px; height: 15px; color: var(--ink-3); }
 .menu [role="menuitem"].has-icon .menu-detail { grid-column: 2; }
 .menu [role="menuitem"].has-icon:focus .menu-icon { color: var(--accent-ink); }
+/* A menu item that deletes or removes is red, its bin too, focused or not (DEC-138). */
+.menu [role="menuitem"].is-danger, .menu [role="menuitem"].is-danger .menu-icon { color: var(--bad); }
+.menu [role="menuitem"].is-danger:is(:hover, :focus):not(:disabled) { background: var(--bad-soft); color: var(--bad); }
+.menu [role="menuitem"].is-danger:focus .menu-icon { color: var(--bad); }
 /* Section links and the lists. The current item is raised, with an iris icon. */
 .nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .nav a { display: flex; align-items: center; gap: 10px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); font-weight: 500; text-decoration: none; transition: background-color 0.12s, color 0.12s; }

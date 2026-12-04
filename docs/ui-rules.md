@@ -30,6 +30,15 @@ decision that explains it.
 - **Icon buttons (DEC-064, DEC-067).** Where a symbol makes the action clear (Edit, Delete,
   History, Close), use an icon button named with `aria-label`; its hover tip comes from that
   name. Actions whose consequences a symbol would hide keep their words (Run now, Disconnect).
+- **Delete and remove: the bin, in red, always (DEC-138).** Every control that deletes or removes
+  something shows the bin (`<Icon name="trash" />`) and is red all the time, not only under the
+  pointer. A text button is `btn btn-delete` (red on a soft red fill), an icon button
+  `icon-btn is-delete`, a menu item `icon: "trash", danger: true` (in the file tree,
+  `ContextAction icon="trash" danger`). An x that took something out of a list is a red bin now
+  too. The x stays only for closing (a popup, a tab, a tip) and for clearing a search. A row's
+  tools that appear on hover still appear on hover, red when they do. The unit test
+  `apps/web/src/components/deleteStandard.test.ts` reads the source and fails a delete or
+  remove button or menu item without the bin or the red, and any `window.confirm`.
 - **Text boxes (DEC-068).** Never resizable by hand. Start big enough (`textbox`, `textbox-lg`)
   and grow with the text.
 - **Avatars and marks (DEC-069, DEC-114).** An agent always shows its avatar beside its name.
@@ -50,6 +59,20 @@ decision that explains it.
   beside it when the pointer rests on it, and by click, → or Enter.
 - **Collapsed means collapsed.** In the side bar's collapsed rail nothing overlaps and nothing
   scrolls away (DEC-130).
+
+## Popups
+
+- **Every delete asks in a popup (DEC-138).** A delete that cannot simply be taken back asks
+  first, in `ConfirmDelete` (`apps/web/src/components/ConfirmDelete.tsx`): a popup titled with
+  the question ("Delete Harbour?"), a sentence on what goes and whether it can come back, Cancel,
+  focused first so Enter does not delete, and a solid red button with the bin that names the
+  action (Delete chat, Remove provider, Delete for good). Never a "Delete? Yes / Keep" row in the
+  page, never the browser's `window.confirm`. A popup opened from another popup (the calendar's
+  event, a timetable block, the Modules list) stands beside it in the code, not inside it, so
+  Escape closes only the top one.
+- **What does not ask.** Removing a part of what is being edited (a label, a checklist item, a
+  property, a graph group, a step of the fallback chain) and taking a folder off the recent
+  workspaces list act at once: they are red bins all the same.
 
 ## Feedback
 

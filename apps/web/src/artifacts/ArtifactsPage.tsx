@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArtifactId, MEDIA_PREVIEW_BYTES, TEXT_PREVIEW_BYTES, type AddArtifact, type ArtifactEntry } from "@nexus/schema";
 import { api } from "../api";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { TextFilePreview } from "../notes/TextFilePreview";
@@ -31,7 +32,8 @@ function Detail({ item, query, onRemoved }: { item: ArtifactEntry; query: string
     anchor.href = url; anchor.download = item.location.type === "file" ? item.location.path.split("/").at(-1)! : "Morning brief.md";
     anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   } });
-  const remove = useMutation({ mutationFn: () => api.del(`${endpoint}?${query}`), onSuccess: async () => { await onRemoved(); notify(`Removed “${item.title}” from Artefacts`); } });
+  const [removing, setRemoving] = useState(false);
+  const remove = useMutation({ mutationFn: () => api.del(`${endpoint}?${query}`), onSuccess: async () => { setRemoving(false); await onRemoved(); notify(`Removed “${item.title}” from Artefacts`); } });
   return <>
     <h2>{item.title}</h2>
     <dl className="artefact-meta"><dt>Origin</dt><dd>{originName[item.origin]}</dd><dt>Created</dt><dd>{new Date(item.createdAt).toLocaleString("en-GB")}</dd>
@@ -48,13 +50,17 @@ function Detail({ item, query, onRemoved }: { item: ArtifactEntry; query: string
         const result = await availability.refetch();
         if (result.data?.status === "available") await client.invalidateQueries({ queryKey: ["artefact-content", item.id] });
       }}><Icon name="refresh" /></button> : null}
-      {item.location.type !== "managed" ? <button className="icon-btn icon-btn-line" type="button" aria-label="Remove reference" disabled={remove.isPending} onClick={() => remove.mutate()}><Icon name="trash" /></button> : null}
+      {item.location.type !== "managed" ? <button className="icon-btn icon-btn-line is-delete" type="button" aria-label="Remove reference" disabled={remove.isPending} onClick={() => { remove.reset(); setRemoving(true); }}><Icon name="trash" /></button> : null}
     </div>
+    <ConfirmDelete open={removing} title={`Remove ${item.title}?`} action="Remove reference" busy={remove.isPending} error={remove.error}
+      onConfirm={() => remove.mutate()} onClose={() => setRemoving(false)}>
+      <p>The reference leaves Artefacts. {item.location.type === "link" ? "The page it links to is not touched." : "The file stays in the workspace."}</p>
+    </ConfirmDelete>
     {item.location.type === "link" ? <p className="artefact-url">{item.location.url}</p> : null}
     {availability.isPending ? <p role="status">Checking artefact…</p> : null}
     {availability.data?.status === "missing" ? <p role="alert">The source file is missing.</p> : null}
     {availability.data?.status === "changed" ? <p role="alert">The source has changed. Add a new reference to use the current file.</p> : null}
-    {availability.error || (available && content.error) || download.error || remove.error ? <ErrorNote error={availability.error ?? (available ? content.error : null) ?? download.error ?? remove.error} /> : null}
+    {availability.error || (available && content.error) || download.error ? <ErrorNote error={availability.error ?? (available ? content.error : null) ?? download.error} /> : null}
     {available && tooLarge ? <p>This file is too large to preview.</p> : null}
     {available && !tooLarge && extension === "pdf" ? <Suspense fallback={<p role="status">Loading PDF reader…</p>}><PdfPreview previewPath={`${endpoint}/content?${query}`} /></Suspense> : null}
     {available && !tooLarge && extension === "md" && content.data !== undefined ? <div className="md artefact-markdown" aria-label="Markdown preview">

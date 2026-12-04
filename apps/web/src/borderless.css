@@ -49,8 +49,8 @@ input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color
 input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])):where(:hover), select:where(:hover), textarea:where(:hover) { background: var(--fill-3); }
 input:where(:not([type="checkbox"], [type="radio"])):where(:focus), select:where(:focus), textarea:where(:focus) { border-color: transparent; background: var(--fill-2); }
 /* Secondary buttons only: primary and danger buttons keep their colour. */
-:where(.btn, a.button):not(.btn-primary, .btn-danger, .btn-ghost), :where(button:not([class])) { border-color: transparent; background: var(--fill-2); }
-:where(.btn, a.button):not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled), :where(button:not([class])):hover:not(:disabled) { border-color: transparent; background: var(--fill-3); }
+:where(.btn, a.button):not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost), :where(button:not([class])) { border-color: transparent; background: var(--fill-2); }
+:where(.btn, a.button):not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost):hover:not(:disabled), :where(button:not([class])):hover:not(:disabled) { border-color: transparent; background: var(--fill-3); }
 .btn-primary, .btn-primary:hover:not(:disabled), .btn-danger { border-color: transparent; }
 .btn-ghost { background: transparent; }
 .btn-ghost:hover:not(:disabled) { background: var(--fill-2); }

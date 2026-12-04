@@ -83,12 +83,12 @@ export function ProjectsPage() {
               </Link>
               <MenuButton className="icon-btn project-more" ariaLabel={`${p.key} actions`} label={<Icon name="more" />}
                 items={[
-                  { key: "open", label: "Open board", onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}`) },
-                  { key: "list", label: "Open as a list (Backlog)", onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}?view=backlog`) },
-                  { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(p.id)}`) },
+                  { key: "open", label: "Open board", icon: "board", onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}`) },
+                  { key: "list", label: "Open as a list (Backlog)", icon: "list", onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}?view=backlog`) },
+                  { key: "calendar", label: "Show on the calendar", icon: "calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(p.id)}`) },
                   { key: "sep", separator: true },
-                  { key: "archive", label: "Archive board", onSelect: () => setDialog({ kind: "archive", project: p }) },
-                  { key: "delete", label: <span className="menu-danger">Delete board</span>, onSelect: () => setDialog({ kind: "delete", project: p }) },
+                  { key: "archive", label: "Archive board", icon: "archive", onSelect: () => setDialog({ kind: "archive", project: p }) },
+                  { key: "delete", label: "Delete board", icon: "trash", danger: true, onSelect: () => setDialog({ kind: "delete", project: p }) },
                 ]} />
             </li>
           ))}

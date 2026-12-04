@@ -112,6 +112,9 @@ The rules most often missed:
   content area; only running text keeps a reading width.
 - **A corner card for every action (DEC-131),** with Undo where it can be undone, instead of a
   line under the page's heading.
+- **Delete and remove are red, with the bin, always (DEC-138),** and a delete asks in a popup
+  (`ConfirmDelete`), never in a row on the page and never with `window.confirm`. A unit test
+  fails a delete or remove control that misses this.
 
 - **Add and create (Will, 3 December 2026, DEC-066).** Every button that adds or creates
   something (and an icon-only +) has the same colour and the plus: `btn btn-primary` with

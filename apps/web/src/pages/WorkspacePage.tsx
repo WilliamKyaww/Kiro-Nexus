@@ -129,8 +129,8 @@ export function WorkspaceSettings() {
                   </span>
                   {ws?.root === r.path ? <span className="row-meta">Open now</span> : <Icon name="chevron-right" className="row-go" />}
                 </button>
-                {ws?.root !== r.path ? <button type="button" className="icon-btn ws-forget" aria-label={`Remove ${r.path} from the list`}
-                  data-tip="Remove from the list. The folder stays on disk." disabled={forget.isPending} onClick={() => forget.mutate(r.path)}><Icon name="x" /></button> : null}
+                {ws?.root !== r.path ? <button type="button" className="icon-btn is-delete ws-forget" aria-label={`Remove ${r.path} from the list`}
+                  data-tip="Remove from the list. The folder stays on disk." disabled={forget.isPending} onClick={() => forget.mutate(r.path)}><Icon name="trash" /></button> : null}
               </li>
             ))}
           </ul>

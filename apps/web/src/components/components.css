@@ -13,6 +13,16 @@
 .btn-ghost:hover:not(:disabled) { background: var(--hover); border-color: transparent; color: var(--ink); }
 .btn-danger { border-color: var(--bad); background: var(--bad); color: var(--on-accent); }
 .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 86%, #000); border-color: color-mix(in srgb, var(--bad) 86%, #000); color: var(--on-accent); }
+/* Delete and remove (Will, 4 December 2026, DEC-138). Every control that deletes or removes
+   something shows the bin and is red all the time, not only under the pointer: a text button
+   is red on a soft red fill (.btn-delete), an icon button is a red bin (.icon-btn.is-delete),
+   a menu item is red with the bin (MenuItem's danger). A delete then asks in a popup, whose
+   Delete button is solid red with the bin (.btn-danger, ConfirmDelete). */
+.btn-delete { border-color: transparent; background: var(--bad-soft); color: var(--bad); }
+.btn-delete:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--bad) 18%, var(--panel)); color: var(--bad); }
+.btn-delete .i, .btn-danger .i { color: currentColor; }
+.icon-btn.is-delete, .icon-btn.is-delete .i { color: var(--bad); }
+.icon-btn.is-delete:hover:not(:disabled) { background: var(--bad-soft); color: var(--bad); }
 .icon-btn.is-set { color: var(--accent-ink); background: var(--accent-soft); }
 .icon-btn.is-spinning .i, .spin { animation: nx-spin 0.9s linear infinite; }
 @keyframes nx-spin { to { transform: rotate(360deg); } }

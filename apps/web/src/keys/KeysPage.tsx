@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ApiError } from "../api";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Icon } from "../components/Icon";
 import { AddKeyDialog, ImportDialog } from "./KeyDialogs";
 import { downloadText, keyApi, keyHasIssue, useKeys, useKeysRefresh } from "./keys";
@@ -27,6 +28,7 @@ export function KeysPage() {
   const [showCatalogue, setShowCatalogue] = useState(false);
   const [checking, setChecking] = useState(false);
   const [confirmExport, setConfirmExport] = useState<"env" | "json" | null>(null);
+  const [deletingSelected, setDeletingSelected] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   // Results say so in a corner card (DEC-131); the line here shows only a check in progress.
   const notify: Notify = (text, tone = "ok") => { setMessage(null); showCard(text, { tone: tone === "bad" ? "error" : "done" }); };
@@ -75,7 +77,6 @@ export function KeysPage() {
   };
   const bulk = async (action: "on" | "off" | "check" | "delete") => {
     const ids = [...selected];
-    if (action === "delete" && !window.confirm(`Delete ${ids.length} key(s)? This cannot be undone.`)) return;
     for (const id of ids) {
       try {
         if (action === "on" || action === "off") await keyApi.patch(id, { enabled: action === "on" });
@@ -157,10 +158,15 @@ export function KeysPage() {
               <button type="button" className="btn btn-sm" onClick={() => void bulk("on")}>Switch on</button>
               <button type="button" className="btn btn-sm" onClick={() => void bulk("off")}>Switch off</button>
               <button type="button" className="btn btn-sm" onClick={() => void bulk("check")}>Check</button>
-              <button type="button" className="btn btn-sm btn-danger" onClick={() => void bulk("delete")}>Delete</button>
+              <button type="button" className="btn btn-sm btn-delete" onClick={() => setDeletingSelected(true)}><Icon name="trash" />Delete</button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>Clear</button>
             </div>
           ) : null}
+
+          <ConfirmDelete open={deletingSelected} title={selected.size === 1 ? "Delete the selected key?" : `Delete ${selected.size} keys?`} action={selected.size === 1 ? "Delete key" : "Delete keys"}
+            onConfirm={() => { setDeletingSelected(false); void bulk("delete"); }} onClose={() => setDeletingSelected(false)}>
+            <p>{selected.size === 1 ? "The selected key is" : `The ${selected.size} selected keys are`} deleted from this computer's vault, and routing stops using {selected.size === 1 ? "it" : "them"}. This cannot be undone.</p>
+          </ConfirmDelete>
 
           {data.providers.length ? (
             <ul className="provider-list" aria-label="Providers">

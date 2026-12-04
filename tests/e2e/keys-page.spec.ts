@@ -154,7 +154,11 @@ test("Chat: Auto falls back past a rate-limited key, names the route, and the si
   await expect(list).toContainText("Kickoff check");
   await list.getByRole("listitem").first().hover();
   await list.getByRole("button", { name: "Delete Kickoff check" }).click();
-  await list.getByRole("button", { name: "Delete", exact: true }).click();
+  // A delete asks in a popup, Cancel focused (DEC-138).
+  const asking = page.getByRole("dialog", { name: "Delete this chat?" });
+  await expect(asking.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await asking.getByRole("button", { name: "Delete chat" }).click();
+  await expect(asking).toHaveCount(0);
   await expect(list).toContainText("No conversations yet.");
 });
 

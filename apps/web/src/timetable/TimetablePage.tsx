@@ -11,6 +11,7 @@ import {
 } from "@nexus/schema";
 import { api, ApiError } from "../api";
 import { Icon } from "../components/Icon";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Modal } from "../components/Modal";
 import { EntryDialog, ModulesDialog, kindLabel } from "./TimetableDialogs";
 import { addDays, appliesOn, clock, entryRange, lanes, rangeTitle, snap, weekOf, WEEKDAYS } from "./layout";
@@ -351,12 +352,8 @@ function EntryDetails({ entry, date, module, onClose, onEdit, onDuplicate, onDel
       setDraft(null);
     } catch (err) { setError(err instanceof ApiError ? err.message : "Could not save the notes."); } finally { setSaving(false); }
   };
-  const footer = !entry ? null : confirm ? <>
-    <span key="ask" className="tt-entry-confirm">Delete {entry.title} from every week?</span>
-    <button key="keep" type="button" className="btn" onClick={() => setConfirm(false)}>Keep</button>
-    <button key="sure" type="button" className="btn btn-danger" onClick={onDelete}><Icon name="trash" />Delete</button>
-  </> : <>
-    <button key="delete" type="button" className="btn tt-entry-delete" onClick={() => setConfirm(true)}><Icon name="trash" />Delete</button>
+  const footer = !entry ? null : <>
+    <button key="delete" type="button" className="btn btn-delete tt-entry-delete" onClick={() => setConfirm(true)}><Icon name="trash" />Delete</button>
     <button key="duplicate" type="button" className="btn" onClick={onDuplicate}><Icon name="copy" />Duplicate</button>
     <button key="edit" type="button" className="btn btn-primary" onClick={onEdit}><Icon name="edit" />Edit</button>
   </>;
@@ -398,5 +395,12 @@ function EntryDetails({ entry, date, module, onClose, onEdit, onDuplicate, onDel
       </section>
     </>;
   }
-  return <Modal open={!!entry} onClose={onClose} title={entry?.title ?? ""} className="tt-entry" footer={footer}>{body}</Modal>;
+  // The delete asks in its own popup, beside this one rather than in it, so Escape closes only it.
+  return <>
+    <Modal open={!!entry} onClose={onClose} title={entry?.title ?? ""} className="tt-entry" footer={footer}>{body}</Modal>
+    <ConfirmDelete open={!!entry && confirm} title={`Delete ${entry?.title ?? "this block"}?`} action={entry && isClass(entry.kind) ? "Delete class" : "Delete block"}
+      onConfirm={() => { setConfirm(false); onDelete(); }} onClose={() => setConfirm(false)}>
+      <p><strong>{entry?.title}</strong> is deleted from every week. You can undo it straight after.</p>
+    </ConfirmDelete>
+  </>;
 }

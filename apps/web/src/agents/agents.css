@@ -110,7 +110,12 @@
   color: var(--accent-ink);
 }
 
-.agent-tool-danger:hover:not(:disabled) {
+/* Delete is red all the time, not only under the pointer (DEC-138). */
+.agent-tool.agent-tool-danger {
+  color: var(--bad);
+}
+
+.agent-tool.agent-tool-danger:hover:not(:disabled) {
   background: var(--bad-soft);
   color: var(--bad);
 }
@@ -304,11 +309,11 @@
   background: color-mix(in srgb, var(--ink) 14%, var(--panel));
 }
 
-.agent-panel .btn:not(.btn-primary, .btn-danger, .btn-ghost) {
+.agent-panel .btn:not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost) {
   background: var(--fill-3);
 }
 
-.agent-panel .btn:not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled),
+.agent-panel .btn:not(.btn-primary, .btn-danger, .btn-delete, .btn-ghost):hover:not(:disabled),
 .agent-panel .icon-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 15%, var(--panel));
 }

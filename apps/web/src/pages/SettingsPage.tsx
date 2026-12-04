@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 import type { ReminderSettings, WorkspaceView } from "@nexus/schema";
 import { ApiError, api } from "../api";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, type IconName } from "../components/Icon";
 import { notificationsKey, useNotifications } from "../notifications/notifications";
@@ -150,6 +151,7 @@ function ProviderRow({ profile: p, selected, onUse, onTest, onRemove, testing, t
   testing: boolean; testingThis: boolean; onKeyStored: () => void;
 }) {
   const [keyOpen, setKeyOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
   return (
     <li className={selected ? "provider selected" : "provider"} aria-label={`Provider ${p.name}`}>
       <div className="provider-main">
@@ -166,8 +168,11 @@ function ProviderRow({ profile: p, selected, onUse, onTest, onRemove, testing, t
         {!selected ? <button type="button" className="btn" onClick={onUse}>Use this provider</button> : null}
         <button type="button" className="btn" onClick={onTest} disabled={testing || !p.hasKey}>{testingThis ? "Testing" : "Test"}</button>
         {keyOpen ? null : <button type="button" className="btn" onClick={() => setKeyOpen(true)}>{p.hasKey ? "Replace key" : "Add key"}</button>}
-        <button type="button" className="btn" onClick={onRemove}>Remove</button>
+        <button type="button" className="btn btn-delete" onClick={() => setRemoving(true)}><Icon name="trash" />Remove</button>
       </div>
+      <ConfirmDelete open={removing} title={`Remove ${p.name}?`} action="Remove provider" onConfirm={() => { setRemoving(false); onRemove(); }} onClose={() => setRemoving(false)}>
+        <p>The provider{p.hasKey ? " and its saved key are" : " is"} deleted from this computer. This cannot be undone.</p>
+      </ConfirmDelete>
       {keyOpen ? <KeyForm profile={p} onClose={() => setKeyOpen(false)} onDone={() => { setKeyOpen(false); onKeyStored(); }} /> : null}
     </li>
   );

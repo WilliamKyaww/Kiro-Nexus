@@ -362,9 +362,9 @@ function NoteLinks({ issue, onChange, busy, pendingLinks }: { issue: IssueView; 
               {pending ? <span className="pending-badge">{pending.state === "conflicted" ? "Conflict" : "Pending review"}</span> : null}
               {/* A proposed link is kept or undone with Accept or Reject above, not removed by hand. */}
               {pending ? null : (
-                <button type="button" className="icon-btn linked-remove" disabled={busy} title="Remove link"
+                <button type="button" className="icon-btn is-delete linked-remove" disabled={busy} title="Remove link"
                   onClick={() => onChange(issue.noteLinks.filter((_, idx) => idx !== n).map(plain))}
-                  aria-label={`Remove link to ${l.notePath}${l.headingText ? ` › ${l.headingText}` : ""}`}><Icon name="x" /></button>
+                  aria-label={`Remove link to ${l.notePath}${l.headingText ? ` › ${l.headingText}` : ""}`}><Icon name="trash" /></button>
               )}
             </li>
             );

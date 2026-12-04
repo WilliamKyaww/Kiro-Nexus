@@ -128,8 +128,8 @@ export function GraphSettingsPanel({ settings, onChange, onClose, onAnimate, can
                   <span className="gs-group-dot" aria-hidden="true" />
                   <input type="text" aria-label={`Group ${i + 1} search`} placeholder="Enter query…" value={g.query} spellCheck={false}
                     onChange={(e) => setGroup(i, { query: e.target.value })} />
-                  <button type="button" className="btn gs-icon" aria-label={`Remove group ${i + 1}`} title="Remove group"
-                    onClick={() => onChange({ groups: groups.filter((_, k) => k !== i) })}><Icon name="x" /></button>
+                  <button type="button" className="icon-btn is-delete gs-icon" aria-label={`Remove group ${i + 1}`} title="Remove group"
+                    onClick={() => onChange({ groups: groups.filter((_, k) => k !== i) })}><Icon name="trash" /></button>
                 </div>
                 <HueChoice label={`Group ${i + 1} colour`} value={g.hue} onChange={(hue) => setGroup(i, { hue })} />
               </li>
