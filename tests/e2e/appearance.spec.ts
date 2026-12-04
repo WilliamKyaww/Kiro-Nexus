@@ -132,7 +132,8 @@ test("the palettes are remembered for each theme across a reload, a restart on a
   const api = await apiSession(svc);
   expect((await api("POST", "/workspace/open", { path: second })).status).toBe(200);
   await page2.reload();
-  await expect(page2.getByRole("navigation", { name: "Sections" })).toContainText("Workspace");
+  // The switcher sits in the side bar's fixed head, outside Sections (DEC-120).
+  await expect(page2.locator("#sidebar").getByRole("button", { name: /^Workspace:/ })).toBeVisible();
   await expect(html(page2)).toHaveAttribute("data-theme", "light");
   await expect(html(page2)).toHaveAttribute("data-palette", "mist");
 });
