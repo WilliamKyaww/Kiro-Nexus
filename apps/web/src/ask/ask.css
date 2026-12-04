@@ -35,11 +35,22 @@
 .composer .btn-send { margin-left: auto; }
 .composer-bar .link { padding: 0 2px; }
 .off-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--faint); }
-/* What Ask reads and where it sends excerpts, under the box. */
+/* What Ask reads and where it sends excerpts, under the box. A mode switch changes only the
+   words (DEC-137): the chips are one row of a fixed height that never wraps, and every mode's
+   notes stand in one grid cell, the others hidden, so the notes are as tall as the tallest. */
 .composer-notes { display: grid; gap: 2px; margin: 8px 2px 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.45; }
 .composer-notes p { max-width: 80ch; margin: 0; }
-.composer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 6px; }
-.composer-notes .agent-choice { width: auto; max-width: min(100%, 16rem); }
+.composer-chips { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; min-height: 28px; }
+.composer-notes > .composer-chips { margin-bottom: 6px; }
+.composer-bar > .composer-chips { flex: 1 1 0; }
+.composer-chips > * { flex: 0 1 auto; min-width: 0; }
+.composer-chips .chip { min-width: 0; max-width: 100%; white-space: nowrap; }
+.chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-chips > .composer-agent { display: inline-flex; flex: none; align-items: center; gap: 6px; }
+.composer-chips .agent-choice { width: auto; min-width: 0; max-width: 16rem; }
+.composer-lanes { display: grid; }
+.composer-lane { display: grid; grid-area: 1 / 1; align-content: start; justify-items: start; gap: 2px; }
+.composer-lane:not(.is-on) { visibility: hidden; }
 /* The compact one-row version takes follow-ups: 12 px corners, the text growing with what is typed. */
 .composer-form-compact { margin-top: 18px; }
 .composer-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 8px 8px 14px; border-radius: 12px; }

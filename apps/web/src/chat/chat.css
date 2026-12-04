@@ -39,15 +39,23 @@ body:has(.review-bar) .chat-layout { height: calc(100dvh - var(--topbar-h) - var
 .chat-scroll-area .conversation { max-width: 860px; margin: 0 auto; padding: 22px 28px 0; }
 .chat-scroll-area .conversation .composer-form { position: sticky; bottom: 0; z-index: 2; margin: 18px -8px 0; padding: 10px 8px 16px; background: var(--panel); border-top: 1px solid transparent; }
 .chat-title { margin: 0 0 18px; font-size: 18px; }
-.chat-new { display: grid; align-content: center; gap: 6px; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 32px 28px 48px; }
+/* A new chat starts at a fixed height, not centred: centred, the composer moved whenever a mode's
+   notes changed the height of what was under it (Will, 4 December 2026, DEC-137). */
+.chat-new { display: grid; align-content: start; gap: 6px; max-width: 760px; margin: 0 auto; padding: clamp(28px, 9vh, 96px) 28px 48px; container-type: inline-size; }
 .chat-hello { margin: 0; font-size: 26px; }
 .chat-new > .muted { margin: 0 0 14px; }
-/* Examples under a new chat's composer (Will, 4 December): two groups side by side, each a
-   column of filled tiles, one above the other on a narrow screen. */
-.chat-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; gap: 16px 12px; margin-top: 22px; }
-.chat-examples h2 { margin: 0 0 8px; color: var(--ink-3); font-size: 12.5px; font-weight: 600; }
-.chat-examples ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* Examples under a new chat's composer (Will, 4 December): two groups side by side, one above the
+   other in a narrow pane. The groups share one grid, through subgrids, and its rows share the
+   height of the tallest tile, so every tile is the same size ("make the boxes even", DEC-137). */
+.chat-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto repeat(3, 1fr); gap: 8px 12px; margin-top: 22px; }
+.chat-examples section { display: grid; grid-row: span 4; grid-template-rows: subgrid; min-width: 0; }
+.chat-examples h2 { margin: 0; color: var(--ink-3); font-size: 12.5px; font-weight: 600; }
+.chat-examples ul { display: grid; grid-row: span 3; grid-template-rows: subgrid; margin: 0; padding: 0; list-style: none; }
 .chat-examples li { display: flex; min-width: 0; }
+@container (max-width: 440px) {
+  .chat-examples { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto repeat(3, 1fr) auto repeat(3, 1fr); }
+  .chat-examples section + section h2 { padding-top: 10px; }
+}
 .chat-example { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4px 8px; width: 100%; min-height: 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--fill-1); color: var(--ink); font-weight: 400; text-align: left; white-space: normal; }
 .chat-example:hover:not(:disabled) { background: var(--fill-2); }
 .chat-example .i { align-self: center; color: var(--accent-ink); }

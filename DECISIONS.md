@@ -2528,3 +2528,32 @@ the graph more circular like screenshot 2”.)
 - **A darker ground in the dark themes.** The drawing sits on three parts of the theme's darkest
   tone to one of the page's, so it is darker than the page round it, as Manuscript's is; before,
   it was a little lighter. The light themes keep their soft fill, already darker than the page.
+
+## DEC-137: A mode switch in the composer changes words, never places; the chat examples are one size
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “I don't like the way the chat box
+moves a bit when switching between ask edit and chat. The text input box shouldnt change nothing
+should change in terms of location. fixed position for everything please, only the texts should
+change”, “make the boxes even” and “remove the bracket section”.)
+- **The new chat starts at a fixed height.** It was centred in the pane, so whenever a mode's notes
+  under the box were a line taller or shorter, the box moved by half of that: up to 18 px between
+  Ask, Edit, Chat and Agent. It now starts a set distance from the top.
+- **The notes under the box keep one height.** The chips are one row that never wraps: a long
+  workspace or model name ends in an ellipsis. In Agent mode the agent menu stands in that row,
+  where the model chip was, instead of in a row of its own. Every mode's notes are drawn in the
+  same spot and only the current mode's show, so the notes are as tall as the tallest mode's in
+  every mode, and nothing under them moves either. The agents are loaded in every mode for this.
+  The suggested follow-ups in a conversation no longer hide in Agent mode, so the box above which
+  they sit does not jump there. This holds on Home, in the dock and in a conversation too: they
+  share the composer.
+- **Placeholders.** Chat's no longer adds “(Enter to send, Shift+Enter for a new line)”: people who
+  use chat apps know it. A new chat's Ask placeholder is “Ask about your notes, issues and
+  projects”; “Ask a follow-up” is kept for a conversation that has something to follow.
+- **Even examples.** The two groups of examples share one grid, each group a subgrid, and the
+  grid's three rows of tiles share the height of the tallest tile, so all six tiles are one size
+  and line up in rows. Before, each group was a column of its own, and a tile was as tall as its
+  text (81 to 117 px at the chat page's default width). In a narrow pane the groups stack and the
+  tiles stay one size.
+- An end-to-end test switches through the four modes and chooses an agent, and checks that the
+  box, the chips, the notes and the examples keep their places and sizes, and that the six tiles
+  are one size in three rows.
