@@ -55,6 +55,10 @@ would, to see a feature; their source, bundles and assets stay off limits.
 Each task has one authoritative checklist: its spec's `tasks.md`. Do not
 copy task lists into other files; link to them instead.
 
+The making-of sample keeps a copy of these documents in
+`samples/making-of-nexus/Repository/`. After a major milestone, and before a
+demo, run `node scripts/sample-docs.mjs` to refresh it (DEC-127).
+
 ## Implementation and reviews
 
 Codex is the implementer while Kiro credits are unavailable (Will, 28 November

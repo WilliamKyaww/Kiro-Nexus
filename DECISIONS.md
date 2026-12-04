@@ -2253,3 +2253,24 @@ nicer (screenshot 22 and 23) compared to ours (screenshot 24 and 25).")
 - **Left out:** Manuscript's module filter and its Between modules tab (Nexus has no modules), and
   its inferred and ambiguous relations (every link in Nexus is written). Unlinked notes stay
   shown at first, as Obsidian shows orphans, where Manuscript hides them.
+
+## DEC-127: The making-of sample holds the repository's own documents
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "update "The making of Nexus"
+workspace which serves as the example data for our knowledge base app with the same docs that we
+use to develop it.")
+- **What it holds.** `samples/making-of-nexus/Repository/` is a copy of the documents Nexus is
+  built with: the root documents (README, AGENTS, CLAUDE, DECISIONS, FEATURES, STATE, DESIGN and
+  BACKLOG), `docs/`, and Kiro's steering and specs, with a Repository index note that lists
+  them. The sample's own short story notes stay as they were, and Start here links the index.
+- **How it is made.** `node scripts/sample-docs.mjs` replaces the folder from the repository.
+  Only Markdown is copied, each document in its own place, so the documents' links join them in
+  the graph. Kiro's `.kiro/` becomes `kiro/`, as Nexus leaves folders that start with a dot out
+  of a workspace, and links into it follow. A local path's user folder becomes
+  `%USERPROFILE%`. The script writes nothing if a document looks as if it holds a key or a
+  personal email address. Saved reference pictures (`docs/design/references/`) are left out.
+- **When.** Run it after the documents change, before a demo or a milestone. The copy is a
+  snapshot, not kept in step on every commit.
+- **The graph.** The index links every document, so it is an index in DEC-126's sense: never a
+  bridge or one end of a suggested connection. The sample's insights then suggest, for example,
+  linking DECISIONS with the source-of-truth map, and FEATURES with STATE.

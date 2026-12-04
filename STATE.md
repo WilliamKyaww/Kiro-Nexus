@@ -1,5 +1,39 @@
 # State
 
+- **Will's night round (3 and 4 December 2026, Claude Code, Opus 5.5).** Will sent 26
+  screenshots comparing Nexus with Manuscript and Temporal, with leave to run and use both but
+  not to read them (DEC-116). He asked for:
+  - one Add schedule button, and a popup for a new schedule with a category beside its name;
+  - one word for every add button in the app, with the rule in `AGENTS.md`;
+  - the collapsed side bar's expand button in full view;
+  - a quieter file tree, as Manuscript's, and no Rename button in a note's header;
+  - GitHub links and tables shown as Manuscript shows them;
+  - a graph for his University vault, which showed no links;
+  - a way to remove workspaces;
+  - where the making-of vault is, to open it in Manuscript;
+  - a side bar top and a Home header that stay put;
+  - a popup for a timetable block, as Temporal's;
+  - a fix for a select's list, unreadable in dark themes;
+  - a note's right-click menu as Manuscript's;
+  - a graph as clear as Manuscript's;
+  - the making-of sample, refreshed with the repository's own documents.
+
+  The results:
+  - **Done,** each committed with its checks (DEC-117 to DEC-127). Details and checks are in
+    FEATURES.md.
+  - **Will's answers** to four questions: Add everywhere; the Timetable's categories, optional,
+    with the type a separate choice; remove from the list only, leaving the folder on disk; and
+    the accent kept on the tree's add buttons.
+  - **Left out:** Temporal's module link (DEC-124); Manuscript's Make a card, Generate and AI
+    menu items (DEC-125); and its module filter, Between modules tab and inferred and ambiguous
+    relations (DEC-126).
+  - **On Will's machine.** The installed Nexus had the making-of sample open from a test copy
+    in the repository's ignored `.tmp/` folder. A fresh copy to open in Manuscript is at
+    `%USERPROFILE%\Documents\The making of Nexus`, outside the repository, so Manuscript's own
+    files never land in it.
+  - **Next:** Will's demo recording. Still open: the installer smoke, and the live Telegram and
+    Discord checks.
+
 - **Will's evening round (3 December 2026, Claude Code, Opus 5.5).** Will installed the
   overnight build, then asked for:
   - a shorter Check tip;

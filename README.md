@@ -79,14 +79,17 @@ and open**. The package keeps its settings in `%APPDATA%\Nexus`, the same profil
 `samples/making-of-nexus/` is Nexus's own build log, kept in Nexus: 37 linked notes in
 folders, three projects with 31 issues, and a calendar running up to the submission. Unlike
 the kickoff sample, it is real project history, condensed from this repository's documents
-(DEC-035). Copy it somewhere first, so the repository's copy stays unchanged, then type the
-copy's path on the Workspace page:
+(DEC-035). Its `Repository` folder holds those documents themselves, with the same words;
+`node scripts/sample-docs.mjs` refreshes it after they change (DEC-127). Copy the sample
+somewhere first, so the repository's copy stays unchanged, then type the copy's path on the
+Workspace page:
 
 ```powershell
 Copy-Item -Recurse samples\making-of-nexus "$HOME\Documents\The making of Nexus"
 ```
 
-Start with its *Start here* note, then try **Graph** and **Calendar** (December).
+Start with its *Start here* note, then try **Graph**, with its clusters and insights, and
+**Calendar** (December).
 
 ### Working with notes and reference files
 

@@ -204,6 +204,21 @@ Listed in value order in the plan; each becomes a task here when started.
 
   Checks: 771 unit tests, the agents and skills journeys, screenshots in both themes, a live
   Browse on GitHub and the full suite (244 passed, 4 skipped). See FEATURES.md.
+- [x] **Will's night round (3 and 4 December).** Will compared Nexus with Manuscript and
+  Temporal, which may be run and used but never read (`7bc8747`, DEC-116). Each change was
+  committed with its checks:
+  - the graph counts Markdown links to notes (`6d997c4`, DEC-117);
+  - one word, Add, for everything that makes something; a quieter file tree that renames in
+    place; and a fixed side bar top and Home hero (`0c45094`, DEC-118 to DEC-120);
+  - one Add schedule, in a popup with an optional category (`ea4ff18`, DEC-121);
+  - a timetable block opens a popup, as Temporal's (`f2585d5`, DEC-124);
+  - remove a workspace from the list (`0092ffa`, DEC-122);
+  - the editor's right-click menu, as Manuscript's (`020c9f4`, DEC-125);
+  - GitHub links and tables in a note (`69d0130`, DEC-123);
+  - the graph's clusters, key and insights (`a534a59`, `05e5da9`, DEC-126);
+  - the making-of sample holds the repository's own documents (DEC-127).
+
+  Checks are in FEATURES.md and STATE.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
   other edits (D6). Archiving and deleting a board are done (DEC-052).

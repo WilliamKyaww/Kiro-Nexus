@@ -6,6 +6,58 @@ not features.
 
 ## Product behaviour
 
+### Will's night round: Add everywhere, schedules and timetable popups, a Manuscript-like graph (verified by Claude Code, 4 December 2026)
+
+Will's batch of 3 December, with 26 screenshots, comparing Nexus with Manuscript and Temporal.
+Both were run and used, never read (DEC-116).
+- **The graph shows a vault linked by Markdown links (DEC-117).** Will's University vault went
+  from no links to 1,162 links between 185 notes. Manuscript shows 1,190 for the same vault.
+- **One word, Add (DEC-118).** Every button, menu item, command, tip and dialog that makes
+  something says Add. The rule is in `AGENTS.md`.
+- **A quieter file tree, renamed in place (DEC-119).** No file icons, softer names and faint
+  guides. The note header's Rename button is gone; the tree's right-click Rename… edits the row.
+- **Fixed headers (DEC-120).** The side bar's brand and workspace switcher and Home's hero stay
+  put while the rest scrolls. The collapsed side bar's expand button is in full view. A
+  select's list is readable in dark themes.
+- **One Add schedule, in a popup (DEC-121),** with the type, an optional Timetable category, the
+  timing and the next runs.
+- **Remove a workspace from the list (DEC-122).** The folder stays on disk.
+- **GitHub links and tables (DEC-123).** A GitHub address shows as GitHub's mark and a short
+  name. A table in Live Markdown draws as a table away from the cursor.
+- **A timetable block opens a popup (DEC-124)** with chips, times, the module, notes edited in
+  place, Delete, Duplicate and Edit, after Temporal's.
+- **The editor's right-click menu (DEC-125)** has an icon on every item, Search for the
+  selection and Extract selection to a new note, after Manuscript's.
+- **The graph, as Manuscript's (DEC-126).** Nodes take their cluster's colour (or their
+  folder's or type's, under Colour nodes). Above the drawing are the clusters' key, which
+  lights a cluster up, and the kinds of line. An Insights panel suggests bridges, missed
+  connections and loose clusters; Show in graph lights up their nodes. The filters are
+  checkboxes under the title.
+- **The making-of sample holds the repository's documents (DEC-127),** copied by
+  `scripts/sample-docs.mjs`.
+
+Checks:
+- Typecheck and build after each change.
+- Unit tests, new or changed:
+  - the profile's recent list (3);
+  - Extract's suggested name (3);
+  - GitHub's short names (2);
+  - table cells and alignment (2);
+  - the graph's Markdown links, in the link and graph tests;
+  - the graph's settings, with the old folder switch read (5);
+  - clusters and insights (6), against a fictional graph. The insights' ranking was tuned
+    against the making-of sample's real graph.
+- Journeys:
+  - Scheduled jobs: 14 passed.
+  - Refresh and agent runtime: 37 passed.
+  - Workspace and shell: 11 passed, 1 skipped.
+  - The live editor, note files and notes: 24, then 23, passed.
+  - The graph (`wf-graph`, `graph-settings`, `refresh`, `r7-links`, `b2-backlinks`): 41
+    passed, 1 skipped, with a new journey for clusters, the key and an insight. One journey's
+    Tab order changed with the new filter row and was updated.
+- Screenshots on the making-of sample, in light and dark (`.tmp/visual/probe7/`): the graph,
+  an insight lit, a cluster lit and a hover.
+
 ### Home's week overview with room to read (verified by Claude Code, 3 December 2026)
 
 At Will's request ("too squashed"), the week overview on Home is twice as tall: 32 px an hour from

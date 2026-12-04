@@ -195,5 +195,7 @@ queries and by manual keyboard passes.
   `System.Drawing` to resize and Microsoft Edge's WebP encoder. Neither is a
   dependency.
 - `wireframe/` is the static design prototype, served by
-  `scripts/serve-static.mjs`. `samples/` holds the fictional sample
-  workspaces; `--init-sample` copies `samples/meeting-workspace`.
+  `scripts/serve-static.mjs`. `samples/` holds the sample workspaces;
+  `--init-sample` copies `samples/meeting-workspace`, and
+  `scripts/sample-docs.mjs` copies the repository's documents into
+  `samples/making-of-nexus/Repository/` (DEC-127).

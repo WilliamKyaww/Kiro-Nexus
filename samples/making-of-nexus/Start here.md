@@ -21,6 +21,9 @@ real project history, condensed from the repository's documents.
   [[Demo script]], the [[Judge instructions]] and the [[Kiro write-up]].
 - **The good stories:** [[Lessons learned]]. Also [[Open questions]] and the
   [[Glossary]].
+- **The documents themselves:** the [[Repository index]] lists the repository's own
+  working documents, copied here with the same words: the agents' rules, the decisions, the
+  features, the state of the work, the design system, and Kiro's steering and specs.
 
 ## What is happening now
 
