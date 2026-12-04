@@ -51,7 +51,7 @@ function AccessCard({ conversation, reason, question, latest }: { conversation: 
         <p className="permission-scope">It can search and read your notes and issues in this conversation. It cannot change anything, and a note it drafts is added only when you choose Add note.</p>
         {granted ? <p className="permission-done"><Icon name="check" />Allowed for this conversation.</p> : latest ? (
           <div className="permission-actions">
-            <button type="button" className="btn btn-primary btn-sm" disabled={allow.isPending} onClick={() => allow.mutate()}>{allow.isPending ? "Allowing…" : "Allow and ask again"}</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={allow.isPending} onClick={() => allow.mutate()}>{allow.isPending ? "Allowing" : "Allow and ask again"}</button>
             <button type="button" className="btn btn-ghost btn-sm" disabled={allow.isPending} onClick={() => setDismissed(true)}>Not now</button>
           </div>
         ) : null}
@@ -87,7 +87,7 @@ export function DraftNote({ path: proposed, content, summary, onCreate }: { path
           <span className="draft-note-made"><Icon name="check" />Added</span>
           <Link className="btn btn-sm" to={notePathParam(made)}>Open note</Link>
         </> : <>
-          <button type="button" className="btn btn-primary btn-sm" disabled={create.isPending || !path.trim()} onClick={() => create.mutate()}>{create.isPending ? "Adding…" : "Add note"}</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={create.isPending || !path.trim()} onClick={() => create.mutate()}>{create.isPending ? "Adding" : "Add note"}</button>
           <span className="draft-note-hint">Nothing is saved until you choose Add note.</span>
         </>}
         <CopyText text={content} label="Copy Markdown" />

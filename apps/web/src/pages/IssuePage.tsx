@@ -22,6 +22,7 @@ import { IssueOrganisation } from "../issues/IssueOrganisation";
 import { describeDue, dueFromInput, dueInputValue } from "../issues/dueEdit";
 import "../issues/issues.css";
 import { ChatBesidePage } from "../ask/chatSlot";
+import { notifyIssueChange } from "../issues/issueActions";
 
 /**
  * The title is a one-line field drawn as the heading's text, so it wraps like one. Enter saves,
@@ -100,7 +101,10 @@ export function IssuePage({ issueKey }: { issueKey?: string } = {}) {
     mutationFn: (input: { baseRevision: number; patch: IssuePatch; baseValues: IssuePatch }) => api.patch<IssueView>(`/issues/${encodeURIComponent(key)}`, input),
     // Like the note editor: the reply acknowledges only what was submitted. Anything typed
     // while the save was in flight stays in the form, visible and unsaved.
-    onSuccess: (saved, input) => { refreshAfterSave(saved); setDraft((d) => acknowledge(d, input.patch, saved)); setConflict(null); },
+    onSuccess: (saved, input) => {
+      refreshAfterSave(saved); setDraft((d) => acknowledge(d, input.patch, saved)); setConflict(null);
+      notifyIssueChange(client, key, input.patch, input.baseValues); // with Undo (DEC-131)
+    },
     onError: onConflict,
   });
   // Link changes have their own request, so an unsaved title or description is never cleared.
@@ -255,7 +259,7 @@ export function IssuePage({ issueKey }: { issueKey?: string } = {}) {
               </div>
             </div>
             <div className="props-save">
-              <button type="submit" className="primary" disabled={!dirty || update.isPending}>{update.isPending ? "Saving…" : "Save issue"}</button>
+              <button type="submit" className="primary" disabled={!dirty || update.isPending}>{update.isPending ? "Saving" : "Save issue"}</button>
               {dirty ? <button type="button" onClick={() => { setDraft(null); setConflict(null); }}>Discard changes</button> : null}
               <span className="save-state" role="status">{dirty ? "Unsaved changes" : `Saved · revision ${i.revision}`}</span>
             </div>

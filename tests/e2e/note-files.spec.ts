@@ -163,14 +163,14 @@ test("rename checks the revision, preserves both files on conflicts and follows 
   const actions = page.getByRole("menu", { name: "File actions" });
   const row = page.getByTitle(path, { exact: true });
   await row.click({ button: "right" });
-  await actions.getByRole("menuitem", { name: "Rename…" }).click();
+  await actions.getByRole("menuitem", { name: "Rename", exact: true }).click();
   const name = page.getByRole("textbox", { name: "New note name" });
   await expect(name).toHaveValue("Brief");
   await name.fill("Cancelled");
   await name.press("Escape");
   await expect(row).toBeFocused();
   await row.press("Shift+F10");
-  await actions.getByRole("menuitem", { name: "Rename…" }).click();
+  await actions.getByRole("menuitem", { name: "Rename", exact: true }).click();
   await name.fill("Taken");
   await name.press("Enter");
   await expect(page.getByRole("form", { name: "Rename Brief" }).getByRole("alert")).toBeVisible();
@@ -184,7 +184,7 @@ test("rename checks the revision, preserves both files on conflicts and follows 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("textbox", { name: /Markdown for/ }).fill("Unsaved");
   await renamed.click({ button: "right" });
-  await expect(actions.getByRole("menuitem", { name: /^Rename…/ })).toBeDisabled();
+  await expect(actions.getByRole("menuitem", { name: /^Rename/ })).toBeDisabled();
   await page.keyboard.press("Escape");
   expect((await api("POST", "/notes/rename", { workspaceId, path: "Plans/Summary.md", name: "SUMMARY", revision })).status).toBe(200);
   expect(await readdir(join(ws, "Plans"))).toContain("SUMMARY.md");

@@ -9,6 +9,7 @@ import { downloadText, keyApi, keyHasIssue, useKeys, useKeysRefresh } from "./ke
 import { ProviderRow, type Notify } from "./ProviderRows";
 import { RoutingTab, UsageTab } from "./RoutingTab";
 import "./keys.css";
+import { notify as showCard } from "../shell/actionCards";
 
 type Tab = "providers" | "routing" | "usage";
 type Filter = "all" | "healthy" | "issues" | "disabled";
@@ -27,7 +28,8 @@ export function KeysPage() {
   const [checking, setChecking] = useState(false);
   const [confirmExport, setConfirmExport] = useState<"env" | "json" | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
-  const notify: Notify = (text, tone = "ok") => setMessage({ text, tone });
+  // Results say so in a corner card (DEC-131); the line here shows only a check in progress.
+  const notify: Notify = (text, tone = "ok") => { setMessage(null); showCard(text, { tone: tone === "bad" ? "error" : "done" }); };
   const data = keys.data;
   // "Check all keys" from the command palette.
   const [params, setParams] = useSearchParams();

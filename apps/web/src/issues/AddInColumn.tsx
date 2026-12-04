@@ -11,6 +11,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { statusLabel } from "../format";
 import "./issues.css";
+import { notifyIssueAdded } from "./issueActions";
 
 export function useAddInColumn({ projectId, status, onAdded }: { projectId: string | undefined; status: IssueStatus; onAdded: (issue: IssueView) => void }): {
   open: boolean; button: ReactNode; form: ReactNode;
@@ -27,6 +28,7 @@ export function useAddInColumn({ projectId, status, onAdded }: { projectId: stri
     onSuccess: async (issue, submitted) => {
       setTitle((now) => (now.trim() === submitted ? "" : now)); // keep anything typed meanwhile
       onAdded(issue);
+      notifyIssueAdded(client, issue);
       await client.invalidateQueries({ queryKey: ["issues"] });
     },
   });
@@ -60,7 +62,7 @@ export function useAddInColumn({ projectId, status, onAdded }: { projectId: stri
       </label>
       <p className="hint" id={`add-hint-${status}`}>Enter adds it to the end of {where}. Escape closes.</p>
       <div className="row">
-        <button type="submit" className="primary" disabled={create.isPending || !title.trim()}><Icon name="plus" />{create.isPending ? "Adding…" : "Add issue"}</button>
+        <button type="submit" className="primary" disabled={create.isPending || !title.trim()}><Icon name="plus" />{create.isPending ? "Adding" : "Add issue"}</button>
         <button type="button" onClick={close}>Cancel</button>
       </div>
       {create.error ? <ErrorNote error={create.error} /> : null}

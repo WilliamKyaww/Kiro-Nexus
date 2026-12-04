@@ -9,6 +9,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Toggle } from "../components/Toggle";
 import "./messaging.css";
+import { notify } from "../shell/actionCards";
 
 const connectionKey = ["messaging-connection"] as const;
 export const channelName = { telegram: "Telegram", discord: "Discord" } satisfies Record<MessagingPlatform, string>;
@@ -69,7 +70,7 @@ function TokenForm({ onToken, agentOptions, label, reconnect = false }: { onToke
       {agentOptions.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
     </select></label> : null}
     <label>Bot token<input className="input" ref={token} type="password" autoComplete="off" spellCheck={false} required /></label>
-    <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "Checking bot…" : reconnect ? "Reconnect bot" : "Connect bot"}</button>
+    <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "Checking bot" : reconnect ? "Reconnect bot" : "Connect bot"}</button>
     {error ? <ErrorNote error={error} /> : null}
   </form>;
 }
@@ -103,7 +104,13 @@ function MessagingPanel({ workspaceId, workspaceRoot, platform }: { workspaceId:
     if (intent.type === "confirm") return api.post(`${base}/confirm?${query}`, { generation: connection?.candidate?.generation }).then(() => { setLink(null); });
     if (intent.type === "disconnect") return api.del(`${base}?${query}`).then(() => { setLink(null); setDisconnect(false); });
     return api.patch(`${base}?${query}`, intent.type === "preferences" ? { preferences: intent.preferences } : { paused: intent.type === "pause" });
-  }, onSuccess: refresh });
+  }, onSuccess: async (_, intent) => {
+    await refresh();
+    // A corner card says what changed (DEC-131).
+    const said = { confirm: "Connected the chat", pause: "Paused messaging", resume: "Resumed messaging",
+      disconnect: "Disconnected", preferences: "Saved the message settings", pair: "" }[intent.type];
+    if (said) notify(said);
+  } });
   const connect = async (token: string, agentId: string) => { await api.post(`/connections?${query}`, { token, agentId }); await refresh(); };
   const reconnect = async (token: string) => { await api.post(`${base}/reconnect?${query}`, { token }); await refresh(); };
   const ready = connection?.status === "ready" || connection?.status === "connecting";
@@ -146,7 +153,7 @@ function MessagingPanel({ workspaceId, workspaceRoot, platform }: { workspaceId:
             {ready || connection.status === "offline" ? "Pause connection" : "Retry connection"}</button>
           {disconnect ? <><button type="button" className="btn btn-danger" disabled={action.isPending} onClick={() => action.mutate({ type: "disconnect" })}>Disconnect bot</button>
             <button type="button" className="btn" onClick={() => setDisconnect(false)}>Keep connection</button></>
-            : <button type="button" className="btn" onClick={() => setDisconnect(true)}>Disconnect…</button>}
+            : <button type="button" className="btn" onClick={() => setDisconnect(true)}>Disconnect</button>}
         </div>
         {action.error ? <ErrorNote error={action.error} /> : null}
         {view.data?.deliveries.length ? <section className="messaging-deliveries" aria-label={`${label} deliveries`}><h3>Delivery history</h3><ul>

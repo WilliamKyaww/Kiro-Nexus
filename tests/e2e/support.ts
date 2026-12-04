@@ -21,7 +21,7 @@ export async function startService(profile: string, workspace?: string, extraArg
   const args = [resolve("server/dist/main.mjs"), "--profile", profile, ...extraArgs];
   if (workspace) args.push("--workspace", workspace);
   // Autosave starts off here, so the draft and conflict specs keep their meaning; autosave.spec.ts turns it on (DEC-048).
-  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NEXUS_AUTOSAVE_DEFAULT: "off", NEXUS_LIVE_DEFAULT: "off", ...env } });
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NEXUS_AUTOSAVE_DEFAULT: "off", NEXUS_LIVE_DEFAULT: "off", NEXUS_NOTE_OPENS_IN: "preview", NEXUS_FOLDERS_START: "open", ...env } });
   let stderr = "";
   child.stderr!.on("data", (d) => { stderr += d; });
   const port = await new Promise<number>((res, rej) => {

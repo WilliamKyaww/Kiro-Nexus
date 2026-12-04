@@ -1,5 +1,5 @@
 // "Open folder as workspace" (Will, 2 December; DEC-054), as Manuscript's "Open folder as vault":
-// choose a folder, or type its path, then open it where it is. On the desktop, Choose a folder…
+// choose a folder, or type its path, then open it where it is. On the desktop, Choose a folder
 // is the system's folder picker. In a browser tab, which cannot learn a picked folder's path, it
 // opens a small folder browser fed by the service: the usual places, then one folder's subfolders.
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -82,11 +82,11 @@ export function OpenFolderDialog({ open, onClose, initialPath }: { open: boolean
     <Modal open={open} onClose={onClose} title="Open folder as workspace" className="open-folder-dialog"
       footer={<>
         <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button type="submit" form="open-folder-form" className="btn btn-primary" disabled={!path.trim() || openFolder.isPending}>{openFolder.isPending ? "Opening…" : "Open"}</button>
+        <button type="submit" form="open-folder-form" className="btn btn-primary" disabled={!path.trim() || openFolder.isPending}>{openFolder.isPending ? "Opening" : "Open"}</button>
       </>}>
       <form id="open-folder-form" className="open-folder" onSubmit={submit} aria-label="Open folder as workspace">
         <p className="open-folder-lede">A workspace is a folder of Markdown notes, opened where it is. Obsidian vaults work as they are; Nexus adds a <code>.nexus</code> folder for its projects.</p>
-        <button type="button" className="btn open-folder-choose" aria-expanded={window.nexusNative ? undefined : browsing} onClick={() => void choose()}><Icon name="folder" />Choose a folder…</button>
+        <button type="button" className="btn open-folder-choose" aria-expanded={window.nexusNative ? undefined : browsing} onClick={() => void choose()}><Icon name="folder" />Choose a folder</button>
         {browsing ? <FolderBrowser start={initialPath ?? null} onPick={(p) => { setPath(p); setBrowsing(false); }} /> : null}
         <label className="open-folder-path">Or type its path
           <input ref={field} value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\Users\you\Documents\Notes" spellCheck={false} autoComplete="off" />

@@ -326,7 +326,7 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await page.getByRole("menuitem", { name: "Open folder as workspace" }).click();
     const dialog = page.getByRole("dialog", { name: "Open folder as workspace" });
     await expect(dialog.getByLabel("Or type its path")).toBeFocused();
-    await dialog.getByRole("button", { name: "Choose a folder…" }).click();
+    await dialog.getByRole("button", { name: "Choose a folder" }).click();
     const listing = dialog.getByRole("list", { name: /^Folders in / });
     await expect(listing.getByRole("button", { name: /Nexus workspace/ })).toHaveCount(2);
     await listing.getByRole("button", { name: new RegExp(`^${basename(first)}`) }).click();

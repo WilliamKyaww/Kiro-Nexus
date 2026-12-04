@@ -3,13 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ulid } from "ulid";
 import { AGENT_SOURCES, addDays, localDateOf, MessagingPlatform, TIMETABLE_CATEGORIES, type AgentJob, type AgentJobView, type AgentProfile, type AgentSchedule, type ArtifactEntry, type JobHistoryEntry, type JobOccurrence, type TimetableCategory, type WriteAgentJob } from "@nexus/schema";
-import { SOURCE_LABEL } from "../agents/AgentDialogs";
+import { SOURCE_LABEL, errorMessage } from "../agents/AgentDialogs";
+import { addExampleJobs } from "../agents/examples";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { channelName, deliveryLabel, useMessagingConnection } from "../messaging/MessagingPage";
 import "./jobs.css";
+import { notify } from "../shell/actionCards";
 
 type LegacyJob = { agentId: string; name: string; schedule: AgentSchedule };
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -46,7 +48,8 @@ function ScheduleDialog({ editor, agents, endpoint, onClose, onSaved, destinatio
   const timing = pending ? { recurrence: pending.recurrence, time: pending.time, timeZone: pending.timeZone } : null;
   const preview = useQuery({ queryKey: ["job-preview", query, timing], enabled: !!timing && /^\d\d:\d\d$/.test(timing.time) && !!timing.timeZone.trim(), retry: false,
     queryFn: () => api.post<{ upcoming: JobOccurrence[] }>(`/agent-jobs/preview${query}`, timing) });
-  const save = useMutation({ mutationFn: (job: WriteAgentJob) => job.baseRevision ? api.patch(endpoint, job) : api.post(endpoint, job), onSuccess: async () => { await onSaved(); onClose(); } });
+  const save = useMutation({ mutationFn: (job: WriteAgentJob) => job.baseRevision ? api.patch(endpoint, job) : api.post(endpoint, job),
+    onSuccess: async (_, job) => { await onSaved(); onClose(); notify(job.baseRevision ? `Saved the job “${job.name}”` : `Added the job “${job.name}”`); } });
   const editing = !!editor?.id;
   const agent = pending ? agents.find(item => item.id === pending.agentId) : undefined;
   const noFuture = !!pending?.enabled && preview.data?.upcoming.length === 0;
@@ -62,7 +65,7 @@ function ScheduleDialog({ editor, agents, endpoint, onClose, onSaved, destinatio
   return <Modal open={!!editor} onClose={close} title={editing ? "Edit schedule" : "Add schedule"} wide className="schedule-dialog" footer={<>
     <button type="button" className="btn" onClick={close}>Cancel</button>
     <button type="submit" form="schedule-form" className="btn btn-primary" disabled={save.isPending || noFuture}>
-      {editing ? (save.isPending ? "Saving…" : "Save") : <><Icon name="plus" />{save.isPending ? "Adding…" : "Add schedule"}</>}</button>
+      {editing ? (save.isPending ? "Saving" : "Save") : <><Icon name="plus" />{save.isPending ? "Adding" : "Add schedule"}</>}</button>
   </>}>
     {pending ? <form id="schedule-form" className="form-stack" onSubmit={submit} aria-label={editing ? "Edit schedule" : "Add schedule"}>
       <div className="schedule-name-row">
@@ -155,10 +158,33 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
     if (action === "run") return api.post(`${path}/run?${query}`, { requestId });
     if (action === "remove") return api.del(`${path}?${query}&revision=${item.job.revision}`);
     return api.patch(`${path}?${query}`, fields(item.job, !item.enabled));
-  }, onSuccess: async (_, { item, action }) => { if (action === "run") manualRequests.current.delete(item.job.id); setRemoving(null); await refresh(); },
+  }, onSuccess: async (_, { item, action }) => {
+    if (action === "run") manualRequests.current.delete(item.job.id); setRemoving(null); await refresh();
+    // A corner card says what was done (DEC-131); pausing or resuming can be undone.
+    if (action === "run") notify(`Started “${item.job.name}”. Its result appears in History.`);
+    else if (action === "remove") notify(`Removed the job “${item.job.name}”`);
+    else {
+      const flip = (enabled: boolean) => async () => {
+        const now = (await api.get<{ jobs: AgentJobView[] }>(`/agent-jobs?${query}`)).jobs.find((j) => j.job.id === item.job.id);
+        if (!now) throw new Error(`“${item.job.name}” is no longer scheduled.`);
+        await api.patch(`/agent-jobs/${item.job.id}?${query}`, fields(now.job, enabled));
+        await refresh();
+      };
+      notify(item.enabled ? `Paused “${item.job.name}”` : `Resumed “${item.job.name}”`, { undo: flip(item.enabled), redo: flip(!item.enabled) });
+    }
+  },
     onError: (error, { item, action }) => {
       if (action === "run" && error instanceof ApiError && error.status < 500) manualRequests.current.delete(item.job.id);
     },
+  });
+  // Add examples fills an empty list with three schedules to try (Will, 4 December 2026).
+  const examples = useMutation({
+    mutationFn: () => addExampleJobs(workspaceId, workspaceRoot, timeZone),
+    onSuccess: async ({ jobs: added, agent }) => {
+      await Promise.all([refresh(), client.invalidateQueries({ queryKey: ["agent-roster"] })]);
+      notify(`Added ${added} example schedules${agent ? `, and the agent ${agent} for the morning brief` : ""}`);
+    },
+    onError: (error) => notify(`Could not add the examples: ${errorMessage(error)}`, { tone: "error" }),
   });
   const runNow = (item: AgentJobView) => {
     const requestId = manualRequests.current.get(item.job.id) ?? ulid();
@@ -188,7 +214,10 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
       destinations={{ telegram: deliveryEnabled("telegram"), discord: deliveryEnabled("discord") }} />
     {jobs.isPending ? <p role="status">Loading jobs…</p> : null}
     {jobs.error || action.error ? <ErrorNote error={jobs.error ?? action.error} /> : null}
-    {jobs.data && !jobs.data.jobs.length && !jobs.data.legacy.length ? <p className="muted">No scheduled jobs yet.</p> : null}
+    {jobs.data && !jobs.data.jobs.length && !jobs.data.legacy.length ? <div className="jobs-empty">
+      <p className="muted">No scheduled jobs yet. Add one, or add three examples to try: a morning brief, an evening plan and a Friday review.</p>
+      <button className="btn btn-primary" type="button" disabled={examples.isPending} onClick={() => examples.mutate()}><Icon name="plus" />{examples.isPending ? "Adding examples" : "Add examples"}</button>
+    </div> : null}
     <ul className="job-list" aria-label="Scheduled jobs">
       {jobs.data?.jobs.map(item => {
         const finished = item.job.recurrence.type === "once" && !item.enabled && item.last?.trigger === "scheduled";

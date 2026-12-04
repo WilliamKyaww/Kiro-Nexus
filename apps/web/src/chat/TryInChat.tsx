@@ -17,7 +17,7 @@ export function TryInChat({ conversationId, question }: { conversationId: string
   return (
     <div className="try-in-chat">
       <button type="button" className="btn btn-sm" disabled={ask.isPending} onClick={() => ask.mutate()}>
-        <Icon name="chat" />{ask.isPending ? "Asking in Chat…" : "Try in Chat"}
+        <Icon name="chat" />{ask.isPending ? "Asking in Chat" : "Try in Chat"}
       </button>
       <span className="muted">Chat can also read your projects, calendar and timetable, once you allow it.</span>
       {ask.error ? <ErrorNote error={ask.error} /> : null}

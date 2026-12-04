@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
+import { notify } from "../shell/actionCards";
 
 export function NewFolder({ workspaceId, folders, current, request }: {
   workspaceId: string; folders: string[]; current: string | null; request?: { parent: string };
@@ -17,6 +18,7 @@ export function NewFolder({ workspaceId, folders, current, request }: {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["notes"] });
       dialog.current?.close();
+      notify(`Added the folder “${name.trim()}”${parent ? ` in “${parent}”` : ""}`);
     },
   });
   function open(inside: string) {

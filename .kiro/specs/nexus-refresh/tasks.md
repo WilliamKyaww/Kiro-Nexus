@@ -219,6 +219,24 @@ Listed in value order in the plan; each becomes a task here when started.
   - the making-of sample holds the repository's own documents (DEC-127).
 
   Checks are in FEATURES.md and STATE.md.
+- [x] **Will's morning round (4 December).** Sixteen screenshots, with Manuscript and Temporal
+  run and used, never read (DEC-116):
+  - the side bar mark and the window, taskbar and installer icons from Will's logo on a
+    transparent background, on trial (`59c9416`, DEC-128);
+  - no menu bar in the desktop window (`af644d9`, DEC-129);
+  - switch workspaces from a popover, Settings' Workspace as the only Workspace page, and the
+    shortcuts button in the side bar's head (`c459297`, DEC-130);
+  - corner cards for every add, delete, change, undo and redo, with Undo and Redo where an
+    action can be undone (`c459297`, then every page, DEC-131);
+  - notes open in Edit with live preview, in the tab in view, with folders folded on a first
+    visit; the editor's Format, Paragraph and Insert open beside the menu on hover; no "…" in
+    buttons or menu items (DEC-132);
+  - pages that fill the width, and `docs/ui-rules.md` (DEC-133);
+  - Chat's examples, Add examples on Agents, Scheduled jobs and Capabilities, and the
+    timetable's half-hour mark (DEC-134).
+
+  Checks are in FEATURES.md and STATE.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
-  list view (D2); event colours and single-occurrence edits (D4); undo for deletes and
-  other edits (D6). Archiving and deleting a board are done (DEC-052).
+  list view (D2); event colours and single-occurrence edits (D4). Archiving and deleting a
+  board are done (DEC-052), and undo for deletes and other edits (D6) came with the corner
+  cards (DEC-131).

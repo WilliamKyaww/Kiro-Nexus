@@ -102,7 +102,16 @@ Every planning and implementing agent (Kiro, Codex, Claude Code or any other) ke
 
 ## UI rules
 
-These hold across the whole app. `DESIGN.md` ("Standing rules") has the detail.
+`docs/ui-rules.md` holds every rule for what a person sees, and it is part of these
+instructions: read it before changing a screen, and check the change against it before calling
+it done (Will, 4 December 2026, DEC-133). `DESIGN.md` ("Standing rules") has the look in detail.
+The rules most often missed:
+
+- **No "…" in a button or menu item (DEC-132).** A control names its action: Rename, Delete.
+- **Pages fill the width (DEC-133).** Lists, tiles, boards and calendar views use the whole
+  content area; only running text keeps a reading width.
+- **A corner card for every action (DEC-131),** with Undo where it can be undone, instead of a
+  line under the page's heading.
 
 - **Add and create (Will, 3 December 2026, DEC-066).** Every button that adds or creates
   something (and an icon-only +) has the same colour and the plus: `btn btn-primary` with

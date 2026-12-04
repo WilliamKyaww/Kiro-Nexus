@@ -1,7 +1,9 @@
 /* Artefacts. Surfaces are told apart by fill, never by an outline (DEC-057): the library is a
    filled column beside the detail, the chosen entry takes the accent's soft fill, and a report's
    Markdown sits on a tile. */
-.artefacts-page { max-width: 72rem; margin-inline: auto; }
+/* A list fills the page, as every page of lists does (Will, 4 December: "should take up whole
+   space"; docs/ui-rules.md). Only running text keeps a reading width. */
+.artefacts-page { max-width: none; }
 .artefacts-page .page-head, .artefacts-page .row { flex-wrap: wrap; gap: 8px; }
 .artefact-filters { margin-block: 16px; }
 .artefact-filters .input { width: auto; max-width: 100%; }

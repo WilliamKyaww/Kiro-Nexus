@@ -1,0 +1,72 @@
+# UI rules
+
+Every screen in Nexus follows these rules. Will asked for them in one file on 4 December 2026
+(DEC-133). They are project rules, like those in `AGENTS.md`: read this page before changing
+anything a person sees, and check a change against it before you call it done. `DESIGN.md`
+holds the look in detail (colours, type, spacing and components), and each rule below names the
+decision that explains it.
+
+## Words
+
+- **Add, never New or Create (DEC-118).** Making something new says Add: buttons, menu items,
+  commands, the shortcut list, hover tips, icon buttons' names, empty states and dialog titles
+  (Add note, Add issue, Add event, Add schedule, Add examples). A popup that adds is titled
+  "Add …" and confirms with "Add …"; editing, it says "Edit …" and "Save". "New" may still
+  describe something ("New label"), never start it.
+- **No "…" in a button or a menu item (DEC-132).** A control names its action: Rename, Delete,
+  Choose a folder, Saving. The ellipsis stays only where text is cut short, in a loading line
+  (Opening editor…) and in a dialog's title that quotes a name.
+- **Say what happened, in words.** A message names the thing and the change: Moved “Harbour” to
+  Recently deleted, not "Done" or "Success".
+- **British English** in every label, tip, message and document.
+
+## Look
+
+- **No borders (DEC-057).** Surfaces are told apart by fill: a container is `--fill-1`, an item
+  or panel in it `--fill-2`, a control on that `--fill-3`. Lines stay only where they draw a
+  grid or a table (the board, the calendar, the timetable).
+- **The add button (DEC-066).** Every button that adds is `btn btn-primary` with
+  `<Icon name="plus" />` before its label, or `is-add` on an icon-only +. No exceptions.
+- **Icon buttons (DEC-064, DEC-067).** Where a symbol makes the action clear (Edit, Delete,
+  History, Close), use an icon button named with `aria-label`; its hover tip comes from that
+  name. Actions whose consequences a symbol would hide keep their words (Run now, Disconnect).
+- **Text boxes (DEC-068).** Never resizable by hand. Start big enough (`textbox`, `textbox-lg`)
+  and grow with the text.
+- **Avatars and marks (DEC-069, DEC-114).** An agent always shows its avatar beside its name.
+  Telegram and Discord show their own marks beside their names, never recoloured.
+
+## Layout
+
+- **Pages fill the width (DEC-133).** A page of lists, tiles, a board, a calendar view or a table
+  uses the whole content area, at every window size; it never sits in a narrow column with empty
+  space beside it. Only running text keeps a reading width: a note's text, a chat transcript, a
+  paragraph of help (about 70 characters). Three pages are centred columns by design: Settings'
+  forms, Messaging's panel (Will, 3 December: "bigger and in the centre") and Home, whose
+  dashboard grows to 1,080 px.
+- **Fixed headers (DEC-120).** The side bar's top and foot, a page's head where it has tools, and
+  Home's hero stay put while the content scrolls under them.
+- **Nothing is cut off (DEC-132).** A menu, popover, flyout or tip stays inside the window: it
+  opens to the other side, or higher, where it would run off an edge. A group in a menu opens
+  beside it when the pointer rests on it, and by click, → or Enter.
+- **Collapsed means collapsed.** In the side bar's collapsed rail nothing overlaps and nothing
+  scrolls away (DEC-130).
+
+## Feedback
+
+- **A corner card for every action (DEC-131).** Adding, deleting, removing, changing, undoing and
+  redoing show a short card at the bottom right, with Undo where the action can be undone and
+  Redo after an Undo. Ctrl+Z and Ctrl+Shift+Z work outside text fields. Do not also write the
+  same message under a page's heading. Problems are cards too, announced as alerts; a problem
+  with a field stays beside the field.
+- **Undo from the latest copy.** An undo reads the item first and changes only the fields the
+  action changed, so it never overwrites a later edit.
+- **Empty pages offer a way in.** An empty list says what goes there and offers Add; Agents,
+  Scheduled jobs and Capabilities also offer Add examples.
+
+## Checking a change
+
+- Run the journeys the change touches (`tests/e2e/`), and add one for new behaviour.
+- Look at the page in light and dark, at a desktop width and at 390 px, with Playwright
+  screenshots of the app only.
+- Keyboard: every control is reachable, Escape closes what opened, and focus returns to where it
+  came from.

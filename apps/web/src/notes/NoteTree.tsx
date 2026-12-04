@@ -39,11 +39,21 @@ function buildTree(paths: readonly string[], folders: readonly string[], compare
   return root;
 }
 
-// Set the initial disclosure once. Subsequent draft edits and list refreshes
-// leave the browser's keyboard, focus and open/closed state intact.
-function initiallyOpen(folder: HTMLDetailsElement | null) {
-  if (folder) folder.open = true;
+// Which folders are open, kept for each workspace (Will, 4 December 2026, DEC-132): a workspace's
+// first visit shows its folders folded, and later visits open the tree as it was left. The browser
+// tests start with folders open (NEXUS_FOLDERS_START).
+const TREE_KEY = "nexus.tree-open.v1:";
+interface TreeMemory { open: string[]; known: string[] }
+function readMemory(workspace: string): TreeMemory | null {
+  try {
+    const data = JSON.parse(localStorage.getItem(TREE_KEY + workspace) ?? "null") as Partial<TreeMemory> | null;
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
+    return data && Array.isArray(data.open) ? { open: strings(data.open), known: strings(data.known) } : null;
+  } catch { return null; }
 }
+
+/** Opens a note in a tab of its own, as Ctrl or the middle button asks (DEC-132). */
+export const NEW_TAB = { newTab: true } as const;
 
 const noteName = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
 
@@ -75,7 +85,11 @@ function TreeRename({ path, depth, rename, done }: { path: string; depth: number
   </form>;
 }
 
-export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder, onRename, onArchive, onDelete }: {
+export function NoteTree({ workspace, foldersStart, paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder, onRename, onArchive, onDelete }: {
+  /** The workspace's id, under which the open folders are remembered. */
+  workspace: string;
+  /** Whether a workspace's folders start open or folded on its first visit; unknown while loading. */
+  foldersStart: "open" | "closed" | undefined;
   paths: readonly string[];
   folders: readonly string[];
   files: readonly string[];
@@ -97,6 +111,22 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
 }) {
   const [order, setOrder] = useState<TreeOrder>("name-asc"), [options, setOptions] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const memory = useRef<TreeMemory | null | undefined>(undefined);
+  if (memory.current === undefined) memory.current = readMemory(workspace);
+  // One stable ref for each folder, so a list refresh leaves its open state as the user left it.
+  const folderRefs = useRef(new Map<string, (el: HTMLDetailsElement | null) => void>());
+  const folderRef = (path: string) => {
+    let ref = folderRefs.current.get(path);
+    if (!ref) {
+      ref = (el) => {
+        if (!el) return;
+        const m = memory.current;
+        el.open = m ? m.open.includes(path) || (foldersStart === "open" && !m.known.includes(path)) : foldersStart === "open";
+      };
+      folderRefs.current.set(path, ref);
+    }
+    return ref;
+  };
   const [context, setContext] = useState<{ at: MenuPoint; path: string; folder: boolean } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -109,6 +139,23 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
   const location = useLocation();
   const navigate = useNavigate();
   const listed = current !== null && (paths.includes(current) || files.includes(current));
+  const remember = () => {
+    const list = tree.current;
+    if (!list) return;
+    const folderOf = (s: HTMLElement) => s.dataset.folder!;
+    const open = Array.from(list.querySelectorAll<HTMLElement>("details[open] > summary[data-folder]"), folderOf);
+    memory.current = { open, known: Array.from(list.querySelectorAll<HTMLElement>("summary[data-folder]"), folderOf) };
+    try { localStorage.setItem(TREE_KEY + workspace, JSON.stringify(memory.current)); } catch { /* The tree still works without storage. */ }
+    setCollapsed(open.length === 0);
+  };
+  useLayoutEffect(() => { setCollapsed(!tree.current?.querySelector("details[open]")); }, [foldersStart]);
+  // Ctrl, Cmd or the middle button opens a note in a new tab; a plain click reuses the tab.
+  const openInNewTab = (event: MouseEvent<HTMLAnchorElement>, path: string) => {
+    const wants = event.type === "auxclick" ? event.button === 1 : event.ctrlKey || event.metaKey;
+    if (!wants || !/\.md$/i.test(path)) return;
+    event.preventDefault();
+    navigate(notePathParam(path), { state: NEW_TAB });
+  };
 
   useLayoutEffect(() => {
     const list = tree.current;
@@ -156,9 +203,8 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
     return <>
       {Array.from(parent.folders, ([name, folder]) => (
         <li key={folder.path}>
-          <details ref={initiallyOpen}>
+          <details ref={folderRef(folder.path)} onToggle={remember}>
             <summary className="folder" title={folder.path} data-folder={folder.path}
-              onClick={() => requestAnimationFrame(() => setCollapsed(!tree.current?.querySelector("details[open]")))}
               onContextMenu={e => openContext(e, folder.path, true)} onKeyDown={e => openContext(e, folder.path, true)}>
               <Icon name="chevron-right" /><span className="folder-name">{name}</span>
             </summary>
@@ -173,6 +219,7 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
           {renaming === path && onRename ? <TreeRename path={path} depth={depth} rename={onRename} done={endRename} /> : (
             <Link ref={current === path ? currentLink : undefined} to={/\.md$/i.test(path) ? notePathParam(path) : attachmentUrl(path)}
               aria-current={current === path ? "page" : undefined} title={path}
+              onClick={e => openInNewTab(e, path)} onAuxClick={e => openInNewTab(e, path)}
               onContextMenu={e => openContext(e, path, false)} onKeyDown={e => openContext(e, path, false)}>
               {/* No file icon, as Manuscript's quieter tree (Will, 3 December). */}
               <span className="tree-name">{noteName(path)}</span>
@@ -215,7 +262,7 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
           else navigate(paths.includes(path) ? notePathParam(path) : attachmentUrl(path));
         }}>{folders.includes(path) ? <Icon name="folder" /> : null}<span className="tree-name">{noteName(path)}</span></button></li>)}</ul>
     </details>}
-    {(paths.length > 0 || files.length > 0 || hasFolders) && <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul>}
+    {foldersStart !== undefined && (paths.length > 0 || files.length > 0 || hasFolders) && <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul>}
     {feedback && <p className="file-feedback" role="status">{feedback}</p>}
     {context && <ContextActions at={context.at} label={context.folder ? "Folder actions" : "File actions"} dismiss={() => setContext(null)}>
       {context.folder ? <>
@@ -226,12 +273,16 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
           setContext(null);
           navigate(paths.includes(context.path) ? notePathParam(context.path) : attachmentUrl(context.path));
         }}>Open file</ContextAction>
+        {paths.includes(context.path) && <ContextAction icon="plus" onClick={() => {
+          setContext(null);
+          navigate(notePathParam(context.path), { state: NEW_TAB });
+        }}>Open in new tab</ContextAction>}
         {paths.includes(context.path) && <ContextAction icon="graph" onClick={() => {
           setContext(null);
           navigate("/graph?focus=" + encodeURIComponent(noteNodeId(context.path)));
         }}>Show in graph</ContextAction>}
         {paths.includes(context.path) && onRename ? <ContextAction icon="edit" disabled={withDrafts.has(context.path)}
-          hint={withDrafts.has(context.path) ? "Unsaved" : undefined} onClick={() => { setContext(null); setRenaming(context.path); }}>Rename…</ContextAction> : null}
+          hint={withDrafts.has(context.path) ? "Unsaved" : undefined} onClick={() => { setContext(null); setRenaming(context.path); }}>Rename</ContextAction> : null}
       </>}
       <hr />
       <ContextAction icon="bookmark" disabled={bookmarksBusy} onClick={() => {
@@ -248,7 +299,7 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
       {!context.folder && paths.includes(context.path) && (onArchive || onDelete) ? <>
         <hr />
         {onArchive ? <ContextAction icon="archive" onClick={() => { setContext(null); onArchive(context.path); }}>Archive</ContextAction> : null}
-        {onDelete ? <ContextAction icon="trash" danger onClick={() => { setContext(null); onDelete(context.path); }}>Delete…</ContextAction> : null}
+        {onDelete ? <ContextAction icon="trash" danger onClick={() => { setContext(null); onDelete(context.path); }}>Delete</ContextAction> : null}
       </> : null}
     </ContextActions>}
   </>;

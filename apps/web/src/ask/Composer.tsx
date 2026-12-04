@@ -149,7 +149,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
   );
   const send = (
     <button type="submit" className="btn btn-primary btn-send" disabled={!canSend || !question.trim() || ask.isPending || busy}>
-      <Icon name="send" /><span>{ask.isPending ? "Sending…" : "Send"}</span>
+      <Icon name="send" /><span>{ask.isPending ? "Sending" : "Send"}</span>
     </button>
   );
 
@@ -173,7 +173,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
         }}
           disabled={!canSend || busy} aria-invalid={fieldError ? true : undefined}
           aria-describedby={fieldId + "-mode" + (fieldError ? " " + fieldId + "-error" : "")}
-          placeholder={agentMode ? (agent ? `Message ${agent.name}` : "Choose an agent below") : !canSend ? "Set up an AI provider to ask questions" : chatting ? "Message the model (Enter to send, Shift+Enter for a new line)" : editing ? "Add the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
+          placeholder={agentMode ? (agent ? `Message ${agent.name}` : "Choose an agent below") : !canSend ? "Set up an AI provider to ask questions" : chatting ? "Message the model (Enter to send, Shift+Enter for a new line)" : editing ? "Describe the change to your notes or issues" : compact ? "Ask a follow-up" : "Ask about your notes, issues and projects"}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e);
             else if (e.key === "Enter" && !e.shiftKey && (rememberMode || chatting) && !e.nativeEvent.isComposing) submit(e);

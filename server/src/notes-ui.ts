@@ -22,6 +22,10 @@ const Patch = z.discriminatedUnion("kind", [
 const autosaveDefault = () => process.env.NEXUS_AUTOSAVE_DEFAULT !== "off";
 /** Live preview is on unless the profile turned it off; the browser tests start with it off. */
 const liveDefault = () => process.env.NEXUS_LIVE_DEFAULT !== "off";
+/** A note opens in Edit (Will, 4 December 2026, DEC-132); the browser tests start in Preview. */
+const opensIn = (): "edit" | "preview" => process.env.NEXUS_NOTE_OPENS_IN === "preview" ? "preview" : "edit";
+/** A workspace's folders start folded on its first visit (DEC-132); the browser tests start them open. */
+const foldersStart = (): "open" | "closed" => process.env.NEXUS_FOLDERS_START === "open" ? "open" : "closed";
 
 export function notesUiRoutes(app: FastifyInstance, { state, parse }: RouteContext) {
   const file = join(state.profileDir, "notes-ui.json");
@@ -35,7 +39,7 @@ export function notesUiRoutes(app: FastifyInstance, { state, parse }: RouteConte
   app.get("/api/v1/notes/ui", async () => {
     const { workspaceId } = state.requireService().manifest;
     const prefs = await read();
-    return { live: prefs.livePreview ?? liveDefault(), bookmarks: prefs.bookmarks[workspaceId] ?? [], autosave: prefs.autosave ?? autosaveDefault() };
+    return { live: prefs.livePreview ?? liveDefault(), bookmarks: prefs.bookmarks[workspaceId] ?? [], autosave: prefs.autosave ?? autosaveDefault(), opensIn: opensIn(), foldersStart: foldersStart() };
   });
   app.patch("/api/v1/notes/ui", async request => {
     const patch = parse(Patch, request.body);
@@ -52,7 +56,7 @@ export function notesUiRoutes(app: FastifyInstance, { state, parse }: RouteConte
       if (bookmarks.size) prefs.bookmarks[patch.workspaceId] = [...bookmarks];
       else delete prefs.bookmarks[patch.workspaceId];
       await atomicWrite(file, JSON.stringify(prefs));
-      return { live: prefs.livePreview ?? liveDefault(), bookmarks: [...bookmarks], autosave: prefs.autosave ?? autosaveDefault() };
+      return { live: prefs.livePreview ?? liveDefault(), bookmarks: [...bookmarks], autosave: prefs.autosave ?? autosaveDefault(), opensIn: opensIn(), foldersStart: foldersStart() };
     }, { notesUi: true });
   });
 }

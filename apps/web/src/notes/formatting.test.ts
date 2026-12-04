@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractName, formatSelection } from "./formatting";
+import { extractName, formatSelection, quoted } from "./formatting";
 
 it("converts selected lines, keeping surrounding text, indentation and a trailing unselected line", () => {
   const text = "Keep\n  - One\n  - Two\nUnchanged";
@@ -20,5 +20,19 @@ describe("extractName (Extract selection to a new note, DEC-125)", () => {
     const name = extractName("The fictional harbour survey team met on the pier to compare the tide tables they had kept");
     expect(name).toBe("The fictional harbour survey team met on the pier to");
     expect(name.length).toBeLessThanOrEqual(60);
+  });
+});
+
+describe("quoted: the editor menu's Search for label (DEC-132)", () => {
+  it("drops Markdown's marks, so a search finds the words", () => {
+    expect(quoted("[[Tide tables]]")).toBe("Tide tables");
+    expect(quoted("[[harbour/Tide tables#Spring|spring tides]]")).toBe("spring tides");
+    expect(quoted("Tide tables]]")).toBe("Tide tables");
+    expect(quoted("## **Harbour** _lights_")).toBe("Harbour lights");
+    expect(quoted("- [ ] Check the `buoy` [chart](https://example.org)")).toBe("Check the buoy chart");
+    expect(quoted("> A ==quoted== line\nSecond line")).toBe("A quoted line");
+  });
+  it("cuts a long line short", () => {
+    expect(quoted("A fictional harbour survey with many words")).toBe("A fictional harbour sur…");
   });
 });

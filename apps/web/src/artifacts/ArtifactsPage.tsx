@@ -9,6 +9,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { TextFilePreview } from "../notes/TextFilePreview";
 import "./artifacts.css";
+import { notify } from "../shell/actionCards";
 
 const PdfPreview = lazy(() => import("../notes/PdfPreview"));
 const originName = { generated: "Generated report", workspace: "Workspace file", link: "HTTPS link" };
@@ -30,7 +31,7 @@ function Detail({ item, query, onRemoved }: { item: ArtifactEntry; query: string
     anchor.href = url; anchor.download = item.location.type === "file" ? item.location.path.split("/").at(-1)! : "Morning brief.md";
     anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   } });
-  const remove = useMutation({ mutationFn: () => api.del(`${endpoint}?${query}`), onSuccess: onRemoved });
+  const remove = useMutation({ mutationFn: () => api.del(`${endpoint}?${query}`), onSuccess: async () => { await onRemoved(); notify(`Removed “${item.title}” from Artefacts`); } });
   return <>
     <h2>{item.title}</h2>
     <dl className="artefact-meta"><dt>Origin</dt><dd>{originName[item.origin]}</dd><dt>Created</dt><dd>{new Date(item.createdAt).toLocaleString("en-GB")}</dd>
@@ -85,7 +86,7 @@ export function ArtifactsPage({ workspaceId, workspaceRoot }: { workspaceId: str
   const item = useQuery({ queryKey: ["artefact", query, selected], enabled: !!selected, queryFn: () => api.get<ArtifactEntry>(`/artifacts/${selected}?${query}`), retry: false });
   const refresh = () => client.invalidateQueries({ queryKey: listKey });
   const create = useMutation({ mutationFn: (input: AddArtifact) => api.post<ArtifactEntry>(`/artifacts?${query}`, input), onSuccess: async saved => {
-    await refresh(); add(null); setTitle(""); setSource(""); setParams({ id: saved.id });
+    await refresh(); add(null); setTitle(""); setSource(""); setParams({ id: saved.id }); notify(`Added “${saved.title}” to Artefacts`);
   } });
   useEffect(() => { if (item.data) detail.current?.focus(); }, [item.data?.id]);
   const submit = (event: FormEvent) => {

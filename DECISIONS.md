@@ -2348,3 +2348,101 @@ in the bottom right temporarily… this isnt just restricted to removing a works
 - **Removing a workspace from the list can be undone.** Undo puts the entry back in its place by
   when it was opened, through a new POST /api/v1/workspace/remember, which takes the path and the
   time it was last opened.
+- **Every page, the same day.** The cards replace the board's own Undo bar and the lines that
+  said what was done under a page's heading or in a dialog.
+  - Board and issues: moving an issue, by drag, keys or menu, can be undone and redone. So can
+    a change to its title, status, priority, assignee or due date, renaming a project and
+    archiving a board. Undo on a new issue deletes it. Deleting an issue or a board says so,
+    without Undo.
+  - Notes: moving a note to Recently deleted or the archive, restoring it, moving it, renaming
+    it and bookmarking it can all be undone and redone. A new note, folder, duplicate, merge,
+    extracted note, restored version and a note deleted for good say so.
+  - Calendar and timetable: adding, changing, dragging and deleting an event or a block can be
+    undone and redone. Undoing a deletion adds the event again, with a new id.
+  - Scheduled jobs and Capabilities: pausing or resuming a job and turning a tool or skill on or
+    off can be undone and redone. Saving, running, removing, installing and uninstalling say
+    so, as do agents, keys, providers, artefacts, chats (renaming a chat can be undone) and
+    messaging.
+- **An undo works from the latest copy.** It reads the item first and changes only the fields
+  the action changed. Issues and events also check that those fields still hold what the action
+  left, so an undo never overwrites a later edit to them. When an undo cannot be done, for
+  example because the item has gone, a card says why (Could not undo: …).
+
+## DEC-132: Notes open in Edit, in the tab in view, with folders folded on a first visit
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "When a file note is opened in the
+Notes page, it should always be opened in edit mode with live preview on", "when the user has a
+file open, and another file is clicked, the new file should be opened (in the same tab), not as a
+new tab", "When a new workspace is opened/opened for the first time, always have the folders
+collasped", "Format, Paragraph, Insert should open on the side when hovered" and "Also no "..."
+in buttons".)
+- **Edit with live preview.** A note opens in Edit, with live preview on unless it was turned
+  off with the pilcrow, which Nexus remembers for the profile. A link to a heading, a line or a
+  reviewed change still opens Preview at that place, as the jump needs the rendered note.
+- **The tab in view.** A note opened from the tree, a link, search or Recent notes replaces the
+  note in the tab in view, as Manuscript's tabs do. A note that has a tab switches to it. Ctrl,
+  Cmd or the middle button, the tree's Open in new tab, a new note and a reopened tab give the
+  note a tab of its own, and a tab with an unsaved draft is never replaced.
+- **Folders folded on a first visit.** The first time a workspace's notes are shown, every folder
+  is folded. After that the tree opens as it was left, remembered for each workspace in this
+  browser profile, so opening a folder once keeps it open.
+- **Format, Paragraph and Insert open beside the menu.** In the editor's right-click menu each
+  group is a row with a chevron. Resting the pointer on it opens its items beside the menu, to
+  the right, or to the left where the window ends, and higher where it would run off the bottom,
+  so it is never cut off. A click on the row does nothing else. A click, → or Enter opens the
+  group and moves into it, and ← or Escape come back. Each item has an icon and its shortcut or
+  Markdown mark (Ctrl+B, `#`, `- [ ]`, `---`). Search for "…" drops Markdown's marks, so a search
+  finds the words.
+- **No "…" in buttons or menu items.** A button or item names its action: Rename, Delete, Add
+  project, Choose a folder, Saving. The "…" stays only where text is cut short and in loading
+  lines (Opening editor…).
+- **The browser journeys** keep Preview and open folders through two test-only variables,
+  NEXUS_NOTE_OPENS_IN and NEXUS_FOLDERS_START, as they do for autosave and live preview, and
+  tests/e2e/notes-defaults.spec.ts runs with the product's defaults.
+
+## DEC-133: A UI rules file, and pages that fill the width
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, with a screenshot of the Agenda in a
+narrow column: "should take up whole space. I feel this is a repeated UI issue. Make sure other
+pages are also take up the full screen where appropriate", and "Honestly we might need to create
+a UI rules file at this point".)
+- **`docs/ui-rules.md`** lists every rule for what a person sees, grouped as words, look,
+  layout, feedback and checking a change, each with the decision behind it. `AGENTS.md`'s UI
+  rules point to it as part of the project rules and repeat the three most often missed;
+  `DESIGN.md`'s standing rules point to it; `.kiro/steering/ui.md` brings it into Kiro's context
+  for files under `apps/`, `tests/e2e/` and the specs' designs.
+- **Pages fill the width.** A page of lists, tiles, a board, a calendar view or a table uses the
+  whole content area: the Agenda, Agents, Scheduled jobs, Capabilities, Artefacts, Keys,
+  Notifications and Projects no longer stop at 720 px to 76 rem. Only running text keeps a
+  reading width: a note, a chat transcript, a paragraph of help. Settings, Messaging (Will, 3
+  December: "bigger and in the centre") and Home stay centred columns by design.
+
+## DEC-134: Examples to start from: Chat's questions and Add examples
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "in the chat page show example sample
+questions. Especially the artefact related bit", and "remove all agents, scheduling and
+capabilties that I have created installed… Leave those pages as blank, and have a button where if
+the user clicks some present agents, scheduling and capabilities are placed/populated. This is so
+that the demo can be easier". Will chose one button per page, each filling just that page.)
+- **Chat's examples** sit under a new chat's composer in two groups. Make something: an HTML
+  poster and an HTML bar chart, which Chat previews beside their code (DEC-055), and a note it
+  drafts for Create. Ask about this workspace: recent decisions and open work (Ask, with
+  citations) and what is due across projects, calendar and timetable (Chat, which asks to read
+  the workspace first). A click puts the words in the composer in the mode that answers them
+  and remembers that mode; nothing is sent until Send. The words avoid the ones that make a chat
+  turn reach for tools, so the page and the chart stream in as they are written.
+- **Add examples** is on the empty Agents, Scheduled jobs and Capabilities pages, beside Add.
+  - Agents: a Morning briefer, a Project tracker and a Note gardener, each with a persona,
+    sources and an avatar, on Auto routing.
+  - Scheduled jobs: a daily morning brief at 08:00, a daily "Plan tomorrow" reminder at 21:00
+    and a Friday "Weekly review" reminder at 16:00, all delivered in Nexus. The brief adds the
+    Morning briefer when the workspace has none.
+  - Capabilities: three skills Nexus wrote (Meeting notes, Status report and Weekly review)
+    in the workspace's skill library, switched on for the agent in view, or for a Project
+    tracker added when there is no agent.
+  Nexus wrote every example, and nothing is fetched, so they work offline. The button shows only
+  while its page is empty; an agent the workspace already has by name is reused, not added
+  again, and a note that already has a skill's name is kept as it is.
+- **The composer's placeholder** no longer names the kickoff sample in every workspace: Ask
+  says "Ask about your notes, issues and projects", and Edit "Describe the change to your notes
+  or issues".

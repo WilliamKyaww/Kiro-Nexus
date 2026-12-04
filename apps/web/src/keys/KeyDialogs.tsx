@@ -45,7 +45,7 @@ export function AddKeyDialog({ open, onClose, data, presetProvider, presetCatalo
     <Modal open={open} onClose={onClose} title="Add a key" footer={
       <>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="add-key-form" className="btn btn-primary" disabled={saving || !target || !key.trim()}>{saving ? "Adding…" : "Add key"}</button>
+        <button type="submit" form="add-key-form" className="btn btn-primary" disabled={saving || !target || !key.trim()}>{saving ? "Adding" : "Add key"}</button>
       </>
     }>
       <form id="add-key-form" className="form-stack" onSubmit={(e) => void submit(e)} aria-label="Add a key">
@@ -98,7 +98,7 @@ export function ImportDialog({ open, onClose, notify }: { open: boolean; onClose
       result ? <button type="button" className="btn btn-primary" onClick={onClose}>Done</button> : (
         <>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" form="import-form" className="btn btn-primary" disabled={busy || !text.trim()}>{busy ? "Importing…" : "Import"}</button>
+          <button type="submit" form="import-form" className="btn btn-primary" disabled={busy || !text.trim()}>{busy ? "Importing" : "Import"}</button>
         </>
       )
     }>

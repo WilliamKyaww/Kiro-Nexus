@@ -1,5 +1,7 @@
 /* The Keys page (DEC-045): provider rows with nested key rows, the fallback chain and usage. */
-.keys-page { max-width: 72rem; }
+/* A list fills the page, as every page of lists does (Will, 4 December: "should take up whole
+   space"; docs/ui-rules.md). Only running text keeps a reading width. */
+.keys-page { max-width: none; }
 .catalogue-toggle { min-height: 0; margin: 0 0 12px; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 .catalogue-toggle:hover:not(:disabled) { background: none; color: var(--ink); }
 .catalogue { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }

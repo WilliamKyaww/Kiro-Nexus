@@ -6,6 +6,8 @@ import { ErrorNote } from "../components/ErrorNote";
 import { drafts } from "./drafts";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
+import { notify } from "../shell/actionCards";
+import { binNote, noteName, notifyBinned, refreshNotes } from "./noteActions";
 
 export function TrashNote({ workspaceId, path, revision, disabled }: { workspaceId: string; path: string; revision: string; disabled: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -15,12 +17,13 @@ export function TrashNote({ workspaceId, path, revision, disabled }: { workspace
   const trash = useMutation({
     mutationFn: () => {
       if (drafts.get(workspaceId, path)) throw new Error("Save or discard the draft first.");
-      return api.post("/trash", { workspaceId, path, revision: base });
+      return api.post<{ id: string }>("/trash", { workspaceId, path, revision: base });
     },
-    onSuccess: () => {
+    onSuccess: (entry) => {
       dialog.current?.close();
       void client.invalidateQueries({ queryKey: ["notes"] });
       void client.invalidateQueries({ queryKey: ["trash"] });
+      notifyBinned(client, workspaceId, path, "trash", entry.id);
       navigate("/notes", { replace: true });
     },
   });
@@ -59,16 +62,22 @@ export function TrashList({ workspaceId, bin = "trash" }: { workspaceId: string;
       if (drafts.get(workspaceId, entry.path)) throw new Error("A draft still uses this path. Resolve it before restoring.");
       return api.post<{ path: string }>(`/${bin}/restore`, { workspaceId, id: entry.id });
     },
-    onSuccess: result => {
+    onSuccess: (result, entry) => {
       dialog.current?.close();
       void client.invalidateQueries({ queryKey: [bin] });
-      void client.invalidateQueries({ queryKey: ["notes"] });
+      void refreshNotes(client);
+      // Undo sends it back where it came from (DEC-131).
+      let again = entry.id;
+      notify(`Restored “${noteName(result.path)}”`, {
+        undo: async () => { again = await binNote(workspaceId, result.path, bin); await Promise.all([refreshNotes(client), client.invalidateQueries({ queryKey: [bin] })]); },
+        redo: async () => { await api.post(`/${bin}/restore`, { workspaceId, id: again }); await Promise.all([refreshNotes(client), client.invalidateQueries({ queryKey: [bin] })]); },
+      });
       navigate(notePathParam(result.path));
     },
   });
   const purge = useMutation({
     mutationFn: (entry: TrashEntry) => api.post<{ path: string }>("/trash/purge", { workspaceId, id: entry.id }),
-    onSuccess: () => { setConfirming(null); void client.invalidateQueries({ queryKey: ["trash"] }); },
+    onSuccess: (_, entry) => { setConfirming(null); void client.invalidateQueries({ queryKey: ["trash"] }); notify(`Deleted “${noteName(entry.path)}” for good`); },
   });
   const keep = list.data?.keepDays ?? 30;
   const left = (entry: TrashEntry) => Math.max(1, Math.ceil((Date.parse(entry.deletedAt) + keep * DAY - Date.now()) / DAY));
@@ -109,23 +118,17 @@ export function useNoteBins(workspaceId: string, current: string | null) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [asking, setAsking] = useState<string | null>(null);
-  const [said, setSaid] = useState("");
   const move = useMutation({
-    mutationFn: async ({ path, bin }: { path: string; bin: "trash" | "archive" }) => {
-      if (drafts.get(workspaceId, path)) throw new Error("Save or discard the draft first.");
-      const note = await api.get<{ revision: string }>(`/notes/content?path=${encodeURIComponent(path)}`);
-      await api.post(`/${bin}`, { workspaceId, path, revision: note.revision });
-      return { path, bin };
-    },
-    onSuccess: ({ path, bin }) => {
+    mutationFn: async ({ path, bin }: { path: string; bin: "trash" | "archive" }) => ({ path, bin, id: await binNote(workspaceId, path, bin) }),
+    // A corner card says so, with Undo (DEC-131); it replaced the line under the tree.
+    onSuccess: ({ path, bin, id }) => {
       setAsking(null);
-      setSaid(`${path.replace(/.md$/i, "")} ${bin === "trash" ? "moved to Recently deleted" : "archived"}.`);
-      void client.invalidateQueries({ queryKey: ["notes"] });
       void client.invalidateQueries({ queryKey: [bin] });
-      void client.invalidateQueries({ queryKey: ["recent-notes"] });
+      void refreshNotes(client);
+      notifyBinned(client, workspaceId, path, bin, id);
       if (path === current) navigate("/notes", { replace: true });
     },
-    onError: (e) => setSaid(e instanceof Error ? e.message : "That did not work."),
+    onError: (e, { bin }) => { if (bin === "archive") notify(e instanceof Error ? e.message : "That did not work.", { tone: "error" }); },
   });
   const confirmDialog = (
     <Modal open={!!asking} onClose={() => { setAsking(null); move.reset(); }} title={asking ? `Delete ${asking.split("/").pop()!.replace(/.md$/i, "")}?` : "Delete note"} className="danger-dialog"
@@ -137,5 +140,5 @@ export function useNoteBins(workspaceId: string, current: string | null) {
       {move.error ? <ErrorNote error={move.error} /> : null}
     </Modal>
   );
-  return { askDelete: (path: string) => { move.reset(); setAsking(path); }, archive: (path: string) => move.mutate({ path, bin: "archive" }), said, confirmDialog };
+  return { askDelete: (path: string) => { move.reset(); setAsking(path); }, archive: (path: string) => move.mutate({ path, bin: "archive" }), confirmDialog };
 }

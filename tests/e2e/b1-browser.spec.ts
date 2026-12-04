@@ -48,7 +48,7 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
 
   // Add a project and an issue, then link the Actions heading.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click();
-  await page.getByLabel("Key").fill("NEX");
+  await page.getByLabel("Key", { exact: true }).fill("NEX");
   await page.getByLabel("Name").fill("Nexus hackathon");
   await page.getByRole("button", { name: "Add project", exact: true }).click();
   // Add issue is a popup over the board; the board stays, and the card opens the issue.

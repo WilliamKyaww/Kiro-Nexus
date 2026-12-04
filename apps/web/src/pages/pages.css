@@ -4,6 +4,8 @@
 
 /* ---------- The view: centred at 860 px, the title on the left ---------- */
 .page.set-view { --set-label: 200px; max-width: 860px; margin: 0 auto; }
+/* Projects is a list, so it fills the page as the other lists do (DEC-133). */
+.page.set-view.projects-view { max-width: none; margin: 0; }
 .set-view .view-head { align-items: center; }
 
 /* ---------- Groups, each with its heading above a hairline ---------- */

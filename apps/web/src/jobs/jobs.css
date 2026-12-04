@@ -1,8 +1,12 @@
 /* Scheduled jobs. Surfaces are told apart by fill, never by an outline (DEC-057): each job is a
    tile, the editor a filled panel and its preview a step further. */
-.jobs-page { max-width: 72rem; margin-inline: auto; }
+/* A list fills the page, as every page of lists does (Will, 4 December: "should take up whole
+   space"; docs/ui-rules.md). Only running text keeps a reading width. */
+.jobs-page { max-width: none; }
 .jobs-page .page-head, .job-row { gap: 12px; flex-wrap: wrap; }
 .jobs-page .row { flex-wrap: wrap; }
+.jobs-empty { display: grid; justify-items: start; gap: 12px; margin: 16px 0; padding: 22px 24px; border-radius: 14px; background: var(--fill-1); }
+.jobs-empty p { margin: 0; }
 .job-list { display: grid; gap: 6px; margin: 16px 0; padding: 0; list-style: none; }
 .job-list > li { min-width: 0; padding: 14px 16px; border-radius: 11px; background: var(--fill-1); }
 .job-row { display: flex; justify-content: space-between; align-items: start; overflow-wrap: anywhere; }

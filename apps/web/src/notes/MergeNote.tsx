@@ -4,6 +4,8 @@ import { useNavigate } from "react-router";
 import { api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { drafts } from "./drafts";
+import { notify } from "../shell/actionCards";
+import { noteName } from "./noteActions";
 
 interface Preview { id: string; from: string; to: string; appended: string; merged: string; backlinks: string[]; records: string[]; files: string[] }
 export function MergeNote({ workspaceId, path, notes, disabled }: { workspaceId: string; path: string; notes: string[]; disabled: boolean }) {
@@ -25,6 +27,7 @@ export function MergeNote({ workspaceId, path, notes, disabled }: { workspaceId:
   }, onSuccess: async result => {
     await Promise.all([["notes"], ["note", result.path], ["backlinks"], ["graph"], ["versions"], ["trash"]].map(queryKey => client.invalidateQueries({ queryKey })));
     dialog.current?.close(); navigate(notePathParam(result.path), { replace: true });
+    notify(`Merged “${noteName(path)}” into “${noteName(result.path)}”. The source is in Recently deleted.`);
   } });
   const busy = confirm.isPending || preview.isPending;
   return <>

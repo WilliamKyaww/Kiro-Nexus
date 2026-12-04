@@ -15,8 +15,10 @@ import { Modal } from "../components/Modal";
 import { EntryDialog, ModulesDialog, kindLabel } from "./TimetableDialogs";
 import { addDays, appliesOn, clock, entryRange, lanes, rangeTitle, snap, weekOf, WEEKDAYS } from "./layout";
 import "./timetable.css";
+import { timetableCards, timetableKey } from "./timetableActions";
+import { notify } from "../shell/actionCards";
 
-export const timetableKey = ["timetable"] as const;
+export { timetableKey };
 const categoryLabel: Record<TimetableCategory, string> = {
   classes: "Classes", extracurricular: "Extracurricular", social: "Social", wellbeing: "Wellbeing", life_admin: "Life admin", work: "Work", other: "Other",
 };
@@ -55,6 +57,7 @@ export function TimetablePage() {
   });
   const modules = useMemo(() => new Map((data.data?.modules ?? []).map((m) => [m.id, m])), [data.data]);
   const refresh = () => client.invalidateQueries({ queryKey: timetableKey });
+  const cards = timetableCards(client);
   const linkedEntry = params.get("entry");
   useEffect(() => {
     if (linkedEntry && data.data?.entries.some(entry => entry.id === linkedEntry && entry.owner === person && appliesOn(entry, anchor))) {
@@ -126,6 +129,16 @@ export function TimetablePage() {
     return { day: Math.min(7, Math.max(1, d.day + dd)), start, end: start + length };
   };
   const [ghost, setGhost] = useState<{ day: number; start: number; end: number } | null>(null);
+  // Where a click would add a block: the half hour under the pointer, for an hour, as the form
+  // fills it in (Will, 4 December 2026: the mark slides down in the lower half of an hour).
+  const [aim, setAim] = useState<{ date: string; start: number } | null>(null);
+  const aimAt = (e: ReactPointerEvent, date: string) => {
+    const slot = drag ? null : (e.target as HTMLElement).closest<HTMLElement>(".tt-slot");
+    const hour = slot ? Number(slot.dataset.hour) : NaN;
+    if (!slot || Number.isNaN(hour)) { setAim(null); return; }
+    const start = hour * 60 + (e.clientY - slot.getBoundingClientRect().top > slot.offsetHeight / 2 ? 30 : 0);
+    setAim(a => (a?.date === date && a.start === start ? a : { date, start }));
+  };
   const onPointerMove = (e: ReactPointerEvent) => {
     if (!drag) return;
     const p = preview(drag, e.clientX, e.clientY);
@@ -143,19 +156,21 @@ export function TimetablePage() {
     if (!d.moved) { setSelected({ id: entry.id, date: d.date }); return; }
     if (p.day === entry.weekday && clock(p.start) === entry.start && clock(p.end) === entry.end) return;
     try {
-      await api.patch(`/timetable/entries/${entry.id}`, { baseRevision: entry.revision, patch: { weekday: p.day, start: clock(p.start), end: clock(Math.min(p.end, 24 * 60 - 1)) } });
-      setMessage(`Moved ${entry.title} to ${WEEKDAYS[p.day - 1]} ${clock(p.start)}–${clock(p.end)}.`);
+      const after = { weekday: p.day, start: clock(p.start), end: clock(Math.min(p.end, 24 * 60 - 1)) };
+      await api.patch(`/timetable/entries/${entry.id}`, { baseRevision: entry.revision, patch: after });
+      // A corner card says where it went, with Undo (DEC-131); the line here is for problems.
+      cards.changed(entry.id, `Moved “${entry.title}” to ${WEEKDAYS[p.day - 1]} ${after.start}–${after.end}`, { weekday: entry.weekday, start: entry.start, end: entry.end }, after);
     } catch (err) { setMessage(err instanceof ApiError ? err.message : "Could not move it."); }
     await refresh();
   };
 
   const remove = async (entry: TimetableEntry) => {
-    try { await api.del(`/timetable/entries/${entry.id}?baseRevision=${entry.revision}`); setMessage(`Deleted ${entry.title}.`); } catch (e) { setMessage(e instanceof ApiError ? e.message : "Could not delete it."); }
+    try { await api.del(`/timetable/entries/${entry.id}?baseRevision=${entry.revision}`); cards.deleted(entry); } catch (e) { setMessage(e instanceof ApiError ? e.message : "Could not delete it."); }
     closeEntry();
     await refresh();
   };
   const addSample = async () => {
-    try { await api.post("/timetable/sample"); setMessage("Added a fictional sample week. Edit or delete anything."); } catch (e) { setMessage(e instanceof ApiError ? e.message : "Could not add the sample."); }
+    try { await api.post("/timetable/sample"); notify("Added a fictional sample week. Edit or delete anything."); } catch (e) { setMessage(e instanceof ApiError ? e.message : "Could not add the sample."); }
     await refresh();
   };
 
@@ -245,11 +260,17 @@ export function TimetablePage() {
               return [s, e2 > s ? e2 : s + 30];
             }, (ev) => ev.id) : [];
             return (
-              <div key={d} className={`tt-day${d === today ? " is-today" : ""}${i === mobileDay ? " is-mobile" : ""}`} role="gridcell" aria-label={`${WEEKDAYS[i]} ${Number(d.slice(-2))}`}>
+              <div key={d} className={`tt-day${d === today ? " is-today" : ""}${i === mobileDay ? " is-mobile" : ""}`} role="gridcell" aria-label={`${WEEKDAYS[i]} ${Number(d.slice(-2))}`}
+                onPointerMove={(e) => aimAt(e, d)} onPointerLeave={() => setAim(null)}>
                 {hours.map((h) => (
-                  <button key={h} type="button" className="tt-slot" tabIndex={-1} aria-label={`Add at ${clock(h * 60)} on ${WEEKDAYS[i]}`}
-                    onClick={(e) => { const half = (e.nativeEvent.offsetY > hourPx / 2) ? 30 : 0; setDialog({ entry: null, weekday, start: clock(h * 60 + half) }); }} />
+                  <button key={h} type="button" className="tt-slot" tabIndex={-1} data-hour={h} aria-label={`Add at ${clock(h * 60)} on ${WEEKDAYS[i]}`}
+                    onClick={(e) => { const half = (e.nativeEvent.offsetY > hourPx / 2) ? 30 : 0; setAim(null); setDialog({ entry: null, weekday, start: clock(h * 60 + half) }); }} />
                 ))}
+                {aim?.date === d && !drag ? (
+                  <div className="tt-aim" aria-hidden="true" style={{ top: top(aim.start), height: top(Math.min(aim.start + 60, last * 60)) - top(aim.start) }}>
+                    <span>{clock(aim.start)} – {clock(Math.min(23 * 60 + 59, aim.start + 60))}</span>
+                  </div>
+                ) : null}
                 {d === today && nowMin >= first * 60 && nowMin < last * 60 ? <div className="tt-now" style={{ top: top(nowMin) }} role="img" aria-label={`Now ${clock(nowMin)}`} /> : null}
                 {evBlocks.map(({ item: ev, start, end, lane, lanes: n }) => (
                   <div key={`ev-${ev.id}`} className="tt-block tt-event" style={{ top: top(start), height: Math.max(18, top(end) - top(start)), left: `calc(${(lane / n) * 100}% + 2px)`, width: `calc(${100 / n}% - 4px)` }} title={ev.title}>
@@ -289,7 +310,7 @@ export function TimetablePage() {
         onDuplicate={() => { if (selectedEntry) { setDialog({ entry: null, copy: selectedEntry, weekday: selectedEntry.weekday, start: selectedEntry.start }); closeEntry(); } }}
         onDelete={() => { if (selectedEntry) void remove(selectedEntry); }} onSaved={refresh} />
       <EntryDialog open={!!dialog} entry={dialog?.entry ?? null} copy={dialog?.copy ?? null} weekday={dialog?.weekday ?? 1} start={dialog?.start ?? "09:00"} owner={person}
-        modules={data.data?.modules ?? []} owners={owners} onClose={() => setDialog(null)} onSaved={(text) => { setMessage(text); void refresh(); }} />
+        modules={data.data?.modules ?? []} owners={owners} onClose={() => setDialog(null)} onSaved={() => void refresh()} />
       <ModulesDialog open={modulesOpen} modules={data.data?.modules ?? []} onClose={() => setModulesOpen(false)} onChanged={() => void refresh()} />
     </section>
   );
@@ -366,7 +387,7 @@ function EntryDetails({ entry, date, module, onClose, onEdit, onDuplicate, onDel
             <textarea className="input textbox" aria-label="Notes" value={draft} maxLength={1000} autoFocus onChange={(event) => setDraft(event.target.value)} />
             <div className="row">
               <button type="button" className="btn btn-sm" onClick={() => { setDraft(null); setError(null); }}>Cancel</button>
-              <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>{saving ? "Saving…" : "Save notes"}</button>
+              <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>{saving ? "Saving" : "Save notes"}</button>
             </div>
             {error ? <p className="form-error" role="alert">{error}</p> : null}
           </form>

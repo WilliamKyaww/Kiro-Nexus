@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { AGENT_SOURCES, type AgentProfile } from "@nexus/schema";
 import { api } from "../api";
@@ -11,6 +11,8 @@ import { AgentCheckPanel } from "./AgentCheckPanel";
 import { AgentContextPanel } from "./AgentContextPanel";
 import { AgentSchedulePanel } from "./AgentSchedulePanel";
 import { checkKey, dismissCheck, startCheck, useCheckRuns } from "./checkRuns";
+import { EXAMPLE_AGENTS, addExampleAgents } from "./examples";
+import { notify } from "../shell/actionCards";
 import "./agents.css";
 
 type PanelKind = "context" | "check-ins";
@@ -54,6 +56,15 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
     await client.invalidateQueries({ queryKey });
   };
   const agents = roster.data?.agents ?? [];
+  // Add examples fills an empty roster with three agents to try (Will, 4 December 2026).
+  const examples = useMutation({
+    mutationFn: () => addExampleAgents(workspaceId),
+    onSuccess: async (added) => {
+      await client.invalidateQueries({ queryKey: ["agent-roster"] });
+      notify(added ? `Added ${added} example agents: ${new Intl.ListFormat("en-GB").format(EXAMPLE_AGENTS.map(agent => agent.name))}` : "The example agents are already here.");
+    },
+    onError: (error) => notify(`Could not add the examples: ${errorMessage(error)}`, { tone: "error" }),
+  });
 
   return (
     <section className="agents-page" aria-labelledby="agents-heading">
@@ -125,10 +136,15 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
       ) : (
         <div className="agents-state">
           <h2>No agents yet</h2>
-          <p>Give your first agent a role and choose which workspace sources it can use.</p>
-          <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-            <Icon name="plus" /> Add agent
-          </button>
+          <p>Give your first agent a role and choose which workspace sources it can use, or add three examples to try.</p>
+          <div className="row">
+            <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
+              <Icon name="plus" /> Add agent
+            </button>
+            <button type="button" className="btn btn-primary" disabled={examples.isPending} onClick={() => examples.mutate()}>
+              <Icon name="plus" /> {examples.isPending ? "Adding examples" : "Add examples"}
+            </button>
+          </div>
         </div>
       ))}
       <AgentEditor

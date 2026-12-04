@@ -111,7 +111,8 @@ li.day[data-weekday="5"] .cal-popover, li.day[data-weekday="6"] .cal-popover { l
 .calendar-away-item > p { margin: 0; overflow-wrap: anywhere; }
 
 /* ---------- The agenda: one section per day, entries in time order with a time column ---------- */
-.agenda { max-width: 720px; margin: 0; padding: 0; list-style: none; }
+/* The agenda fills the page, as the other views do (Will, 4 December). */
+.agenda { max-width: none; margin: 0; padding: 0; list-style: none; }
 .agenda-day { padding: 14px 0; border-bottom: 1px solid var(--grid); }
 .agenda-date { margin: 0 0 8px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .agenda-today { color: var(--accent-ink); }

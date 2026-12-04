@@ -4,6 +4,7 @@ import type { Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
+import { notify } from "../shell/actionCards";
 
 export function RenameProject({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -21,6 +22,12 @@ export function RenameProject({ project }: { project: Project }) {
         previous ? { projects: previous.projects.map((item) => item.id === saved.id ? saved : item) } : previous);
       void client.invalidateQueries({ queryKey: ["projects"] });
       close();
+      // Undo renames it back, unless someone renamed it again meanwhile (DEC-131).
+      const back = (from: string, to: string) => async () => {
+        await api.patch<Project>(`/projects/${project.id}`, { name: to, baseName: from });
+        await client.invalidateQueries({ queryKey: ["projects"] });
+      };
+      notify(`Renamed the board “${baseName}” to “${saved.name}”`, { undo: back(saved.name, baseName), redo: back(baseName, saved.name) });
     },
   });
   return (

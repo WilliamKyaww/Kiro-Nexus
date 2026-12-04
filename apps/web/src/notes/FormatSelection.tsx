@@ -1,18 +1,35 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { noteTargetFor } from "@nexus/markdown";
-import { ContextAction, ContextActions, menuPoint, type MenuPoint } from "./ContextActions";
+import { ContextAction, ContextActions, ContextSubmenu, menuPoint, type MenuPoint } from "./ContextActions";
 import { Icon, type IconName } from "../components/Icon";
 import { api, ApiError } from "../api";
-import { blockFormats, extractName, formats, inlineFormats, type Format } from "./formatting";
+import { extractName, formats, quoted, type Format } from "./formatting";
+import { notify } from "../shell/actionCards";
 
 const quick = [{ format: "Bold", label: "B" }, { format: "Italic", label: "I" }, { format: "Inline code", label: "{}" }] as const;
-// The right-click menu's groups, each led by an icon as Manuscript's (Will, 3 December, DEC-125).
+// The right-click menu's groups, each led by an icon as Manuscript's (Will, 3 December, DEC-125),
+// open beside the menu on hover (DEC-132). Each item has an icon, then its shortcut or the
+// Markdown it writes.
 const groupIcon = { Format: "bold", Paragraph: "heading", Insert: "insert" } as const satisfies Record<string, IconName>;
+const GROUPS: Record<keyof typeof groupIcon, ReadonlyArray<{ format: Format; icon: IconName; hint?: string }>> = {
+  Format: [
+    { format: "Bold", icon: "bold", hint: "Ctrl+B" }, { format: "Italic", icon: "italic", hint: "Ctrl+I" },
+    { format: "Strikethrough", icon: "strike", hint: "~~" }, { format: "Inline code", icon: "code", hint: "`" },
+  ],
+  Paragraph: [
+    { format: "Paragraph", icon: "pilcrow" },
+    ...([1, 2, 3, 4, 5, 6] as const).map((n) => ({ format: `Heading ${n}` as Format, icon: "heading" as const, hint: "#".repeat(n) })),
+    { format: "Bullet list", icon: "list", hint: "-" }, { format: "Numbered list", icon: "list-ordered", hint: "1." },
+    { format: "Task list", icon: "list-task", hint: "- [ ]" }, { format: "Quote", icon: "quote", hint: ">" },
+    { format: "Code block", icon: "code-block", hint: "```" },
+  ],
+  Insert: [
+    { format: "Table", icon: "table" }, { format: "Horizontal rule", icon: "minus", hint: "---" }, { format: "Code block", icon: "code-block", hint: "```" },
+  ],
+};
 /** Asks about a passage in the chat beside the page (nexus-refresh, after Manuscript's "Ask AI"). */
 const askAbout = (text: string) => window.dispatchEvent(new CustomEvent("nexus:chat-draft", { detail: `About this passage:\n\n> ${text.slice(0, 1200).replace(/\n/g, "\n> ")}\n\n` }));
-/** A selection as the menu names it: its first line, cut short. */
-const quoted = (text: string) => { const line = text.trim().split(/\r?\n/)[0] ?? ""; return line.length > 24 ? `${line.slice(0, 23).trimEnd()}…` : line; };
 
 export function FormatSelection({ apply, focus, selection, replace, selectAll, path, children }: {
   apply: (format: Format, url?: string) => void;
@@ -66,10 +83,6 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, p
       onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.preventDefault()}
       onClick={() => { const text = selection().trim(); if (text) askAbout(text); }}><Icon name="chat" /></button>
   </>;
-  const showGroup = (next: typeof group) => {
-    setGroup(next);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(".editor-actions [role=menuitem]")?.focus({ preventScroll: true }));
-  };
   const clipboard = async (action: "cut" | "copy" | "paste") => {
     setMenu(null);
     focus();
@@ -100,7 +113,7 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, p
       extractDialog.current?.close();
       focus();
       replace(`[[${noteTargetFor(target, notes)}]]`);
-      setMessage(`Added ${name}. The selection is now a link to it.`);
+      notify(`Added “${name}”. The selection is now a link to it.`);
       setExtract(value => ({ ...value, busy: false }));
       void client.invalidateQueries({ queryKey: ["notes"] });
     } catch (error) {
@@ -143,29 +156,27 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, p
     }}>{children}</div>
     {floating && <div className="selection-float" role="group" aria-label="Selection shortcuts" style={floating}>{tools()}</div>}
     {menu && <div className="editor-actions">
-      <ContextActions at={menu} label={group ?? "Editor actions"} dismiss={() => setMenu(null)}>
-        {group ? <>
-          <ContextAction icon="chevron-left" onClick={() => showGroup(null)}>Editor actions</ContextAction>
-          <hr />
-          {(group === "Format" ? inlineFormats : group === "Paragraph" ? blockFormats : ["Table", "Horizontal rule", "Code block"] as const)
-            .map(format => <ContextAction key={format} onClick={() => run(format)}>{format}</ContextAction>)}
-        </> : <>
+      <ContextActions at={menu} label="Editor actions" dismiss={() => setMenu(null)}>
+        <>
           <ContextAction icon="link" hint="[[" onClick={() => run("Note link")}>Add note link</ContextAction>
           <ContextAction icon="external" hint="Ctrl+Shift+K" onClick={() => run("Link")}>Add external link</ContextAction>
           <ContextAction icon="search" onClick={() => { setMenu(null); window.dispatchEvent(new CustomEvent("nexus:palette", { detail: selected.trim() ? quoted(selected) : "" })); }}>
             {selected.trim() ? `Search for “${quoted(selected)}”` : "Search notes"}</ContextAction>
           <hr />
-          <ContextAction icon="extract" disabled={!selected.trim()} onClick={startExtract}>Extract selection to a new note…</ContextAction>
+          <ContextAction icon="extract" disabled={!selected.trim()} onClick={startExtract}>Extract selection to a new note</ContextAction>
           <ContextAction icon="sparkle" disabled={!selected.trim()} onClick={() => { setMenu(null); askAbout(selected.trim()); }}>Ask about the selection</ContextAction>
           <hr />
           {(["Format", "Paragraph", "Insert"] as const).map(category =>
-            <ContextAction key={category} icon={groupIcon[category]} more onClick={() => showGroup(category)}>{category}</ContextAction>)}
+            <ContextSubmenu key={category} icon={groupIcon[category]} label={category} open={group === category}
+              onOpen={() => setGroup(category)} onClose={() => setGroup(g => (g === category ? null : g))}>
+              {GROUPS[category].map(({ format, icon, hint }) => <ContextAction key={format} icon={icon} hint={hint} onClick={() => run(format)}>{format}</ContextAction>)}
+            </ContextSubmenu>)}
           <hr />
           <ContextAction icon="scissors" hint="Ctrl+X" disabled={!selected} onClick={() => void clipboard("cut")}>Cut</ContextAction>
           <ContextAction icon="copy" hint="Ctrl+C" disabled={!selected} onClick={() => void clipboard("copy")}>Copy</ContextAction>
           <ContextAction icon="clipboard" hint="Ctrl+V" onClick={() => void clipboard("paste")}>Paste</ContextAction>
           <ContextAction icon="select-all" hint="Ctrl+A" onClick={() => { setMenu(null); selectAll(); }}>Select all</ContextAction>
-        </>}
+        </>
       </ContextActions>
     </div>}
     {message && <p className="muted format-message" role="status">{message}</p>}
@@ -182,7 +193,7 @@ export function FormatSelection({ apply, focus, selection, replace, selectAll, p
       <label>Note name<input required autoFocus value={extract.name} onChange={e => setExtract(value => ({ ...value, name: e.target.value, error: "" }))} /></label>
       {extract.error ? <p className="form-error" role="alert">{extract.error}</p> : null}
       <div className="folder-actions"><button type="button" className="btn" onClick={() => { extractDialog.current?.close(); focus(); }}>Cancel</button>
-        <button className="btn btn-primary" disabled={!extract.name.trim() || extract.busy}><Icon name="plus" />{extract.busy ? "Adding…" : "Add note"}</button></div>
+        <button className="btn btn-primary" disabled={!extract.name.trim() || extract.busy}><Icon name="plus" />{extract.busy ? "Adding" : "Add note"}</button></div>
     </form></dialog>
   </>;
 }

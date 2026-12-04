@@ -2,9 +2,10 @@
    next agent by its fill (DEC-057), with its own avatar (DEC-069). Its actions are icon buttons
    named by their hover tips. A panel opened from a tile (the check's result, check-ins, memory and
    skills) is the next fill step inside it, and its controls the step after that. */
+/* A list fills the page, as every page of lists does (Will, 4 December: "should take up whole
+   space"; docs/ui-rules.md). Only running text keeps a reading width. */
 .agents-page {
-  max-width: 72rem;
-  margin-inline: auto;
+  max-width: none;
 }
 
 .agents-roster {

@@ -42,6 +42,17 @@ body:has(.review-bar) .chat-layout { height: calc(100dvh - var(--topbar-h) - var
 .chat-new { display: grid; align-content: center; gap: 6px; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 32px 28px 48px; }
 .chat-hello { margin: 0; font-size: 26px; }
 .chat-new > .muted { margin: 0 0 14px; }
+/* Examples under a new chat's composer (Will, 4 December): two groups side by side, each a
+   column of filled tiles, one above the other on a narrow screen. */
+.chat-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; gap: 16px 12px; margin-top: 22px; }
+.chat-examples h2 { margin: 0 0 8px; color: var(--ink-3); font-size: 12.5px; font-weight: 600; }
+.chat-examples ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chat-examples li { display: flex; min-width: 0; }
+.chat-example { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4px 8px; width: 100%; min-height: 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--fill-1); color: var(--ink); font-weight: 400; text-align: left; white-space: normal; }
+.chat-example:hover:not(:disabled) { background: var(--fill-2); }
+.chat-example .i { align-self: center; color: var(--accent-ink); }
+.chat-example strong { font-size: 13.5px; font-weight: 600; }
+.chat-example span { grid-column: 1 / -1; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
 
 /* Settings sidebar */
 .side-section { display: grid; gap: 10px; padding-bottom: 16px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }

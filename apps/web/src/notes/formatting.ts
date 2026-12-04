@@ -59,3 +59,17 @@ export const extractName = (text: string) => {
   const cut = line.slice(0, 60);
   return (cut.lastIndexOf(" ") > 20 ? cut.slice(0, cut.lastIndexOf(" ")) : cut).trim();
 };
+
+/**
+ * A selection as the menu names it and searches for it: its first line, without Markdown's marks
+ * (a link's brackets, emphasis, a heading's #), cut short.
+ */
+export const quoted = (text: string) => {
+  const line = (text.trim().split(/\r?\n/)[0] ?? "")
+    .replace(/!?\[\[([^\]|#]*)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g, (_, target: string, alias?: string) => alias || target)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/, "")
+    .replace(/\[\[|\]\]|[*_~`]+|==/g, "")
+    .trim();
+  return line.length > 24 ? `${line.slice(0, 23).trimEnd()}…` : line;
+};

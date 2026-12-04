@@ -22,7 +22,8 @@ test("desktop web tabs have independent history and all guests close on workspac
   const dir = await tempDir("nexus-web-tabs-"), ws = join(dir, "workspace"), other = join(dir, "second");
   await mkdir(ws); await mkdir(other);
   await writeFile(join(ws, "Links.md"), "[North](https://north.example.test/one) and [South](https://south.example.test/one)");
-  const env = { ...process.env, NEXUS_WORKSPACE: ws, NEXUS_PROFILE_DIR: join(dir, "profile") } as Record<string, string>;
+  // The note opens in Preview, where its links are links: the product opens notes in Edit (DEC-132).
+  const env = { ...process.env, NEXUS_WORKSPACE: ws, NEXUS_PROFILE_DIR: join(dir, "profile"), NEXUS_NOTE_OPENS_IN: "preview" } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ executablePath: createRequire(import.meta.url)("electron") as string, args: [resolve("apps/desktop/dist/main.cjs")], env });
   try {

@@ -8,6 +8,7 @@ import { ArchiveBoardDialog, DeleteBoardDialog, useBoardLifecycle } from "../iss
 import { MenuButton } from "../shell/Menu";
 import { Icon } from "../components/Icon";
 import { ChatBesidePage } from "../ask/chatSlot";
+import { notify } from "../shell/actionCards";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -25,7 +26,7 @@ export function ProjectsPage() {
   }, [params, projects.data, navigate]);
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
-  // "Add project…" from a board's menus: the form's first field, ready to type.
+  // "Add project" from a board's menus: the form's first field, ready to type.
   const keyField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (params.get("new") !== "project" || !projects.isSuccess) return;
@@ -34,7 +35,7 @@ export function ProjectsPage() {
   }, [params, projects.isSuccess]);
   const create = useMutation({
     mutationFn: () => api.post<Project>("/projects", { key: key.trim().toUpperCase(), name: name.trim() }),
-    onSuccess: (p) => { void client.invalidateQueries({ queryKey: ["projects"] }); navigate(`/projects/${p.key}`); },
+    onSuccess: (p) => { void client.invalidateQueries({ queryKey: ["projects"] }); notify(`Added the board “${p.name}” (${p.key})`); navigate(`/projects/${p.key}`); },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
   // Archived boards are listed apart, with Restore (DEC-052).
@@ -86,8 +87,8 @@ export function ProjectsPage() {
                   { key: "list", label: "Open as a list (Backlog)", onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}?view=backlog`) },
                   { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(p.id)}`) },
                   { key: "sep", separator: true },
-                  { key: "archive", label: "Archive board…", onSelect: () => setDialog({ kind: "archive", project: p }) },
-                  { key: "delete", label: <span className="menu-danger">Delete board…</span>, onSelect: () => setDialog({ kind: "delete", project: p }) },
+                  { key: "archive", label: "Archive board", onSelect: () => setDialog({ kind: "archive", project: p }) },
+                  { key: "delete", label: <span className="menu-danger">Delete board</span>, onSelect: () => setDialog({ kind: "delete", project: p }) },
                 ]} />
             </li>
           ))}

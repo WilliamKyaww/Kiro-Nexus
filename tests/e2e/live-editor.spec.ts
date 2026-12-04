@@ -36,8 +36,21 @@ test("editor actions format the draft and split preview stays aligned", async ({
     const menu = page.getByRole("menu", { name: "Editor actions" });
     await expect(menu).toBeVisible();
     if (shots) await page.screenshot({ path: join(shots, "notes-context.png") });
+    // Format, Paragraph and Insert open beside the menu on hover (DEC-132), inside the window.
+    await menu.getByRole("menuitem", { name: "Paragraph", exact: true }).hover();
+    const paragraph = page.getByRole("menu", { name: "Paragraph" });
+    await expect(paragraph.getByRole("menuitem", { name: "Heading 2" })).toBeVisible();
+    const fly = (await paragraph.boundingBox())!;
+    expect(fly.y + fly.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    expect(fly.x + fly.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     await menu.getByRole("menuitem", { name: "Format", exact: true }).click();
     await expect(page.getByRole("menu", { name: "Format" }).getByRole("menuitem", { name: "Strikethrough" })).toBeVisible();
+    await expect(page.getByRole("menu", { name: "Format" }).getByRole("menuitem", { name: /^Bold/ })).toBeFocused();
+    await expect(paragraph).toBeHidden();
+    // Escape closes the group first, then the menu.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu", { name: "Format" })).toBeHidden();
+    await expect(menu.getByRole("menuitem", { name: "Format", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(editor).toBeFocused();
     await editor.press("Control+End");
@@ -172,7 +185,7 @@ test("the editor's menu has an icon on every item, searches for the selection an
     await pick();
     await source.press("Shift+F10");
     const menu = page.getByRole("menu", { name: "Editor actions" });
-    await expect(menu.getByRole("menuitem")).toHaveText([/^Add note link/, /^Add external link/, "Search for “Tide tables”", "Extract selection to a new note…",
+    await expect(menu.getByRole("menuitem")).toHaveText([/^Add note link/, /^Add external link/, "Search for “Tide tables”", "Extract selection to a new note",
       "Ask about the selection", "Format", "Paragraph", "Insert", /^Cut/, /^Copy/, /^Paste/, /^Select all/]);
     await expect(menu.locator('[role="menuitem"]:not(:has(svg))')).toHaveCount(0);
     await menu.getByRole("menuitem", { name: "Search for “Tide tables”" }).click();
@@ -182,13 +195,13 @@ test("the editor's menu has an icon on every item, searches for the selection an
     // Extract: the selection becomes a note beside this one, and a link takes its place.
     await pick();
     await source.press("Shift+F10");
-    await menu.getByRole("menuitem", { name: "Extract selection to a new note…" }).click();
+    await menu.getByRole("menuitem", { name: "Extract selection to a new note" }).click();
     const extract = page.getByRole("dialog", { name: "Extract to a new note" });
     await expect(extract.getByLabel("Note name")).toHaveValue("Tide tables");
     await extract.getByRole("button", { name: "Add note" }).click();
     await expect(extract).toBeHidden();
     await expect(source).toHaveValue("# Harbour\n\n[[Tide tables]]\n\nKeep the rest.\n");
-    await expect(page.getByRole("status").filter({ hasText: "Added Tide tables." })).toBeVisible();
+    await expect(page.getByTestId("action-toast").filter({ hasText: "Added “Tide tables”" })).toBeVisible();
     expect(await readFile(join(ws, "Field", "Tide tables.md"), "utf8")).toBe("Tide tables\n");
   } finally { await service.stop(); await rm(dir, { recursive: true, force: true }); }
 });

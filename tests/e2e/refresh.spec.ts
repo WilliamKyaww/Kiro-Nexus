@@ -56,8 +56,16 @@ test("timetable: the sample week, a class added from a slot, filters, the person
   const grid = page.getByRole("grid", { name: "Week timetable" });
   await expect(grid.getByRole("button", { name: /^Algorithms lecture, Monday 09:15 to 10:45/ })).toBeVisible();
 
+  // The mark follows the half hour under the pointer, as the form fills it in (Will, 4 December).
+  const slot = grid.getByRole("button", { name: "Add at 14:00 on Wednesday" });
+  const box = (await slot.boundingBox())!;
+  await slot.hover({ position: { x: 10, y: box.height - 6 } });
+  await expect(grid.locator(".tt-aim")).toHaveText("14:30 – 15:30");
+  await slot.hover({ position: { x: 10, y: 5 } });
+  await expect(grid.locator(".tt-aim")).toHaveText("14:00 – 15:00");
+
   // Add a class from the Wednesday 14:00 slot.
-  await grid.getByRole("button", { name: "Add at 14:00 on Wednesday" }).click({ position: { x: 10, y: 5 } });
+  await slot.click({ position: { x: 10, y: 5 } });
   const form = page.getByRole("form", { name: "Add to your timetable" });
   await form.getByLabel("Title").fill("Fictional study group");
   await form.getByLabel("Type").selectOption("tutorial");
@@ -236,7 +244,8 @@ test("calendar: a timed event drags to another day and time, its end drags longe
   await page.mouse.up();
   await expect.poll(async () => (await stored()).start.dateTime).toBe("2026-12-10T11:30:00.000Z");
   expect((await stored()).end.dateTime).toBe("2026-12-10T12:30:00.000Z");
-  await expect(page.getByRole("status").filter({ hasText: "Moved Fictional design review" })).toContainText("11:30–12:30");
+  // A corner card says where it went, with Undo (DEC-131).
+  await expect(page.getByTestId("action-toast").filter({ hasText: "Moved “Fictional design review”" })).toContainText("11:30–12:30");
   // The drop did not open the details or a new event.
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -248,31 +257,42 @@ test("calendar: a timed event drags to another day and time, its end drags longe
   await page.mouse.up();
   await expect.poll(async () => (await stored()).end.dateTime).toBe("2026-12-10T13:00:00.000Z");
   expect((await stored()).start.dateTime).toBe("2026-12-10T11:30:00.000Z");
+  // Ctrl+Z outside a text field takes the resize back, and Ctrl+Shift+Z does it again.
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await stored()).end.dateTime).toBe("2026-12-10T12:30:00.000Z");
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(async () => (await stored()).end.dateTime).toBe("2026-12-10T13:00:00.000Z");
 
   // A click without movement still opens the details.
   await block.getByRole("button", { name: /Fictional design review/ }).click();
   await expect(block.getByRole("button", { name: /Fictional design review/ })).toHaveAttribute("aria-expanded", "true");
 });
 
-test("board undo: a move offers Undo, which moves the card back, and Ctrl+Z does the same outside text fields", async ({ page }) => {
+test("board undo: a move offers Undo in a corner card, then Redo, and Ctrl+Z does the same outside text fields", async ({ page }) => {
   svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
   const api = await apiSession(svc);
   const status = async () => (await api("GET", "/issues/NEX-1")).body.status as string;
   await page.goto(await launchUrl(svc));
   await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
   const card = page.getByTestId("card-NEX-1");
-  const toast = page.getByRole("group", { name: "Undo the last move" });
+  // The corner cards (DEC-131) replaced the board's own Undo bar.
+  const toast = (text: string) => page.getByTestId("action-toast").filter({ hasText: text });
 
   await card.focus();
   await page.keyboard.press("Alt+ArrowRight");
   await expect(page.locator(".board-announce")).toHaveText("NEX-1 moved to Done.");
   await expect.poll(status).toBe("done");
-  await expect(toast).toContainText("NEX-1 moved to Done.");
+  await expect(toast("NEX-1 moved to Done.")).toBeVisible();
   if (process.env.NEXUS_REFINEMENT_SHOTS) await page.screenshot({ path: join(process.env.NEXUS_REFINEMENT_SHOTS, "board-undo.png") });
-  await toast.getByRole("button", { name: "Undo" }).click();
+  await toast("NEX-1 moved to Done.").getByRole("button", { name: "Undo" }).click();
   await expect.poll(status).toBe("in_progress");
   await expect(page.locator(".board-announce")).toHaveText("NEX-1 moved to In progress.");
-  await expect(toast).toBeHidden(); // undoing is not itself undoable
+  // Undone, it offers Redo, which moves the card again.
+  await toast("Undone: NEX-1 moved to Done.").getByRole("button", { name: "Redo" }).click();
+  await expect.poll(status).toBe("done");
+  await expect(toast("Redone: NEX-1 moved to Done.")).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect.poll(status).toBe("in_progress");
 
   await card.focus();
   await page.keyboard.press("Alt+ArrowRight");
@@ -280,6 +300,8 @@ test("board undo: a move offers Undo, which moves the card back, and Ctrl+Z does
   await page.keyboard.press("Control+z");
   await expect.poll(status).toBe("in_progress");
   await expect(card).toBeFocused();
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(status).toBe("done");
 });
 
 test("properties: front matter shows as editable properties above the preview, saves as YAML, and odd YAML stays read-only", async ({ page }) => {
@@ -418,7 +440,7 @@ test("board: Switch board lists every project and offers Add project; Board acti
   await expect(page.getByRole("heading", { name: "FIC Fictional side project" })).toBeVisible();
 
   await page.getByRole("button", { name: "Board actions" }).click();
-  await page.getByRole("menuitem", { name: "Rename project…" }).click();
+  await page.getByRole("menuitem", { name: "Rename project" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Board actions" }).click();
@@ -481,7 +503,7 @@ test("boards: archive hides a board and its issues from the side bar, switcher a
   // Archive NEX from its board menu.
   await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
   await page.getByRole("button", { name: "Board actions" }).click();
-  await page.getByRole("menuitem", { name: "Archive board…" }).click();
+  await page.getByRole("menuitem", { name: "Archive board" }).click();
   await page.getByRole("dialog", { name: "Archive NEX" }).getByRole("button", { name: "Archive board" }).click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(rail.getByRole("link", { name: /Nexus hackathon/ })).toHaveCount(0);
@@ -499,7 +521,7 @@ test("boards: archive hides a board and its issues from the side bar, switcher a
   // Delete FIC: the button waits for its key.
   await page.goto(`http://127.0.0.1:${svc.port}/projects/FIC`);
   await page.getByRole("button", { name: "Board actions" }).click();
-  await page.getByRole("menuitem", { name: "Delete board…" }).click();
+  await page.getByRole("menuitem", { name: "Delete board" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete FIC" });
   const remove = dialog.getByRole("button", { name: "Delete board" });
   await expect(remove).toBeDisabled();
@@ -556,7 +578,7 @@ test("2 December: Add issue is a popup that keeps the board; a card deletes afte
 
   // Delete asks first, then the note waits 30 days in Recently deleted; Delete now ends that.
   await files.getByTitle("Rowan.md", { exact: true }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await page.getByRole("dialog", { name: "Delete Rowan?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(files.getByTitle("Rowan.md", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Recently deleted", exact: true }).click();

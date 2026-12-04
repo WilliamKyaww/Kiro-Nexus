@@ -9,6 +9,7 @@ import { notificationsKey, useNotifications } from "../notifications/notificatio
 import { AppearanceSettings } from "../theme/AppearanceSettings";
 import { Toggle } from "../components/Toggle";
 import { WorkspaceSettings } from "./WorkspacePage";
+import { notify } from "../shell/actionCards";
 
 type Cap = "unknown" | "yes" | "no" | "error";
 export interface ProviderView {
@@ -69,10 +70,12 @@ export function SettingsPage() {
     onSuccess: ({ profile }) => { setMessage(`Tested ${profile.name}: tool calling ${capLabel(profile.capabilities.toolCalling).toLowerCase()}, structured output ${capLabel(profile.capabilities.structuredOutput).toLowerCase()}.`); void refresh(); },
     onError: (e) => { setMessage(e instanceof ApiError ? `Test failed: ${e.message}` : "Test failed."); void refresh(); },
   });
-  const select = useMutation({ mutationFn: (id: string) => api.post(`/providers/${encodeURIComponent(id)}/select`), onSuccess: () => void refresh() });
+  const select = useMutation({ mutationFn: (id: string) => api.post(`/providers/${encodeURIComponent(id)}/select`),
+    onSuccess: (_, id) => { void refresh(); notify(`Chat and Ask now use ${providers.data?.profiles.find((p) => p.id === id)?.name ?? "that provider"}`); } });
+  // Removing says so in a corner card (DEC-131); the line here keeps test results.
   const remove = useMutation({
     mutationFn: async (id: string) => { await api.del(`/providers/${encodeURIComponent(id)}`); },
-    onSuccess: () => { setMessage("Profile removed, and its key deleted."); void refresh(); },
+    onSuccess: () => { notify("Removed the provider, and deleted its key."); void refresh(); },
   });
 
   return (
@@ -161,7 +164,7 @@ function ProviderRow({ profile: p, selected, onUse, onTest, onRemove, testing, t
       </div>
       <div className="provider-actions">
         {!selected ? <button type="button" className="btn" onClick={onUse}>Use this provider</button> : null}
-        <button type="button" className="btn" onClick={onTest} disabled={testing || !p.hasKey}>{testingThis ? "Testing…" : "Test"}</button>
+        <button type="button" className="btn" onClick={onTest} disabled={testing || !p.hasKey}>{testingThis ? "Testing" : "Test"}</button>
         {keyOpen ? null : <button type="button" className="btn" onClick={() => setKeyOpen(true)}>{p.hasKey ? "Replace key" : "Add key"}</button>}
         <button type="button" className="btn" onClick={onRemove}>Remove</button>
       </div>

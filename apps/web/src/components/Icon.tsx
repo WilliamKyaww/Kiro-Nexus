@@ -84,10 +84,20 @@ const PATHS = {
   "select-all": <path d="M5 8.5V5h3.5M15.5 5H19v3.5M19 15.5V19h-3.5M8.5 19H5v-3.5M11 5h2M11 19h2M5 11v2M19 11v2" />,
   bold: <path d="M7.5 5h5.5a3.5 3.5 0 0 1 0 7H7.5zm0 7h6.5a3.5 3.5 0 0 1 0 7H7.5z" />,
   heading: <path d="M6.5 5v14M17.5 5v14M6.5 12h11" />,
+  // The editor's Format, Paragraph and Insert items (DEC-132).
+  italic: <path d="M10 5h8M6 19h8M14.5 5 9.5 19" />,
+  strike: <path d="M5 12h14M16.5 7.5C16 6 14.4 5 12.3 5 9.6 5 8 6.4 8 8.2c0 1.3.8 2.3 2.4 2.9M8 16.5c.6 1.6 2.2 2.5 4.4 2.5 2.7 0 4.3-1.4 4.3-3.3 0-.8-.3-1.5-.9-2" />,
+  code: <path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4" />,
+  "code-block": <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="m10 10-2.5 2.5L10 15M14 10l2.5 2.5L14 15" /></>,
+  quote: <path d="M5.5 5v14M10 7.5h9M10 12h9M10 16.5h6" />,
+  "list-ordered": <path d="M10 6.5h10M10 12h10M10 17.5h10M4 5.5l1.5-1v4.5M4 9h3M4 13.5c0-.8.7-1.5 1.5-1.5S7 12.6 7 13.4c0 1.1-3 1.9-3 3.6h3" />,
+  "list-task": <path d="m4 6.5 1.5 1.5L8 5.5M4 16.5l1.5 1.5 2.5-2.5M11 7h9M11 17h9" />,
   insert: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></>,
   extract: <path d="M13.5 3.5H7a.5.5 0 0 0-.5.5v16a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5v-6M14 10l6.5-6.5M15.5 3.5h5v5" />,
   // A table: GitHub-flavoured tables in the live preview (DEC-123).
   table: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 10h17M3.5 14.5h17M10 10v9" /></>,
+  chart: <path d="M4 20h16M7 16.5V12M12 16.5V6M17 16.5V9.5" />,
+  poster: <><rect x="5" y="3.5" width="14" height="17" rx="2" /><path d="M8.5 8h7M8.5 11.5h4.5M8.5 16h7" /></>,
   // A timetable block's popup (DEC-124): where it is, how it repeats, and its module.
   pin: <><path d="M12 20.5s-6.5-5.4-6.5-10.5a6.5 6.5 0 0 1 13 0c0 5.1-6.5 10.5-6.5 10.5z" /><circle cx="12" cy="10" r="2.4" /></>,
   repeat: <path d="M16.5 3.5 19 6l-2.5 2.5M5 11.5V10a4 4 0 0 1 4-4h10M7.5 20.5 5 18l2.5-2.5M19 12.5V14a4 4 0 0 1-4 4H5" />,

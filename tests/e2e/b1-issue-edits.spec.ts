@@ -74,7 +74,7 @@ test("a save acknowledges only the submitted values; typing during the save stay
   await page.goto(`http://127.0.0.1:${svc!.port}/issues/NEX-1`);
   await title(page).fill("First title");
   await page.getByRole("button", { name: "Save issue" }).click();
-  await expect(page.getByRole("button", { name: "Saving…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Saving" })).toBeVisible();
   await title(page).fill("Newer title typed during the save");
   await description(page).fill("Description typed during the save");
   await expect.poll(async () => (await nex1()).title).toBe("First title");

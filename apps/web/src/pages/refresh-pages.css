@@ -138,12 +138,6 @@
 
 
 
-/* ---------- Undo the last board move (D6) ---------- */
-.undo-toast { position: fixed; right: 24px; bottom: calc(var(--review-bar-h, 0px) + 20px); z-index: 30; display: flex; align-items: center; gap: 10px; max-width: min(480px, calc(100vw - 48px)); padding: 7px 6px 7px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; }
-.undo-toast > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.undo-toast .btn { flex: none; }
-@media (max-width: 720px) { .undo-toast { right: 12px; left: 12px; max-width: none; } }
-
 /* ---------- Sticky page headers (nexus-refresh, 2 December): a page's title and its actions stay
    in place while the page scrolls. The header reaches over the panel's padding, so content never
    shows around it. ---------- */

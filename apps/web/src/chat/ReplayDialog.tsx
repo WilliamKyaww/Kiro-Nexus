@@ -87,7 +87,7 @@ export function ReplayDialog({ id, action, source, revision, reload, onClose }: 
     footer={<>
       <button className="btn" type="button" disabled={pending} onClick={onClose}>Cancel</button>
       <button className="btn btn-primary" type="button" disabled={pending || staleRoute || error?.stale} onClick={() => void send()}>
-        {pending ? "Sending…" : edit ? "Send revision" : "Regenerate"}
+        {pending ? "Sending" : edit ? "Send revision" : "Regenerate"}
       </button>
     </>}>
     {edit

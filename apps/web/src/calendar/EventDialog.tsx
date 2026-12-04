@@ -5,12 +5,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { EventCategory, type EventView, type Issue, type Project } from "@nexus/schema";
+import { EventCategory, type EventPatch, type EventView, type Issue, type Project } from "@nexus/schema";
 import { ApiError, api, notePathParam } from "../api";
 import { baseValuesFor, describeWhen, editFromForm, endNote, eventCategoryLabel, formFor, formZone, noteName, requestFromForm, type EventForm, type FormField } from "./events";
 import { clockMinutes, minuteClock } from "./timeBlocks";
 import { eventsKey } from "./useEvents";
 import "./calendar.css";
+import { notifyEventAdded, notifyEventChanged, notifyEventDeleted } from "./eventActions";
 
 export interface EventDialogProps {
   /** null for a new event. */
@@ -95,12 +96,25 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
     mutationFn: ({ body, from }: { body: object; from: EventView | null }) => (from
       ? api.patch<EventView>(`/events/${encodeURIComponent(from.id)}`, { baseRevision: from.revision, ...body })
       : api.post<EventView>("/events", body)),
-    onSuccess: async (saved) => { await refresh(); close({ saved }); },
+    // A corner card says what was done, with Undo (DEC-131).
+    onSuccess: async (saved, { body, from }) => {
+      await refresh(); close({ saved });
+      if (!from) notifyEventAdded(client, saved);
+      else {
+        const { patch, baseValues } = body as { patch: EventPatch; baseValues: EventPatch };
+        notifyEventChanged(client, saved.id, `Updated “${saved.title}”`, patch, baseValues);
+      }
+    },
     onError: failed,
   });
   const remove = useMutation({
-    mutationFn: (from: EventView) => api.del<{ ok: true }>(`/events/${encodeURIComponent(from.id)}?baseRevision=${from.revision}`),
-    onSuccess: async () => { await refresh(); close({ deleted: true }); },
+    // What was stored is read first, so Undo can add it again.
+    mutationFn: async (from: EventView) => {
+      const stored = await api.get<EventView>(`/events/${encodeURIComponent(from.id)}`).catch(() => from);
+      await api.del<{ ok: true }>(`/events/${encodeURIComponent(from.id)}?baseRevision=${from.revision}`);
+      return stored;
+    },
+    onSuccess: async (stored) => { await refresh(); close({ deleted: true }); notifyEventDeleted(client, stored); },
     onError: failed,
   });
   const created = opened ? null : requestFromForm(form, zone);

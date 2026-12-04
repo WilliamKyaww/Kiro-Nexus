@@ -6,6 +6,7 @@ import type { Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Modal } from "../components/Modal";
+import { notify } from "../shell/actionCards";
 
 export function useBoardLifecycle() {
   const client = useQueryClient();
@@ -15,12 +16,25 @@ export function useBoardLifecycle() {
   const archive = useMutation({
     mutationFn: ({ project, archived }: { project: Project; archived: boolean; after?: () => void }) =>
       api.post<Project>(`/projects/${encodeURIComponent(project.id)}/archive`, { archived, baseRevision: project.revision }),
-    onSuccess: (_result, { after }) => { after?.(); void refresh(); },
+    // A corner card says so; Undo archives or restores it back (DEC-131).
+    onSuccess: (_result, { project, archived, after }) => {
+      after?.(); void refresh();
+      const flip = (to: boolean) => async () => {
+        const now = (await api.get<{ projects: Project[] }>("/projects")).projects.find((p) => p.id === project.id);
+        if (!now) throw new Error(`${project.name} is no longer in this workspace.`);
+        await api.post<Project>(`/projects/${encodeURIComponent(project.id)}/archive`, { archived: to, baseRevision: now.revision });
+        await refresh();
+      };
+      notify(archived ? `Archived the board “${project.name}”` : `Restored the board “${project.name}”`, { undo: flip(!archived), redo: flip(archived) });
+    },
   });
   const remove = useMutation({
     mutationFn: ({ project, confirmKey }: { project: Project; confirmKey: string; after?: () => void }) =>
       api.post<{ key: string; issues: number }>(`/projects/${encodeURIComponent(project.id)}/delete`, { baseRevision: project.revision, confirmKey }),
-    onSuccess: (_result, { after }) => { after?.(); void refresh(); },
+    onSuccess: (result, { project, after }) => {
+      after?.(); void refresh();
+      notify(`Deleted the board “${project.name}” and its ${result.issues === 1 ? "issue" : `${result.issues} issues`}`);
+    },
   });
   return { archive, remove };
 }

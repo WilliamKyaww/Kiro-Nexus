@@ -5,6 +5,8 @@ import { api, ApiError } from "../api";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { WEEKDAYS } from "./layout";
+import { useQueryClient } from "@tanstack/react-query";
+import { entryFields, timetableCards } from "./timetableActions";
 
 export const kindLabel: Record<TimetableKind, string> = {
   lecture: "Lecture", lab: "Lab", seminar: "Seminar", tutorial: "Tutorial", workshop: "Workshop", drop_in: "Drop-in",
@@ -34,6 +36,7 @@ export function EntryDialog({ open, entry, copy, weekday, start, owner, modules,
   open: boolean; entry: TimetableEntry | null; copy?: TimetableEntry | null; weekday: number; start: string; owner: string; modules: TimetableModule[]; owners: string[];
   onClose: () => void; onSaved: (message: string) => void;
 }) {
+  const client = useQueryClient();
   const [form, setForm] = useState(blank(weekday, start, owner));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,8 +59,12 @@ export function EntryDialog({ open, entry, copy, weekday, start, owner, modules,
       location: form.location.trim() || null, notes: form.notes.trim() || null, from: form.from || null, until: form.until || null, hue: form.hue,
     };
     try {
-      if (entry) await api.patch(`/timetable/entries/${entry.id}`, { baseRevision: entry.revision, patch: body });
-      else await api.post("/timetable/entries", body);
+      // A corner card says so, with Undo (DEC-131).
+      const cards = timetableCards(client);
+      if (entry) {
+        await api.patch(`/timetable/entries/${entry.id}`, { baseRevision: entry.revision, patch: body });
+        cards.changed(entry.id, `Updated “${body.title}”`, entryFields(entry), body);
+      } else cards.added(await api.post<TimetableEntry>("/timetable/entries", body));
       onSaved(entry ? `Saved ${body.title}.` : `Added ${body.title}.`);
       onClose();
     } catch (err) { setError(err instanceof ApiError ? err.message : "Could not save it."); } finally { setSaving(false); }
@@ -67,7 +74,7 @@ export function EntryDialog({ open, entry, copy, weekday, start, owner, modules,
     <Modal open={open} onClose={onClose} title={entry ? "Edit entry" : "Add to your timetable"} wide footer={
       <>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="tt-entry-form" className="btn btn-primary" disabled={saving || !form.title.trim()}>{saving ? "Saving…" : entry ? "Save" : "Add to timetable"}</button>
+        <button type="submit" form="tt-entry-form" className="btn btn-primary" disabled={saving || !form.title.trim()}>{saving ? "Saving" : entry ? "Save" : "Add to timetable"}</button>
       </>
     }>
       <form id="tt-entry-form" className="form-stack" onSubmit={(e) => void submit(e)} aria-label={entry ? "Edit entry" : "Add to your timetable"}>

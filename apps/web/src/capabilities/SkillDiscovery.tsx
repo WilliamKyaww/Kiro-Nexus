@@ -356,7 +356,7 @@ export function SkillBrowser({ query, workspaceId, installed, onSaved }: {
                     <span className="cap-collection-licence">{item.licence ?? "No licence"}</span>
                     {open
                       ? <button type="button" className="btn btn-sm" aria-expanded="true" aria-label={`Hide ${name}`} onClick={() => setRepository(null)}>Hide</button>
-                      : <button type="button" className="btn btn-sm" aria-expanded="false" disabled={busy} aria-label={`Browse ${name}`} onClick={() => openRepository(name, at)}>{reading ? "Reading…" : "Browse"}</button>}
+                      : <button type="button" className="btn btn-sm" aria-expanded="false" disabled={busy} aria-label={`Browse ${name}`} onClick={() => openRepository(name, at)}>{reading ? "Reading" : "Browse"}</button>}
                   </div>
                   {statusAt(at)}
                   {listingAt(at)}

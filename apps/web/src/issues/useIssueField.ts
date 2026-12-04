@@ -4,6 +4,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Issue, IssuePatch, IssueView } from "@nexus/schema";
 import { ApiError, api } from "../api";
+import { notifyIssueChange } from "./issueActions";
 
 export function useIssueField() {
   const client = useQueryClient();
@@ -13,6 +14,11 @@ export function useIssueField() {
     mutationFn: ({ issue, patch, base }: { issue: Issue; patch: IssuePatch; base?: { revision: number; values: IssuePatch } }) => {
       const baseValues = base?.values ?? Object.fromEntries(Object.keys(patch).map((f) => [f, issue[f as keyof IssuePatch]])) as IssuePatch;
       return api.patch<IssueView>(`/issues/${encodeURIComponent(issue.key)}`, { baseRevision: base?.revision ?? issue.revision, patch, baseValues });
+    },
+    // A corner card says what changed, with Undo (DEC-131).
+    onSuccess: (_, { issue, patch, base }) => {
+      const before = base?.values ?? Object.fromEntries(Object.keys(patch).map((f) => [f, issue[f as keyof IssuePatch] ?? null])) as IssuePatch;
+      notifyIssueChange(client, issue.key, patch, before);
     },
     onSettled: async () => {
       await Promise.all([

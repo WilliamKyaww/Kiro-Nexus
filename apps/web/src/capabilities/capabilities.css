@@ -2,7 +2,9 @@
    filled column beside the detail, the chosen row takes the accent's soft fill, and operations,
    connectors and skill text are tiles. The skills hub (DEC-110) is a page of filled sections:
    a search and link field, recommended cards, starred collections and hubs on the web. */
-.capability-page { max-width: 76rem; margin-inline: auto; }
+/* A list fills the page, as every page of lists does (Will, 4 December: "should take up whole
+   space"; docs/ui-rules.md). Only running text keeps a reading width. */
+.capability-page { max-width: none; }
 .capability-page .page-head { gap: 12px; align-items: end; flex-wrap: wrap; }
 .cap-agent { display: grid; gap: 4px; min-width: min(13rem, 100%); color: var(--ink-3); font-size: 13px; font-weight: 550; }
 .cap-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-block: 20px 14px; }

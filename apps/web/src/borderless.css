@@ -90,7 +90,7 @@ input:where(:not([type="checkbox"], [type="radio"])):where(:focus), select:where
 .panel { border-color: transparent; }
 
 /* Floating things: raised and shadowed, never outlined. */
-.menu, .popover, .note-context, .cal-popover, .command-palette, .selection-float, .selection-format, .link-suggest, .undo-toast, .hover-tip { border-color: transparent; }
+.menu, .popover, .note-context, .cal-popover, .command-palette, .selection-float, .selection-format, .link-suggest, .action-toast, .hover-tip { border-color: transparent; }
 dialog:modal:not(.chat-panel):not(.command-palette) { border-color: transparent; }
 .modal-foot { border-top-color: transparent; }
 .hover-tip, [data-theme="dark"] .hover-tip { border-color: transparent; }

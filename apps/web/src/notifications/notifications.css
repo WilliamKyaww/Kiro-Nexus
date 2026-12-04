@@ -2,7 +2,9 @@
    "Notifications and settings"). Centred at 860 px; groups are small headings over boxed rows.
    Missed reminders are not amber: amber means only a change awaiting review. Tokens only. */
 
-.notifications.page { max-width: 860px; margin-inline: auto; }
+/* A list fills the page, as every page of lists does (Will, 4 December: "should take up whole
+   space"; docs/ui-rules.md). Only running text keeps a reading width. */
+.notifications.page { max-width: none; }
 .notifications .view-head { flex-wrap: nowrap; }
 .notif-title { min-width: 0; }
 .notif-title .sub { max-width: 62ch; font-size: 13px; line-height: 1.5; }

@@ -6,6 +6,8 @@ import { drafts } from "./drafts";
 
 interface TabState { open: string[]; closed: string[] }
 const prefix = "nexus.note-tabs.v1:";
+/** The note each workspace's tab strip last showed, or null for none. */
+const inView = new Map<string, string | null>();
 function read(workspace: string): TabState {
   const paths = (value: unknown) => Array.isArray(value) ? [...new Set(value.filter((p): p is string => typeof p === "string" && p.length <= 512 && /\.md$/i.test(p)))] : [];
   try { const data = JSON.parse(sessionStorage.getItem(prefix + workspace) ?? "{}"); return { open: paths(data.open), closed: paths(data.closed) }; }
@@ -23,8 +25,19 @@ export function NoteTabs({ workspace, current, notes, onNew }: { workspace: stri
     try { sessionStorage.setItem(prefix + workspace, JSON.stringify(value)); } catch { /* Keep this view usable without storage. */ }
   };
   const selected = current && available(current) ? current : null;
+  // Opening a note shows it in the tab in view (Will, 4 December 2026, DEC-132), as Manuscript's
+  // tabs do. A note that has a tab switches to it. A new note, one opened with Ctrl or the middle
+  // button, and a reopened tab get a tab of their own, and a tab with an unsaved draft is kept.
+  // The editor, and this strip with it, starts afresh for each note, so the note in view is kept
+  // outside it.
   useLayoutEffect(() => {
-    if (selected && !tabs.open.includes(selected)) update({ open: [...open, selected], closed: closed.filter(p => p !== selected) });
+    const previous = inView.get(workspace);
+    inView.set(workspace, selected);
+    if (!selected || previous === selected || tabs.open.includes(selected)) return;
+    const own = (location.state as { newTab?: boolean } | null)?.newTab === true;
+    const at = previous && !own && !drafts.get(workspace, previous) ? tabs.open.indexOf(previous) : -1;
+    const next = at >= 0 ? tabs.open.map((p, i) => (i === at ? selected : p)).filter(available) : [...open, selected];
+    update({ open: next, closed: closed.filter(p => p !== selected) });
   }, [selected]);
   useLayoutEffect(() => {
     const active = group.current?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -36,7 +49,7 @@ export function NoteTabs({ workspace, current, notes, onNew }: { workspace: stri
       else if (row.left < rail.left) list.scrollLeft += row.left - rail.left;
     }
   }, [location.key, tabs.open]);
-  const choose = (path: string | null, focus = true) => nav(path ? notePathParam(path) : "/notes", { state: { focusNoteTab: focus } });
+  const choose = (path: string | null, focus = true, newTab = false) => nav(path ? notePathParam(path) : "/notes", { state: { focusNoteTab: focus, newTab } });
   const close = (path: string) => {
     const index = open.indexOf(path), remaining = open.filter(p => p !== path);
     update({ open: remaining, closed: [path, ...closed.filter(p => p !== path)].slice(0, 40) });
@@ -67,7 +80,7 @@ export function NoteTabs({ workspace, current, notes, onNew }: { workspace: stri
       </div>;
     })}</div>}
     {closed.length > 0 && <button type="button" className="note-icon" aria-label="Reopen closed tab" title="Reopen closed tab"
-      onClick={() => choose(closed[0]!)}><Icon name="clock" /></button>}
+      onClick={() => choose(closed[0]!, true, true)}><Icon name="clock" /></button>}
     <button type="button" className="note-icon is-add" aria-label="Add tab" title="Add tab" onClick={onNew}><Icon name="plus" /></button>
   </div>;
 }

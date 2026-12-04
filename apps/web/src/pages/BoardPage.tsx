@@ -23,7 +23,8 @@ import { RenameProject } from "../issues/RenameProject";
 import { dueView, hasPendingChange } from "../issues/proposed";
 import { fieldErrorMessage, useIssueField } from "../issues/useIssueField";
 import { useBoardFilters } from "../issues/useBoardFilters";
-import { moveErrorMessage, useMoveIssue } from "../issues/useMoveIssue";
+import { moveErrorMessage, moveIssueByKey, useMoveIssue } from "../issues/useMoveIssue";
+import { notify } from "../shell/actionCards";
 import { Modal } from "../components/Modal";
 import { MenuButton } from "../shell/Menu";
 import { ArchiveBoardDialog, DeleteBoardDialog, useBoardLifecycle } from "../issues/BoardLifecycle";
@@ -108,21 +109,21 @@ export function BoardPage() {
                     detail: p.key, onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}`),
                   })),
                   { key: "sep", separator: true },
-                  { key: "new", label: <span className="board-switch-item"><Icon name="plus" />Add project…</span>, onSelect: () => navigate("/projects?new=project") },
+                  { key: "new", label: <span className="board-switch-item"><Icon name="plus" />Add project</span>, onSelect: () => navigate("/projects?new=project") },
                   ...((projects.data?.projects ?? []).some((p) => p.archivedAt)
-                    ? [{ key: "archived", label: <span className="board-switch-item"><span className="board-switch-gap" />Archived boards…</span>, onSelect: () => navigate("/projects#archived") }] : []),
+                    ? [{ key: "archived", label: <span className="board-switch-item"><span className="board-switch-gap" />Archived boards</span>, onSelect: () => navigate("/projects#archived") }] : []),
                 ]} />
               <MenuButton className="icon-btn board-more" ariaLabel="Board actions" label={<Icon name="more" />}
                 items={[
-                  { key: "rename", label: "Rename project…", onSelect: () => document.querySelector<HTMLButtonElement>('.board-page [aria-label="Rename project"]')?.click() },
+                  { key: "rename", label: "Rename project", onSelect: () => document.querySelector<HTMLButtonElement>('.board-page [aria-label="Rename project"]')?.click() },
                   { key: "view", label: view === "board" ? "Show as a list (Backlog)" : "Show as a board", onSelect: () => selectView(view === "board" ? "backlog" : "board") },
                   { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(project.id)}`) },
-                  { key: "new", label: "Add project…", onSelect: () => navigate("/projects?new=project") },
+                  { key: "new", label: "Add project", onSelect: () => navigate("/projects?new=project") },
                   { key: "sep", separator: true },
                   project.archivedAt
                     ? { key: "restore", label: "Restore board", onSelect: () => archive.mutate({ project, archived: false }) }
-                    : { key: "archive", label: "Archive board…", onSelect: () => setBoardDialog("archive") },
-                  { key: "delete", label: <span className="menu-danger">Delete board…</span>, onSelect: () => setBoardDialog("delete") },
+                    : { key: "archive", label: "Archive board", onSelect: () => setBoardDialog("archive") },
+                  { key: "delete", label: <span className="menu-danger">Delete board</span>, onSelect: () => setBoardDialog("delete") },
                 ]} />
             </>
           ) : null}
@@ -191,20 +192,16 @@ function Board({ issues, changes, projectId, setAnnounce, canReorder, status, on
     }
   }, [issues, focusTarget]);
 
-  // The last move, which Undo or Ctrl+Z takes back for ten seconds (nexus-refresh D6). Undoing
-  // is another move to the place the card left, so the activity log records both.
-  const [undo, setUndo] = useState<{ key: string; back: MoveTarget; sentence: string } | null>(null);
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), 10_000);
-    return () => clearTimeout(timer);
-  }, [undo]);
+  // A move says so in a corner card with Undo, and Ctrl+Z outside text fields takes it back
+  // (nexus-refresh D6, DEC-131). Undoing is another move to the place the card left, so the
+  // activity log records both; Redo moves it there again.
+  const client = useQueryClient();
   const placeOf = (issue: Issue): MoveTarget => {
     const column = columnOf(issues, issue.status);
     const i = column.findIndex((c) => c.id === issue.id);
     return { status: issue.status, above: column[i - 1]?.key ?? null, below: column[i + 1]?.key ?? null };
   };
-  const moveTo = (issue: Issue, target: MoveTarget, by: "keyboard" | "drag", undoing = false) => {
+  const moveTo = (issue: Issue, target: MoveTarget, by: "keyboard" | "drag") => {
     if (isCurrentPlace(issues, issue, target)) return;
     if (move.isPending) { setAnnounce("Still saving the last move. Try again in a moment."); return; }
     const back = placeOf(issue);
@@ -213,28 +210,16 @@ function Board({ issues, changes, projectId, setAnnounce, canReorder, status, on
         if (by === "keyboard") setFocusTarget({ key: moved.key, status: moved.status, rank: moved.rank });
         const sentence = moveSentence(issue.key, issue.status, moved.status, moved.landed, target);
         setAnnounce(sentence);
-        setUndo(undoing ? null : { key: issue.key, back, sentence });
+        const again = async (to: MoveTarget) => {
+          const { from, moved: now } = await moveIssueByKey(client, issue.key, to);
+          if (by === "keyboard") setFocusTarget({ key: now.key, status: now.status, rank: now.rank });
+          setAnnounce(moveSentence(issue.key, from, now.status, now.landed, to));
+        };
+        notify(sentence, { undo: () => again(back), redo: () => again(target) });
       },
       onError: (e) => setAnnounce(moveErrorMessage(e, issue.key)),
     });
   };
-  const undoLast = () => {
-    if (!undo) return;
-    setUndo(null);
-    const now = issues.find((i) => i.key === undo.key);
-    if (now) moveTo(now, undo.back, "keyboard", true);
-    else setAnnounce(`${undo.key} is no longer on this board, so nothing was undone.`);
-  };
-  useEffect(() => {
-    if (!undo) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undoLast(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
   const onKey = (issue: Issue) => (e: KeyboardEvent<HTMLElement>) => {
     const arrow = ARROWS.find((a) => a === e.key);
     if (!canReorder || !e.altKey || !arrow || e.target !== e.currentTarget) return;
@@ -284,14 +269,6 @@ function Board({ issues, changes, projectId, setAnnounce, canReorder, status, on
             onAdded={(made) => setAnnounce(`${made.key} added to the end of ${statusLabel[status]}.`)} />
         ))}
       </div>
-      {/* Not a live region: the board's status line has already said what moved. */}
-      {undo ? (
-        <div className="undo-toast" role="group" aria-label="Undo the last move">
-          <span>{undo.sentence}</span>
-          <button type="button" className="btn btn-sm" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" onClick={undoLast}>Undo</button>
-          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setUndo(null)}><Icon name="x" /></button>
-        </div>
-      ) : null}
     </>
   );
 }
@@ -462,7 +439,10 @@ function DeleteIssue() {
   }, []);
   const remove = useMutation({
     mutationFn: (i: Issue) => api.post<{ key: string }>(`/issues/${encodeURIComponent(i.key)}/delete`, { baseRevision: i.revision }),
-    onSuccess: () => { setIssue(null); void client.invalidateQueries({ queryKey: ["issues"] }); void client.invalidateQueries({ queryKey: ["projects"] }); },
+    onSuccess: (_, i) => {
+      setIssue(null); void client.invalidateQueries({ queryKey: ["issues"] }); void client.invalidateQueries({ queryKey: ["projects"] });
+      notify(`Deleted ${i.key} “${i.title}”`);
+    },
   });
   const close = () => { setIssue(null); remove.reset(); };
   return (

@@ -70,7 +70,7 @@ export function TeachAgentSkill({ draftPath, savePath, refresh }: {
           </label>
           <p className="sub">Paste the part you want to reuse. Drafting sends this text to the selected model.</p>
           <div className="agents-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy || !source.trim()}>{busy ? "Drafting…" : "Draft skill"}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !source.trim()}>{busy ? "Drafting" : "Draft skill"}</button>
           </div>
         </form>
       )}

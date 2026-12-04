@@ -27,6 +27,7 @@ import { dueDayLabel, NO_EDIT, type DueEdit } from "../issues/dueEdit";
 import { dueView } from "../issues/proposed";
 import { useOpenChanges } from "../review/review";
 import { useNow } from "../shell/time";
+import { notifyEventChanged } from "../calendar/eventActions";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 type Item = IssueEntry<Issue>;
 /** An open date editor, kept by issue ID with its unsaved state (R5-11). */
@@ -170,8 +171,11 @@ export function CalendarPage() {
     if (!edit.ok) { setMoveNote(edit.error); return; }
     if (Object.keys(edit.patch).length === 0) return;
     try {
-      await api.patch<EventView>(`/events/${encodeURIComponent(event.id)}`, { baseRevision: event.revision, patch: edit.patch, baseValues: baseValuesFor(event, edit.patch) });
-      setMoveNote(`${mode === "resize" ? "Changed" : "Moved"} ${event.title}: ${dayTitle(day)}, ${next.start}${next.end ? `–${next.end}` : ""}.${edit.notices.length ? ` ${edit.notices.join(" ")}` : ""}`);
+      const before = baseValuesFor(event, edit.patch);
+      await api.patch<EventView>(`/events/${encodeURIComponent(event.id)}`, { baseRevision: event.revision, patch: edit.patch, baseValues: before });
+      // A corner card says where it went, with Undo (DEC-131); notices stay on the page.
+      setMoveNote(edit.notices.join(" "));
+      notifyEventChanged(client, event.id, `${mode === "resize" ? "Changed" : "Moved"} “${event.title}”: ${dayTitle(day)}, ${next.start}${next.end ? `–${next.end}` : ""}`, edit.patch, before);
     } catch (err) {
       setMoveNote(err instanceof ApiError && err.code === "REVISION_MISMATCH"
         ? `${event.title} changed somewhere else, so it was not moved. The calendar now shows the latest version.`

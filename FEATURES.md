@@ -6,6 +6,67 @@ not features.
 
 ## Product behaviour
 
+### Will's morning round: corner cards, notes in Edit, hover groups, full-width pages and examples (verified by Claude Code, 4 December 2026)
+
+Will's batch of 4 December, 4 am, with 16 screenshots. Manuscript and Temporal were run and used,
+never read (DEC-116).
+- **Will's logo (DEC-128).** The side bar mark and the window, taskbar and installer icons are
+  the N on a transparent background. On trial: `git revert 59c9416` brings the navy tiles back.
+- **No menu bar (DEC-129)** in the desktop window on Windows; zoom and full screen keep their keys.
+- **Workspaces (DEC-130).** A popover from the side bar or the notes tree's foot switches
+  workspace, shows its folder and lists recent ones. Settings' Workspace is the only Workspace
+  page. The shortcuts button sits in the side bar's fixed head.
+- **Corner cards (DEC-131)** on every page say what was added, deleted, changed, undone or
+  redone, with Undo and Redo where the action can be undone (moving or changing an issue,
+  binning, restoring, moving or renaming a note, bookmarks, events and timetable blocks, a
+  job's pause, a tool or skill switch, a chat's name), and Ctrl+Z or Ctrl+Shift+Z outside text
+  fields.
+- **Notes (DEC-132)** open in Edit with live preview. A click in the tree shows a note in the
+  tab in view; Ctrl, the middle button or Open in new tab give it a tab of its own. A
+  workspace's first visit shows its folders folded, and the tree then opens as it was left.
+- **The editor's menu (DEC-132).** Format, Paragraph and Insert open beside the menu when the
+  pointer rests on them, to the left or higher where the window ends, with icons and
+  shortcuts. No button or menu item ends in "…".
+- **The timetable's mark** shows the hour a click adds, from the half hour under the pointer
+  (14:30 – 15:30 in the lower half of 14:00).
+- **Full-width pages and the UI rules (DEC-133).** The Agenda, Agents, Scheduled jobs,
+  Capabilities, Artefacts, Keys, Notifications and Projects fill the page. `docs/ui-rules.md`
+  holds every UI rule.
+- **Examples (DEC-134).** A new chat offers an HTML poster, a bar chart and a note to make, and
+  three questions about the workspace. Agents, Scheduled jobs and Capabilities offer Add
+  examples when empty. The composer's placeholder no longer names the kickoff sample.
+- **The University vault's link count, explained.** Nexus's 1,162 is every distinct link from
+  one note to another. Manuscript's 1,190 also counts 25 links from notes to attachments and 3
+  from a note to its own headings (counted with a script that prints numbers only).
+
+Checks:
+- Typecheck and build after each change.
+- Unit tests: the editor menu's search label (2 new). All 793 unit tests and the 32 hook tests
+  passed.
+- New journeys:
+  - `notes-defaults`: Edit with live preview, the same tab, Ctrl for a new tab, folders folded
+    on a first visit and remembered, and Preview at a heading.
+  - `examples` (3): each page's Add examples, and the agent a page adds when it needs one.
+- Updated journeys:
+  - `refresh`: the board's corner card with Undo, Redo and the keys; a calendar drag and
+    resize undone and redone; the timetable's half-hour mark.
+  - `live-editor`: the hover groups inside the window, and their keys.
+  - Labels without "…" in `note-files`, `b1-issue-edits` and `wf-shell`.
+- The full suite on the corner cards and notes changes: 245 passed, 4 skipped and 3 failed, in
+  14.6 minutes. All three failures were fixed:
+  - `b1-browser`: the new shortcuts button also answered to "Key"; the field is now found
+    exactly.
+  - `ui-port-review` M1: on a phone the hidden workspace button's empty wrapper took a gap;
+    it is hidden too.
+  - `web-pane`: the desktop app now opens notes in Edit, so the journey opens its note in
+    Preview, where links are links.
+  The fixed journeys and the later changes' journeys then passed: 29 passed, then 96 passed and
+  2 skipped (Chat, Ask, Capabilities, agents, calendar, reminders, board, shell and appearance).
+- Screenshots in light and dark at 1,440 px (`.tmp/visual/probe11/`): Chat's examples, the empty
+  Agents, Scheduled jobs and Capabilities pages, the full-width Agenda, Notifications, Keys and
+  Projects, the timetable's mark and an editor group opened at the window's bottom right.
+- The secret scan passed (4,956 files).
+
 ### Will's night round: Add everywhere, schedules and timetable popups, a Manuscript-like graph (verified by Claude Code, 4 December 2026)
 
 Will's batch of 3 December, with 26 screenshots, comparing Nexus with Manuscript and Temporal.

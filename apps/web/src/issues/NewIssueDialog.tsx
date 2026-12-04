@@ -12,6 +12,7 @@ import { Modal } from "../components/Modal";
 import { priorityLabel, statusLabel } from "../format";
 import { STATUSES } from "./board";
 import { useWorkspaceDay } from "./DueTag";
+import { notifyIssueAdded } from "./issueActions";
 
 const PRIORITIES: IssuePriority[] = ["low", "medium", "high", "urgent"];
 
@@ -50,6 +51,7 @@ export function NewIssueDialog({ open, onClose, projectId, status = "todo", onCr
       void client.invalidateQueries({ queryKey: ["issues"] });
       void client.invalidateQueries({ queryKey: ["projects"] });
       onCreated(issue);
+      notifyIssueAdded(client, issue);
       onClose();
     },
   });
@@ -70,7 +72,7 @@ export function NewIssueDialog({ open, onClose, projectId, status = "todo", onCr
       footer={<>
         <span className="ni-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to create</span>
         <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button type="submit" form="new-issue-form" className="btn btn-primary" disabled={!canCreate}><Icon name="plus" />{create.isPending ? "Adding…" : "Add issue"}</button>
+        <button type="submit" form="new-issue-form" className="btn btn-primary" disabled={!canCreate}><Icon name="plus" />{create.isPending ? "Adding" : "Add issue"}</button>
       </>}>
       <form id="new-issue-form" className="new-issue" onSubmit={submit} onKeyDown={onKey} aria-label="Add an issue">
         <div className="ni-main">

@@ -4,6 +4,7 @@ import type { DescriptionDiff, NoteView } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { drafts } from "./drafts";
+import { notify } from "../shell/actionCards";
 
 interface Version { revision: string; at: string; bytes: number; reason: string }
 export function NoteHistory({ path, workspaceId, disabled }: { path: string; workspaceId: string; disabled: boolean }) {
@@ -20,6 +21,8 @@ export function NoteHistory({ path, workspaceId, disabled }: { path: string; wor
     return api.post<NoteView>("/notes/history/restore", { workspaceId, path, base: compare.data.baseRevision, version });
   }, onSuccess: note => {
     client.setQueryData(["note", path], note); void client.invalidateQueries({ queryKey: ["versions"] }); dialog.current?.close();
+    // The version it replaced is kept in Version history, so this is undone from there.
+    notify("Restored the earlier version. The text it replaced is in Version history.");
   } });
   return <>
     <button className="link-button" onClick={() => { setOpen(true); setChosen(""); restore.reset(); dialog.current?.showModal(); }}>Version history</button>

@@ -6,6 +6,7 @@ import { Modal } from "../components/Modal";
 import type { ProviderView } from "../keys/keys";
 import { AgentAvatar } from "./AgentAvatar";
 import { AVATAR_LABEL, AVATAR_SRC, avatarOf, suggestAvatar } from "./avatars";
+import { notify } from "../shell/actionCards";
 
 export const SOURCE_LABEL: Record<AgentSource, string> = { notes: "Notes", issues: "Issues", calendar: "Calendar", timetable: "Timetable" };
 
@@ -92,6 +93,7 @@ function AgentForm({
       else await api.post("/agents?" + query, fields);
       await refresh();
       onClose();
+      notify(profile ? `Saved the agent “${fields.name.trim()}”` : `Added the agent “${fields.name.trim()}”`);
     } catch (cause) {
       setError(errorMessage(cause));
       setStale(cause instanceof ApiError && ["REVISION_MISMATCH", "NOT_FOUND", "CONFLICT"].includes(cause.code));
@@ -191,6 +193,7 @@ export function DeleteAgentDialog({ agent, query, onClose, refresh }: DialogProp
       await api.del("/agents/" + encodeURIComponent(agent.id) + "?" + params);
       await refresh();
       onClose();
+      notify(`Deleted the agent “${agent.name}”`);
     } catch (cause) {
       setFailure({ agent, message: errorMessage(cause) });
       await refresh();

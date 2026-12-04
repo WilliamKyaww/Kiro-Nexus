@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { api, notePathParam } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { drafts } from "./drafts";
+import { notifyRelocated } from "./noteActions";
 
 export function MoveNote({ workspaceId, path, revision, folders, dirty }: {
   workspaceId: string; path: string; revision: string; folders: string[]; dirty: boolean;
@@ -26,6 +27,7 @@ export function MoveNote({ workspaceId, path, revision, folders, dirty }: {
     onSuccess: result => {
       dialog.current?.close();
       void client.invalidateQueries({ queryKey: ["notes"] });
+      notifyRelocated(client, workspaceId, path, result.path, (url) => navigate(url, { replace: true }));
       navigate(notePathParam(result.path), { replace: true });
     },
   });

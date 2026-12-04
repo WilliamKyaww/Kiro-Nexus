@@ -25,6 +25,8 @@ import { OutgoingLinks } from "../notes/OutgoingLinks";
 import { MoveNote } from "../notes/MoveNote";
 import { TrashList, TrashNote, useNoteBins } from "../notes/Trash";
 import { drafts } from "../notes/drafts";
+import { noteName, notifyRelocated } from "../notes/noteActions";
+import { notify } from "../shell/actionCards";
 import { dailyTemplate, fillTemplate, templateName, templatePaths, templateValues } from "../notes/templates";
 import { maskFrontMatter, readFrontMatter } from "../notes/frontMatter";
 import { NoteProperties } from "../notes/Properties";
@@ -37,7 +39,7 @@ import { ChatBesidePage } from "../ask/chatSlot";
 const LiveMarkdownEditor = lazy(() => import("../notes/LiveMarkdownEditor"));
 
 const EMPTY_PATHS: string[] = [];
-interface NotesPreferences { live: boolean; bookmarks: string[]; autosave?: boolean }
+interface NotesPreferences { live: boolean; bookmarks: string[]; autosave?: boolean; opensIn?: "edit" | "preview"; foldersStart?: "open" | "closed" }
 type PreferenceChange = { kind: "editor"; live: boolean } | { kind: "bookmark"; path: string; checked: boolean };
 
 export function NotesPage() {
@@ -114,6 +116,7 @@ export function NotesPage() {
     const result = await api.post<{ path: string }>("/notes/rename", { workspaceId: wsId, path: from, name, revision: note.revision });
     await client.invalidateQueries({ queryKey: ["notes"] });
     if (path === from) navigate(notePathParam(result.path), { replace: true });
+    if (result.path !== from) notifyRelocated(client, wsId, from, result.path, (url) => navigate(url, { replace: true }));
     return result.path;
   };
   return (
@@ -123,10 +126,16 @@ export function NotesPage() {
       <NewNoteForm folders={folders} templates={templatePaths(paths)} zone={workspace.data?.workspace?.timeZone ?? null} />
       <aside className="files" aria-label="Notes">
         <h1 className="visually-hidden">Notes</h1>
-        <NoteTree key={wsId} paths={paths} files={showFiles ? attachments.data?.files ?? EMPTY_PATHS : EMPTY_PATHS}
+        <NoteTree key={wsId} workspace={wsId} foldersStart={preferences.data ? preferences.data.foldersStart ?? "closed" : preferences.error ? "closed" : undefined} paths={paths} files={showFiles ? attachments.data?.files ?? EMPTY_PATHS : EMPTY_PATHS}
           folders={folders} current={file || path} withDrafts={withDrafts} onNewNote={newNote}
           bookmarks={preferences.data?.bookmarks ?? EMPTY_PATHS} bookmarksBusy={preferencesBusy}
-          setBookmark={(path, checked) => savePreference({ kind: "bookmark", path, checked })}
+          setBookmark={(path, checked) => {
+            savePreference({ kind: "bookmark", path, checked });
+            notify(checked ? `Bookmarked “${noteName(path)}”` : `Removed “${noteName(path)}” from bookmarks`, {
+              undo: () => savePreference({ kind: "bookmark", path, checked: !checked }),
+              redo: () => savePreference({ kind: "bookmark", path, checked }),
+            });
+          }}
           onRename={renameNote} onArchive={bins.archive} onDelete={bins.askDelete}
           onNewFolder={parent => setFolderRequest({ parent, workspaceId: wsId })} toolbarStart={<>
             <button className="note-icon is-add" type="button" aria-label="Add note" title="Add note" onClick={() => newNote()}><Icon name="plus" /></button>
@@ -141,7 +150,6 @@ export function NotesPage() {
             <NoteSearch />
             {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Add one below.</p>}
           </>} />
-        {bins.said ? <p className="file-feedback" role="status">{bins.said}</p> : null}
         {bins.confirmDialog}
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
@@ -155,7 +163,8 @@ export function NotesPage() {
         showDetails={showDetails} toggleDetails={() => setShowDetails(value => !value)} newNote={newNote}
         focusNote={focusNote} toggleFocus={() => setFocusNote(value => !value)}
         live={pendingEditor?.live ?? preferences.data?.live ?? false} liveBusy={preferencesBusy}
-        changeLive={value => savePreference({ kind: "editor", live: value })} autosave={preferences.data?.autosave === true} /> : (
+        changeLive={value => savePreference({ kind: "editor", live: value })} autosave={preferences.data?.autosave === true}
+        opensIn={preferences.data ? preferences.data.opensIn ?? "edit" : undefined} /> : (
         <section className="note-empty">
           <div className="note-tab-bar">
             <NoteTabs key={wsId} workspace={wsId} current={null} notes={paths} onNew={() => newNote()} />
@@ -222,13 +231,15 @@ function NewNoteForm({ folders, templates, zone }: {
         : `# ${input.title}\n\n`;
       return api.post<NoteView>("/notes", { path: input.path, content });
     },
-    onSuccess: (note) => {
+    onSuccess: (note, input) => {
       void client.invalidateQueries({ queryKey: ["notes"] });
       setTitle("");
       setFolder("");
       setTemplate("");
       setOpen(false);
-      navigate(notePathParam(note.path) + "&edit=1");
+      notify(`Added “${input.title}”${input.path.includes("/") ? ` in “${input.path.split("/").slice(0, -1).join("/")}”` : ""}`);
+      // A new note opens in a tab of its own (W16): clicking in the tree reuses the tab.
+      navigate(notePathParam(note.path) + "&edit=1", { state: { newTab: true } });
     },
   });
   const submit = (e: FormEvent) => {
@@ -268,13 +279,15 @@ function NewNoteForm({ folders, templates, zone }: {
  * - A stale base (the file changed) never overwrites: both texts are shown and the
  *   user chooses.
  */
-function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggleDetails, newNote, focusNote, toggleFocus, live, liveBusy, changeLive, autosave }: {
+function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggleDetails, newNote, focusNote, toggleFocus, live, liveBusy, changeLive, autosave, opensIn }: {
   wsId: string; path: string; heading: string | null; allNotes: string[]; folders: string[];
   showDetails: boolean; toggleDetails: () => void; newNote: () => void;
   focusNote: boolean; toggleFocus: () => void;
   live: boolean; liveBusy: boolean; changeLive: (value: boolean) => void;
   /** Save about 1.5 s after typing stops (DEC-048). */
   autosave: boolean;
+  /** How a note opens: in Edit, with live preview when it is on (DEC-132). Unknown while loading. */
+  opensIn: "edit" | "preview" | undefined;
 }) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -292,12 +305,21 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
   const [showSaved, setShowSaved] = useState(false);
   // The "Add a property" form above the preview (D5), for a note with or without properties.
   const [addingProperty, setAddingProperty] = useState(false);
-  const [mode, setMode] = useState<"preview" | "edit" | "split">(
-    (params.get("edit") === "1" || stored !== null) && !heading && !changeParam && lineParam === null ? "edit" : "preview",
-  );
+  // A note opens in Edit (Will, 4 December 2026, DEC-132), except at a heading, a line or a
+  // change under review, which Preview shows in place.
+  const jumping = !!heading || !!changeParam || lineParam !== null;
+  const wantsEdit = params.get("edit") === "1" || stored !== null;
+  const [mode, setMode] = useState<"preview" | "edit" | "split">(!jumping && (wantsEdit || opensIn !== "preview") ? "edit" : "preview");
+  // The preference may arrive after the note: a profile that opens notes in Preview applies once.
+  const opensKnown = useRef(opensIn !== undefined);
+  useEffect(() => {
+    if (opensKnown.current || opensIn === undefined) return;
+    opensKnown.current = true;
+    if (opensIn === "preview" && !wantsEdit) setMode((m) => (m === "edit" ? "preview" : m));
+  }, [opensIn, wantsEdit]);
   const [restored] = useState(stored !== null);
   const duplicate = useMutation({ mutationFn: (revision: string) => api.post<{ path: string }>("/notes/duplicate", { path, workspaceId: wsId, revision }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["notes"] }) });
+    onSuccess: (copy) => { void client.invalidateQueries({ queryKey: ["notes"] }); notify(`Duplicated “${noteName(path)}” as “${noteName(copy.path)}”`); } });
   const openChanges = useOpenChanges().filter((c) => c.kind === "note.replaceSpan" && c.file === path);
   const pendingBlocks = openChanges.flatMap((c) => (c.lines ? [{ start: c.lines.start, end: c.lines.end, changeId: c.changeId, state: c.state }] : []));
   const [conflict, setConflict] = useState<{ content: string; revision: string } | null>(null);
@@ -468,7 +490,7 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
               </div>
               {/* With autosave on there is nothing to press: the note saves as you pause, and Ctrl+S still
                   keeps a version (Will, 2 December). The button returns when autosave is off. */}
-              {!autosave ? <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} data-tip="Save now and keep a version (Ctrl+S)" onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button> : null}
+              {!autosave ? <button type="button" className={dirty ? "btn btn-primary note-save" : "btn note-save"} data-tip="Save now and keep a version (Ctrl+S)" onClick={doSave} disabled={!dirty || save.isPending}>{save.isPending ? "Saving" : "Save"}</button> : null}
             </div>
           </div>
         </div>

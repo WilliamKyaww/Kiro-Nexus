@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "../components/Icon";
 
 export type MenuPoint = { x: number; y: number; trigger: HTMLElement };
@@ -34,7 +34,7 @@ export function ContextActions({ at, label, dismiss, children }: {
   }, [at]);
 
   return <div ref={popup} popover="auto" className="note-context" role="menu" aria-label={label}
-    onToggle={event => { if (event.newState === "closed" && !event.currentTarget.matches(":popover-open")) dismiss(); }}
+    onToggle={event => { if (event.target === event.currentTarget && event.newState === "closed" && !event.currentTarget.matches(":popover-open")) dismiss(); }}
     onContextMenu={event => event.preventDefault()}
     onKeyDown={event => {
       const el = event.currentTarget;
@@ -44,7 +44,8 @@ export function ContextActions({ at, label, dismiss, children }: {
         at.trigger.focus({ preventScroll: true });
         return;
       }
-      const buttons = [...el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+      // This menu's own items: a group's flyout handles its own keys.
+      const buttons = [...el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter(b => b.closest(".note-context") === el);
       const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
       const last = buttons.length - 1;
       const next = event.key === "ArrowDown" ? (index + 1) % buttons.length
@@ -56,6 +57,63 @@ export function ContextActions({ at, label, dismiss, children }: {
     }}>
     {children}
   </div>;
+}
+
+/**
+ * A group of items that opens beside its row when the pointer rests on it, as Manuscript's menus
+ * do (Will, 4 December 2026, DEC-132). The row itself does nothing else: a click, → or Enter opens
+ * the group and moves into it, and ← or Escape comes back. The group opens to the right, or to
+ * the left where the window ends, and moves up where it would run off the bottom.
+ */
+export function ContextSubmenu({ icon, label, open, onOpen, onClose, children }: {
+  icon?: IconName; label: string; open: boolean; onOpen: () => void; onClose: () => void; children: ReactNode;
+}) {
+  const row = useRef<HTMLButtonElement>(null);
+  const flyout = useRef<HTMLDivElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const later = (run: () => void, ms: number) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(run, ms); };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useLayoutEffect(() => {
+    const el = flyout.current, anchor = row.current;
+    if (!open || !el || !anchor) return;
+    el.showPopover();
+    const place = () => {
+      const a = anchor.getBoundingClientRect();
+      const { width, height } = el.getBoundingClientRect();
+      const right = a.right + 4;
+      el.style.left = (right + width <= window.innerWidth - 8 ? right : Math.max(8, a.left - width - 4)) + "px";
+      el.style.top = Math.max(8, Math.min(a.top - 6, window.innerHeight - height - 8)) + "px";
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => { observer.disconnect(); if (el.matches(":popover-open")) el.hidePopover(); };
+  }, [open]);
+  const enter = () => { window.clearTimeout(timer.current); onOpen(); requestAnimationFrame(() => flyout.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true })); };
+  return <>
+    <button ref={row} type="button" role="menuitem" tabIndex={-1} aria-haspopup="menu" aria-expanded={open} className={open ? "is-open" : undefined}
+      onPointerEnter={() => later(onOpen, 90)} onPointerLeave={() => later(onClose, 260)} onClick={enter}
+      onKeyDown={event => { if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); enter(); } }}>
+      {icon && <Icon name={icon} />}<span>{label}</span><Icon name="chevron-right" className="ctx-more" />
+    </button>
+    {open && <div ref={flyout} popover="auto" className="note-context ctx-flyout" role="menu" aria-label={label}
+      onPointerEnter={() => window.clearTimeout(timer.current)} onPointerLeave={() => later(onClose, 260)}
+      onToggle={event => { if (event.target === event.currentTarget && event.newState === "closed") onClose(); }}
+      onKeyDown={event => {
+        event.stopPropagation();
+        if (event.key === "ArrowLeft" || event.key === "Escape") { event.preventDefault(); onClose(); row.current?.focus({ preventScroll: true }); return; }
+        if (event.key === "Tab") { event.preventDefault(); return; }
+        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement), last = buttons.length - 1;
+        const next = event.key === "ArrowDown" ? (index + 1) % buttons.length : event.key === "ArrowUp" ? (index + last) % buttons.length
+          : event.key === "Home" ? 0 : event.key === "End" ? last : -1;
+        if (next < 0) return;
+        event.preventDefault();
+        buttons[next]?.focus();
+      }}>
+      {children}
+    </div>}
+  </>;
 }
 
 /** One item: its icon, its name, then its shortcut, or a chevron when it opens a group (`more`). */

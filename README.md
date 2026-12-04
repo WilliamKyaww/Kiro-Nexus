@@ -94,9 +94,15 @@ Start with its *Start here* note, then try **Graph**, with its clusters and insi
 
 ### Working with notes and reference files
 
-In **Notes**, use **Tree options** to sort folders and files. **Split** shows
-your draft beside its Markdown preview. **Live Markdown** offers an alternative
-editor with keyboard link completion. Ctrl+S saves in either editor.
+In **Notes**, a note opens in **Edit** with live preview, which hides Markdown's
+marks away from the cursor (the pilcrow turns it off). A click in the tree shows
+a note in the tab in view; Ctrl+click, the middle button or **Open in new tab**
+gives it a tab of its own. A workspace's folders start folded, then open as you
+left them. Use **Tree options** to sort folders and files. **Split** shows your
+draft beside its Markdown preview. Right-click in the editor for links, search,
+**Extract selection to a new note** and the **Format**, **Paragraph** and
+**Insert** groups, which open beside the menu when the pointer rests on them.
+Ctrl+S saves.
 
 The **File** section contains duplication, move, trash, version history and
 merge. Open a merge preview to see the destination, affected links and records
@@ -129,27 +135,30 @@ checks and limitations.
    - Create a note of your own with a few `##` headings and type: it saves by
      itself after a moment (Settings → Editing turns this off; Ctrl+S always
      saves).
-   - Any note you put in `templates/` becomes a **Template** in the New note
+   - Any note you put in `templates/` becomes a **Template** in the Add a note
      form, with `{{date}}` and `{{title}}` filled in.
    - In the note's details (the panel button at the top right), **Add a
      property**: it is stored as front matter at the top of the file.
 3. **Projects.**
    - Open *NEX*: a board with To do, In progress and Done. Drag *NEX-1* to
-     another column, or focus its card and press Alt+Right Arrow. **Undo** in
-     the toast (or Ctrl+Z) moves it back. **Backlog** shows the same issues as
-     a list.
+     another column, or focus its card and press Alt+Right Arrow. A card at the
+     bottom right says what moved; its **Undo** (or Ctrl+Z, outside a text
+     field) moves it back, and **Redo** (Ctrl+Shift+Z) again. Adding, changing
+     and deleting work the same way across Nexus. **Backlog** shows the same
+     issues as a list.
    - The panel button on a card opens the issue over the board.
    - Open *NEX-1*. Under **Linked notes**, choose your note and a heading,
      then select **Add link**. Open the link: the note scrolls to that heading,
      and its **Linked issues** panel leads back.
 4. **Calendar.** Go to December 2026. *NEX-1* is on 5 December. Change its date
    there, and the board's card shows the same date. In **Week**, add a timed
-   event with **New event**, then drag it to another day or time, or drag its
+   event with **Add event**, then drag it to another day or time, or drag its
    bottom edge to change its end.
 5. **Timetable.** A fictional student's week of classes and personal blocks.
    **Full schedule** adds calendar events and due dates, and **Fit week** shows
-   the whole week without scrolling. Select an empty slot to add a class, or
-   drag a block to move it.
+   the whole week without scrolling. Select an empty slot to add a class (the
+   mark shows the hour it adds, from the half hour under the pointer), or drag
+   a block to move it.
 6. **Review.**
    - On **Home**, select **Apply demo changes (fixed, not AI)**.
    - Accept the ticked checklist item on the note page.
@@ -288,6 +297,14 @@ allowed only for `localhost` and `127.0.0.1`.
 - The **Chat** page lists conversations, and its Settings sidebar chooses Auto or one model and
   holds the same switches. Every answer says which provider and model answered and how long it
   took.
+- A new chat offers examples to start from: an HTML poster and a bar chart, which Chat previews
+  beside their code, a note it drafts for you to add, and questions about the workspace. A click
+  puts the words in the composer; nothing is sent until **Send**.
+- **Agents**, **Scheduled jobs** and **Capabilities** start empty. On each, **Add examples**
+  fills that page: three agents (a Morning briefer, a Project tracker and a Note gardener), three
+  schedules (a daily morning brief, an evening plan and a Friday review) or three skills Nexus
+  wrote (Meeting notes, Status report and Weekly review), adding the agent a brief or a skill
+  needs when there is none.
 
 Free plans may use what you send for training, so use the fictional sample until you are happy
 with that. To prove the route end to end, run `npm run build`, then

@@ -8,10 +8,12 @@ import { Composer } from "../ask/Composer";
 import { useConversations } from "../ask/ask";
 import { ConversationSurface } from "../pages/ConversationPage";
 import { useQueryClient } from "@tanstack/react-query";
+import { ChatExamples, type ChatExample } from "./ChatExamples";
 import { ChatSettings } from "./ChatSettings";
 import { routeLabel, useRoutableModels } from "./ChatBits";
 import { setChatPrefs, useChatPrefs } from "./chatPrefs";
 import "./chat.css";
+import { notify } from "../shell/actionCards";
 
 const ago = (iso: string) => {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -32,7 +34,17 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
   const [error, setError] = useState<string | null>(null);
   const list = useMemo(() => (conversations.data?.conversations ?? []).filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase())), [conversations.data, query]);
   const rename = async (id: string) => {
-    try { await api.patch(`/conversations/${encodeURIComponent(id)}`, { title }); } catch (e) { setError(e instanceof ApiError ? e.message : "Could not rename it."); }
+    const was = conversations.data?.conversations.find((c) => c.id === id)?.title;
+    // A corner card says so, with Undo (DEC-131).
+    const retitle = (to: string) => async () => {
+      await api.patch(`/conversations/${encodeURIComponent(id)}`, { title: to });
+      await client.invalidateQueries({ queryKey: ["conversations"] });
+      await client.invalidateQueries({ queryKey: ["conversation", id] });
+    };
+    try {
+      await api.patch(`/conversations/${encodeURIComponent(id)}`, { title });
+      if (was !== undefined && was !== title.trim()) notify(`Renamed the chat to “${title.trim()}”`, { undo: retitle(was), redo: retitle(title) });
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Could not rename it."); }
     setRenaming(null);
     await client.invalidateQueries({ queryKey: ["conversations"] });
     await client.invalidateQueries({ queryKey: ["conversation", id] });
@@ -40,6 +52,7 @@ function ConversationList({ activeId, onHide }: { activeId: string | null; onHid
   const remove = async (id: string) => {
     try {
       await api.del(`/conversations/${encodeURIComponent(id)}`);
+      notify(`Deleted the chat “${conversations.data?.conversations.find((c) => c.id === id)?.title ?? "Untitled"}”`);
       if (id === activeId) navigate("/chat");
     } catch (e) { setError(e instanceof ApiError ? e.message : "Could not delete it."); }
     setConfirm(null);
@@ -104,6 +117,18 @@ export function ChatPage() {
   const showRight = (v: boolean) => { setRightOpen(v); if (!narrow) setChatPrefs({ right: v }); };
   const draft = typeof state?.chatDraft === "string" ? state.chatDraft : "";
   const draftMode = state?.chatDraftMode === "chat" || state?.chatDraftMode === "ask" ? state.chatDraftMode : undefined;
+  // An example starts the composer again with its words and mode, and the mode is remembered as
+  // a choice in the composer is.
+  const [example, setExample] = useState<(ChatExample & { n: number }) | null>(null);
+  const choose = (item: ChatExample) => {
+    setChatPrefs({ mode: item.mode });
+    setExample(e => ({ ...item, n: (e?.n ?? 0) + 1 }));
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLTextAreaElement>(".chat-new textarea");
+      field?.focus();
+      field?.setSelectionRange(field.value.length, field.value.length);
+    });
+  };
   return (
     <div className={`chat-layout view-flush${leftOpen ? " left-open" : ""}${rightOpen ? " right-open" : ""}`}>
       {leftOpen ? <ConversationList activeId={id ?? null} onHide={() => showLeft(false)} /> : null}
@@ -123,7 +148,8 @@ export function ChatPage() {
             <div className="chat-new">
               <h1 className="chat-hello">What shall we work on?</h1>
               <p className="muted">Ask about your notes and projects, or chat with any of your models. Answers name the model and how long it took.</p>
-              <Composer rememberMode onStarted={(cid) => navigate(`/c/${cid}`)} initialQuestion={draft} />
+              <Composer key={example?.n ?? 0} rememberMode onStarted={(cid) => navigate(`/c/${cid}`)} initialQuestion={example?.prompt ?? draft} initialMode={example?.mode ?? draftMode} />
+              <ChatExamples onChoose={choose} />
             </div>
           )}
         </div>

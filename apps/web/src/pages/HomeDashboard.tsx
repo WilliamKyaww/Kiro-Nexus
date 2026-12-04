@@ -10,6 +10,7 @@ import { Icon, StatusIcon } from "../components/Icon";
 import { addDays, appliesOn, lanes, weekOf, WEEKDAYS } from "../timetable/layout";
 import { kindLabel } from "../timetable/TimetableDialogs";
 import { useIssueField } from "../issues/useIssueField";
+import { notifyIssueAdded } from "../issues/issueActions";
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const isClass = (e: TimetableEntry) => (CLASS_KINDS as readonly string[]).includes(e.kind);
@@ -100,7 +101,7 @@ export function TodayTasksCard({ today, tz, issues }: { today: string; tz: strin
   const [title, setTitle] = useState("");
   const add = useMutation({
     mutationFn: (t: string) => api.post<Issue>("/issues", { projectId: project!.id, title: t, due: { date: today } }),
-    onSuccess: () => { setTitle(""); void client.invalidateQueries({ queryKey: ["issues"] }); },
+    onSuccess: (issue) => { setTitle(""); void client.invalidateQueries({ queryKey: ["issues"] }); notifyIssueAdded(client, issue); },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); if (title.trim() && project) add.mutate(title.trim()); };
   return (
