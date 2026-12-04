@@ -2509,3 +2509,22 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   empty canvas, and through a zoom. Now it ends 150 ms after the pointer leaves the node, unless
   the pointer reaches another node first, so crossing the gap between two nodes does not flash.
   The node stays selected, and a node with keyboard focus keeps the highlight its focus gave it.
+
+## DEC-136: The graph is one round ball, on a darker ground in the dark themes
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request after seeing DEC-135's graph of his
+vault beside Manuscript's: “It's very good … Can you please make background darker and make
+the graph more circular like screenshot 2”.)
+- **Round.** The pull to the middle is the same every way and much stronger (0.7 where it was
+  0.12, in the plane's units), and a node's push reaches only three link lengths, as d3-force's
+  `distanceMax` allows. Before, every node pushed every other however far, so the main part of a
+  vault pushed a separate part far off to one side, as Will's screenshot showed, and the pull
+  was harder up and down, so the drawing took the canvas's wide shape. Now the whole
+  graph settles as one ball, each cluster a region of it and a separate part against its rim, as
+  in Manuscript's graph. A unit test draws three clusters and a separate star and checks that the
+  drawing is about as tall as it is wide and the star lies within two link lengths of the rest; it
+  fails on the old settings. The round drawing is fitted to the canvas's height, so a wide canvas
+  has room either side, as Manuscript's has. The forces in the graph's settings still scale these.
+- **A darker ground in the dark themes.** The drawing sits on three parts of the theme's darkest
+  tone to one of the page's, so it is darker than the page round it, as Manuscript's is; before,
+  it was a little lighter. The light themes keep their soft fill, already darker than the page.

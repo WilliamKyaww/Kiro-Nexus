@@ -14,6 +14,9 @@
   --graph-quiet: color-mix(in srgb, var(--ink-3) 26%, var(--graph-bg));
   --graph-stage: clamp(360px, calc(100dvh - var(--topbar-h) - 206px - var(--graph-review-space, 0px)), 850px);
 }
+/* In the dark themes the drawing sits on a ground darker than the page round it, as Manuscript's
+   does (Will, 4 December 2026: "make background darker", DEC-136). */
+:root[data-theme="dark"] .graph-page { --graph-bg: color-mix(in srgb, var(--canvas) 75%, var(--panel)); }
 body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64px); }
 
 .graph-page { max-width: none; }

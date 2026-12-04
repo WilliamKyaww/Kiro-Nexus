@@ -5,13 +5,16 @@
 // Obsidian's graph are, instead of Fruchterman and Reingold's inside the box:
 // - starting places on a sunflower spiral, each node's turn fixed by a hash of its id, so the same
 //   workspace gives the same drawing;
-// - every node pushes every other away, computed by Barnes and Hut's quadtree so 500 nodes stay
-//   fast, a well-linked node a little harder, so hubs and their clusters keep apart;
+// - every node pushes the others near it away, computed by Barnes and Hut's quadtree so 500 nodes
+//   stay fast, a well-linked node a little harder, so hubs and their clusters keep apart; the push
+//   reaches three link lengths (DEC-136), so a large part of the graph does not push a small one
+//   far off;
 // - a spring along each link with a rest length, weaker between well-linked nodes, moving the
 //   less linked end more, so a hub's notes gather round it in a disc rather than a ring;
 // - with the page's clusters, a gentle pull of each member towards its cluster's middle, so each
 //   colour has a place of its own;
-// - a pull to the middle, a little harder up and down, so the drawing takes the box's shape;
+// - a strong pull to the middle, the same every way, so the drawing is one round ball, as
+//   Manuscript's is (Will, 4 December 2026: "make the graph more circular", DEC-136);
 // - four forces the user can tune: centre, repel, link strength and link distance;
 // - a fixed number of iterations as the heat falls to nothing, with each speed damped;
 // - the result fitted to the box: centred, and scaled to fill the space inside the padding.
@@ -57,11 +60,13 @@ export const LAYOUT_DEFAULTS = { padding: 48, iterations: 300, ratio: 1.63, minW
 
 /**
  * The plane's own units, at the default forces: a link's rest length, a node's push, how much more
- * a well-linked node pushes (by its links plus one, to this power), the pull to the middle, how
- * much harder that pull is up and down than the box's shape alone asks, the pull to a cluster's
- * middle, the share of its speed a node loses each step, and Barnes and Hut's θ.
+ * a well-linked node pushes (by its links plus one, to this power), how far the push reaches (in
+ * rest lengths), the pull to the middle, the pull to a cluster's middle, the share of its speed a
+ * node loses each step, and Barnes and Hut's θ. A short reach and a strong, even pull to the middle
+ * draw the graph as one round ball, as Manuscript's is (DEC-136): a separate part settles against
+ * the rest instead of being pushed away by all of it.
  */
-export const PLANE = { distance: 30, charge: 45, chargeByLinks: 0.5, centre: 0.12, squash: 0.7, cluster: 0.15, damping: 0.4, theta: 0.9 } as const;
+export const PLANE = { distance: 30, charge: 45, chargeByLinks: 0.5, reach: 3, centre: 0.7, cluster: 0.15, damping: 0.4, theta: 0.9 } as const;
 
 /** A landscape box that grows with the number of nodes: 880 × 540 up to about 30 nodes. */
 export function layoutSize(nodes: number): { width: number; height: number } {
@@ -312,6 +317,7 @@ export class Simulation {
       for (let i = 0; i < n; i++) push[i] = strength * (1 + degree[i]!) ** PLANE.chargeByLinks;
       const tree = new QuadTree(x, y, push);
       const theta2 = PLANE.theta * PLANE.theta;
+      const reach2 = (PLANE.reach * rest) ** 2;
       const stack: number[] = [];
       for (let i = 0; i < n; i++) {
         if (this.pinned.has(i)) continue;
@@ -329,6 +335,8 @@ export class Simulation {
             for (let k = 0; k < 4; k++) { const kid = tree.kids[4 * c + k]!; if (kid >= 0) stack.push(kid); }
             continue;
           }
+          // Beyond the reach nothing pushes (d3-force's distanceMax).
+          if (d2 > reach2) continue;
           if (leaf && (tree.node[c] === i || tree.extra.get(c)?.includes(i))) {
             // A leaf holding this node: only the others on its spot push it.
             q -= push[i]!;
@@ -346,12 +354,11 @@ export class Simulation {
       }
     }
 
-    // The pull to the middle, harder up and down so the drawing takes the box's landscape shape.
+    // The pull to the middle, the same every way, so the drawing is round (DEC-136).
     const centre = PLANE.centre * (f.centre / DEFAULT_FORCES.centre) * alpha;
-    const squash = PLANE.squash * ((this.box.right - this.box.left) / Math.max(1, this.box.bottom - this.box.top));
     for (let i = 0; i < n; i++) {
       vx[i] = vx[i]! - x[i]! * centre;
-      vy[i] = vy[i]! - y[i]! * centre * squash;
+      vy[i] = vy[i]! - y[i]! * centre;
     }
 
     // Each cluster's members drawn a little towards its middle.

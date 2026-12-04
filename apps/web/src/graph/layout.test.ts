@@ -1,7 +1,7 @@
-// The graph layout (wireframe features, task 5.2; DEC-135): deterministic, inside its box, linked nodes
+// The graph layout (wireframe features, task 5.2; DEC-135, DEC-136): deterministic, inside its box, linked nodes
 // drawn closer together, and fast enough for 500 nodes.
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FORCES, LAYOUT_DEFAULTS, layoutGraph, layoutSize, Simulation } from "./layout";
+import { DEFAULT_FORCES, LAYOUT_DEFAULTS, layoutGraph, layoutSize, PLANE, Simulation } from "./layout";
 
 /** A fixed pseudo-random graph: `nodes` ids and `edges` distinct links between them. */
 function fixture(nodes: number, edges: number, seed = 7) {
@@ -172,6 +172,26 @@ describe("the graph layout", () => {
       const own = Math.floor(i / 12), p = positions.get(id)!;
       for (let g = 0; g < 3; g++) if (g !== own) expect(distance(p, middles[own]!), id).toBeLessThan(distance(p, middles[g]!));
     });
+  });
+
+  it("draws the graph as one round ball, a separate part against the rest rather than pushed off (DEC-136)", () => {
+    // A main part of three clusters of 20, each linked within itself and to the next, and a
+    // separate part: a hub with 15 notes of its own.
+    const main = Array.from({ length: 60 }, (_, i) => `note:${Math.floor(i / 20)}/${i}.md`);
+    const side = Array.from({ length: 16 }, (_, i) => `note:side/${i}.md`);
+    const edges: Array<readonly [string, string]> = [];
+    for (let g = 0; g < 3; g++) {
+      for (let i = 0; i < 20; i++) for (let j = i + 1; j < 20; j += 4) edges.push([main[20 * g + i]!, main[20 * g + j]!]);
+      edges.push([main[20 * g]!, main[20 * ((g + 1) % 3)]!]);
+    }
+    for (const leaf of side.slice(1)) edges.push([side[0]!, leaf]);
+    const raw = new Simulation([...main, ...side], edges).settle().raw();
+    const xs = [...raw.values()].map((p) => p.x), ys = [...raw.values()].map((p) => p.y);
+    const wide = Math.max(...xs) - Math.min(...xs), tall = Math.max(...ys) - Math.min(...ys);
+    expect(wide / tall).toBeGreaterThan(0.75);
+    expect(wide / tall).toBeLessThan(1.33);
+    const gap = Math.min(...side.map((s) => Math.min(...main.map((m) => distance(raw.get(s)!, raw.get(m)!)))));
+    expect(gap).toBeLessThan(2 * PLANE.distance);
   });
 
   it("keeps a held node where it is through a warm start", () => {
