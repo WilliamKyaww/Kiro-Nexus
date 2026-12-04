@@ -84,13 +84,12 @@ test("pairs a Discord DM, resumes one session, and delivers a later brief to the
 
     await page.getByRole("link", { name: "Agents", exact: true }).click();
     await page.getByRole("link", { name: "Schedule a morning brief for Fictional lantern agent" }).click();
-    const editor = page.getByRole("region", { name: "Morning brief editor" });
+    const editor = page.getByRole("dialog", { name: "Add schedule" });
     await editor.getByLabel("Local time").fill("08:20");
     await editor.getByLabel("Destination").selectOption("discord");
-    await editor.getByRole("button", { name: "Preview schedule" }).click();
-    const preview = page.getByRole("region", { name: "Schedule preview" });
+    const preview = editor.getByRole("region", { name: "Schedule preview" });
     await expect(preview).toContainText("Paired Discord chat · Europe/London");
-    await preview.getByRole("button", { name: "Save and enable" }).click();
+    await editor.getByRole("button", { name: "Add schedule" }).click();
     await expect(editor).toBeHidden();
     const job = (await api("GET", `/agent-jobs?${ws}`)).body.jobs[0].job;
     discord.settings.gatewayDown = true;

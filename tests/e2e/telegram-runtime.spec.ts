@@ -114,15 +114,14 @@ test("brief delivery retries 429 and keeps lost provider outcomes quiet across r
   const address = new URL(await launchUrl(svc!)); address.pathname = "/agents";
   await page.goto(address.toString());
   await page.getByRole("link", { name: "Schedule a morning brief for Fictional lantern assistant" }).click();
-  const editor = page.getByRole("region", { name: "Morning brief editor" });
+  const editor = page.getByRole("dialog", { name: "Add schedule" });
   await expect(editor.getByRole("combobox", { name: "Workspace agent" })).toHaveValue(agent.id);
   await editor.getByLabel("Local time").fill("08:01");
   await editor.getByLabel("Destination").selectOption("telegram");
-  await editor.getByRole("button", { name: "Preview schedule" }).click();
-  const preview = page.getByRole("region", { name: "Schedule preview" });
+  const preview = editor.getByRole("region", { name: "Schedule preview" });
   await expect(preview).toContainText("Paired Telegram chat · Europe/London");
   await expect(preview).toContainText("can read issues");
-  await preview.getByRole("button", { name: "Save and enable" }).click();
+  await editor.getByRole("button", { name: "Add schedule" }).click();
   await expect(editor).toBeHidden();
   const job = (await api("GET", `/agent-jobs?${query}`)).body.jobs[0].job;
   const runs = () => provider!.requests.filter(request => request.body.max_tokens === 1500);

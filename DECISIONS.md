@@ -2111,3 +2111,27 @@ a screenshot of the format list unreadable in a dark theme.)
   cards scroll under it, with a hairline once the page has scrolled.
 - **Dropdowns.** A select's open list takes the theme's colours from its options. The note's
   format box is see-through, so in a dark theme its list fell back to white behind light text.
+
+## DEC-121: One way to add a schedule, in a popup with a category
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's requests: "instead of personal reminder and
+morning brief, may be just have + Create schedule" and "When a new schedule is created it should
+be a popup similar to how we add a new event, and add a class … beside the "Name" section have a
+box for categories … Have save and cancel buttons". Will chose the Timetable's categories, with
+the type as a separate choice and the category optional.)
+- **One button.** Scheduled jobs has one Add schedule (DEC-118's word). The Personal reminder
+  and Morning brief buttons are gone.
+- **A popup.** Add schedule opens a modal, as Add event and Add class do. It holds the name
+  with Category (optional) beside it; the type, Reminder or Morning brief (a brief needs an
+  agent); the reminder's text, or the brief's agent and extra instructions; Repeats, the date or
+  day, the local time and the time zone; Destination with Enabled beside it; and the next runs,
+  worked out as the timing changes. Cancel and Add schedule (Save when editing) sit at the foot.
+  A job's Edit opens the same popup. The name and the timing follow the type until they are
+  changed: a reminder starts once, tomorrow at 15:00; a brief daily at 08:00. Agents' "Schedule
+  a morning brief" opens the popup as a brief for that agent.
+- **No separate preview step.** Preview schedule and Save and enable are gone. The next runs
+  show while the popup is open, and saving with Enabled cleared keeps the job paused.
+- **Categories.** A job may carry one of the Timetable's categories: Classes, Extracurricular,
+  Social, Wellbeing, Life admin, Work or Other. There is no Study category, although the
+  question put to Will listed one. The category shows as a chip beside the job's name. It is
+  optional in the schema (`category`), so existing jobs read unchanged.

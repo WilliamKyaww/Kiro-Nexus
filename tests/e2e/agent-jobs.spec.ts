@@ -132,12 +132,14 @@ test("previews a preselected Morning brief without saving, then runs a scoped br
   address.pathname = "/agents";
   await page.goto(address.toString());
   await page.getByRole("link", { name: "Schedule a morning brief for Lantern reader" }).click();
-  const editor = page.getByRole("region", { name: "Morning brief editor" });
+  // One way in: the Add schedule popup, here opened as a brief for that agent (3 December).
+  const editor = page.getByRole("dialog", { name: "Add schedule" });
+  await expect(editor.getByRole("radio", { name: "Morning brief" })).toBeChecked();
   await expect(editor.getByRole("combobox", { name: "Workspace agent" })).toHaveValue(agent.id);
   await editor.getByLabel("Local time").fill("08:02");
   await expect(editor.getByRole("combobox", { name: "Destination" })).toHaveValue("local");
-  await editor.getByRole("button", { name: "Preview schedule" }).click();
-  const preview = page.getByRole("region", { name: "Schedule preview" });
+  // The next runs show as the timing changes; nothing is saved until Add schedule.
+  const preview = editor.getByRole("region", { name: "Schedule preview" });
   await expect(preview).toContainText("Europe/London");
   await expect(preview).toContainText("Lantern reader can read issues");
   await expect(preview.getByRole("listitem")).toHaveCount(3);
@@ -145,11 +147,16 @@ test("previews a preselected Morning brief without saving, then runs a scoped br
   await editor.getByRole("button", { name: "Cancel" }).click();
   expect((await api("GET", endpoint)).body.jobs).toEqual([]);
   await expect(readFile(join(profile, "agent-runtime.sqlite"))).rejects.toMatchObject({ code: "ENOENT" });
-  await page.getByRole("button", { name: "Morning brief", exact: true }).click();
+  await page.getByRole("button", { name: "Add schedule" }).click();
+  await expect(editor.getByRole("radio", { name: "Reminder" })).toBeChecked();
+  await editor.getByRole("radio", { name: "Morning brief" }).check();
+  await expect(editor.getByLabel("Name")).toHaveValue("Morning brief");
+  await editor.getByLabel("Category (optional)").selectOption("wellbeing");
   await editor.getByLabel("Local time").fill("08:02");
-  await editor.getByRole("button", { name: "Preview schedule" }).click();
-  await preview.getByRole("button", { name: "Save and enable" }).click();
+  await expect(preview.getByRole("listitem")).toHaveCount(3);
+  await editor.getByRole("button", { name: "Add schedule" }).click();
   await expect(editor).toBeHidden();
+  await expect(page.getByRole("list", { name: "Scheduled jobs" }).getByRole("heading", { name: "Morning brief" })).toContainText("Wellbeing");
   const { job } = (await api("GET", endpoint)).body.jobs[0];
   await clock("2026-12-02T08:02:00Z");
   await expect.poll(async () => (await history(job.id))[0]?.status).toBe("succeeded");

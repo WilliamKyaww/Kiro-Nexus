@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AgentId, AgentRevision } from "./agents";
 import { TimeZoneName } from "./reminders";
 import { isRealDate } from "./calendar";
+import { TIMETABLE_CATEGORIES } from "./timetable";
 
 export const AgentJobId = z.string().regex(/^job_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
 export const JobDate = z.iso.date().refine(isRealDate);
@@ -17,6 +18,8 @@ export const JobFields = z.strictObject({
   ...timing, name: z.string().trim().min(1).max(100),
   kind: z.enum(["reminder", "morning_brief"]), agentId: AgentId.nullable(),
   prompt: z.string().trim().max(2400), destination: z.enum(["local", "telegram", "discord"]),
+  /** Optional, from the Timetable's categories (Will, 3 December, DEC-121). */
+  category: z.enum(TIMETABLE_CATEGORIES).optional(),
 });
 export const WriteAgentJob = JobFields.extend({ enabled: z.boolean(), baseRevision: AgentRevision.nullable() })
   .refine(input => input.kind === "morning_brief" ? input.agentId !== null : input.agentId === null && input.prompt.length > 0, { message: "Choose an agent for a brief or enter text for a personal reminder." });

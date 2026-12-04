@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { ulid } from "ulid";
-import { AGENT_SOURCES, addDays, localDateOf, MessagingPlatform, type AgentJob, type AgentJobView, type AgentProfile, type AgentSchedule, type ArtifactEntry, type JobHistoryEntry, type JobOccurrence, type WriteAgentJob } from "@nexus/schema";
+import { AGENT_SOURCES, addDays, localDateOf, MessagingPlatform, TIMETABLE_CATEGORIES, type AgentJob, type AgentJobView, type AgentProfile, type AgentSchedule, type ArtifactEntry, type JobHistoryEntry, type JobOccurrence, type TimetableCategory, type WriteAgentJob } from "@nexus/schema";
 import { SOURCE_LABEL } from "../agents/AgentDialogs";
 import { ApiError, api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
 import { channelName, deliveryLabel, useMessagingConnection } from "../messaging/MessagingPage";
 import "./jobs.css";
 
@@ -15,55 +16,102 @@ const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 const outcome = { queued: "Queued", running: "Running", succeeded: "Completed", failed: "Failed", missed: "Missed", cancelled: "Cancelled", interrupted: "Interrupted" };
 const timeLabel = (instant: string, zone: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: zone }).format(new Date(instant));
 const fields = (job: AgentJob, enabled: boolean): WriteAgentJob => ({ name: job.name, kind: job.kind, agentId: job.agentId, prompt: job.prompt,
-  recurrence: job.recurrence, time: job.time, timeZone: job.timeZone, destination: job.destination, enabled, baseRevision: job.revision });
+  recurrence: job.recurrence, time: job.time, timeZone: job.timeZone, destination: job.destination, ...(job.category ? { category: job.category } : {}), enabled, baseRevision: job.revision });
 
-function JobEditor({ defaults, agents, endpoint, onClose, onSaved, destinations }: {
-  defaults: WriteAgentJob; agents: AgentProfile[]; endpoint: string; onClose: () => void; onSaved: () => Promise<unknown>; destinations: Record<MessagingPlatform, boolean>;
+/** The Timetable's categories, offered for a schedule as well (Will, 3 December, DEC-121). */
+export const CATEGORY_LABEL: Record<TimetableCategory, string> = {
+  classes: "Classes", extracurricular: "Extracurricular", social: "Social", wellbeing: "Wellbeing", life_admin: "Life admin", work: "Work", other: "Other",
+};
+const KIND_NAME = { reminder: "Personal reminder", morning_brief: "Morning brief" } as const;
+type Editor = { defaults: WriteAgentJob; id?: string };
+/** A type's first timing: a reminder once, tomorrow at 15:00; a brief daily at 08:00. */
+const timingFor = (kind: WriteAgentJob["kind"], timeZone: string): Pick<WriteAgentJob, "time" | "recurrence"> => kind === "morning_brief"
+  ? { time: "08:00", recurrence: { type: "daily" } }
+  : { time: "15:00", recurrence: { type: "once", date: addDays(localDateOf(new Date(), timeZone), 1) } };
+
+/**
+ * Adding or editing a schedule in a popup, as an event or a class is (Will, 3 December): its name
+ * with an optional category, its type, what it says, when it runs and where it goes. The next
+ * runs show as the timing changes; Add schedule (Save when editing) saves it, enabled or paused.
+ */
+function ScheduleDialog({ editor, agents, endpoint, onClose, onSaved, destinations }: {
+  editor: Editor | null; agents: AgentProfile[]; endpoint: string; onClose: () => void; onSaved: () => Promise<unknown>; destinations: Record<MessagingPlatform, boolean>;
 }) {
-  const [pending, setPending] = useState(defaults);
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { title.current?.focus(); }, []);
-  const set = (patch: Partial<WriteAgentJob>) => { setPending(value => ({ ...value, ...patch })); preview.reset(); };
-  const { recurrence, time, timeZone } = pending;
+  // The fields start again from the defaults each time the popup opens.
+  const [state, setState] = useState<{ source: Editor | null; pending: WriteAgentJob | null }>({ source: editor, pending: editor?.defaults ?? null });
+  if (state.source !== editor) setState({ source: editor, pending: editor?.defaults ?? null });
+  const pending = state.source === editor ? state.pending : editor?.defaults ?? null;
+  const set = (patch: Partial<WriteAgentJob>) => setState(value => ({ ...value, pending: value.pending ? { ...value.pending, ...patch } : null }));
   const query = endpoint.slice(endpoint.indexOf("?"));
-  const preview = useMutation({ mutationFn: () => api.post<{ upcoming: JobOccurrence[] }>(`/agent-jobs/preview${query}`, { recurrence, time, timeZone }) });
-  const save = useMutation({ mutationFn: (enabled: boolean) => pending.baseRevision ? api.patch(endpoint, { ...pending, enabled }) : api.post(endpoint, { ...pending, enabled }), onSuccess: async () => { await onSaved(); onClose(); } });
-  const seekPreview = (event: FormEvent) => { event.preventDefault(); preview.mutate(); };
-  const agent = agents.find(item => item.id === pending.agentId);
-
-  return <section className="job-editor" aria-label={pending.kind === "morning_brief" ? "Morning brief editor" : "Personal reminder editor"}>
-    <h2 tabIndex={-1} ref={title}>{pending.baseRevision ? "Edit job" : pending.kind === "morning_brief" ? "Morning brief" : "Personal reminder"}</h2>
-    <form onSubmit={seekPreview} className="job-form">
-      <label>Name<input className="input" value={pending.name} required maxLength={100} onChange={event => set({ name: event.target.value })} /></label>
+  const timing = pending ? { recurrence: pending.recurrence, time: pending.time, timeZone: pending.timeZone } : null;
+  const preview = useQuery({ queryKey: ["job-preview", query, timing], enabled: !!timing && /^\d\d:\d\d$/.test(timing.time) && !!timing.timeZone.trim(), retry: false,
+    queryFn: () => api.post<{ upcoming: JobOccurrence[] }>(`/agent-jobs/preview${query}`, timing) });
+  const save = useMutation({ mutationFn: (job: WriteAgentJob) => job.baseRevision ? api.patch(endpoint, job) : api.post(endpoint, job), onSuccess: async () => { await onSaved(); onClose(); } });
+  const editing = !!editor?.id;
+  const agent = pending ? agents.find(item => item.id === pending.agentId) : undefined;
+  const noFuture = !!pending?.enabled && preview.data?.upcoming.length === 0;
+  const submit = (event: FormEvent) => { event.preventDefault(); if (pending && !save.isPending && !noFuture) save.mutate(pending); };
+  const close = () => { save.reset(); onClose(); };
+  const kindTo = (kind: WriteAgentJob["kind"]) => {
+    if (!pending || pending.kind === kind) return;
+    // The name and the timing follow the type until they are changed.
+    const untouched = JSON.stringify({ time: pending.time, recurrence: pending.recurrence }) === JSON.stringify(timingFor(pending.kind, pending.timeZone));
+    set({ kind, agentId: kind === "morning_brief" ? pending.agentId ?? agents[0]?.id ?? null : null,
+      ...(pending.name === KIND_NAME[pending.kind] ? { name: KIND_NAME[kind] } : {}), ...(untouched ? timingFor(kind, pending.timeZone) : {}) });
+  };
+  return <Modal open={!!editor} onClose={close} title={editing ? "Edit schedule" : "Add schedule"} wide className="schedule-dialog" footer={<>
+    <button type="button" className="btn" onClick={close}>Cancel</button>
+    <button type="submit" form="schedule-form" className="btn btn-primary" disabled={save.isPending || noFuture}>
+      {editing ? (save.isPending ? "Saving…" : "Save") : <><Icon name="plus" />{save.isPending ? "Adding…" : "Add schedule"}</>}</button>
+  </>}>
+    {pending ? <form id="schedule-form" className="form-stack" onSubmit={submit} aria-label={editing ? "Edit schedule" : "Add schedule"}>
+      <div className="schedule-name-row">
+        <label>Name<input className="input" value={pending.name} required maxLength={100} autoFocus onChange={event => set({ name: event.target.value })} /></label>
+        <label><span>Category <span className="muted">(optional)</span></span><select className="input" value={pending.category ?? ""} onChange={event => set({ category: (event.target.value || undefined) as TimetableCategory | undefined })}>
+          <option value="">None</option>{TIMETABLE_CATEGORIES.map(category => <option key={category} value={category}>{CATEGORY_LABEL[category]}</option>)}
+        </select></label>
+      </div>
+      <div className="field"><span className="field-label" id="schedule-type">Type</span>
+        <div className="seg schedule-type" role="radiogroup" aria-labelledby="schedule-type">
+          <input type="radio" id="schedule-kind-reminder" name="schedule-kind" checked={pending.kind === "reminder"} onChange={() => kindTo("reminder")} />
+          <label htmlFor="schedule-kind-reminder"><Icon name="bell" />Reminder</label>
+          <input type="radio" id="schedule-kind-brief" name="schedule-kind" checked={pending.kind === "morning_brief"} disabled={!agents.length && pending.kind !== "morning_brief"} onChange={() => kindTo("morning_brief")} />
+          <label htmlFor="schedule-kind-brief" data-tip={agents.length ? "A daily report from one of your agents" : "Add an agent first, in Agents"}><Icon name="sparkle" />Morning brief</label>
+        </div>
+        <span className="muted schedule-type-hint">{pending.kind === "reminder" ? "A reminder at a time you choose. It works with AI off." : "A report from one of your agents."}</span>
+      </div>
       {pending.kind === "morning_brief" ? <label>Workspace agent<select className="input" value={pending.agentId ?? ""} required onChange={event => set({ agentId: event.target.value || null })}>
         <option value="">Choose an agent</option>{agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label> : null}
       <label>{pending.kind === "reminder" ? "Reminder text" : "Additional instructions"}<textarea className="input textbox" required={pending.kind === "reminder"} maxLength={2400} value={pending.prompt} onChange={event => set({ prompt: event.target.value })} /></label>
-      <div className="job-fields"><label>Repeats<select className="input" value={recurrence.type} onChange={event => {
+      <div className="job-fields"><label>Repeats<select className="input" value={pending.recurrence.type} onChange={event => {
         const type = event.target.value;
-        set({ recurrence: type === "once" ? { type, date: addDays(localDateOf(new Date(), timeZone), 1) } : type === "weekly" ? { type, weekday: 1 } : { type: "daily" } });
+        set({ recurrence: type === "once" ? { type, date: addDays(localDateOf(new Date(), pending.timeZone), 1) } : type === "weekly" ? { type, weekday: 1 } : { type: "daily" } });
       }}><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
-        {recurrence.type === "once" ? <label>Date<input className="input" type="date" required value={recurrence.date} onChange={event => set({ recurrence: { type: "once", date: event.target.value } })} /></label> : null}
-        {recurrence.type === "weekly" ? <label>Day<select className="input" value={recurrence.weekday} onChange={event => set({ recurrence: { type: "weekly", weekday: Number(event.target.value) } })}>
+        {pending.recurrence.type === "once" ? <label>Date<input className="input" type="date" required value={pending.recurrence.date} onChange={event => set({ recurrence: { type: "once", date: event.target.value } })} /></label> : null}
+        {pending.recurrence.type === "weekly" ? <label>Day<select className="input" value={pending.recurrence.weekday} onChange={event => set({ recurrence: { type: "weekly", weekday: Number(event.target.value) } })}>
           {weekdays.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}
         </select></label> : null}
-        <label>Local time<input className="input" type="time" required value={time} onChange={event => set({ time: event.target.value })} /></label>
-        <label>Time zone<input className="input" required value={timeZone} onChange={event => set({ timeZone: event.target.value })} /></label>
+        <label>Local time<input className="input" type="time" required value={pending.time} onChange={event => set({ time: event.target.value })} /></label>
+        <label>Time zone<input className="input" required value={pending.timeZone} onChange={event => set({ timeZone: event.target.value })} /></label>
       </div>
-      <label>Destination<select className="input" value={pending.destination} onChange={event => set({ destination: MessagingPlatform.safeParse(event.target.value).data ?? "local" })}>
-        <option value="local">Nexus</option>{MessagingPlatform.options.map(platform => <option key={platform} value={platform} disabled={!destinations[platform]}>Paired {channelName[platform]} chat</option>)}</select></label>
-      <div className="row"><button type="submit" className="btn" disabled={preview.isPending || save.isPending}>Preview schedule</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
-    </form>
-    {preview.data ? <section className="job-preview" aria-label="Schedule preview">
-      <h3>Schedule preview</h3><p>{pending.destination === "local" ? "Nexus" : `Paired ${channelName[pending.destination]} chat`} · {timeZone}</p>
-      {pending.destination !== "local" && pending.kind === "morning_brief" ? <p>{channelName[pending.destination]} receives a short summary. The full report stays in Nexus.</p> : null}
-      {agent ? <p>{agent.name} can read {AGENT_SOURCES.filter(source => agent.scope[source]).map(source => SOURCE_LABEL[source].toLowerCase()).join(", ") || "no selected workspace sources"}.</p> : <p>This reminder uses the text above and works with AI off.</p>}
-      {preview.data.upcoming.length ? <ul>{preview.data.upcoming.map(item => <li key={item.instant}>{timeLabel(item.instant, item.timeZone)}{item.adjustedTo ? ` · moved from ${item.time} when the clocks change` : ""}</li>)}</ul> : <p>No future occurrences.</p>}
-      <div className="row"><button type="button" className="btn btn-primary" disabled={save.isPending || !preview.data.upcoming.length} onClick={() => save.mutate(true)}>Save and enable</button>
-        <button type="button" className="btn" disabled={save.isPending} onClick={() => save.mutate(false)}>Save paused</button></div>
-    </section> : null}
-    {preview.error || save.error ? <ErrorNote error={preview.error ?? save.error} /> : null}
-  </section>;
+      <div className="schedule-name-row">
+        <label>Destination<select className="input" value={pending.destination} onChange={event => set({ destination: MessagingPlatform.safeParse(event.target.value).data ?? "local" })}>
+          <option value="local">Nexus</option>{MessagingPlatform.options.map(platform => <option key={platform} value={platform} disabled={!destinations[platform]}>Paired {channelName[platform]} chat</option>)}</select></label>
+        <label className="schedule-enabled"><input type="checkbox" checked={pending.enabled} onChange={event => set({ enabled: event.target.checked })} />Enabled</label>
+      </div>
+      <section className="job-preview" aria-label="Schedule preview">
+        <h3>Next runs</h3><p>{pending.destination === "local" ? "Nexus" : `Paired ${channelName[pending.destination]} chat`} · {pending.timeZone}</p>
+        {pending.destination !== "local" && pending.kind === "morning_brief" ? <p>{channelName[pending.destination]} receives a short summary. The full report stays in Nexus.</p> : null}
+        {pending.kind === "morning_brief" && agent ? <p>{agent.name} can read {AGENT_SOURCES.filter(source => agent.scope[source]).map(source => SOURCE_LABEL[source].toLowerCase()).join(", ") || "no selected workspace sources"}.</p> : null}
+        {preview.isPending && preview.fetchStatus !== "idle" ? <p role="status">Working out the next runs…</p> : null}
+        {preview.data ? preview.data.upcoming.length ? <ul>{preview.data.upcoming.map(item => <li key={item.instant}>{timeLabel(item.instant, item.timeZone)}{item.adjustedTo ? ` · moved from ${item.time} when the clocks change` : ""}</li>)}</ul>
+          : <p>No future occurrences.{pending.enabled ? " Choose a later time, or clear Enabled to save it paused." : ""}</p> : null}
+        {preview.error ? <ErrorNote error={preview.error} /> : null}
+      </section>
+      {save.error ? <ErrorNote error={save.error} /> : null}
+    </form> : null}
+  </Modal>;
 }
 
 function History({ job, query }: { job: AgentJob; query: string }) {
@@ -97,7 +145,7 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
   const discord = useMessagingConnection("discord", workspaceId, workspaceRoot);
   const channels = { telegram, discord };
   const agents = roster.data?.agents ?? [];
-  const [editor, setEditor] = useState<{ defaults: WriteAgentJob; id?: string } | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [history, setHistory] = useState<string | null>(params.get("job"));
   const [removing, setRemoving] = useState<string | null>(null);
   const manualRequests = useRef(new Map<string, string>());
@@ -117,14 +165,15 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
     manualRequests.current.set(item.job.id, requestId);
     action.mutate({ item, action: "run", requestId });
   };
-  const template = (kind: WriteAgentJob["kind"], agentId?: string): WriteAgentJob => ({ name: kind === "morning_brief" ? "Morning brief" : "Personal reminder",
-    kind, agentId: kind === "morning_brief" ? agentId ?? agents[0]?.id ?? null : null, prompt: "", time: kind === "morning_brief" ? "08:00" : "15:00", timeZone,
-    recurrence: kind === "morning_brief" ? { type: "daily" } : { type: "once", date: addDays(localDateOf(new Date(), timeZone), 1) },
+  const template = (kind: WriteAgentJob["kind"], agentId?: string): WriteAgentJob => ({ name: KIND_NAME[kind],
+    kind, agentId: kind === "morning_brief" ? agentId ?? agents[0]?.id ?? null : null, prompt: "", timeZone, ...timingFor(kind, timeZone),
     destination: "local", enabled: true, baseRevision: null,
   });
+  // Agents' "Schedule a morning brief" opens the popup as a brief for that agent.
   const viaAgent = params.get("template") === "morning-brief" && agents.length ? agents.find(agent => agent.id === params.get("agent")) : undefined;
-  const draft = editor ?? (viaAgent ? { defaults: template("morning_brief", viaAgent.id) } : null);
-  const closeEditor = () => { setEditor(null); if (viaAgent) setParams({}, { replace: true }); };
+  useEffect(() => { if (viaAgent) setEditor(current => current ?? { defaults: template("morning_brief", viaAgent.id) }); }, [viaAgent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const draft = editor;
+  const closeEditor = () => { setEditor(null); if (params.has("template")) setParams({}, { replace: true }); };
   const deliveryEnabled = (platform: MessagingPlatform) => {
     const connection = channels[platform].data?.connection;
     return !!connection?.peer && connection.status === "ready" && connection.preferences[draft?.defaults.kind === "reminder" ? "reminders" : "briefs"];
@@ -132,11 +181,11 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
 
   return <section className="page jobs-page" aria-labelledby="jobs-heading">
     <header className="page-head"><div><h1 id="jobs-heading">Scheduled jobs</h1><p className="sub">Set reminders and briefs to run while this workspace is open.</p></div>
-      <div className="row"><button className="btn btn-primary" type="button" disabled={!!draft} data-tip="A reminder at a time you choose. It works with AI off." onClick={() => setEditor({ defaults: template("reminder") })}><Icon name="plus" />Personal reminder</button>
-        <button className="btn btn-primary" type="button" disabled={!!draft || !agents.length} data-tip={agents.length ? "A daily report from one of your agents" : "Make an agent first, in Agents"} onClick={() => setEditor({ defaults: template("morning_brief") })}><Icon name="plus" />Morning brief</button></div>
+      {/* One way in (Will, 3 December): the popup asks for the type. */}
+      <button className="btn btn-primary" type="button" onClick={() => setEditor({ defaults: template("reminder") })}><Icon name="plus" />Add schedule</button>
     </header>
-    {draft ? <JobEditor key={draft.id ?? draft.defaults.kind} defaults={draft.defaults} agents={agents} endpoint={`/agent-jobs${draft.id ? `/${draft.id}` : ""}?${query}`} onClose={closeEditor} onSaved={refresh}
-      destinations={{ telegram: deliveryEnabled("telegram"), discord: deliveryEnabled("discord") }} /> : null}
+    <ScheduleDialog editor={draft} agents={agents} endpoint={`/agent-jobs${draft?.id ? `/${draft.id}` : ""}?${query}`} onClose={closeEditor} onSaved={refresh}
+      destinations={{ telegram: deliveryEnabled("telegram"), discord: deliveryEnabled("discord") }} />
     {jobs.isPending ? <p role="status">Loading jobs…</p> : null}
     {jobs.error || action.error ? <ErrorNote error={jobs.error ?? action.error} /> : null}
     {jobs.data && !jobs.data.jobs.length && !jobs.data.legacy.length ? <p className="muted">No scheduled jobs yet.</p> : null}
@@ -147,7 +196,7 @@ export function ScheduledJobsPage({ workspaceId, workspaceRoot, timeZone }: { wo
         const name = destination === "local" ? "Nexus" : channelName[destination];
         const delivery = destination === "local" ? undefined : channels[destination].data?.deliveries.find(entry => entry.jobId === item.job.id && (entry.kind === "briefs" || entry.kind === "reminders"));
         return <li key={item.job.id}>
-        <div className="job-row"><div><h2>{item.job.name}</h2><p>{item.enabled ? "Enabled" : finished ? "One-off slot settled" : "Paused"} · {name} · {item.job.timeZone}</p>
+        <div className="job-row"><div><h2>{item.job.name}{item.job.category ? <>{" "}<span className="job-category">{CATEGORY_LABEL[item.job.category]}</span></> : null}</h2><p>{item.enabled ? "Enabled" : finished ? "One-off slot settled" : "Paused"} · {name} · {item.job.timeZone}</p>
           {delivery ? <p>{name} delivery · {deliveryLabel[delivery.status]}</p> : null}
           <p>{item.upcoming[0] ? `Next ${timeLabel(item.upcoming[0].instant, item.job.timeZone)}` : "No upcoming occurrence"}{item.last ? ` · ${outcome[item.last.status]}` : ""}</p></div>
           {/* Run now and Pause keep their words; Edit, History and Delete are icons named after the job. */}
