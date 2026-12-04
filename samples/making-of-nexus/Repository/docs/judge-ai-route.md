@@ -1,7 +1,7 @@
 # How judges can try the AI workflow (Q1 and Q5, PRD-091)
 
-- **Status (2026-12-01): Q1 is closed by a live pass.** Claude Code ran
-  `npm run live:check -- --from-profile` against Will's own free keys, imported
+- **Status (2026-12-01): Q1 is closed by a live pass.** A live check,
+  `npm run live:check -- --from-profile`, ran against Will's own free keys, imported
   into his profile's key vault (DEC-045), through the Auto fallback chain
   (DEC-046). Exit 0: both turns passed every check. Google AI Studio
   `gemini-flash-lite-latest` answered in tool mode (3.8 s and 3.0 s, about

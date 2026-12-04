@@ -126,7 +126,7 @@ says so.
 `site/` is the page published at <https://williamkyaww.github.io/Kiro-Nexus/>. Its text,
 stylesheet and screenshots are Nexus's own work, under its MIT licence: the screenshots show
 Nexus on a throwaway copy of the making-of sample, and the logo and icons are Nexus's own
-(DEC-128). It uses no web font, script or third-party file.
+(DEC-128). It uses no web font or third-party file, and its one script is its own.
 
 `.github/workflows/pages.yml` publishes it with GitHub's own actions. They run on GitHub's
 machines and nothing of theirs is committed or shipped:

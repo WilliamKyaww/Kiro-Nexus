@@ -176,7 +176,7 @@ The app is unsigned, so Windows SmartScreen asks once.
 | Service | What it holds |
 | --- | --- |
 | GitHub Releases | The installer and the portable zip, one release per build (`v0.1.0` at `2f0512f`) |
-| GitHub Pages | The project page in `site/`, at <https://williamkyaww.github.io/Kiro-Nexus/>: plain HTML and CSS with no build step, no script and no web font |
+| GitHub Pages | The project page in `site/`, at <https://williamkyaww.github.io/Kiro-Nexus/>: plain HTML and CSS with no build step and no web font, and one small inline script that offers the download for the visitor's system (DEC-142) |
 | GitHub Actions | `.github/workflows/pages.yml` publishes `site/` on a push to `main` that changes it, with `actions/checkout` v7, `actions/configure-pages` v6, `actions/upload-pages-artifact` v5 and `actions/deploy-pages` v5. `.github/workflows/linux.yml` (run by hand) builds and checks the Linux packages on GitHub's Ubuntu 24.04 machines, with `actions/setup-node` v7 and `actions/upload-artifact` v7; it installs Xvfb and FUSE 2 there for the checks only (DEC-142) |
 
 The page's screenshots were taken with Playwright in Microsoft Edge, on a throwaway copy of the
@@ -204,9 +204,9 @@ queries and by manual keyboard passes.
   (`.kiro/hooks/`, run by `scripts/hook-*.mjs`), and the Impeccable 4.10.0
   skill (`.kiro/skills/impeccable/`). See [Development tooling](tooling.md).
 - **Playwright MCP** 0.0.86, run with `npx` (`npm run mcp:smoke`).
-- **Codex** (OpenAI) has implemented while Kiro credits are unavailable
-  (DEC-039). **Claude Code** (Anthropic) did the work recorded under its
-  name. Project records credit each tool separately.
+- **Codex** (OpenAI) and **Claude** (Anthropic, in Claude Code) helped when
+  Kiro's credits ran out (DEC-039); Nexus was made mainly with Kiro. Project
+  records credit each tool's part separately.
 - **ChatGPT** (OpenAI, in its web app): Will made the agent avatars with it
   (DEC-069). The 256 px WebP copies were made once, with .NET's
   `System.Drawing` to resize and Microsoft Edge's WebP encoder. Neither is a

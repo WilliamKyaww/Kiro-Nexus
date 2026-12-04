@@ -3,12 +3,14 @@
 Nexus is a local-first Markdown notebook and project board in one
 workspace. It runs in a normal browser and in an Electron desktop window,
 and both are useful with AI switched off. It is Will and Hein's entry in the
-Frankenstein category of Kiroween 2026.
+Frankenstein category of Kiroween 2026, made mainly with Kiro, with a bit of help from Claude
+and Codex when Kiro's credits ran out.
 
-**Download:** the Windows installer and a portable zip are on the
-[project page](https://williamkyaww.github.io/Kiro-Nexus/) and in the
-[v0.1.0 release](https://github.com/WilliamKyaww/Kiro-Nexus/releases/tag/v0.1.0). Nothing else
-needs installing.
+**Download:** the [project page](https://williamkyaww.github.io/Kiro-Nexus/) offers the right
+file for your computer, and the
+[v0.1.0 release](https://github.com/WilliamKyaww/Kiro-Nexus/releases/tag/v0.1.0) holds them all:
+a Windows installer and portable zip, and for 64-bit Linux a `.deb` and an AppImage. Nothing
+else needs installing. On a Mac, run Nexus from the source (below).
 
 **Status:** working with AI on or off. With AI off you get:
 
@@ -35,7 +37,8 @@ has been verified, and `STATE.md` what comes next.
 
 ## Requirements
 
-- Windows 10 or 11 (the first target; the browser route also runs elsewhere)
+- Windows 10 or 11 (the first target), or 64-bit Linux for the packages; the browser route
+  also runs elsewhere
 - Node.js 24.14 or newer, within the Node 24 line (`.nvmrc`), or Node 26
 - Microsoft Edge, which is used only for the end-to-end tests
 
@@ -78,6 +81,24 @@ build (installer or zip) is not signed, so Windows SmartScreen may say it protec
 info**, then **Run anyway**. In Settings' Workspace, which opens first, under **Try the
 sample**, choose **Copy and open**. The package keeps its settings in `%APPDATA%\Nexus`, the same profile as
 `npm start`. To remove it, delete the folder. `README.txt` inside the zip says the same.
+
+### The Linux packages (DEC-142)
+
+A `.deb` for Debian, Ubuntu, Mint and their relatives, and an AppImage for most other
+64-bit distributions. They are built on Linux; the **Linux packages** workflow
+(`.github/workflows/linux.yml`, run by hand) builds both on Ubuntu 24.04, runs the unit tests,
+installs the `.deb`, checks a first run of each and keeps them as a download. On a Linux
+computer:
+
+```sh
+npm run package:linux                # out/linux/nexus_0.1.0_amd64.deb and Nexus-0.1.0-x86_64.AppImage
+npm run package:linux-smoke -- deb   # optional, after installing the .deb: checks a first run
+```
+
+Install the `.deb` with `sudo apt install ./nexus_0.1.0_amd64.deb` and start Nexus from your
+apps or with `nexus`; on Ubuntu 24.04 and later, use the `.deb`, whose install script sets up
+Electron's sandbox for Ubuntu's rules. For the AppImage, `chmod +x` it and run it; it needs
+FUSE 2 (`libfuse2`). Settings and keys live in `~/.config/Nexus`.
 
 ### A second sample: the making of Nexus
 

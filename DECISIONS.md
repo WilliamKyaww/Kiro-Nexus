@@ -2703,3 +2703,23 @@ on that ... make linux version").
   AppImage both under Ubuntu's rule and without it.
 - **Not Mac.** A Mac build would need a Mac to build on and Apple's signing to open without a
   fight; Mac visitors are pointed at running Nexus from the source.
+- **The page offers each visitor's own download.** One small script of the page's own reads the
+  browser's platform: Windows gets the installer, Linux the `.deb` (Fedora, openSUSE, Arch,
+  Manjaro and Gentoo the AppImage), a Mac and an ARM Linux computer the source, and a phone or a
+  Chromebook the list of downloads. The matching card moves first and says "Your system".
+  Without the script the page still offers the Windows installer and lists every file.
+- **Results (run 47408247232, at `1f1ba97`).** On Ubuntu 24.04: the typecheck and 811 unit tests
+  passed; the installed `.deb` passed all 9 first-run checks under Ubuntu's rule; the AppImage
+  passed all 9 both under the rule and without it. The `.deb` (98 MB) and the AppImage (122 MB)
+  from that run were attached to `v0.1.0` beside the Windows files, and the release notes name
+  the commit each was built from.
+- **Found on the way.** The first-run check still looked for the old Workspace page and the
+  sample's open folders; it now follows today's UI (Settings' Workspace, then Notes with folded
+  folders), and the Windows package passed it again (9 of 9). Folder path examples in Settings'
+  Workspace, Open folder and the service's error were always Windows paths; they now take the
+  form of the computer's own system (`examplePath` in `apps/web/src/format.ts`).
+- **Credit wording on the public pages.** At Will's request ("just say its mainly made by kiro
+  ... and a bit of claude and codex when tokens ran out") the page, `README.md`, the release
+  notes and `docs/tech-stack.md` say Nexus was made mainly with Kiro, with a bit of help from
+  Claude and Codex when Kiro's credits ran out. The project records keep naming the tool behind
+  each entry, as `AGENTS.md` asks.

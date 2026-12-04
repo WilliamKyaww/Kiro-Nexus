@@ -2679,3 +2679,47 @@ push `main` first.)
   and found none (an open GitHub issue, actions/deploy-pages#451). Rerunning cannot help, because
   a rerun uploads a second artifact of the same name. The upload and the deploy are now separate
   jobs, and a failed deploy is tried once more after 30 seconds.
+
+## DEC-142: Linux packages, a .deb and an AppImage, built and checked on Ubuntu by a workflow
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request, passing on a friend's: "its for windows
+only bro ... make the web page detect your operating system and change download button depending
+on that ... make linux version").
+- **What.** `npm run package:linux` makes a `.deb` (Debian, Ubuntu, Mint) and an AppImage (other
+  distributions) with electron-builder 26, which Nexus already uses for the Windows installer. No
+  new dependency. Both hold the same app as the Windows packages: the steps that assemble it and
+  its notices moved from `package-win.mjs` to `scripts/package-app.mjs`, which both use.
+- **Why it can work.** Nexus was written with other systems in mind: off Windows the key vault
+  keeps its master key in a local key file and the Keys page says so (DEC-045), the profile is
+  `~/.config/Nexus`, links open with `xdg-open`, and paths compare case by case.
+- **Where it is built.** Linux packages are built on Linux, so `.github/workflows/linux.yml` builds
+  them on GitHub's Ubuntu 24.04 machines when run by hand. It runs the typecheck and the unit tests
+  there, installs the `.deb` as a person would and follows the Windows package's first run on it
+  (`scripts/package-linux-smoke.mjs`), and does the same with the AppImage. It publishes nothing:
+  the packages are attached to a release by hand once the run is checked.
+- **Ubuntu's sandbox rule.** Ubuntu 24.04 stops programs from making unprivileged user namespaces,
+  which Electron's sandbox uses. The `.deb`'s install script handles it (a setuid helper, and an
+  AppArmor profile where needed), so the `.deb` is the download for Ubuntu. The workflow checks the
+  AppImage both under Ubuntu's rule and without it.
+- **Not Mac.** A Mac build would need a Mac to build on and Apple's signing to open without a
+  fight; Mac visitors are pointed at running Nexus from the source.
+- **The page offers each visitor's own download.** One small script of the page's own reads the
+  browser's platform: Windows gets the installer, Linux the `.deb` (Fedora, openSUSE, Arch,
+  Manjaro and Gentoo the AppImage), a Mac and an ARM Linux computer the source, and a phone or a
+  Chromebook the list of downloads. The matching card moves first and says "Your system".
+  Without the script the page still offers the Windows installer and lists every file.
+- **Results (run 47408247232, at `1f1ba97`).** On Ubuntu 24.04: the typecheck and 811 unit tests
+  passed; the installed `.deb` passed all 9 first-run checks under Ubuntu's rule; the AppImage
+  passed all 9 both under the rule and without it. The `.deb` (98 MB) and the AppImage (122 MB)
+  from that run were attached to `v0.1.0` beside the Windows files, and the release notes name
+  the commit each was built from.
+- **Found on the way.** The first-run check still looked for the old Workspace page and the
+  sample's open folders; it now follows today's UI (Settings' Workspace, then Notes with folded
+  folders), and the Windows package passed it again (9 of 9). Folder path examples in Settings'
+  Workspace, Open folder and the service's error were always Windows paths; they now take the
+  form of the computer's own system (`examplePath` in `apps/web/src/format.ts`).
+- **Credit wording on the public pages.** At Will's request ("just say its mainly made by kiro
+  ... and a bit of claude and codex when tokens ran out") the page, `README.md`, the release
+  notes and `docs/tech-stack.md` say Nexus was made mainly with Kiro, with a bit of help from
+  Claude and Codex when Kiro's credits ran out. The project records keep naming the tool behind
+  each entry, as `AGENTS.md` asks.

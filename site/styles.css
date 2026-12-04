@@ -140,7 +140,14 @@ p { margin: 0; }
 .card-download h3 { margin: 0; }
 .card-download p { flex: 0; }
 .card-download .btn { margin-top: 6px; }
-.file { font-size: 0.88rem; color: var(--ink-3) !important; }
+.file { font-size: 0.88rem; color: var(--ink-3) !important; margin-top: -6px; }
+.meta + .meta { margin-top: 6px; }
+.meta[hidden] { display: none; }
+
+/* The visitor's own system comes first and says so; the script marks it. */
+.systems .card-download .yours { display: none; margin: 0; }
+.systems .card-download.is-yours { order: -1; background: var(--accent-soft); }
+.systems .card-download.is-yours .yours { display: inline-block; background: var(--surface); }
 
 .steps, .source { margin-top: 48px; max-width: 72ch; }
 .steps h3, .source h3 { font-size: 1.3rem; margin-bottom: 14px; }

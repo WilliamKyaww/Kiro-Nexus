@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nexus: your notes and your board, in one folder you own</title>
-  <meta name="description" content="Nexus is a local-first Markdown notebook and project board for Windows. AI is optional, and you review every change it proposes, one at a time.">
+  <meta name="description" content="Nexus is a local-first Markdown notebook and project board for Windows and Linux. AI is optional, and you review every change it proposes, one at a time.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
@@ -47,13 +47,14 @@
         <h1 id="hero-title">Your notes and your board, in one folder you own.</h1>
         <p class="lede">Nexus is a local-first Markdown notebook and project board, stitched together with an optional AI agent. Everything is a file on your computer, it all works with AI switched off, and when AI does propose a change you accept or reject each one.</p>
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/WilliamKyaww/Kiro-Nexus/releases/download/v0.1.0/Nexus-Setup-0.1.0-x64.exe">
+          <a class="btn btn-primary" id="get" href="https://github.com/WilliamKyaww/Kiro-Nexus/releases/download/v0.1.0/Nexus-Setup-0.1.0-x64.exe">
             <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Download for Windows
+            <span id="get-label">Download for Windows</span>
           </a>
           <a class="btn btn-quiet" href="https://github.com/WilliamKyaww/Kiro-Nexus">View the source</a>
         </div>
-        <p class="meta">Version 0.1.0 · Windows 10 or 11, x64 · 107 MB · Free, under the MIT licence</p>
+        <p class="meta" id="get-meta">Version 0.1.0 · Windows 10 or 11, x64 · 107 MB · Free, under the MIT licence</p>
+        <p class="meta" id="get-other">Also for <a href="#linux">Linux</a>, and on a Mac <a href="#source">from the source</a>.</p>
       </div>
       <div class="wrap wide">
         <figure class="shot shot-hero">
@@ -170,7 +171,7 @@
       <div class="wrap">
         <ul class="cards cards-3 small">
           <li class="card"><h3>Search and act</h3><p>Ctrl+K finds pages, notes and issues, and runs actions. Press <kbd>?</kbd> for every shortcut.</p></li>
-          <li class="card"><h3>Light and dark</h3><p>Three palettes in each theme, or follow Windows.</p></li>
+          <li class="card"><h3>Light and dark</h3><p>Three palettes in each theme, or follow your system.</p></li>
           <li class="card"><h3>Local by design</h3><p>The service listens only on your own computer, and one app writes to a workspace at a time.</p></li>
         </ul>
       </div>
@@ -194,7 +195,7 @@
           <li class="card">
             <span class="tag">Keys</span>
             <h3>Your keys, kept safe</h3>
-            <p>Add keys for any of the 25 providers in the catalogue, or any OpenAI-compatible endpoint. Nexus moves down your chain when one is rate limited, and keeps keys encrypted in your Windows profile, never in the workspace.</p>
+            <p>Add keys for any of the 25 providers in the catalogue, or any OpenAI-compatible endpoint. Nexus moves down your chain when one is rate limited, and keeps keys encrypted in your user profile, never in the workspace. On Windows, your Windows sign-in protects them too.</p>
           </li>
         </ul>
         <p class="note">Agents and scheduled jobs follow the same rule: what an agent wants to change waits as a draft until you confirm it.</p>
@@ -204,39 +205,58 @@
     <section id="download" class="download" aria-labelledby="download-title">
       <div class="wrap">
         <h2 id="download-title" class="section-title">Download Nexus</h2>
-        <p class="section-lede">For Windows 10 or 11 (x64). Nothing else to install.</p>
-        <div class="cards cards-2">
-          <div class="card card-download">
-            <h3>Installer</h3>
-            <p>Installs for you alone, with no administrator needed, or for everyone. Adds Start menu and desktop shortcuts.</p>
+        <p class="section-lede">Version 0.1.0, for 64-bit Windows and Linux. Nothing else to install.</p>
+        <div class="cards cards-3 systems">
+          <div class="card card-download" id="windows" data-os="windows">
+            <span class="tag yours">Your system</span>
+            <h3>Windows</h3>
+            <p>For Windows 10 or 11. The installer works for you alone, with no administrator needed, or for everyone, and adds Start menu and desktop shortcuts.</p>
             <a class="btn btn-primary" href="https://github.com/WilliamKyaww/Kiro-Nexus/releases/download/v0.1.0/Nexus-Setup-0.1.0-x64.exe">
               <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               Download the installer
             </a>
             <p class="file">Nexus-Setup-0.1.0-x64.exe · 107 MB</p>
-          </div>
-          <div class="card card-download">
-            <h3>Portable</h3>
-            <p>Unzip it anywhere you can write to and run <code>Nexus.exe</code>. To remove it, delete the folder.</p>
             <a class="btn btn-quiet" href="https://github.com/WilliamKyaww/Kiro-Nexus/releases/download/v0.1.0/Nexus-0.1.0-win32-x64.zip">
               <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Download the zip
+              Download the portable zip
             </a>
-            <p class="file">Nexus-0.1.0-win32-x64.zip · 153 MB</p>
+            <p class="file">Nexus-0.1.0-win32-x64.zip · 153 MB. Unzip it and run <code>Nexus.exe</code>.</p>
+          </div>
+          <div class="card card-download" id="linux" data-os="linux">
+            <span class="tag yours">Your system</span>
+            <h3>Linux</h3>
+            <p>For 64-bit Intel and AMD machines. The <code>.deb</code> suits Debian, Ubuntu, Mint and their relatives, and adds Nexus to your apps. The AppImage runs on most other distributions.</p>
+            <a class="btn btn-primary" href="https://github.com/WilliamKyaww/Kiro-Nexus/releases/download/v0.1.0/nexus_0.1.0_amd64.deb">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Download the .deb
+            </a>
+            <p class="file">nexus_0.1.0_amd64.deb · 98 MB</p>
+            <a class="btn btn-quiet" href="https://github.com/WilliamKyaww/Kiro-Nexus/releases/download/v0.1.0/Nexus-0.1.0-x86_64.AppImage">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Download the AppImage
+            </a>
+            <p class="file">Nexus-0.1.0-x86_64.AppImage · 122 MB</p>
+          </div>
+          <div class="card card-download" id="mac" data-os="mac">
+            <span class="tag yours">Your system</span>
+            <h3>Mac</h3>
+            <p>There is no Mac app yet. Nexus runs on a Mac from the source, in your browser, with the same notes, board and AI.</p>
+            <a class="btn btn-quiet" href="#source">Run it from the source</a>
           </div>
         </div>
 
         <div class="steps">
           <h3>Your first run</h3>
           <ol>
-            <li><strong>Windows may warn you.</strong> The build is not signed, so SmartScreen may say it protected your PC. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+            <li><strong>On Windows,</strong> the build is not signed, so SmartScreen may say it protected your PC. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+            <li><strong>On Linux,</strong> open the <code>.deb</code> with your software installer, or run <code>sudo apt install ./nexus_0.1.0_amd64.deb</code>, then start Nexus from your apps or with <code>nexus</code>. For the AppImage, make it executable (<code>chmod +x</code>) and run it; it needs FUSE 2, the <code>libfuse2</code> package on most distributions.</li>
             <li><strong>Choose a workspace.</strong> Settings' Workspace opens first. Under <strong>Try the sample</strong>, choose <strong>Copy and open</strong>, or pick a folder of your own Markdown notes.</li>
             <li><strong>Add AI if you like.</strong> Open <strong>Keys</strong> and choose <strong>Add key</strong>. Each free provider has a “Get a key” link.</li>
           </ol>
-          <p>Uninstalling leaves your notes where they are, and your settings and keys in <code>%APPDATA%\Nexus</code>.</p>
+          <p>Uninstalling leaves your notes where they are, and your settings and keys: in <code>%APPDATA%\Nexus</code> on Windows, and <code>~/.config/Nexus</code> on Linux.</p>
         </div>
 
-        <div class="source">
+        <div class="source" id="source">
           <h3>Run it from the source</h3>
           <p>Nexus also runs in your browser from the repository, with Node.js 24 (24.14 or newer) or Node.js 26:</p>
           <pre><code>git clone https://github.com/WilliamKyaww/Kiro-Nexus.git
@@ -251,9 +271,58 @@ npm run try</code></pre>
 
   <footer class="foot">
     <div class="wrap foot-row">
-      <p>Nexus is Will and Hein's entry in Kiroween 2026. Specified with Kiro, and built with Kiro, Codex and Claude Code.</p>
+      <p>Nexus is Will and Hein's entry in Kiroween 2026, made mainly with Kiro, with a bit of help from Claude and Codex when Kiro's credits ran out.</p>
       <p><a href="https://github.com/WilliamKyaww/Kiro-Nexus/blob/main/LICENSE">MIT licence</a> · <a href="https://github.com/WilliamKyaww/Kiro-Nexus">Source on GitHub</a></p>
     </div>
   </footer>
+
+  <script>
+    // Offers the download for the visitor's system. Without this script the page offers Windows,
+    // and every download stays listed under Download Nexus.
+    (function () {
+      var base = "https://github.com/WilliamKyaww/Kiro-Nexus/releases/download/v0.1.0/";
+      var licence = " · Free, under the MIT licence";
+      var ua = navigator.userAgent || "";
+      var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+      var both = platform + " " + ua;
+      var os = /android|iphone|ipad|ipod/i.test(ua) || (/mac/i.test(platform) && navigator.maxTouchPoints > 1) ? "phone"
+        : /cros/i.test(ua) ? "other"
+        : /win/i.test(platform) || /windows/i.test(ua) ? "windows"
+        : /mac/i.test(platform) || /mac os x/i.test(ua) ? "mac"
+        : /linux|x11/i.test(both) ? "linux"
+        : "other";
+      var offers = {
+        linux: /aarch64|arm/i.test(both)
+          ? { href: "#source", label: "Run it on Linux", download: false,
+              meta: "The Linux packages are for 64-bit Intel and AMD machines. On ARM, Nexus runs from the source.",
+              other: 'See every <a href="#download">download</a>.' }
+          : /fedora|suse|arch|manjaro|gentoo/i.test(ua)
+          ? { href: base + "Nexus-0.1.0-x86_64.AppImage", label: "Download for Linux (AppImage)",
+              meta: "Version 0.1.0 · Linux, 64-bit · 122 MB" + licence,
+              other: 'On Debian or Ubuntu? Get the <a href="#linux">.deb</a>. Also for <a href="#windows">Windows</a>.' }
+          : { href: base + "nexus_0.1.0_amd64.deb", label: "Download for Linux (.deb)",
+              meta: "Version 0.1.0 · Debian, Ubuntu and Mint, 64-bit · 98 MB" + licence,
+              other: 'Another distribution? Get the <a href="#linux">AppImage</a>. Also for <a href="#windows">Windows</a>.' },
+        mac: { href: "#source", label: "Run it on a Mac", download: false,
+               meta: "There is no Mac app yet. Nexus runs on a Mac from the source, in your browser.",
+               other: 'Downloads for <a href="#windows">Windows</a> and <a href="#linux">Linux</a>.' },
+        phone: { href: "#download", label: "See the downloads", download: false,
+                 meta: "Nexus is a desktop app, for Windows and Linux computers.", other: "" },
+        other: { href: "#download", label: "See the downloads", download: false,
+                 meta: "Version 0.1.0 for Windows and Linux" + licence, other: "" }
+      };
+      var card = document.querySelector('[data-os="' + os + '"]');
+      if (card) card.classList.add("is-yours");
+      var offer = offers[os];
+      if (!offer) return;
+      var get = document.getElementById("get");
+      get.href = offer.href;
+      document.getElementById("get-label").textContent = offer.label;
+      if (offer.download === false) get.querySelector("svg").setAttribute("hidden", "");
+      document.getElementById("get-meta").textContent = offer.meta;
+      var other = document.getElementById("get-other");
+      if (offer.other) other.innerHTML = offer.other; else other.setAttribute("hidden", "");
+    })();
+  </script>
 </body>
 </html>

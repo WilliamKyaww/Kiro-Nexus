@@ -30,7 +30,7 @@ this page and `docs/licences.md` in the same commit (`AGENTS.md`,
 | Shared (`packages/*`) | `schema`: Zod schemas and types for the UI, the service and the tests. `markdown`: links, tags, front matter and heading slugs, so the preview, backlinks and the graph agree |
 | Desktop (`apps/desktop`) | Electron: `utilityProcess` for the service, `WebContentsView` for the web pane, native notifications |
 | Build | Vite 8 for the UI; esbuild 0.28 for the service, desktop main and preload |
-| Packaging | Nexus's own zip script, and electron-builder 26 (NSIS) for the installer |
+| Packaging | Nexus's own zip script, and electron-builder 26: NSIS for the Windows installer, `.deb` and AppImage for Linux (DEC-142) |
 | Publishing | GitHub Releases for the installer and zip; a static project page on GitHub Pages, deployed by GitHub Actions (DEC-141) |
 | Tests | Vitest 5, fast-check 4, Playwright 1.65 (Microsoft Edge and Electron), a local provider double |
 | AI | Any OpenAI-compatible chat completions endpoint, through plain `fetch` |
@@ -166,6 +166,8 @@ Nexus calls these only when the user acts or has scheduled something.
 | `npm run package:win` | A portable folder and zip from the installed Electron runtime, with `THIRD-PARTY-NOTICES.txt` | DEC-037 |
 | `npm run package:installer` | electron-builder 26.18.0's NSIS target: `Nexus-Setup-<version>-x64.exe`. NSIS 3.0.4.1 is downloaded into electron-builder's cache | DEC-061 |
 | `npm run package:smoke`, `package:installer-smoke` | First-run checks of the zip and the installer | DEC-037, DEC-061 |
+| `npm run package:linux` | On Linux only: electron-builder 26's `deb` and `AppImage` targets, `out/linux/nexus_<version>_amd64.deb` and `Nexus-<version>-x86_64.AppImage`, from the same app as the Windows packages (`scripts/package-app.mjs`). electron-builder downloads its Linux packaging tools into its own cache | DEC-142 |
+| `npm run package:linux-smoke -- deb\|appimage` | The same first run, on the installed `.deb` or the AppImage, under `xvfb-run` on a machine with no display | DEC-142 |
 
 The app is unsigned, so Windows SmartScreen asks once.
 
@@ -174,8 +176,8 @@ The app is unsigned, so Windows SmartScreen asks once.
 | Service | What it holds |
 | --- | --- |
 | GitHub Releases | The installer and the portable zip, one release per build (`v0.1.0` at `2f0512f`) |
-| GitHub Pages | The project page in `site/`, at <https://williamkyaww.github.io/Kiro-Nexus/>: plain HTML and CSS with no build step, no script and no web font |
-| GitHub Actions | `.github/workflows/pages.yml` publishes `site/` on a push to `main` that changes it, with `actions/checkout` v7, `actions/configure-pages` v6, `actions/upload-pages-artifact` v5 and `actions/deploy-pages` v5 |
+| GitHub Pages | The project page in `site/`, at <https://williamkyaww.github.io/Kiro-Nexus/>: plain HTML and CSS with no build step and no web font, and one small inline script that offers the download for the visitor's system (DEC-142) |
+| GitHub Actions | `.github/workflows/pages.yml` publishes `site/` on a push to `main` that changes it, with `actions/checkout` v7, `actions/configure-pages` v6, `actions/upload-pages-artifact` v5 and `actions/deploy-pages` v5. `.github/workflows/linux.yml` (run by hand) builds and checks the Linux packages on GitHub's Ubuntu 24.04 machines, with `actions/setup-node` v7 and `actions/upload-artifact` v7; it installs Xvfb and FUSE 2 there for the checks only (DEC-142) |
 
 The page's screenshots were taken with Playwright in Microsoft Edge, on a throwaway copy of the
 making-of sample, and turned into WebP with Edge's own encoder, as the avatars were. Neither is a
@@ -202,9 +204,9 @@ queries and by manual keyboard passes.
   (`.kiro/hooks/`, run by `scripts/hook-*.mjs`), and the Impeccable 4.10.0
   skill (`.kiro/skills/impeccable/`). See [Development tooling](tooling.md).
 - **Playwright MCP** 0.0.86, run with `npx` (`npm run mcp:smoke`).
-- **Codex** (OpenAI) has implemented while Kiro credits are unavailable
-  (DEC-039). **Claude Code** (Anthropic) did the work recorded under its
-  name. Project records credit each tool separately.
+- **Codex** (OpenAI) and **Claude** (Anthropic, in Claude Code) helped when
+  Kiro's credits ran out (DEC-039); Nexus was made mainly with Kiro. Project
+  records credit each tool's part separately.
 - **ChatGPT** (OpenAI, in its web app): Will made the agent avatars with it
   (DEC-069). The 256 px WebP copies were made once, with .NET's
   `System.Drawing` to resize and Microsoft Edge's WebP encoder. Neither is a

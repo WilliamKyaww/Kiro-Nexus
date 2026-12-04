@@ -1,5 +1,19 @@
 # State
 
+- **Linux packages, and a download for each visitor's system (4 December 2026, Claude Code,
+  Opus 5.5).** Will passed on a friend's request: the page should offer the download for the
+  visitor's system, and Nexus should have a Linux version (DEC-142).
+  - **Linux:** a `.deb` and an AppImage, built and checked by the hand-run **Linux packages**
+    workflow on Ubuntu 24.04 (run 47408247232, at `1f1ba97`). Unit tests and both packages'
+    first runs passed there, and the two files are now in release `v0.1.0`.
+  - **The page** offers the installer on Windows, the `.deb` or AppImage on Linux, and the source
+    on a Mac; checked locally for nine kinds of visitor.
+  - **Credits on the public pages** now say Nexus was made mainly with Kiro, with a bit of help
+    from Claude and Codex when Kiro's credits ran out (Will's request). The records keep naming
+    each tool's part.
+  - **Not done:** a Mac build, and the Windows installer's own smoke check on this round's
+    commits (its only change is the folder path examples).
+
 - **Published on GitHub (4 December 2026, Claude Code, Opus 5.5).** Will asked for Nexus "deployed
   as a github.io". Pages serves static files only and Nexus needs its local service, so he chose
   a project page with the download, and to push `main` first (DEC-141).
