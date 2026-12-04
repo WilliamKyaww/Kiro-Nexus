@@ -51,6 +51,14 @@ test("a long connection list scrolls without shifting or zooming the graph", asy
   await expect(side(page)).toContainText("Linked with 33");
   expect(await geometry()).toEqual(initial);
 
+  // The drawing labels the node under the pointer itself, so no hover tip (which comes after
+  // 450 ms) covers the labels round it (DEC-135).
+  const hub = (await node(page, "Note: Harbour index, 33 links").boundingBox())!;
+  await page.mouse.move(hub.x + hub.width / 2, hub.y + hub.height / 2);
+  await expect(svg.locator("text.graph-label.is-strong")).toHaveText("Harbour index");
+  await page.waitForTimeout(700);
+  await expect(page.locator(".hover-tip")).toHaveCount(0);
+
   const viewBox = await svg.getAttribute("viewBox");
   const connections = await side(page).boundingBox();
   await page.mouse.move(connections!.x + 30, connections!.y + 140);

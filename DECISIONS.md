@@ -2499,3 +2499,8 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   after it (“Personal agent platform…”), where before a title over 26 characters was cut
   after its 25th, often in the middle of a word. The side panel and the node's accessible name
   still give the whole title.
+- **No hover tip on the drawing.** The app's hover tip, which names an icon-only control after a
+  moment, also named the node under the pointer (“Note: Repository index, 108 links”) in a dark
+  box over the labels of its neighbours. The drawing already labels that node in bold and the
+  side panel describes it, so nothing inside the drawing shows a hover tip now; the tips
+  elsewhere are unchanged.

@@ -3,7 +3,9 @@
 // - an icon-only button or link, from its aria-label;
 // - each item of the collapsed side bar, from its name, shown to the right.
 // Elements with a `title` keep the browser's own tip, so nothing shows twice, and the page is
-// never changed: names found by tests and assistive technology stay as they are.
+// never changed: names found by tests and assistive technology stay as they are. Nothing inside
+// `[data-no-tip]` shows one: the graph's drawing labels the node under the pointer itself, and a
+// tip there covered its neighbours' labels (DEC-135).
 // A modal dialog sits in the browser's top layer, above everything else in the page, so the tip
 // for something inside one is drawn inside that dialog (3 December: the avatar names were hidden).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -27,6 +29,7 @@ function visibleText(el: HTMLElement): string {
 }
 
 function tipFor(el: HTMLElement): { text: string; rail: boolean } | null {
+  if (el.closest("[data-no-tip]")) return null;
   if (el.dataset.tip) return { text: el.dataset.tip, rail: false };
   if (el.hasAttribute("title")) return null;
   const rail = !!el.closest(".app.rail .sidebar");

@@ -289,6 +289,7 @@ export function GraphDrawing({ items: allItems, pairs, kinds, directed, highligh
       ref={svg}
       className={["graph-svg", hotItem ? "is-focusing" : lit ? "is-lighting" : null, gesture.current?.moved && gesture.current.node ? "is-dragging" : null].filter(Boolean).join(" ")}
       style={{ ["--graph-link-width" as string]: `${display.linkThickness}px` }}
+      data-no-tip=""
       tabIndex={0}
       viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
       onKeyDown={e => {
