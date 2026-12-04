@@ -70,9 +70,10 @@ test("a folder's menu moves, renames and deletes it with its notes, each with Un
     await expect(folder("Meadow")).toHaveCount(0);
     expect((await api("GET", "/trash")).body.entries).toHaveLength(2);
     await toast("Moved the folder “Meadow” to Recently deleted").getByRole("button", { name: "Undo" }).click();
+    // The folder shows again with its first note back; Undo restores the notes one by one.
     await expect(folder("Meadow")).toBeVisible();
-    expect((await readdir(join(ws, "Meadow"))).sort()).toEqual(["Cove", "Survey.md"]);
-    expect((await api("GET", "/trash")).body.entries).toHaveLength(0);
+    await expect.poll(async () => (await readdir(join(ws, "Meadow"))).sort()).toEqual(["Cove", "Survey.md"]);
+    await expect.poll(async () => (await api("GET", "/trash")).body.entries).toHaveLength(0);
   } finally {
     await svc?.stop();
     await rm(base, { recursive: true, force: true });
