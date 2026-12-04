@@ -1663,8 +1663,10 @@ the user to select the agent's colour/profile picture").
   lime, leaf green, teal, sky blue, blue, indigo, violet, rose pink and slate.
 - **Small copies ship.** Each original is a 1254 px PNG of 1.4 to 1.7 MB (18.8 MB in all).
   Nexus ships 256 px WebP copies of 4.7 to 6.5 KB (71 KB in all), in
-  `apps/web/src/agents/avatars/`. The originals stay in Will's `Nexus Agent Avatars` folder,
-  outside Git, because Git would keep every byte of them for good.
+  `apps/web/src/agents/avatars/`. The originals stayed in Will's `Nexus Agent Avatars` folder,
+  outside Git, because Git would keep every byte of them for good. On 4 December Will asked
+  for them to be in `assets/` instead, so they are committed in `assets/avatars/`, beside the
+  logo's source: the art travels with the project, for 18.8 MB once.
 - **Chosen when made, and changeable.** The agent editor shows the chosen avatar beside the
   name, with all twelve in a row below it. Each is a radio button named by its colour, so the
   arrow keys move between them, and the colour's name shows on hover. A new agent is offered

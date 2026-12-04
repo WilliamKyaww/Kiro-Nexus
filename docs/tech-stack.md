@@ -76,7 +76,7 @@ Built by hand, with no library:
 
 Images, imported through Vite:
 - **Agent avatars.** Twelve 256 px WebP files in `agents/avatars/`, copies
-  of Will's art (DEC-069).
+  of Will's art, whose 1254 px originals are in `assets/avatars/` (DEC-069).
 - **Telegram and Discord marks.** The companies' own SVGs in
   `assets/brands/`, unchanged (DEC-114, and their terms in
   [Licences](licences.md)).
