@@ -12,5 +12,6 @@ fill the width; a corner card with Undo for every action; menus that stay inside
 delete and remove controls red with the bin, always, and every delete asking in a popup
 (`ConfirmDelete`), never `window.confirm` (DEC-138); every Add asking in a popup, opened from the
 top right of the page, section, column or card, with one Add menu where a page adds several kinds
-(DEC-139).
+(DEC-139); a row's menu as Manuscript's, icons on every item and Rename (F2) and Delete (Del)
+last (DEC-140).
 `DESIGN.md` has the look in detail.

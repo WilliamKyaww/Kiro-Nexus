@@ -57,6 +57,11 @@ decision that explains it.
 - **Nothing is cut off (DEC-132).** A menu, popover, flyout or tip stays inside the window: it
   opens to the other side, or higher, where it would run off an edge. A group in a menu opens
   beside it when the pointer rests on it, and by click, → or Enter.
+- **A row's menu (DEC-140).** Right-click (or the row's ⋯) opens the same menu on every row of a
+  kind, each item with its icon, in groups: what adds in it, then moving, then keeping, copying
+  and showing it, then Rename and Delete last, Delete red with the bin. A key that does the same
+  on the focused row (F2 renames, Delete deletes) shows at the right of its item and works on the
+  row without the menu. Copy path is a group: the path in the workspace, or the full path on disk.
 - **Collapsed means collapsed.** In the side bar's collapsed rail nothing overlaps and nothing
   scrolls away (DEC-130).
 

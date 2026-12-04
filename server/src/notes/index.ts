@@ -6,8 +6,8 @@ import { SEARCH_LIMIT_MAX, type RecentNotesView, type SearchAllView } from "@nex
 import { NexusError } from "../errors";
 import { z } from "zod";
 import { requireEngine } from "../review";
-import { relocateNote } from "../workspace/relocate";
-import { readTrashUnlocked, restoreNote, trashNote, purgeNote, TRASH_DAYS } from "../workspace/trash";
+import { relocateFolder, relocateNote } from "../workspace/relocate";
+import { readTrashUnlocked, restoreNote, trashFolder, trashNote, purgeNote, TRASH_DAYS } from "../workspace/trash";
 import { listAttachments, openAttachment, previewLimit, treeTimes } from "../workspace/attachments";
 import { noteHistory, restoreVersion } from "../workspace/history";
 import { previewMerge, confirmMerge } from "../workspace/merge";
@@ -137,6 +137,19 @@ export function notesRoutes(state: AppState) {
       const parts = service.notePath(path).rel.split("/");
       parts[parts.length - 1] = /\.md$/i.test(name) ? name : name + ".md";
       return relocateNote(service, requireEngine(state), workspaceId, path, parts.join("/"), revision);
+    });
+    // A folder's Rename, Move folder to and Delete, from the notes tree's folder menu (DEC-140).
+    // `parent` is the folder it goes in ("" for the workspace's top) and `name` its name there.
+    app.post("/api/v1/folders/move", async request => {
+      const body = z.strictObject({ workspaceId: z.string(), path: z.string().min(1).max(512), parent: z.string().max(512), name: z.string().trim().min(1).max(255).regex(/^[^/\\]+$/) }).safeParse(request.body);
+      if (!body.success) throw new NexusError("VALIDATION", "Enter one folder name, without / or \\.");
+      const { workspaceId, path, parent, name } = body.data;
+      return relocateFolder(state.requireService(), requireEngine(state), workspaceId, path, parent ? parent + "/" + name : name);
+    });
+    app.post("/api/v1/folders/trash", async request => {
+      const body = z.strictObject({ workspaceId: z.string(), path: z.string().min(1).max(512) }).safeParse(request.body);
+      if (!body.success) throw new NexusError("VALIDATION", "Choose a folder.");
+      return trashFolder(state.requireService(), requireEngine(state), body.data.workspaceId, body.data.path);
     });
     app.post("/api/v1/notes/move", async request => {
       const body = z.strictObject({ workspaceId: z.string(), path: z.string(), folder: z.string().max(512), revision: z.string() }).safeParse(request.body);

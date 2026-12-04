@@ -512,6 +512,8 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .tree-rename { padding: 1px 2px 1px calc(18px + min(var(--tree-depth, 0), 6) * 12px); }
 .tree-rename input { width: 100%; min-height: 26px; padding: 0 6px; font-size: 13.5px; }
 .tree-rename .field-error { margin: 4px 0 2px; font-size: 12px; }
+/* A folder being renamed: its field takes the row's place (DEC-140). */
+.tree details.is-renaming > summary { display: none; }
 /* The workspace at the foot, as Manuscript's vault switcher: quiet, with the up and down chevrons. */
 .note-workspace { border-top: 0; color: var(--ink-2); font-size: 12.5px; font-weight: 550; border-radius: 6px; }
 .note-workspace:hover { background: var(--hover); }

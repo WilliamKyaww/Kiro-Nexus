@@ -116,11 +116,17 @@ export function ContextSubmenu({ icon, label, open, onOpen, onClose, children }:
   </>;
 }
 
-/** One item: its icon, its name, then its shortcut, or a chevron when it opens a group (`more`). */
-export function ContextAction({ children, icon, hint, disabled, danger, more, onClick }: {
-  children: ReactNode; icon?: IconName; hint?: string; disabled?: boolean; danger?: boolean; more?: boolean; onClick: () => void;
+/**
+ * One item: its icon, its name, then its shortcut, or a chevron when it opens a group (`more`).
+ * `keys` is a key that does the same on the focused row (F2, Del, DEC-140): shown like a hint, and
+ * given as the item's `aria-keyshortcuts`, so it is not part of the item's name.
+ */
+export function ContextAction({ children, icon, hint, keys, disabled, danger, more, onClick }: {
+  children: ReactNode; icon?: IconName; hint?: string; keys?: { label: string; key: string }; disabled?: boolean; danger?: boolean; more?: boolean; onClick: () => void;
 }) {
-  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onClick} className={danger ? "is-danger" : undefined} aria-haspopup={more ? "menu" : undefined}>
-    {icon && <Icon name={icon} />}<span>{children}</span>{hint && <kbd>{hint}</kbd>}{more && <Icon name="chevron-right" className="ctx-more" />}
+  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onClick} className={danger ? "is-danger" : undefined} aria-haspopup={more ? "menu" : undefined}
+    aria-keyshortcuts={keys?.key}>
+    {icon && <Icon name={icon} />}<span>{children}</span>{hint ? <kbd>{hint}</kbd> : keys ? <kbd aria-hidden="true">{keys.label}</kbd> : null}
+    {more && <Icon name="chevron-right" className="ctx-more" />}
   </button>;
 }

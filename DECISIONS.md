@@ -2619,3 +2619,37 @@ arrow to the top right with “pop up”.)
   module in the Modules popup, a block's notes. Opening a folder as a workspace and copying the
   sample are not adds, and keep their forms on the Workspace settings.
 - `docs/ui-rules.md`, `AGENTS.md`, `DESIGN.md` and the Kiro steering hold the rule.
+
+## DEC-140: A folder's menu is Manuscript's: Move folder to, Copy path, Rename (F2) and Delete (Del)
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “Write clicking onto a folder in
+notes page should be closer to Manuscript”, with two screenshots of Manuscript's folder menu.
+Nexus's menu was looked at in the screenshots only; Manuscript's code was not read, DEC-116.)
+- **The menu.** Right-click (or the row's ⋯) on a folder in the notes tree opens, each item with
+  its icon: Add note, Add folder, Move folder to; Bookmark, Copy path, Show in system explorer
+  (in the desktop app only); then Rename (F2) and Delete (Del), Delete red with the bin. A note's
+  menu gains the same F2 and Del hints. F2 and Delete work on a focused row without the menu; the
+  hint is `aria-keyshortcuts`, so the item's name stays Rename or Delete.
+- **Copy path** is a group, as Manuscript's: Relative path (in the workspace) or Full path (on
+  disk, when the service knows the folder). The note's Copy path is the same group.
+- **Move folder to** asks in a popup of the other folders, with a search box; the folder itself,
+  the folders in it and its own parent are not offered. Rename edits the name in the tree.
+  Both move every note in the folder in one rename, and say so in a corner card with Undo.
+  Nothing moves while the folder has an unsaved draft, a link that would lead to another note or
+  a conversation that cites a note in it, as for one note (the manuscript-inspired spec).
+- **Delete** asks in a popup (DEC-138) and sends each note in the folder to Recently deleted, then
+  removes the empty folders. Undo restores the notes, and the folders with them; restoring a note
+  from Recently deleted now makes its folders again when they are gone. A folder holding anything
+  that is not a note (a picture, a hidden file) is refused, because Recently deleted keeps only
+  notes.
+- **A link check fixed on the way.** Moving a note compared each link's target before and after
+  the move by path, so a note that another note linked to by name could never move, though the
+  link still led to it. The check now follows the moved notes: it refuses only a link that would
+  lead to a different note, or to none. This holds for one note and for a folder.
+- **Windows.** The watcher holds a handle on every folder it watches, and Windows will not rename
+  a folder with a handle open inside it. A folder's move and delete let go of its watch first and
+  take it up again after (`WorkspaceService.releaseWatch`); without that the move failed with
+  “Another program has the folder open”.
+- Routes: `POST /folders/move` (`{ workspaceId, path, parent, name }`) and `POST /folders/trash`
+  (`{ workspaceId, path }`). Tests: `server/src/workspace/folder-actions.test.ts` (with the
+  watcher running) and `tests/e2e/folder-menu.spec.ts`. `docs/ui-rules.md` holds the menu rule.

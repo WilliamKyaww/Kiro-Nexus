@@ -1,5 +1,5 @@
 // Watches the workspace for edits made outside Nexus (PRD-023).
-import { relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { watch, type FSWatcher } from "chokidar";
 import { sha256 } from "../workspace/atomic";
 import type { ChangeEvent, WorkspaceService } from "../workspace/service";
@@ -57,6 +57,14 @@ export async function startWatcher(service: WorkspaceService, log: (l: string) =
   watcher.on("unlinkDir", () => service.events.emit("folders.changed"));
   watcher.on("error", (e) => log(`watcher: error ${(e as Error).message?.slice(0, 120) ?? e}`));
   await new Promise<void>((resolve) => watcher.once("ready", () => resolve()));
+  // Chokidar holds a handle on every folder it watches. Let go of the folder and the ones in it;
+  // after the move the parent's watch finds the folder in its new place, and `add` watches the
+  // old place again in case it comes back, as an Undo brings it.
+  service.releaseWatch = (rel) => {
+    const abs = join(root, ...rel.split("/"));
+    watcher.unwatch(abs);
+    return () => { watcher.add(abs); };
+  };
   service.events.on("warning", (msg: string) => log(`workspace: ${msg}`));
   return watcher;
 }

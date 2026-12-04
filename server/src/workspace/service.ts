@@ -55,6 +55,12 @@ export class WorkspaceService {
   /** Last note hash Nexus wrote or reported, so watcher echoes of our own writes are ignored. */
   private readonly knownNoteHash = new Map<string, string>();
   private closed = false;
+  /**
+   * Lets go of the watch on a folder while Nexus moves or deletes it, as Windows refuses to rename
+   * a folder while a handle is open inside it (DEC-140). Answers a function that watches the place
+   * again. The watcher sets it; without a watcher there is nothing to let go of.
+   */
+  releaseWatch: (rel: string) => () => void = () => () => {};
 
   private constructor(
     readonly root: string,

@@ -21,6 +21,7 @@ import { MergeNote } from "../notes/MergeNote";
 import { LocalGraph } from "../graph/LocalGraph";
 import { FileViewer } from "../notes/FileViewer";
 import { NewFolder } from "../notes/NewFolder";
+import { useFolderActions } from "../notes/FolderActions";
 import { OutgoingLinks } from "../notes/OutgoingLinks";
 import { MoveNote } from "../notes/MoveNote";
 import { TrashList, TrashNote, useNoteBins } from "../notes/Trash";
@@ -106,6 +107,8 @@ export function NotesPage() {
   };
 
   const bins = useNoteBins(wsId, path);
+  // A folder's Rename, Move folder to and Delete from the tree (DEC-140).
+  const folderActions = useFolderActions({ workspaceId: wsId, current: path, folders, notes: paths });
   const navigate = useNavigate();
   // Rename from the file tree (Will, 3 December: the note's own Rename button went). A note with
   // an unsaved draft keeps its name; the rename checks the revision it read just before.
@@ -126,7 +129,7 @@ export function NotesPage() {
       <NewNoteForm folders={folders} templates={templatePaths(paths)} zone={workspace.data?.workspace?.timeZone ?? null} />
       <aside className="files" aria-label="Notes">
         <h1 className="visually-hidden">Notes</h1>
-        <NoteTree key={wsId} workspace={wsId} foldersStart={preferences.data ? preferences.data.foldersStart ?? "closed" : preferences.error ? "closed" : undefined} paths={paths} files={showFiles ? attachments.data?.files ?? EMPTY_PATHS : EMPTY_PATHS}
+        <NoteTree key={wsId} workspace={wsId} workspaceRoot={workspace.data?.workspace?.root ?? null} foldersStart={preferences.data ? preferences.data.foldersStart ?? "closed" : preferences.error ? "closed" : undefined} paths={paths} files={showFiles ? attachments.data?.files ?? EMPTY_PATHS : EMPTY_PATHS}
           folders={folders} current={file || path} withDrafts={withDrafts} onNewNote={newNote}
           bookmarks={preferences.data?.bookmarks ?? EMPTY_PATHS} bookmarksBusy={preferencesBusy}
           setBookmark={(path, checked) => {
@@ -137,6 +140,7 @@ export function NotesPage() {
             });
           }}
           onRename={renameNote} onArchive={bins.archive} onDelete={bins.askDelete}
+          onRenameFolder={folderActions.rename} onMoveFolder={folderActions.askMove} onDeleteFolder={folderActions.askDelete}
           onNewFolder={parent => setFolderRequest({ parent, workspaceId: wsId })} toolbarStart={<>
             <button className="note-icon is-add" type="button" aria-label="Add note" title="Add note" onClick={() => newNote()}><Icon name="plus" /></button>
             <NewFolder key={wsId} workspaceId={wsId} current={path} folders={folders}
@@ -151,6 +155,7 @@ export function NotesPage() {
             {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Add one below.</p>}
           </>} />
         {bins.confirmDialog}
+        {folderActions.dialogs}
         {extraNotes.sidebarTop.map((Slot, i) => <Slot key={i} />)}
         {notes.error ? <ErrorNote error={notes.error} /> : null}
         {(preferenceChange.error || preferences.error) && <ErrorNote error={preferenceChange.error ?? preferences.error} />}

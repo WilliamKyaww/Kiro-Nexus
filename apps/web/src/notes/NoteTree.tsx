@@ -6,7 +6,8 @@ import { api, notePathParam } from "../api";
 import { treeOrder, type TreeOrder, type TreeTimes } from "./tree-sort";
 import { Icon } from "../components/Icon";
 import { attachmentUrl } from "./attachments";
-import { ContextAction, ContextActions, menuPoint, type MenuPoint } from "./ContextActions";
+import { ContextAction, ContextActions, ContextSubmenu, menuPoint, type MenuPoint } from "./ContextActions";
+import { notify } from "../shell/actionCards";
 
 interface Folder {
   path: string;
@@ -58,36 +59,41 @@ export const NEW_TAB = { newTab: true } as const;
 const noteName = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
 
 /**
- * Renaming a note in place, in its row (Will, 3 December: the note's own Rename button went, and
- * as in Manuscript the tree renames). Enter renames and Escape keeps the name; leaving the field
- * renames only when the name changed.
+ * Renaming a note or a folder in place, in its row (Will, 3 December: the note's own Rename button
+ * went, and as in Manuscript the tree renames; folders too since DEC-140, by F2 or the menu). Enter
+ * renames and Escape keeps the name; leaving the field renames only when the name changed.
  */
-function TreeRename({ path, depth, rename, done }: { path: string; depth: number; rename: (path: string, name: string) => Promise<string>; done: (path: string) => void }) {
-  const [name, setName] = useState(noteName(path));
+function TreeRename({ path, depth, folder = false, rename, done }: {
+  path: string; depth: number; folder?: boolean; rename: (path: string, name: string) => Promise<string>; done: (path: string) => void;
+}) {
+  const shown = folder ? path.split("/").pop()! : noteName(path);
+  const [name, setName] = useState(shown);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     const next = name.trim();
     if (busy) return;
-    if (!next || next === noteName(path)) { done(path); return; }
+    if (!next || next === shown) { done(path); return; }
     setBusy(true);
     setError("");
     try { done(await rename(path, next)); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : "Could not rename the note."); setBusy(false); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : `Could not rename the ${folder ? "folder" : "note"}.`); setBusy(false); }
   };
-  return <form className="tree-rename" aria-label={`Rename ${noteName(path)}`} onSubmit={submit} style={{ "--tree-depth": depth } as CSSProperties}>
-    <input autoFocus aria-label="New note name" value={name} maxLength={255} required disabled={busy} spellCheck={false}
+  return <form className="tree-rename" aria-label={`Rename ${shown}`} onSubmit={submit} style={{ "--tree-depth": depth } as CSSProperties}>
+    <input autoFocus aria-label={folder ? "New folder name" : "New note name"} value={name} maxLength={255} required disabled={busy} spellCheck={false}
       onFocus={e => e.target.select()} onChange={e => { setName(e.target.value); setError(""); }}
       onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(path); } }}
-      onBlur={() => { if (!busy) { if (error || name.trim() === noteName(path)) done(path); else void submit(); } }} />
+      onBlur={() => { if (!busy) { if (error || name.trim() === shown) done(path); else void submit(); } }} />
     {error ? <p className="field-error" role="alert">{error}</p> : null}
   </form>;
 }
 
-export function NoteTree({ workspace, foldersStart, paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder, onRename, onArchive, onDelete }: {
+export function NoteTree({ workspace, workspaceRoot, foldersStart, paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder, onRename, onArchive, onDelete, onRenameFolder, onMoveFolder, onDeleteFolder }: {
   /** The workspace's id, under which the open folders are remembered. */
   workspace: string;
+  /** The workspace's folder on disk, for Copy path's full path and Show in system explorer. */
+  workspaceRoot?: string | null;
   /** Whether a workspace's folders start open or folded on its first visit; unknown while loading. */
   foldersStart: "open" | "closed" | undefined;
   paths: readonly string[];
@@ -108,6 +114,10 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
   /** Archive a note, or ask before moving it to Recently deleted (2 December). */
   onArchive?: (path: string) => void;
   onDelete?: (path: string) => void;
+  /** A folder's Rename, Move folder to and Delete, as Manuscript's folder menu (DEC-140). */
+  onRenameFolder?: (path: string, name: string) => Promise<string>;
+  onMoveFolder?: (path: string) => void;
+  onDeleteFolder?: (path: string) => void;
 }) {
   const [order, setOrder] = useState<TreeOrder>("name-asc"), [options, setOptions] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -129,6 +139,9 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
   };
   const [context, setContext] = useState<{ at: MenuPoint; path: string; folder: boolean } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [copyOpen, setCopyOpen] = useState(false);
+  // Whether the folder being renamed was open, so it opens again under its new name.
+  const renamedOpen = useRef(false);
   const [feedback, setFeedback] = useState("");
   const includeFiles = files.length > 0;
   const times = useQuery({ queryKey: ["tree-times", includeFiles], enabled: options || !order.startsWith("name"),
@@ -176,7 +189,37 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
     if ("key" in event && event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
     event.preventDefault();
     setFeedback("");
+    setCopyOpen(false);
     setContext({ at: menuPoint(event), path, folder });
+  };
+  // What may be renamed and deleted, by the menu or by F2 and Delete on its row (DEC-140).
+  const canRename = (path: string, folder: boolean) => folder ? !!onRenameFolder : paths.includes(path) && !!onRename && !withDrafts.has(path);
+  const canDelete = (path: string, folder: boolean) => folder ? !!onDeleteFolder : paths.includes(path) && !!onDelete;
+  const startRename = (path: string, folder: boolean) => {
+    renamedOpen.current = folder && !!tree.current?.querySelector<HTMLElement>(`summary[data-folder="${CSS.escape(path)}"]`)?.closest("details")?.open;
+    setRenaming(path);
+  };
+  const rowKeys = (event: KeyboardEvent<HTMLElement>, path: string, folder: boolean) => {
+    if (event.key === "F2" && canRename(path, folder)) { event.preventDefault(); startRename(path, folder); }
+    else if (event.key === "Delete" && canDelete(path, folder)) { event.preventDefault(); (folder ? onDeleteFolder : onDelete)?.(path); }
+    else openContext(event, path, folder);
+  };
+  // Copy path's full path, in the system's own form.
+  const fullPath = (path: string) => {
+    if (!workspaceRoot) return path;
+    const sep = workspaceRoot.includes("\\") ? "\\" : "/";
+    return workspaceRoot.replace(/[\\/]+$/, "") + sep + path.split("/").join(sep);
+  };
+  const copy = async (path: string, full: boolean) => {
+    const text = full ? fullPath(path) : path;
+    setContext(null);
+    context?.at.trigger.focus({ preventScroll: true });
+    try { await navigator.clipboard.writeText(text); setFeedback(full ? "Full path copied." : "Relative path copied."); }
+    catch { setFeedback(`${full ? "Full" : "Relative"} path is ${text}`); }
+  };
+  const showFolder = async (path: string) => {
+    setContext(null);
+    if (!(await window.nexusNative?.showFolder(fullPath(path)))) notify("The folder could not be shown.", { tone: "error" });
   };
   // Focus goes back to the note's row, under its new name once the list has it.
   const endRename = (path: string) => {
@@ -186,6 +229,19 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
       const row = tree.current?.querySelector<HTMLElement>(`a[title="${CSS.escape(path)}"]`);
       if (row) row.focus({ preventScroll: true });
       else if (tries-- > 0) requestAnimationFrame(focusRow);
+    };
+    requestAnimationFrame(focusRow);
+  };
+  // A renamed folder keeps its focus, and opens again if it was open.
+  const endFolderRename = (path: string) => {
+    setRenaming(null);
+    let tries = 20;
+    const focusRow = () => {
+      const row = tree.current?.querySelector<HTMLElement>(`summary[data-folder="${CSS.escape(path)}"]`);
+      if (!row) { if (tries-- > 0) requestAnimationFrame(focusRow); return; }
+      const folder = row.closest("details");
+      if (folder && renamedOpen.current) folder.open = true;
+      row.focus({ preventScroll: true });
     };
     requestAnimationFrame(focusRow);
   };
@@ -203,9 +259,10 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
     return <>
       {Array.from(parent.folders, ([name, folder]) => (
         <li key={folder.path}>
-          <details ref={folderRef(folder.path)} onToggle={remember}>
+          {renaming === folder.path && onRenameFolder ? <TreeRename path={folder.path} depth={depth} folder rename={onRenameFolder} done={endFolderRename} /> : null}
+          <details ref={folderRef(folder.path)} onToggle={remember} className={renaming === folder.path ? "is-renaming" : undefined}>
             <summary className="folder" title={folder.path} data-folder={folder.path}
-              onContextMenu={e => openContext(e, folder.path, true)} onKeyDown={e => openContext(e, folder.path, true)}>
+              onContextMenu={e => openContext(e, folder.path, true)} onKeyDown={e => rowKeys(e, folder.path, true)}>
               <Icon name="chevron-right" /><span className="folder-name">{name}</span>
             </summary>
             <ul aria-label={folder.path} style={{ "--tree-depth": depth + 1 } as CSSProperties}>
@@ -220,7 +277,7 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
             <Link ref={current === path ? currentLink : undefined} to={/\.md$/i.test(path) ? notePathParam(path) : attachmentUrl(path)}
               aria-current={current === path ? "page" : undefined} title={path}
               onClick={e => openInNewTab(e, path)} onAuxClick={e => openInNewTab(e, path)}
-              onContextMenu={e => openContext(e, path, false)} onKeyDown={e => openContext(e, path, false)}>
+              onContextMenu={e => openContext(e, path, false)} onKeyDown={e => rowKeys(e, path, false)}>
               {/* No file icon, as Manuscript's quieter tree (Will, 3 December). */}
               <span className="tree-name">{noteName(path)}</span>
               {withDrafts.has(path) && <span className="draft-dot" title="Unsaved draft"><span className="visually-hidden"> · unsaved draft</span></span>}
@@ -265,9 +322,12 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
     {foldersStart !== undefined && (paths.length > 0 || files.length > 0 || hasFolders) && <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul>}
     {feedback && <p className="file-feedback" role="status">{feedback}</p>}
     {context && <ContextActions at={context.at} label={context.folder ? "Folder actions" : "File actions"} dismiss={() => setContext(null)}>
+      {/* A folder's menu, as Manuscript's (Will, 4 December 2026, DEC-140): add in it, move it,
+          bookmark it, copy its path, show it in the system's file manager, rename, delete. */}
       {context.folder ? <>
         <ContextAction icon="plus" onClick={() => { setContext(null); onNewNote(context.path); }}>Add note</ContextAction>
         <ContextAction icon="folder-plus" onClick={() => { setContext(null); onNewFolder(context.path); }}>Add folder</ContextAction>
+        {onMoveFolder ? <ContextAction icon="folder" onClick={() => { setContext(null); onMoveFolder(context.path); }}>Move folder to</ContextAction> : null}
       </> : <>
         <ContextAction icon="note" onClick={() => {
           setContext(null);
@@ -282,7 +342,7 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
           navigate("/graph?focus=" + encodeURIComponent(noteNodeId(context.path)));
         }}>Show in graph</ContextAction>}
         {paths.includes(context.path) && onRename ? <ContextAction icon="edit" disabled={withDrafts.has(context.path)}
-          hint={withDrafts.has(context.path) ? "Unsaved" : undefined} onClick={() => { setContext(null); setRenaming(context.path); }}>Rename</ContextAction> : null}
+          hint={withDrafts.has(context.path) ? "Unsaved" : undefined} keys={{ label: "F2", key: "F2" }} onClick={() => { setContext(null); startRename(context.path, false); }}>Rename</ContextAction> : null}
       </>}
       <hr />
       {/* Removing a bookmark removes something, so it is red with the bin (DEC-138). */}
@@ -291,16 +351,22 @@ export function NoteTree({ workspace, foldersStart, paths, folders, current, wit
         setContext(null);
         context.at.trigger.focus({ preventScroll: true });
       }}>{bookmarks.includes(context.path) ? "Remove bookmark" : "Bookmark"}</ContextAction>
-      <ContextAction icon="copy" onClick={async () => {
-        setContext(null);
-        context.at.trigger.focus({ preventScroll: true });
-        try { await navigator.clipboard.writeText(context.path); setFeedback("Relative path copied."); }
-        catch { setFeedback(`Relative path is ${context.path}`); }
-      }}>Copy relative path</ContextAction>
+      {/* Copy path opens beside its row: the path in the workspace, or the whole path on disk. */}
+      <ContextSubmenu icon="copy" label="Copy path" open={copyOpen} onOpen={() => setCopyOpen(true)} onClose={() => setCopyOpen(false)}>
+        <ContextAction onClick={() => void copy(context.path, false)}>Relative path</ContextAction>
+        <ContextAction disabled={!workspaceRoot} onClick={() => void copy(context.path, true)}>Full path</ContextAction>
+      </ContextSubmenu>
+      {context.folder && workspaceRoot && window.nexusNative?.showFolder
+        ? <ContextAction icon="folder-open" onClick={() => void showFolder(context.path)}>Show in system explorer</ContextAction> : null}
+      {context.folder && (onRenameFolder || onDeleteFolder) ? <>
+        <hr />
+        {onRenameFolder ? <ContextAction icon="edit" keys={{ label: "F2", key: "F2" }} onClick={() => { setContext(null); startRename(context.path, true); }}>Rename</ContextAction> : null}
+        {onDeleteFolder ? <ContextAction icon="trash" danger keys={{ label: "Del", key: "Delete" }} onClick={() => { setContext(null); onDeleteFolder(context.path); }}>Delete</ContextAction> : null}
+      </> : null}
       {!context.folder && paths.includes(context.path) && (onArchive || onDelete) ? <>
         <hr />
         {onArchive ? <ContextAction icon="archive" onClick={() => { setContext(null); onArchive(context.path); }}>Archive</ContextAction> : null}
-        {onDelete ? <ContextAction icon="trash" danger onClick={() => { setContext(null); onDelete(context.path); }}>Delete</ContextAction> : null}
+        {onDelete ? <ContextAction icon="trash" danger keys={{ label: "Del", key: "Delete" }} onClick={() => { setContext(null); onDelete(context.path); }}>Delete</ContextAction> : null}
       </> : null}
     </ContextActions>}
   </>;

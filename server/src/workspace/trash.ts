@@ -1,11 +1,11 @@
-import { link, lstat, mkdir, readdir, readFile, realpath, rename, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, readdir, readFile, realpath, rename, rmdir, unlink } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { z } from "zod";
 import { linksIn, resolveNoteTarget } from "@nexus/markdown";
 import type { ReviewEngine } from "../review/engine";
 import { isNodeError, NexusError } from "../errors";
 import { atomicWrite, sha256 } from "./atomic";
-import { checkedNotePath } from "./relocate";
+import { checkedFolderPath, checkedNotePath, ensureNoteFolders } from "./relocate";
 import { newId, type WorkspaceService } from "./service";
 
 // Two bins with the same record format (Will, 2 December): the trash ("Recently deleted"), which
@@ -136,6 +136,8 @@ export function restoreNote(service: WorkspaceService, workspaceId: string, id: 
     if (!entry) throw new NexusError("NOT_FOUND", `This note is no longer in the ${bin}.`);
     const dir = (await binDir(service.root, bin))!;
     const payload = join(dir, id + ".md");
+    // A note from a deleted folder brings its folder back (DEC-140).
+    await ensureNoteFolders(service.root, entry.path);
     const target = await checkedNotePath(service.root, entry.path);
     if (sha256(await readFile(payload)) !== entry.revision) throw new NexusError("CONFLICT", "The stored note changed. Its bytes are preserved in the trash.");
     await save(dir, { ...entry, restoring: true });
@@ -148,6 +150,71 @@ export function restoreNote(service: WorkspaceService, workspaceId: string, id: 
     await unlink(join(dir, id + ".json"));
     service.events.emit("change", { type: "file.changed", path: target.rel, source: "nexus", revision: entry.revision });
     return { path: target.rel };
+  });
+}
+
+/**
+ * Deletes a folder from the notes tree's folder menu, as Manuscript's (Will, 4 December 2026,
+ * DEC-140): every note in it goes to Recently deleted, each its own entry, then the emptied
+ * folders go. Restoring a note brings its folder back. A folder holding anything but notes and
+ * folders is refused, so nothing goes that Recently deleted cannot bring back, and so is one whose
+ * notes are under review or would leave a link pointing elsewhere; then nothing moves.
+ */
+export function trashFolder(service: WorkspaceService, engine: ReviewEngine, workspaceId: string, path: string) {
+  return service.exclusive(async () => {
+    if (workspaceId !== service.manifest.workspaceId) throw new NexusError("CONFLICT", "The workspace changed.");
+    const folder = await checkedFolderPath(service.root, path);
+    if (!(await info(folder.abs))?.isDirectory()) throw new NexusError("NOT_FOUND", "The folder is missing.");
+    const notes: string[] = [];
+    const folders: string[] = [folder.abs];
+    const walk = async (abs: string, rel: string) => {
+      for (const entry of await readdir(abs, { withFileTypes: true })) {
+        const childRel = rel + "/" + entry.name, childAbs = join(abs, entry.name);
+        const hidden = entry.name.startsWith(".") || entry.name.toLowerCase() === "node_modules";
+        if (!hidden && entry.isDirectory()) { folders.push(childAbs); await walk(childAbs, childRel); }
+        else if (!hidden && entry.isFile() && entry.name.toLowerCase().endsWith(".md")) notes.push(childRel);
+        else throw new NexusError("CONFLICT", `“${childRel}” is not a note, and Recently deleted keeps only notes. Move it out of the folder first.`);
+      }
+    };
+    await walk(folder.abs, folder.rel);
+    const gone = new Set(notes.map(note => note.toLowerCase()));
+    const pending = engine.unsettledChanges().find(change => gone.has(change.file.toLowerCase()));
+    if (pending) throw new NexusError("CONFLICT", `Resolve the pending review of “${pending.file}” before deleting this folder.`);
+    const all = (await service.listNoteTree(true)).notes;
+    const remaining = all.filter(note => !gone.has(note.toLowerCase()));
+    for (const other of remaining) {
+      const raw = await service.readNoteRaw(other);
+      if (!raw) throw new NexusError("CONFLICT", "The workspace changed while checking links.");
+      for (const ref of linksIn(raw.content)) {
+        const previous = resolveNoteTarget(ref.target, all, other);
+        const next = resolveNoteTarget(ref.target, remaining, other);
+        if (next.status !== "missing" && JSON.stringify(previous) !== JSON.stringify(next)) {
+          throw new NexusError("CONFLICT", `The link ${ref.raw} in ${other} would point elsewhere. Update it first.`);
+        }
+      }
+    }
+    const dir = (await binDir(service.root, "trash", true))!;
+    const deletedAt = new Date().toISOString();
+    const entries: Entry[] = [];
+    // Let go of the watch first, or Windows keeps the folders half-deleted until the watcher
+    // notices, and an Undo could not make them again.
+    const watchAgain = service.releaseWatch(folder.rel);
+    try {
+      for (const rel of notes) {
+        const src = await checkedNotePath(service.root, rel);
+        const entry: Entry = { schemaVersion: 1, id: newId("trash"), path: src.rel, deletedAt, revision: sha256(await readFile(src.abs)), restoring: false };
+        await save(dir, entry);
+        await rename(src.abs, join(dir, entry.id + ".md"));
+        entries.push(entry);
+        service.events.emit("change", { type: "file.changed", path: src.rel, source: "nexus", revision: null });
+      }
+      // The deepest folders first. One that will not go (another program has it open) stays, empty.
+      for (const abs of folders.reverse()) await rmdir(abs).catch(() => undefined);
+    } finally {
+      watchAgain();
+    }
+    service.events.emit("folders.changed");
+    return { entries };
   });
 }
 
