@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { api } from "../api";
+import { examplePath } from "../format";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
@@ -89,7 +90,7 @@ export function OpenFolderDialog({ open, onClose, initialPath }: { open: boolean
         <button type="button" className="btn open-folder-choose" aria-expanded={window.nexusNative ? undefined : browsing} onClick={() => void choose()}><Icon name="folder" />Choose a folder</button>
         {browsing ? <FolderBrowser start={initialPath ?? null} onPick={(p) => { setPath(p); setBrowsing(false); }} /> : null}
         <label className="open-folder-path">Or type its path
-          <input ref={field} value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\Users\you\Documents\Notes" spellCheck={false} autoComplete="off" />
+          <input ref={field} value={path} onChange={(e) => setPath(e.target.value)} placeholder={examplePath("Notes")} spellCheck={false} autoComplete="off" />
         </label>
         {openFolder.error ? <ErrorNote error={openFolder.error} /> : null}
       </form>

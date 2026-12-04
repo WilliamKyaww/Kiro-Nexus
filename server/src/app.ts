@@ -138,7 +138,10 @@ export function createApp(options: AppOptions): FastifyInstance {
   });
   app.post("/api/v1/workspace/open", async (request) => {
     const { path } = parseBody(OpenWorkspaceRequest, request.body);
-    if (!isAbsolute(path)) throw new NexusError("BAD_PATH", "Enter the full folder path, for example C:\\Users\\you\\Documents\\Nexus.");
+    if (!isAbsolute(path)) {
+      const example = process.platform === "win32" ? "C:\\Users\\you\\Documents\\Nexus" : process.platform === "darwin" ? "/Users/you/Documents/Nexus" : "/home/you/Documents/Nexus";
+      throw new NexusError("BAD_PATH", `Enter the full folder path, for example ${example}.`);
+    }
     await state.open(path);
     return { ok: true };
   });

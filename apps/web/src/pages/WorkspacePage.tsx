@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import type { WorkspaceView } from "@nexus/schema";
 import { api } from "../api";
+import { examplePath } from "../format";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
 import { wantsFirstField } from "../shell/pages";
@@ -90,7 +91,7 @@ export function WorkspaceSettings() {
       <section className="set-group" aria-labelledby="ws-open-h">
         <form className="ws-form" onSubmit={(e: FormEvent) => { e.preventDefault(); open.mutate(path.trim()); }} aria-label="Open a folder">
           <h2 id="ws-open-h">Open a folder</h2>
-          <label>Folder path<input ref={firstField} value={path} onChange={(e) => setPath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus" required /></label>
+          <label>Folder path<input ref={firstField} value={path} onChange={(e) => setPath(e.target.value)} placeholder={examplePath("Nexus")} required /></label>
           <p className="set-hint">Nexus stores notes as .md files and project data in a .nexus folder inside it.</p>
           <div className="ws-actions">
             <button type="button" className="btn" onClick={() => void browse()}><Icon name="folder" />Browse</button>
@@ -107,7 +108,7 @@ export function WorkspaceSettings() {
       <section className="set-group" aria-labelledby="ws-sample-h">
         <form className="ws-form" onSubmit={(e: FormEvent) => { e.preventDefault(); sample.mutate(sampleValue.trim()); }} aria-label="Copy the sample workspace">
           <h2 id="ws-sample-h">Try the sample</h2>
-          <label>New folder for a copy of the fictional sample<input value={sampleValue} onChange={(e) => setSamplePath(e.target.value)} placeholder="C:\Users\you\Documents\Nexus sample" required className="ws-path-field" size={Math.min(60, Math.max(30, sampleValue.length + 2))} /></label>
+          <label>New folder for a copy of the fictional sample<input value={sampleValue} onChange={(e) => setSamplePath(e.target.value)} placeholder={examplePath("Nexus sample")} required className="ws-path-field" size={Math.min(60, Math.max(30, sampleValue.length + 2))} /></label>
           <div className="ws-actions">
             <button type="submit" className="btn btn-primary" disabled={sample.isPending}>Copy and open</button>
           </div>
