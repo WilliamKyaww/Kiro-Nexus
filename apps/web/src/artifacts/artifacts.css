@@ -7,8 +7,6 @@
 .artefacts-page .page-head, .artefacts-page .row { flex-wrap: wrap; gap: 8px; }
 .artefact-filters { margin-block: 16px; }
 .artefact-filters .input { width: auto; max-width: 100%; }
-.artefact-form { display: grid; gap: 8px; max-width: 28rem; margin-block-end: 16px; padding: 16px 18px; border-radius: 12px; background: var(--fill-1); }
-.artefact-form label { display: grid; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 550; }
 .artefact-layout { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(0, 5fr); gap: 18px; align-items: start; }
 .artefact-list { padding: 6px; border-radius: 12px; background: var(--fill-1); }
 .artefact-list > p { margin: 8px 10px; color: var(--ink-3); }

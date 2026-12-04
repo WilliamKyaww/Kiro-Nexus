@@ -120,13 +120,6 @@
 .card .due-editor { margin-top: 10px; }
 
 /* Adding an issue at the end of a column. */
-.column-add-form { display: grid; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); box-shadow: var(--rise); }
-.column-add-form label { color: var(--ink-2); font-size: 12.5px; }
-.column-add-form input { width: 100%; }
-.column-add-form .hint { margin: 0; color: var(--ink-3); font-size: 12px; font-weight: 400; }
-.column-add-form .row { gap: 6px; }
-.column-add-form .row button { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
-.column-add-form .error { margin: 0; padding: 6px 10px; }
 
 /* ---------- The backlog ---------- */
 /* Positioned for the same reason as the columns: the table scrolls here, not the page. */

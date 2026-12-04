@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Issue, Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { Modal } from "../components/Modal";
 import { ArchiveBoardDialog, DeleteBoardDialog, useBoardLifecycle } from "../issues/BoardLifecycle";
 import { MenuButton } from "../shell/Menu";
 import { Icon } from "../components/Icon";
@@ -12,32 +13,26 @@ import { notify } from "../shell/actionCards";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The project list as boxed rows, each opening its board (BoardPage), and the form for a new one. */
+/** The project list as boxed rows, each opening its board (BoardPage), and Add project at the top
+ *  right, which asks in a popup (Will, 4 December, DEC-139). */
 export function ProjectsPage() {
-  const client = useQueryClient();
   const navigate = useNavigate();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
   // "Add issue" from the command palette: the first project's board opens with its new-issue field.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   useEffect(() => {
     const first = projects.data?.projects.find((p) => !p.archivedAt);
     if (params.get("new") === "issue" && first) navigate(`/projects/${encodeURIComponent(first.key)}?new=issue`, { replace: true });
   }, [params, projects.data, navigate]);
-  const [key, setKey] = useState("");
-  const [name, setName] = useState("");
-  // "Add project" from a board's menus: the form's first field, ready to type.
-  const keyField = useRef<HTMLInputElement>(null);
+  // "Add project" from a board's menus opens the popup once, its first field ready to type.
+  const [adding, setAdding] = useState(false);
+  const wantsNew = params.get("new") === "project";
   useEffect(() => {
-    if (params.get("new") !== "project" || !projects.isSuccess) return;
-    keyField.current?.scrollIntoView({ block: "center" });
-    keyField.current?.focus();
-  }, [params, projects.isSuccess]);
-  const create = useMutation({
-    mutationFn: () => api.post<Project>("/projects", { key: key.trim().toUpperCase(), name: name.trim() }),
-    onSuccess: (p) => { void client.invalidateQueries({ queryKey: ["projects"] }); notify(`Added the board “${p.name}” (${p.key})`); navigate(`/projects/${p.key}`); },
-  });
-  const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
+    if (!wantsNew || !projects.isSuccess) return;
+    setAdding(true);
+    setParams((p) => { const next = new URLSearchParams(p); next.delete("new"); return next; }, { replace: true });
+  }, [wantsNew, projects.isSuccess, setParams]);
   // Archived boards are listed apart, with Restore (DEC-052).
   const all = projects.data?.projects ?? [];
   const list = all.filter((p) => !p.archivedAt);
@@ -59,7 +54,10 @@ export function ProjectsPage() {
           <h1 id="projects-h">Projects</h1>
           {projects.isSuccess && list.length ? <p className="sub">{plural(list.length, "project", "projects")} in this workspace</p> : null}
         </div>
-        <ChatBesidePage />
+        <div className="page-actions">
+          <ChatBesidePage />
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" />Add project</button>
+        </div>
       </header>
       {projects.error ? <ErrorNote error={projects.error} /> : null}
       {list.length ? (
@@ -119,15 +117,45 @@ export function ProjectsPage() {
           {archive.error ? <ErrorNote error={archive.error} /> : null}
         </section>
       ) : null}
-      <section className="set-group projects-new" aria-labelledby="projects-new-h">
-        <form className="set-form" onSubmit={submit} aria-label="Add a project">
-          <h2 id="projects-new-h">Add project</h2>
-          <label>Key<input ref={keyField} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
-          <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nexus hackathon" required /></label>
-          <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />Add project</button></div>
-          {create.error ? <ErrorNote error={create.error} /> : null}
-        </form>
-      </section>
+      <AddProjectDialog open={adding} onClose={() => setAdding(false)} />
     </section>
+  );
+}
+
+/** Add project, in a popup like every Add (DEC-139): a key and a name, then the new board opens. */
+function AddProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [key, setKey] = useState("");
+  const [name, setName] = useState("");
+  const keyField = useRef<HTMLInputElement>(null);
+  const create = useMutation({
+    mutationFn: () => api.post<Project>("/projects", { key: key.trim().toUpperCase(), name: name.trim() }),
+    onSuccess: (p) => {
+      void client.invalidateQueries({ queryKey: ["projects"] });
+      notify(`Added the board “${p.name}” (${p.key})`);
+      onClose();
+      navigate(`/projects/${p.key}`);
+    },
+  });
+  const { reset } = create;
+  useEffect(() => {
+    if (!open) return;
+    setKey(""); setName(""); reset();
+    requestAnimationFrame(() => keyField.current?.focus());
+  }, [open, reset]);
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!create.isPending) create.mutate(); };
+  return (
+    <Modal open={open} onClose={onClose} title="Add project" className="add-dialog" footer={<>
+      <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+      <button type="submit" form="add-project-form" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />{create.isPending ? "Adding" : "Add project"}</button>
+    </>}>
+      <form id="add-project-form" className="form-stack" onSubmit={submit} aria-label="Add a project">
+        <label>Key<input ref={keyField} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
+        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nexus hackathon" required /></label>
+        <p className="hint">The key starts every issue's number on the board, such as NEX-1.</p>
+        {create.error ? <ErrorNote error={create.error} /> : null}
+      </form>
+    </Modal>
   );
 }

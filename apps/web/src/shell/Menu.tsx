@@ -50,8 +50,10 @@ export function MenuButton({ label, ariaLabel, items, className, menuClassName, 
       const b = button.current?.getBoundingClientRect();
       const m = menu.current;
       if (!b || !m) return;
-      const w = m.offsetWidth, h = m.offsetHeight, gap = 6, edge = 8;
-      const left = Math.max(edge, Math.min(b.left, window.innerWidth - w - edge));
+      // Its width once its least width applies; a button near the window's right edge (a page's
+      // Add, DEC-139) has its menu end under its own right edge.
+      const w = Math.max(m.offsetWidth, b.width, 160), h = m.offsetHeight, gap = 6, edge = 8;
+      const left = b.left + w <= window.innerWidth - edge ? b.left : Math.max(edge, Math.min(b.right - w, window.innerWidth - w - edge));
       const below = b.bottom + gap;
       const top = below + h > window.innerHeight - edge && b.top - gap - h >= edge ? b.top - gap - h : below;
       setPlace({ position: "fixed", top, left, right: "auto", minWidth: Math.max(b.width, 160) });

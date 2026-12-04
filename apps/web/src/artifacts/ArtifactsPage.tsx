@@ -8,6 +8,8 @@ import { api } from "../api";
 import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
+import { MenuButton } from "../shell/Menu";
 import { TextFilePreview } from "../notes/TextFilePreview";
 import "./artifacts.css";
 import { notify } from "../shell/actionCards";
@@ -71,6 +73,42 @@ function Detail({ item, query, onRemoved }: { item: ArtifactEntry; query: string
   </>;
 }
 
+/** Add a workspace file or an HTTPS link, in a popup like every Add (DEC-139). */
+function AddArtefactDialog({ kind, onClose, query, onAdded }: { kind: "file" | "link" | null; onClose: () => void; query: string; onAdded: (saved: ArtifactEntry) => Promise<void> }) {
+  const [title, setTitle] = useState("");
+  const [source, setSource] = useState("");
+  const titleField = useRef<HTMLInputElement>(null);
+  const create = useMutation({ mutationFn: (input: AddArtifact) => api.post<ArtifactEntry>(`/artifacts?${query}`, input), onSuccess: async saved => {
+    onClose(); await onAdded(saved); notify(`Added “${saved.title}” to Artefacts`);
+  } });
+  const { reset } = create;
+  // The kind stays while the popup closes, so its words do not change on the way out.
+  const [shown, setShown] = useState<"file" | "link">("file");
+  useEffect(() => {
+    if (!kind) return;
+    setShown(kind); setTitle(""); setSource(""); reset();
+    requestAnimationFrame(() => titleField.current?.focus());
+  }, [kind, reset]);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (create.isPending) return;
+    create.mutate(shown === "file" ? { type: "file", title, path: source } : { type: "link", title, url: source });
+  };
+  const name = shown === "file" ? "Add workspace file" : "Add HTTPS link";
+  return <Modal open={!!kind} onClose={onClose} title={name} className="add-dialog" footer={<>
+    <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+    <button type="submit" form="add-artefact-form" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />{create.isPending ? "Adding" : name}</button>
+  </>}>
+    <form id="add-artefact-form" className="form-stack" onSubmit={submit} aria-label={name}>
+      <label>Title<input ref={titleField} className="input" required maxLength={160} value={title} onChange={event => setTitle(event.target.value)} /></label>
+      <label>{shown === "file" ? "Workspace file path" : "HTTPS URL"}<input className="input" required type={shown === "link" ? "url" : "text"} value={source}
+        placeholder={shown === "file" ? "reports/summary.pdf" : "https://example.com/page"} onChange={event => setSource(event.target.value)} /></label>
+      <p className="hint">{shown === "file" ? "The file stays where it is; Artefacts keeps a reference to it." : "Artefacts keeps the link. Nexus does not fetch the page."}</p>
+      {create.error ? <ErrorNote error={create.error} /> : null}
+    </form>
+  </Modal>;
+}
+
 export function ArtifactsPage({ workspaceId, workspaceRoot }: { workspaceId: string; workspaceRoot: string }) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -81,8 +119,6 @@ export function ArtifactsPage({ workspaceId, workspaceRoot }: { workspaceId: str
   const [origin, setOrigin] = useState("");
   const [sort, setSort] = useState("recent");
   const [adding, add] = useState<"file" | "link" | null>(null);
-  const [title, setTitle] = useState("");
-  const [source, setSource] = useState("");
   const detail = useRef<HTMLElement>(null);
   const originButton = useRef<HTMLButtonElement>(null);
   const query = new URLSearchParams({ workspaceId, workspaceRoot }).toString();
@@ -91,25 +127,19 @@ export function ArtifactsPage({ workspaceId, workspaceRoot }: { workspaceId: str
   const list = useQuery({ queryKey: [...listKey, filters.toString()], queryFn: () => api.get<{ entries: ArtifactEntry[] }>(`/artifacts?${query}&${filters}`), retry: false });
   const item = useQuery({ queryKey: ["artefact", query, selected], enabled: !!selected, queryFn: () => api.get<ArtifactEntry>(`/artifacts/${selected}?${query}`), retry: false });
   const refresh = () => client.invalidateQueries({ queryKey: listKey });
-  const create = useMutation({ mutationFn: (input: AddArtifact) => api.post<ArtifactEntry>(`/artifacts?${query}`, input), onSuccess: async saved => {
-    await refresh(); add(null); setTitle(""); setSource(""); setParams({ id: saved.id }); notify(`Added “${saved.title}” to Artefacts`);
-  } });
   useEffect(() => { if (item.data) detail.current?.focus(); }, [item.data?.id]);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (adding === "file") create.mutate({ type: "file", title, path: source });
-    if (adding === "link") create.mutate({ type: "link", title, url: source });
-  };
   const back = () => { setParams({}); requestAnimationFrame(() => originButton.current?.focus()); };
   return <section className="page artefacts-page" aria-labelledby="artefacts-title">
+    {/* One Add for both kinds, a menu, and each kind asks in a popup (Will, 4 December, DEC-139). */}
     <header className="page-head"><div><h1 id="artefacts-title">Artefacts</h1><p className="sub">Open reports and reference files or links from this workspace.</p></div>
-      <div className="row"><button className="btn btn-primary" type="button" data-tip="Keep a reference to a file in this workspace" onClick={() => { add("file"); setSource(""); }}><Icon name="plus" />Add workspace file</button><button className="btn btn-primary" type="button" data-tip="Keep a link to a web page" onClick={() => { add("link"); setSource(""); }}><Icon name="plus" />Add HTTPS link</button></div></header>
-    {adding ? <form className="artefact-form" onSubmit={submit}>
-      <label>Title<input className="input" required maxLength={160} value={title} onChange={event => setTitle(event.target.value)} /></label>
-      <label>{adding === "file" ? "Workspace file path" : "HTTPS URL"}<input className="input" required type={adding === "link" ? "url" : "text"} value={source} onChange={event => setSource(event.target.value)} /></label>
-      <div className="row"><button className="btn btn-primary" type="submit" disabled={create.isPending}><Icon name="plus" />Add reference</button><button className="btn" type="button" onClick={() => add(null)}>Cancel</button></div>
-      {create.error ? <ErrorNote error={create.error} /> : null}
-    </form> : null}
+      <div className="page-actions">
+        <MenuButton className="btn btn-primary" label={<><Icon name="plus" />Add</>} ariaLabel="Add artefact"
+          items={[
+            { key: "file", label: "Workspace file", icon: "note", onSelect: () => add("file") },
+            { key: "link", label: "HTTPS link", icon: "link", onSelect: () => add("link") },
+          ]} />
+      </div></header>
+    <AddArtefactDialog kind={adding} onClose={() => add(null)} query={query} onAdded={async saved => { await refresh(); setParams({ id: saved.id }); }} />
     <div className="artefact-filters row">
       <input className="input" type="search" aria-label="Search artefacts" placeholder="Search artefacts" value={search} onChange={event => setSearch(event.target.value)} />
       <select className="input" aria-label="File type" value={kind} onChange={event => setKind(event.target.value)}><option value="">All types</option><option value="markdown">Markdown</option><option value="pdf">PDF</option><option value="csv">CSV</option><option value="file">Files</option><option value="link">Links</option></select>

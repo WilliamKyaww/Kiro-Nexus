@@ -48,9 +48,13 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
 
   // Add a project and an issue, then link the Actions heading.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click();
-  await page.getByLabel("Key", { exact: true }).fill("NEX");
-  await page.getByLabel("Name").fill("Nexus hackathon");
+  // Add project is at the top right and asks in a popup (DEC-139).
   await page.getByRole("button", { name: "Add project", exact: true }).click();
+  const addProject = page.getByRole("dialog", { name: "Add project" });
+  await expect(addProject.getByLabel("Key", { exact: true })).toBeFocused();
+  await addProject.getByLabel("Key", { exact: true }).fill("NEX");
+  await addProject.getByLabel("Name").fill("Nexus hackathon");
+  await addProject.getByRole("button", { name: "Add project", exact: true }).click();
   // Add issue is a popup over the board; the board stays, and the card opens the issue.
   await createIssueOnBoard(page, "Write the judge instructions");
   await page.getByRole("link", { name: "NEX-1 Write the judge instructions" }).click();

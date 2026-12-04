@@ -62,6 +62,23 @@ decision that explains it.
 
 ## Popups
 
+- **Every Add asks in a popup (DEC-139).** Adding a thing (a project, an issue, a note, a folder,
+  an event, a class, a key, a provider, an agent, a skill, a schedule, an artefact) opens a popup
+  titled "Add …": its fields, then Cancel and a `btn btn-primary` with the plus that names the
+  action (Add project). The first field is focused; Cancel or Escape adds nothing and puts focus
+  back on the button that opened it. Never a form that unfolds in the page.
+- **A page's Add sits at the top right (DEC-139).** It is the last control in the page's head
+  (after Chat beside page), so it is in the same place on every page. A section's Add sits at the
+  right of its heading (Settings' Add provider). A column's or a card's plus sits at the right of
+  its head and opens the same popup, started from that column's status (a board column) or from
+  today (Home's Today's tasks).
+- **Several kinds, one Add (DEC-139).** A page that adds more than one kind of thing has one Add
+  button, `MenuButton` with the plus, whose menu lists the kinds with their icons (Artefacts:
+  Workspace file, HTTPS link). Each kind asks in its own popup.
+- **What adds in place.** A part of what is open for editing is added where it shows, not in a
+  popup: a label or a checklist item on an issue or in Add issue, a property on a note, a linked
+  note on an issue, a step in the fallback chain, a colour group in the graph's settings, a module
+  in the Modules popup, notes on a timetable block.
 - **Every delete asks in a popup (DEC-138).** A delete that cannot simply be taken back asks
   first, in `ConfirmDelete` (`apps/web/src/components/ConfirmDelete.tsx`): a popup titled with
   the question ("Delete Harbour?"), a sentence on what goes and whether it can come back, Cancel,

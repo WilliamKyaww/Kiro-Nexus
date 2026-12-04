@@ -16,22 +16,24 @@ import { notifyIssueAdded } from "./issueActions";
 
 const PRIORITIES: IssuePriority[] = ["low", "medium", "high", "urgent"];
 
-export function NewIssueDialog({ open, onClose, projectId, status = "todo", onCreated }: {
+export function NewIssueDialog({ open, onClose, projectId, status = "todo", due = "", onCreated }: {
   open: boolean; onClose: () => void; projectId: string | undefined; status?: IssueStatus;
+  /** A due date to start from, such as today for Home's Add task (DEC-139). */
+  due?: string;
   onCreated: (issue: IssueView) => void;
 }) {
   const client = useQueryClient();
   const { zone } = useWorkspaceDay();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   const boards = (projects.data?.projects ?? []).filter((p) => !p.archivedAt || p.id === projectId);
-  const [form, setForm] = useState(() => blank(projectId, status));
+  const [form, setForm] = useState(() => blank(projectId, status, due));
   const [check, setCheck] = useState("");
   const title = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
-    setForm(blank(projectId, status)); setCheck("");
+    setForm(blank(projectId, status, due)); setCheck("");
     requestAnimationFrame(() => title.current?.focus());
-  }, [open, projectId, status]);
+  }, [open, projectId, status, due]);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
 
   const create = useMutation({
@@ -129,6 +131,6 @@ export function NewIssueDialog({ open, onClose, projectId, status = "todo", onCr
   );
 }
 
-function blank(projectId: string | undefined, status: IssueStatus) {
-  return { title: "", description: "", projectId: projectId ?? "", status, priority: "medium" as IssuePriority, date: "", time: "", assignee: "", labels: "", checklist: [] as IssueCheck[] };
+function blank(projectId: string | undefined, status: IssueStatus, date: string) {
+  return { title: "", description: "", projectId: projectId ?? "", status, priority: "medium" as IssuePriority, date, time: "", assignee: "", labels: "", checklist: [] as IssueCheck[] };
 }

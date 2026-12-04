@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
 import type { ReminderSettings, WorkspaceView } from "@nexus/schema";
@@ -6,6 +6,7 @@ import { ApiError, api } from "../api";
 import { ConfirmDelete } from "../components/ConfirmDelete";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, type IconName } from "../components/Icon";
+import { Modal } from "../components/Modal";
 import { notificationsKey, useNotifications } from "../notifications/notifications";
 import { AppearanceSettings } from "../theme/AppearanceSettings";
 import { Toggle } from "../components/Toggle";
@@ -62,6 +63,7 @@ export function SettingsPage() {
   const ws = workspace.data?.workspace ?? null;
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: providersKey }), client.invalidateQueries({ queryKey: ["ask", "status"] })]);
   const [message, setMessage] = useState<string | null>(null);
+  const [addingProvider, setAddingProvider] = useState(false);
   const location = useLocation();
   const available = CATEGORIES.filter((c) => !c.needsWorkspace || ws);
   const current = available.find((c) => c.id === location.hash.slice(1)) ?? available[0]!;
@@ -108,8 +110,12 @@ export function SettingsPage() {
       {ws && current.id === "settings-editing" ? <EditingSettings workspaceId={ws.workspaceId} /> : null}
 
       {current.id === "settings-ai" ? <section className="set-group" aria-labelledby="settings-ai-h" id="settings-ai">
-        <h2 id="settings-ai-h">AI provider</h2>
-        <p className="set-intro"><strong>Keys and the fallback chain live on the <Link className="link" to="/keys">Keys page</Link>.</strong> This form adds one custom provider with one model and key.</p>
+        {/* Add provider sits at the right of the heading and asks in a popup (DEC-139). */}
+        <div className="set-group-head">
+          <h2 id="settings-ai-h">AI provider</h2>
+          {providers.data ? <button type="button" className="btn btn-primary" onClick={() => setAddingProvider(true)}><Icon name="plus" />Add provider</button> : null}
+        </div>
+        <p className="set-intro"><strong>Keys and the fallback chain live on the <Link className="link" to="/keys">Keys page</Link>.</strong> Add provider adds one custom provider with one model and key.</p>
         <p className="set-intro">
           Ask sends short excerpts of the notes and issues it retrieves to the provider you choose, and nothing else.
           Notes and projects work without a provider. Free plans may use what you send for training, so use fictional
@@ -130,7 +136,8 @@ export function SettingsPage() {
         {providers.isSuccess && providers.data.profiles.length === 0 ? (
           <div className="empty-state"><p><strong>No provider yet.</strong> AI is off.</p></div>
         ) : null}
-        {providers.data ? <AddProvider templates={providers.data.templates} onAdded={(text) => { setMessage(text); void refresh(); }} testAfter={(id) => test.mutate(id)} /> : null}
+        {providers.data ? <AddProviderDialog open={addingProvider} onClose={() => setAddingProvider(false)} templates={providers.data.templates}
+          onAdded={(text) => { setMessage(text); void refresh(); }} testAfter={(id) => test.mutate(id)} /> : null}
       </section> : null}
 
       {current.id !== "reminders" ? null : ws ? <RemindersSettings /> : workspace.isSuccess ? (
@@ -232,11 +239,17 @@ function KeyForm({ profile, onClose, onDone }: { profile: ProviderView; onClose:
   );
 }
 
-function AddProvider({ templates, onAdded, testAfter }: { templates: ProvidersResponse["templates"]; onAdded: (m: string) => void; testAfter: (id: string) => void }) {
+/** Add provider, in a popup like every Add (DEC-139): an OpenAI-compatible provider with one
+ *  model and, if given, its key, which is tested straight after. */
+function AddProviderDialog({ open, onClose, templates, onAdded, testAfter }: {
+  open: boolean; onClose: () => void; templates: ProvidersResponse["templates"]; onAdded: (m: string) => void; testAfter: (id: string) => void;
+}) {
+  const [start, setStart] = useState("");
   const [name, setName] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
   const [key, setKey] = useState("");
+  const first = useRef<HTMLSelectElement>(null);
   const add = useMutation({
     mutationFn: async () => {
       const p = await api.post<ProviderView>("/providers", { name, baseUrl, model });
@@ -245,35 +258,46 @@ function AddProvider({ templates, onAdded, testAfter }: { templates: ProvidersRe
     },
     onSuccess: (p) => {
       const hadKey = !!key.trim();
-      setName(""); setBaseUrl(""); setModel(""); setKey("");
+      onClose();
       onAdded(`Added ${p.name}.${hadKey ? " Testing it now…" : " Add a key to use it."}`);
       if (hadKey) testAfter(p.id);
     },
   });
-  const useTemplate = (id: string) => {
+  const { reset } = add;
+  useEffect(() => {
+    if (!open) return;
+    setStart(""); setName(""); setBaseUrl(""); setModel(""); setKey(""); reset();
+    requestAnimationFrame(() => first.current?.focus());
+  }, [open, reset]);
+  const fromTemplate = (id: string) => {
+    setStart(id);
     const t = templates.find((x) => x.id === id);
     if (!t) return;
     setName(t.name); setBaseUrl(t.baseUrl); setModel(t.model);
   };
-  const submit = (e: FormEvent) => { e.preventDefault(); add.mutate(); };
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!add.isPending) add.mutate(); };
   return (
-    <form className="set-form add-provider" onSubmit={submit} aria-label="Add a provider">
-      <h3>Add an OpenAI-compatible provider</h3>
-      <label>Start from
-        <select defaultValue="" onChange={(e) => useTemplate(e.target.value)}>
-          <option value="">Enter details yourself</option>
-          {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-        </select>
-      </label>
-      {templates[0] ? <p className="set-hint">For the Groq free plan, create a key at <a href={templates[0].signUpUrl} target="_blank" rel="noreferrer noopener">console.groq.com/keys</a>. Nexus has not yet confirmed this route works end to end.</p> : null}
-      <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-      <label>Base URL<input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.example.com/v1" required /></label>
-      <label>Model<input value={model} onChange={(e) => setModel(e.target.value)} required /></label>
-      <label>API key<input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
-      <p className="set-hint">Keys are encrypted in your user profile, outside your workspace, and survive a restart. Manage every key on the Keys page.</p>
-      <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={add.isPending}><Icon name="plus" />Add provider</button></div>
-      {add.error ? <ErrorNote error={add.error} /> : null}
-    </form>
+    <Modal open={open} onClose={onClose} title="Add provider" className="add-dialog" footer={<>
+      <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+      <button type="submit" form="add-provider-form" className="btn btn-primary" disabled={add.isPending}><Icon name="plus" />{add.isPending ? "Adding" : "Add provider"}</button>
+    </>}>
+      <form id="add-provider-form" className="form-stack" onSubmit={submit} aria-label="Add a provider">
+        <p className="hint">Any OpenAI-compatible provider, with one model and its key.</p>
+        <label>Start from
+          <select ref={first} value={start} onChange={(e) => fromTemplate(e.target.value)}>
+            <option value="">Enter details yourself</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </label>
+        {templates[0] ? <p className="hint">For the Groq free plan, create a key at <a href={templates[0].signUpUrl} target="_blank" rel="noreferrer noopener">console.groq.com/keys</a>. Nexus has not yet confirmed this route works end to end.</p> : null}
+        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+        <label>Base URL<input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.example.com/v1" required /></label>
+        <label>Model<input value={model} onChange={(e) => setModel(e.target.value)} required /></label>
+        <label>API key<input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
+        <p className="hint">Keys are encrypted in your user profile, outside your workspace, and survive a restart. Manage every key on the Keys page.</p>
+        {add.error ? <ErrorNote error={add.error} /> : null}
+      </form>
+    </Modal>
   );
 }
 

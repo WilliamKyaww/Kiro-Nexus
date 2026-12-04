@@ -192,6 +192,7 @@
 .home-card-head h2 { display: inline-flex; align-items: center; gap: 7px; }
 .home-card-head h2 .i { width: 15px; height: 15px; color: var(--ink-3); }
 .home-count { color: var(--ink-3); font-size: 12.5px; }
+.home-card-tools { display: inline-flex; align-items: center; gap: 6px; }
 /* The next class */
 .next-class { display: grid; gap: 6px; padding: 14px 16px; border-left: 4px solid var(--hue); border-radius: 10px; background: color-mix(in srgb, var(--hue) 14%, var(--surface)); color: var(--ink); text-decoration: none; }
 .next-class:hover { background: color-mix(in srgb, var(--hue) 20%, var(--surface)); }
@@ -212,9 +213,6 @@
 .task-main small .i { width: 12px; height: 12px; }
 .task-main small.today { color: var(--pend); }
 .task-main small.late { color: var(--bad); }
-.task-add { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 4px 2px; border-top: 1px solid var(--line); color: var(--ink-3); }
-.task-add input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; outline: none; }
-.task-add .i { width: 15px; height: 15px; }
 /* Upcoming */
 .up-tabs { display: flex; gap: 2px; margin-bottom: 8px; padding: 3px; border-radius: 9px; background: var(--sunk); }
 .up-tabs button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-height: 28px; border: 0; border-radius: 7px; background: none; color: var(--ink-2); font-size: 12.5px; font-weight: 600; cursor: pointer; }
@@ -262,6 +260,9 @@
 .settings-body { min-width: 0; }
 .settings-body > .set-group, .settings-body > section { margin-top: 0; padding-top: 0; border-top: 0; }
 .settings-body > .set-group > h2, .settings-body > section > h2 { margin: 0 0 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--ink); font: 700 26px/1.2 var(--font-display); letter-spacing: -0.015em; }
+/* A section whose heading carries its Add at the right (DEC-139). */
+.settings-body > .set-group > .set-group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.settings-body > .set-group > .set-group-head > h2 { margin: 0; color: var(--ink); font: 700 26px/1.2 var(--font-display); letter-spacing: -0.015em; }
 @media (max-width: 900px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .settings-nav { position: static; display: flex; overflow-x: auto; gap: 4px; scrollbar-width: none; }

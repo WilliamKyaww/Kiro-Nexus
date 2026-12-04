@@ -155,8 +155,9 @@ them.
 
 ### Requirement 9: Add an issue in a column
 
-1. Each board column shall offer "Add an issue to <column>", which creates an issue with that
-   status at the end of the column, from a title, and opens nothing else.
+1. Each board column shall offer "Add an issue to <column>", which opens the board's Add issue
+   popup with that column's status chosen; the issue it adds goes to the end of the column
+   (amended by DEC-139: every Add asks in a popup, so the inline title field is gone).
 
 ### Requirement 10: Assignee
 

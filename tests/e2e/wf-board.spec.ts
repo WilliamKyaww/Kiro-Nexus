@@ -249,31 +249,35 @@ test("drag: a card drops between the cards under the pointer, in its column and 
   await expect.poll(() => order(page, "todo")).toEqual(["NEX-4"]);
 });
 
-test("add in a column: Enter adds at the end without leaving the board, Escape closes, and ?new=issue focuses the form", async ({ page }) => {
+test("add in a column: the plus opens Add issue with the column's status, adds at the end without leaving the board, Escape adds nothing, and ?new=issue opens it", async ({ page }) => {
   await page.goto(await launchUrl(svc!));
   await go(page, "/projects/NEX");
+  // A column's plus asks in the board's Add issue popup, like every Add (DEC-139).
+  const dialog = page.getByRole("dialog", { name: "Add issue" });
+  const field = dialog.getByRole("textbox", { name: "Issue title" });
   await page.getByRole("button", { name: "Add an issue to In progress" }).click();
-  const form = page.getByRole("form", { name: "Add an issue to In progress" });
-  const field = form.getByRole("textbox", { name: "Issue title" });
   await expect(field).toBeFocused();
+  await expect(dialog.getByLabel("Status")).toHaveValue("in_progress");
   await field.fill("Draft the judging notes");
-  await field.press("Enter");
-  await expect(announce(page)).toHaveText("NEX-2 added to the end of In progress.");
+  await field.press("Control+Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(announce(page)).toHaveText("NEX-2 created in In progress.");
   await expect.poll(() => order(page, "in_progress")).toEqual(["NEX-1", "NEX-2"]);
-  expect(new URL(page.url()).pathname).toBe("/projects/NEX"); // it opens nothing else
+  expect(new URL(page.url()).pathname).toBe("/projects/NEX"); // the board stays
+  await expect(page.getByRole("button", { name: "Add an issue to In progress" })).toBeFocused();
+  await page.getByRole("button", { name: "Add an issue to In progress" }).click();
   await expect(field).toHaveValue("");
-  await expect(field).toBeFocused();
   await field.fill("Book the rehearsal room");
-  await field.press("Enter");
+  await dialog.getByRole("button", { name: "Add issue" }).click();
   await expect.poll(() => order(page, "in_progress")).toEqual(["NEX-1", "NEX-2", "NEX-3"]);
   expect((await issue("NEX-3")).status).toBe("in_progress");
-  await field.press("Escape");
-  await expect(form).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add an issue to In progress" })).toBeFocused();
-  // Escape before Enter adds nothing.
+  // Escape adds nothing, and focus goes back to the plus.
   await page.getByRole("button", { name: "Add an issue to Done" }).click();
-  await page.getByRole("form", { name: "Add an issue to Done" }).getByRole("textbox", { name: "Issue title" }).fill("Not this one");
+  await expect(dialog.getByLabel("Status")).toHaveValue("done");
+  await field.fill("Not this one");
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add an issue to Done" })).toBeFocused();
   await expect(column(page, "done").locator('[data-testid^="card-"]')).toHaveCount(0);
   expect(await issuesOnDisk()).toHaveLength(3);
   // The shell's Add issue link: the board's Add issue popup, its title focused.
@@ -299,8 +303,8 @@ test("assignee: set with suggestions, shown on cards and the backlog, cleared to
   // A second issue suggests the name already used.
   await go(page, "/projects/NEX");
   await page.getByRole("button", { name: "Add an issue to To do" }).click();
-  await page.getByRole("form", { name: "Add an issue to To do" }).getByRole("textbox", { name: "Issue title" }).fill("Draft the judging notes");
-  await page.keyboard.press("Enter");
+  await page.getByRole("dialog", { name: "Add issue" }).getByRole("textbox", { name: "Issue title" }).fill("Draft the judging notes");
+  await page.keyboard.press("Control+Enter");
   await expect.poll(() => order(page, "todo")).toEqual(["NEX-2"]);
   await go(page, "/issues/NEX-2");
   await expect.poll(() => page.locator("datalist option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).toEqual(["Hein"]);
@@ -384,11 +388,13 @@ test("narrow 390 × 844: add in a column and reorder by keyboard, with nothing c
   await page.goto(await launchUrl(svc!));
   await go(page, "/projects/NEX");
   await page.getByRole("button", { name: "Add an issue to In progress" }).click();
-  const field = page.getByRole("form", { name: "Add an issue to In progress" }).getByRole("textbox", { name: "Issue title" });
+  const dialog = page.getByRole("dialog", { name: "Add issue" });
+  // The popup fits the narrow window: its title field and Add issue are both in view.
+  await expect(dialog.getByRole("button", { name: "Add issue" })).toBeInViewport();
+  const field = dialog.getByRole("textbox", { name: "Issue title" });
   await field.fill("Draft the judging notes");
-  await field.press("Enter");
+  await field.press("Control+Enter");
   await expect.poll(() => order(page, "in_progress")).toEqual(["NEX-1", "NEX-2"]);
-  await field.press("Escape");
   await expect(page.getByRole("button", { name: "Add an issue to In progress" })).toBeFocused();
   await card(page, "NEX-2").focus();
   await page.keyboard.press("Alt+ArrowUp");
@@ -435,7 +441,6 @@ test("evidence: screenshots of the board and an issue's activity in both themes,
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       const shoot = async (name: string) => { await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${size}-${theme}-${name}.png`), fullPage: true }); };
       await go(page, "/projects/NEX");
-      await page.getByRole("button", { name: "Add an issue to In progress" }).click();
       await shoot("board");
       await page.getByRole("button", { name: "Backlog" }).click();
       await shoot("backlog");

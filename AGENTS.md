@@ -115,6 +115,11 @@ The rules most often missed:
 - **Delete and remove are red, with the bin, always (DEC-138),** and a delete asks in a popup
   (`ConfirmDelete`), never in a row on the page and never with `window.confirm`. A unit test
   fails a delete or remove control that misses this.
+- **Every Add asks in a popup (DEC-139),** opened from the top right: the page's Add is the last
+  control in its head, a section's at the right of its heading, a column's or card's plus at the
+  right of its head. A page that adds several kinds has one Add with a menu of them. Never a form
+  that unfolds in the page; only a part of what is being edited (a label, a checklist item, a
+  property) is added in place.
 
 - **Add and create (Will, 3 December 2026, DEC-066).** Every button that adds or creates
   something (and an icon-only +) has the same colour and the plus: `btn btn-primary` with

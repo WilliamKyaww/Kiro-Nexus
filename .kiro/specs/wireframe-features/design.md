@@ -111,8 +111,8 @@ All routes are under `/api/v1` and need the session, as every other route does.
   The board orders each column by rank. Alt+Up and Alt+Down move a card within its column;
   Alt+Left and Alt+Right keep moving it between columns, now to the column's end. Dragging
   drops between the cards under the pointer. Each move is announced.
-- **Add in a column.** Each column's "Add an issue to <column>" opens an inline title field.
-  Enter creates the issue with that status, ranked after the column's last card.
+- **Add in a column.** Each column's "Add an issue to <column>" opens the board's Add issue
+  popup with that status chosen (DEC-139); the issue is ranked after the column's last card.
 - **Assignee.** The issue page has an "Assignee" text field with a list of suggestions from
   `GET /people`; clearing it unassigns. Cards and the backlog show an initial on a colour
   chosen by a hash of the name from a fixed set of six that each pass 4.5:1 with white text.

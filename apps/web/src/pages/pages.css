@@ -54,8 +54,6 @@
 .provider-key .link-button { display: inline-flex; align-items: center; align-self: flex-end; min-height: 32px; }
 .provider-key .error { flex-basis: 100%; margin: 0; }
 /* Inside its box the label column is narrower by the padding, so its controls line up with the page's. */
-.add-provider { --set-label: 182px; margin-top: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; }
-.add-provider > h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
 
 /* ---------- Appearance: the mode list and the palette cards with their previews ---------- */
 .appearance .mode-choice, .appearance .palette-group { min-width: 0; margin: 0 0 18px; padding: 10px 16px 14px; border: 1px solid var(--line); border-radius: 10px; }
@@ -95,7 +93,6 @@
 .project-rows .row { gap: 12px; }
 /* The boxed list clips what lies outside it, so the focus ring sits just inside the row. */
 .project-rows .row:focus-visible { outline-offset: -2px; }
-.projects-new { margin-top: 24px; }
 
 /* ---------- Narrower screens: labels above their controls, actions under each row ---------- */
 @media (max-width: 640px) {
@@ -105,5 +102,4 @@
   .provider { grid-template-columns: minmax(0, 1fr); }
   .provider-actions { justify-content: flex-start; }
   .appearance .mode-choice, .appearance .palette-group { padding: 8px 12px 12px; }
-  .add-provider { padding: 14px; }
 }

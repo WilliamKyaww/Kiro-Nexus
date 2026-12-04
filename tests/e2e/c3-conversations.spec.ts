@@ -40,7 +40,9 @@ async function addProvider(page: Page, name: string, model: string, expected: Re
   await nav(page, "Settings");
   // Settings shows one category at a time (2 December).
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "AI", exact: true }).click();
-  const form = page.getByRole("form", { name: "Add a provider" });
+  // Add provider asks in a popup (DEC-139).
+  await page.getByRole("button", { name: "Add provider" }).click();
+  const form = page.getByRole("dialog", { name: "Add provider" });
   await form.getByLabel("Name").fill(name);
   await form.getByLabel("Base URL").fill(double.baseUrl);
   await form.getByLabel("Model").fill(model);

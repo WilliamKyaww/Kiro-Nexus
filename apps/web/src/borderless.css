@@ -70,7 +70,7 @@ input:where(:not([type="checkbox"], [type="radio"])):where(:focus), select:where
 .rows-boxed > li > .row { border-bottom: 0; }
 .rows-boxed a.row:hover, .rows-boxed button.row:hover { background: var(--fill-2); }
 .project-rows li.project-row { border-bottom: 0; }
-.home-card, .answer, .stat, .edit-card, .launch, .props, .graph-list-items, .add-provider, .catalogue li, .chain-row, .key-row, .side-key, .ni-props, .folder-browser, .appearance .palette-group, .appearance .mode-choice { border-color: transparent; background: var(--fill-1); }
+.home-card, .answer, .stat, .edit-card, .launch, .props, .graph-list-items, .catalogue li, .chain-row, .key-row, .side-key, .ni-props, .folder-browser, .appearance .palette-group, .appearance .mode-choice { border-color: transparent; background: var(--fill-1); }
 .palette-card:hover { background: var(--fill-2); }
 .col { border-color: transparent; background: var(--fill-1); }
 .col.drop { background: var(--accent-soft); }

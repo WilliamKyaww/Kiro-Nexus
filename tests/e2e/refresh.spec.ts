@@ -421,9 +421,16 @@ test("home: Temporal's dashboard greets for the hour, ticks off today's tasks, a
   await expect.poll(async () => (await api("GET", `/issues/${key}`)).body.status).toBe("done");
   await expect(tasks).not.toContainText("Fictional reading for today");
 
-  await tasks.getByRole("textbox", { name: "New task for today" }).fill("Fictional errand");
-  await tasks.getByRole("textbox", { name: "New task for today" }).press("Enter");
+  // Add a task asks in the Add issue popup, due today (DEC-139).
+  await tasks.getByRole("button", { name: "Add a task for today" }).click();
+  const addTask = page.getByRole("dialog", { name: "Add issue" });
+  await expect(addTask.getByRole("textbox", { name: "Issue title" })).toBeFocused();
+  await expect(addTask.getByLabel("Due date")).toHaveValue(today);
+  await addTask.getByRole("textbox", { name: "Issue title" }).fill("Fictional errand");
+  await addTask.getByRole("textbox", { name: "Issue title" }).press("Control+Enter");
+  await expect(addTask).toHaveCount(0);
   await expect(tasks).toContainText("Fictional errand");
+  await expect(tasks.getByRole("button", { name: "Add a task for today" })).toBeFocused();
 
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
@@ -453,7 +460,9 @@ test("board: Switch board lists every project and offers Add project; Board acti
   await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
   await page.getByRole("button", { name: "Switch board" }).click();
   await page.getByRole("menuitem", { name: /Add project/ }).click();
-  await expect(page.getByRole("form", { name: "Add a project" }).getByLabel("Key")).toBeFocused();
+  // It opens Projects' Add project popup, its Key ready to type (DEC-139).
+  await expect(page.getByRole("dialog", { name: "Add project" }).getByLabel("Key")).toBeFocused();
+  await expect.poll(() => new URL(page.url()).search).toBe("");
 });
 
 test("keys: outside a text field, / searches and 1 to 9 open the side bar's sections in order", async ({ page }) => {

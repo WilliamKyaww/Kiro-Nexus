@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { AGENT_CONTEXT_LIMIT, type AgentContextView, type AgentProfile } from "@nexus/schema";
 import { api, notePathParam } from "../api";
 import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
 import { errorMessage } from "./AgentDialogs";
 import { TeachAgentSkill } from "./TeachAgentSkill";
 
@@ -87,9 +88,18 @@ function SkillLibrary({ context, path, draftPath, refresh }: {
 }) {
   const [view, setView] = useState(context);
   const [paths, setPaths] = useState(() => new Set(context.skills.filter(({ selected }) => selected).map(({ path }) => path)));
-  const [editor, setEditor] = useState<"write" | "teach" | null>(null);
+  const [teaching, setTeaching] = useState(false);
+  // Add skill asks in a popup, like every Add (DEC-139); its error shows there.
+  const [writing, setWriting] = useState(false);
   const [name, setName] = useState("");
   const [content, setContent] = useState("");
+  const [writeError, setWriteError] = useState<string | null>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!writing) return;
+    setName(""); setContent(""); setWriteError(null);
+    requestAnimationFrame(() => nameField.current?.focus());
+  }, [writing]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const skills = context.skills.filter((skill) => skill.available || paths.has(skill.path));
@@ -113,13 +123,11 @@ function SkillLibrary({ context, path, draftPath, refresh }: {
     setBusy(true);
     try {
       await api.post(path, { name, content });
-      setName("");
-      setContent("");
-      setEditor(null);
+      setWriting(false);
       await refresh();
       setMessage({ error: false, text: "Skill created. Select it to use it in this agent." });
     } catch (error) {
-      setMessage({ error: true, text: errorMessage(error) });
+      setWriteError(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -146,19 +154,23 @@ function SkillLibrary({ context, path, draftPath, refresh }: {
         </fieldset>
         <div className="agents-actions">
           {context.skills.length > 0 && <button type="submit" className="btn btn-primary" disabled={busy}>Save skills</button>}
-          <button type="button" className="btn btn-primary" aria-expanded={editor === "write"} onClick={() => setEditor(editor === "write" ? null : "write")}><Icon name="plus" />Add skill</button>
-          <button type="button" className="btn" aria-expanded={editor === "teach"} data-tip="Paste a finished task and let the model draft a reusable skill from it" onClick={() => setEditor(editor === "teach" ? null : "teach")}><Icon name="sparkle" />Teach a task</button>
+          <button type="button" className="btn btn-primary" onClick={() => setWriting(true)}><Icon name="plus" />Add skill</button>
+          <button type="button" className="btn" aria-expanded={teaching} data-tip="Paste a finished task and let the model draft a reusable skill from it" onClick={() => setTeaching(!teaching)}><Icon name="sparkle" />Teach a task</button>
           <Link className="btn" to="/capabilities"><Icon name="search" />Find skills</Link>
         </div>
       </form>
-      {editor === "teach" && <TeachAgentSkill draftPath={draftPath} savePath={path} refresh={refresh} />}
-      {editor === "write" && (
-        <form className="agents-form agents-new-skill" aria-label="Add skill" onSubmit={create}>
-          <label className="agents-field"><span>Skill name</span><input className="input" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      {teaching && <TeachAgentSkill draftPath={draftPath} savePath={path} refresh={refresh} />}
+      <Modal open={writing} onClose={() => setWriting(false)} title="Add skill" wide className="add-dialog" footer={<>
+        <button type="button" className="btn btn-ghost" onClick={() => setWriting(false)}>Cancel</button>
+        <button type="submit" form="add-skill-form" className="btn btn-primary" disabled={busy}><Icon name="plus" />{busy ? "Adding" : "Add skill"}</button>
+      </>}>
+        <form id="add-skill-form" className="agents-form" aria-label="Add skill" onSubmit={create}>
+          <label className="agents-field"><span>Skill name</span><input ref={nameField} className="input" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
           <label className="agents-field"><span>Skill Markdown</span><textarea className="input textbox-lg" required maxLength={AGENT_CONTEXT_LIMIT} value={content} onChange={(event) => setContent(event.target.value)} /></label>
-          <div className="agents-actions"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="plus" />Add skill</button></div>
+          <p className="hint">Saved in the workspace's Agent context/Skills folder. Select it afterwards to use it in this agent.</p>
+          {writeError && <p className="agents-error" role="alert">{writeError}</p>}
         </form>
-      )}
+      </Modal>
       {message && <p className={message.error ? "agents-error" : "sub"} role={message.error ? "alert" : "status"}>{message.text}</p>}
       {message?.error && <button type="button" className="btn" onClick={() => void refresh()}>Reload skills</button>}
     </div>

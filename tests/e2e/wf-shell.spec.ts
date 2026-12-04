@@ -72,7 +72,7 @@ test.describe("with no workspace open", () => {
     const categories = page.getByRole("navigation", { name: "Settings sections" });
     await expect(categories.getByRole("link")).toHaveText(["Appearance", "Workspace", "AI", "Reminders"]);
     await categories.getByRole("link", { name: "AI" }).click();
-    await expect(page.getByRole("form", { name: "Add a provider" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add provider" })).toBeVisible();
     await expect(page.getByRole("group", { name: "Mode" })).toHaveCount(0);
     await categories.getByRole("link", { name: "Workspace" }).click();
     await expect(page.locator("#settings-workspace")).toContainText("No workspace is open");

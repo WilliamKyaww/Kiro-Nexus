@@ -2592,3 +2592,30 @@ All delete confirmations should be a popup across the whole app as a standard.�
   remove button or menu item without the bin or the red, and any `window.confirm`; it also
   checks that it catches a planted bad control. `docs/ui-rules.md`, `AGENTS.md`, `DESIGN.md`
   and the Kiro steering hold the rule.
+
+## DEC-139: Every Add asks in a popup, opened from the top right; several kinds share one Add
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “Change it from one "Add" (add
+something) instead of two. It should be a dropdown where the user can choose between workspace
+file and HTTPs link. When either is clicked it should be a pop up like every other add feature.
+Every add feature should be standardised.” and, on the Projects page's Add project form, an
+arrow to the top right with “pop up”.)
+- **The rule.** Adding a thing opens a popup titled Add, with Cancel and the plus button in its
+  foot, its first field focused. A page's Add is the last control at the right of its head, a
+  section's at the right of its heading, and a board column's or a Home card's plus at the right
+  of their heads. A page that adds more than one kind of thing has one Add with a menu of them.
+- **What changed.** Six adds were forms or fields in the page: Projects' Add project (a form at
+  the foot of the list), Artefacts' two buttons and the form they unfolded, Settings' Add
+  provider (a form under the providers), an agent's Add skill (a form that unfolded in its
+  panel), a board column's plus (a title field at the foot of the column that added on Enter)
+  and Home's Add a task for today (a field at the foot of the card). Each is a popup now.
+  Artefacts has one Add, whose menu offers Workspace file and HTTPS link; Projects' Add project
+  sits at the top right; Settings' Add provider sits at the right of the AI provider heading.
+- **One Add issue.** A column's plus and Home's plus open the board's Add issue popup, started
+  from the column's status or from today's date, so there is one way to add an issue. This
+  replaces the wireframe features' Requirement 9.1 (“opens nothing else”), amended to match.
+- **What stays in place.** A part of what is open for editing is added where it shows: a label or
+  a checklist item, a property, a linked note, a step in the fallback chain, a colour group, a
+  module in the Modules popup, a block's notes. Opening a folder as a workspace and copying the
+  sample are not adds, and keep their forms on the Workspace settings.
+- `docs/ui-rules.md`, `AGENTS.md`, `DESIGN.md` and the Kiro steering hold the rule.

@@ -7,12 +7,11 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import type { ChangeView, Issue, IssueStatus, IssueView, Project } from "@nexus/schema";
+import type { ChangeView, Issue, IssueStatus, Project } from "@nexus/schema";
 import { api } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
 import { Icon, PriorityIcon, StatusIcon } from "../components/Icon";
 import { priorityLabel, statusLabel } from "../format";
-import { useAddInColumn } from "../issues/AddInColumn";
 import { AssigneeBadge } from "../issues/Assignee";
 import { initialOf } from "../issues/avatar";
 import { STATUSES, columnOf, dragPayload, dropMove, heldIssue, isCurrentPlace, keyboardMove, moveSentence, slotAt, type MoveTarget } from "../issues/board";
@@ -74,12 +73,12 @@ export function BoardPage() {
   };
   // Add issue opens a popup over the board, as Temporal's New task; the board stays put and
   // says what was made (Will, 2 December). `/projects/<key>?new=issue` (the shell's Add menu)
-  // opens it once.
-  const [creating, setCreating] = useState(false);
+  // opens it once. A column's plus opens the same popup with that column's status (DEC-139).
+  const [creating, setCreating] = useState<IssueStatus | null>(null);
   const wantsNew = params.get("new") === "issue";
   useEffect(() => {
     if (!wantsNew || !project) return;
-    setCreating(true);
+    setCreating("todo");
     setParams((p) => { const next = new URLSearchParams(p); next.delete("new"); return next; }, { replace: true });
   }, [wantsNew, project, setParams]);
   const list = issues.data?.issues ?? [];
@@ -131,7 +130,7 @@ export function BoardPage() {
         </div>
         <div className="board-new">
           <ChatBesidePage />
-          <button type="button" className="btn btn-primary" disabled={!project} onClick={() => setCreating(true)} data-tip="Add an issue to this board"><Icon name="plus" />Add issue</button>
+          <button type="button" className="btn btn-primary" disabled={!project} onClick={() => setCreating("todo")} data-tip="Add an issue to this board"><Icon name="plus" />Add issue</button>
         </div>
         {/* The live region sits at the right of the tabs, so a move's sentence never shifts the board. */}
         <div className="board-tabs-row">
@@ -156,11 +155,11 @@ export function BoardPage() {
         {filters.filtered && !filters.matching.length ? " Clear or change the filters to see more issues." : ""}
       </p> : null}
       {view === "board"
-        ? <Board key={key} issues={filters.matching} changes={changes} projectId={project?.id} setAnnounce={setAnnounce}
+        ? <Board key={key} issues={filters.matching} changes={changes} projectId={project?.id} setAnnounce={setAnnounce} onAdd={setCreating}
             canReorder={canReorder} status={filters.status} onMove={changeStatus} busy={field.isPending} />
         : <Backlog projectKey={key} issues={filters.matching} changes={changes} onMove={changeStatus} busy={field.isPending} />}
       <IssuePeek />
-      <NewIssueDialog open={creating} onClose={() => setCreating(false)} projectId={project?.id}
+      <NewIssueDialog open={creating !== null} onClose={() => setCreating(null)} projectId={project?.id} status={creating ?? "todo"}
         onCreated={(made) => setAnnounce(made.projectKey === project?.key ? `${made.key} created in ${statusLabel[made.status]}.` : `${made.key} created on ${made.projectKey}.`)} />
       <DeleteIssue />
       {project ? <>
@@ -171,8 +170,8 @@ export function BoardPage() {
   );
 }
 
-function Board({ issues, changes, projectId, setAnnounce, canReorder, status, onMove, busy }: {
-  issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; setAnnounce: (text: string) => void;
+function Board({ issues, changes, projectId, setAnnounce, onAdd, canReorder, status, onMove, busy }: {
+  issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; setAnnounce: (text: string) => void; onAdd: (status: IssueStatus) => void;
   canReorder: boolean; status: IssueStatus | ""; onMove: (issue: Issue, status: IssueStatus) => void; busy: boolean;
 }) {
   const move = useMoveIssue();
@@ -267,21 +266,22 @@ function Board({ issues, changes, projectId, setAnnounce, canReorder, status, on
             onDragOver={onDragOver(status)} onDrop={onDrop(status)}
             onDragLeave={() => setDrop((d) => (d?.status === status ? null : d))}
             onKey={onKey} onMove={onMove} onDragStart={setDragging} onDragEnd={() => { setDragging(null); setDrop(null); }}
-            onAdded={(made) => setAnnounce(`${made.key} added to the end of ${statusLabel[status]}.`)} />
+            onAdd={() => onAdd(status)} />
         ))}
       </div>
     </>
   );
 }
 
-function Column({ status, issues, changes, projectId, day, dragging, drop, cardRefs, busy, canReorder, onDragOver, onDrop, onDragLeave, onKey, onMove, onDragStart, onDragEnd, onAdded }: {
+function Column({ status, issues, changes, projectId, day, dragging, drop, cardRefs, busy, canReorder, onDragOver, onDrop, onDragLeave, onKey, onMove, onDragStart, onDragEnd, onAdd }: {
   status: IssueStatus; issues: Issue[]; changes: ChangeView[]; projectId: string | undefined; day: Day;
   dragging: string | null; drop: Drop | null; cardRefs: RefObject<Map<string, HTMLElement>>; busy: boolean; canReorder: boolean;
   onDragOver: (e: DragEvent<HTMLElement>) => void; onDrop: (e: DragEvent<HTMLElement>) => void; onDragLeave: () => void;
   onKey: (issue: Issue) => (e: KeyboardEvent<HTMLElement>) => void; onMove: (issue: Issue, status: IssueStatus) => void;
-  onDragStart: (key: string) => void; onDragEnd: () => void; onAdded: (issue: IssueView) => void;
+  onDragStart: (key: string) => void; onDragEnd: () => void; onAdd: () => void;
 }) {
-  const add = useAddInColumn({ projectId, status, onAdded });
+  // The plus opens Add issue with this column's status, like every Add (DEC-139).
+  const addName = `Add an issue to ${statusLabel[status]}`;
   const column = issues.filter((issue) => issue.status === status);
   const others = column.filter((i) => i.key !== dragging);
   const here = drop?.status === status;
@@ -295,7 +295,9 @@ function Column({ status, issues, changes, projectId, day, dragging, drop, cardR
       <div className="col-head">
         <StatusIcon status={status} decorative />
         <h2 id={`col-${status}`}>{statusLabel[status]} <span className="col-count">{column.length}</span></h2>
-        {add.button}
+        <button type="button" className="icon-btn is-add column-add-open" disabled={!projectId} aria-label={addName} title={addName} onClick={onAdd}>
+          <Icon name="plus" />
+        </button>
       </div>
       <ul className="cards">
         {column.map((issue) => (
@@ -307,8 +309,7 @@ function Column({ status, issues, changes, projectId, day, dragging, drop, cardR
           </li>
         ))}
       </ul>
-      {column.length === 0 && !add.open ? <p className="col-empty">{canReorder ? "Drop issues here" : "No matching issues"}</p> : null}
-      {add.form}
+      {column.length === 0 ? <p className="col-empty">{canReorder ? "Drop issues here" : "No matching issues"}</p> : null}
     </section>
   );
 }

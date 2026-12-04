@@ -1,8 +1,8 @@
 // Home, as Temporal's dashboard (Will, 2 December): a time-of-day greeting with a summary of the
 // day, the next class, today's tasks, what is coming up, this week's progress and the week at a
 // glance. Everything comes from the workspace's own files: the timetable, issues and calendar.
-import { useState, type CSSProperties, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type CSSProperties } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { CLASS_KINDS, dueLocalDate, localDateOf, localTimeOf, type EventsView, type Issue, type Project, type TimetableEntry, type TimetableView } from "@nexus/schema";
 import { api } from "../api";
@@ -10,7 +10,7 @@ import { Icon, StatusIcon } from "../components/Icon";
 import { addDays, appliesOn, lanes, weekOf, WEEKDAYS } from "../timetable/layout";
 import { kindLabel } from "../timetable/TimetableDialogs";
 import { useIssueField } from "../issues/useIssueField";
-import { notifyIssueAdded } from "../issues/issueActions";
+import { NewIssueDialog } from "../issues/NewIssueDialog";
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const isClass = (e: TimetableEntry) => (CLASS_KINDS as readonly string[]).includes(e.kind);
@@ -95,18 +95,16 @@ export function NextClassCard({ today, tz, now }: { today: string; tz: string; n
 export function TodayTasksCard({ today, tz, issues }: { today: string; tz: string; issues: Issue[] }) {
   const tasks = todaysTasks(issues, tz, today);
   const field = useIssueField();
-  const client = useQueryClient();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   const project = projects.data?.projects.find((p) => !p.archivedAt);
-  const [title, setTitle] = useState("");
-  const add = useMutation({
-    mutationFn: (t: string) => api.post<Issue>("/issues", { projectId: project!.id, title: t, due: { date: today } }),
-    onSuccess: (issue) => { setTitle(""); void client.invalidateQueries({ queryKey: ["issues"] }); notifyIssueAdded(client, issue); },
-  });
-  const submit = (e: FormEvent) => { e.preventDefault(); if (title.trim() && project) add.mutate(title.trim()); };
+  // Add a task asks in the Add issue popup, due today, like every Add (DEC-139).
+  const [adding, setAdding] = useState(false);
   return (
     <section className="home-card home-tasks" aria-labelledby="tasks-h">
-      <div className="home-card-head"><h2 id="tasks-h"><Icon name="check" />Today's tasks</h2><span className="home-count">{tasks.length} to do</span></div>
+      <div className="home-card-head"><h2 id="tasks-h"><Icon name="check" />Today's tasks</h2>
+        <span className="home-card-tools"><span className="home-count">{tasks.length} to do</span>
+          {project ? <button type="button" className="icon-btn is-add" aria-label="Add a task for today" title="Add a task for today" onClick={() => setAdding(true)}><Icon name="plus" /></button> : null}
+        </span></div>
       {tasks.length ? (
         <ul className="task-list">
           {tasks.map((i) => {
@@ -124,12 +122,7 @@ export function TodayTasksCard({ today, tz, issues }: { today: string; tz: strin
           })}
         </ul>
       ) : <p className="home-empty">Nothing due today.</p>}
-      {project ? (
-        <form className="task-add" onSubmit={submit} aria-label="Add a task for today">
-          <Icon name="plus" />
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Add a task for today in ${project.key}…`} aria-label="New task for today" />
-        </form>
-      ) : null}
+      <NewIssueDialog open={adding} onClose={() => setAdding(false)} projectId={project?.id} due={today} onCreated={() => undefined} />
     </section>
   );
 }
