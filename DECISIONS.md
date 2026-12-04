@@ -2489,3 +2489,7 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   with its links faded. Before, the rest faded to a fifth of its strength and left pastel
   ghosts of every colour. A selected node no longer turns black, and an insight or a cluster
   lights its nodes up the same way.
+- **More room for the drawing.** The zoom controls and the key to the kinds of line float in the
+  canvas's lower corners, as a map's key does, instead of taking a row each under and above the
+  drawing; the clusters' key stays above it. At 1360 × 816 the drawing is 544 px high, where it
+  was 480.

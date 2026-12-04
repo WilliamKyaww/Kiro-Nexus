@@ -292,13 +292,6 @@ export function GraphPage() {
                       </ul>
                     ) : null}
                     {lit ? <button type="button" className="btn graph-unlight" onClick={clearLit}>Show all</button> : null}
-                    {lines.size ? (
-                      <ul className="graph-lines" aria-label="Kinds of link">
-                        {(["link", "mention", "extra"] as const).filter((style) => lines.has(style)).map((style) => (
-                          <li key={style}><svg aria-hidden="true" viewBox="0 0 24 8"><line className={`graph-line-key is-${style}`} x1="1" y1="4" x2="23" y2="4" /></svg>{EDGE_WORDS[style]}</li>
-                        ))}
-                      </ul>
-                    ) : null}
                   </div>
                   <div className="graph-settings-anchor">
                     <GraphSettingsButton open={panelOpen} onToggle={togglePanel} />
@@ -331,6 +324,14 @@ export function GraphPage() {
                       onRelease={live.release}
                     />
                   ) : <p className="graph-none muted">The filters hide every item.</p>}
+                  {/* The kinds of line, in the drawing's lower corner as a map's key is (DEC-135). */}
+                  {lines.size && items.length > 0 ? (
+                    <ul className="graph-lines" aria-label="Kinds of link">
+                      {(["link", "mention", "extra"] as const).filter((style) => lines.has(style)).map((style) => (
+                        <li key={style}><svg aria-hidden="true" viewBox="0 0 24 8"><line className={`graph-line-key is-${style}`} x1="1" y1="4" x2="23" y2="4" /></svg>{EDGE_WORDS[style]}</li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
                 <div className="graph-rail">
                   <section className="graph-insights" aria-labelledby="graph-insights-h">

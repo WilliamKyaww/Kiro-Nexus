@@ -44,10 +44,12 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 
 /* The drawing and, beside it, the Insights panel over the selected item. */
 .graph-body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 26%, 340px); gap: 18px; }
-.graph-canvas { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; height: var(--graph-stage); border-radius: 12px; background: var(--graph-bg); }
+/* The clusters' key above the drawing; the zoom controls and the kinds of line float in its lower
+   corners (DEC-135), so the drawing has the rest of the height. */
+.graph-canvas { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; height: var(--graph-stage); border-radius: 12px; background: var(--graph-bg); }
 .graph-none { grid-row: 2; margin: 0; padding: 32px 24px; text-align: center; }
 .graph-svg { grid-row: 2; display: block; width: 100%; height: 100%; min-height: 0; cursor: grab; touch-action: none; }
-/* Above the drawing: the clusters, each lighting its members up when pressed, and the kinds of line. */
+/* Above the drawing: the clusters, each lighting its members up when pressed. */
 .graph-canvas-head { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 32px; padding: 8px 52px 4px 10px; }
 .graph-clusters { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .graph-cluster { display: inline-flex; align-items: center; gap: 6px; height: 26px; min-height: 0; padding: 0 9px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: 550 12.5px/1 var(--font); cursor: pointer; }
@@ -58,7 +60,7 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-cluster-name { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .graph-cluster-count { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .graph-unlight { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
-.graph-lines { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 0 auto; padding: 0; color: var(--ink-3); font-size: 12px; list-style: none; }
+.graph-lines { position: absolute; z-index: 1; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 5px 10px; border-radius: 8px; background: color-mix(in srgb, var(--graph-bg) 88%, transparent); color: var(--ink-3); font-size: 12px; list-style: none; pointer-events: none; }
 .graph-lines li { display: inline-flex; align-items: center; gap: 6px; }
 .graph-lines svg { width: 24px; height: 8px; flex: none; }
 .graph-line-key { stroke: var(--ink-3); stroke-width: 1.5px; }
@@ -69,7 +71,7 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 @keyframes graph-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) { .graph-svg { animation: graph-in 320ms ease-out; } }
 .graph-svg:focus-visible { outline-offset: -3px; }
-.graph-viewport-tools { grid-row: 3; display: flex; align-items: center; justify-self: end; gap: 2px; margin: 0 12px 12px; padding: 3px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--raised); color: var(--ink-2); }
+.graph-viewport-tools { position: absolute; z-index: 2; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 2px; margin: 0; padding: 3px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--raised); color: var(--ink-2); }
 .graph-viewport-tools .btn { width: 32px; min-height: 30px; padding: 0; border: 0; background: transparent; color: var(--ink-2); }
 .graph-viewport-tools output { min-width: 42px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .graph-fit { margin-left: 5px; }
