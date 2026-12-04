@@ -30,6 +30,15 @@ decision that explains it.
 - **Icon buttons (DEC-064, DEC-067).** Where a symbol makes the action clear (Edit, Delete,
   History, Close), use an icon button named with `aria-label`; its hover tip comes from that
   name. Actions whose consequences a symbol would hide keep their words (Run now, Disconnect).
+- **Delete and remove: the bin, in red, always (DEC-138).** Every control that deletes or removes
+  something shows the bin (`<Icon name="trash" />`) and is red all the time, not only under the
+  pointer. A text button is `btn btn-delete` (red on a soft red fill), an icon button
+  `icon-btn is-delete`, a menu item `icon: "trash", danger: true` (in the file tree,
+  `ContextAction icon="trash" danger`). An x that took something out of a list is a red bin now
+  too. The x stays only for closing (a popup, a tab, a tip) and for clearing a search. A row's
+  tools that appear on hover still appear on hover, red when they do. The unit test
+  `apps/web/src/components/deleteStandard.test.ts` reads the source and fails a delete or
+  remove button or menu item without the bin or the red, and any `window.confirm`.
 - **Text boxes (DEC-068).** Never resizable by hand. Start big enough (`textbox`, `textbox-lg`)
   and grow with the text.
 - **Avatars and marks (DEC-069, DEC-114).** An agent always shows its avatar beside its name.
@@ -48,8 +57,44 @@ decision that explains it.
 - **Nothing is cut off (DEC-132).** A menu, popover, flyout or tip stays inside the window: it
   opens to the other side, or higher, where it would run off an edge. A group in a menu opens
   beside it when the pointer rests on it, and by click, → or Enter.
+- **A row's menu (DEC-140).** Right-click (or the row's ⋯) opens the same menu on every row of a
+  kind, each item with its icon, in groups: what adds in it, then moving, then keeping, copying
+  and showing it, then Rename and Delete last, Delete red with the bin. A key that does the same
+  on the focused row (F2 renames, Delete deletes) shows at the right of its item and works on the
+  row without the menu. Copy path is a group: the path in the workspace, or the full path on disk.
 - **Collapsed means collapsed.** In the side bar's collapsed rail nothing overlaps and nothing
   scrolls away (DEC-130).
+
+## Popups
+
+- **Every Add asks in a popup (DEC-139).** Adding a thing (a project, an issue, a note, a folder,
+  an event, a class, a key, a provider, an agent, a skill, a schedule, an artefact) opens a popup
+  titled "Add …": its fields, then Cancel and a `btn btn-primary` with the plus that names the
+  action (Add project). The first field is focused; Cancel or Escape adds nothing and puts focus
+  back on the button that opened it. Never a form that unfolds in the page.
+- **A page's Add sits at the top right (DEC-139).** It is the last control in the page's head
+  (after Chat beside page), so it is in the same place on every page. A section's Add sits at the
+  right of its heading (Settings' Add provider). A column's or a card's plus sits at the right of
+  its head and opens the same popup, started from that column's status (a board column) or from
+  today (Home's Today's tasks).
+- **Several kinds, one Add (DEC-139).** A page that adds more than one kind of thing has one Add
+  button, `MenuButton` with the plus, whose menu lists the kinds with their icons (Artefacts:
+  Workspace file, HTTPS link). Each kind asks in its own popup.
+- **What adds in place.** A part of what is open for editing is added where it shows, not in a
+  popup: a label or a checklist item on an issue or in Add issue, a property on a note, a linked
+  note on an issue, a step in the fallback chain, a colour group in the graph's settings, a module
+  in the Modules popup, notes on a timetable block.
+- **Every delete asks in a popup (DEC-138).** A delete that cannot simply be taken back asks
+  first, in `ConfirmDelete` (`apps/web/src/components/ConfirmDelete.tsx`): a popup titled with
+  the question ("Delete Harbour?"), a sentence on what goes and whether it can come back, Cancel,
+  focused first so Enter does not delete, and a solid red button with the bin that names the
+  action (Delete chat, Remove provider, Delete for good). Never a "Delete? Yes / Keep" row in the
+  page, never the browser's `window.confirm`. A popup opened from another popup (the calendar's
+  event, a timetable block, the Modules list) stands beside it in the code, not inside it, so
+  Escape closes only the top one.
+- **What does not ask.** Removing a part of what is being edited (a label, a checklist item, a
+  property, a graph group, a step of the fallback chain) and taking a folder off the recent
+  workspaces list act at once: they are red bins all the same.
 
 ## Feedback
 

@@ -60,6 +60,12 @@ On restart, if both names still refer to the same ordinary file, Nexus keeps
 the original name. Independently changed files are preserved. A case-only
 rename of the same Windows directory entry uses the native rename operation.
 
+Renaming or moving a folder (DEC-140, `POST /folders/move` with
+`{ workspaceId, path, parent, name }`) checks every note in it as a note's
+rename is checked, all at once, then moves the folder in one native rename.
+A link check follows the moved notes: only a link that would lead to another
+note, or to none, refuses the move.
+
 Moving a note to trash writes `.nexus/trash/<id>.json` with its original
 relative path, deletion time and byte revision, then moves the Markdown file
 to `<id>.md` in the same private directory. The ordinary note index, graph and
@@ -69,6 +75,11 @@ the trash is next read. The trash is shown as "Recently deleted": an entry is
 removed for good 30 days after its deletion time, when the trash is next read,
 and `POST /trash/purge` with `{ workspaceId, id }` removes one at once
 (DEC-056).
+
+Deleting a folder (DEC-140, `POST /folders/trash` with `{ workspaceId, path }`)
+writes one trash entry for each note in it, as above, then removes the empty
+folders. A folder holding anything but notes is refused. Restoring a note
+makes its folders again when they are gone.
 
 Archiving a note (DEC-056) uses the same record format in `.nexus/archive/`,
 with `arch_` IDs: `POST /archive` takes `{ workspaceId, path, revision }`,

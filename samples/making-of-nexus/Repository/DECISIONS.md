@@ -2509,3 +2509,147 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   empty canvas, and through a zoom. Now it ends 150 ms after the pointer leaves the node, unless
   the pointer reaches another node first, so crossing the gap between two nodes does not flash.
   The node stays selected, and a node with keyboard focus keeps the highlight its focus gave it.
+
+## DEC-136: The graph is one round ball, on a darker ground in the dark themes
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request after seeing DEC-135's graph of his
+vault beside Manuscript's: “It's very good … Can you please make background darker and make
+the graph more circular like screenshot 2”.)
+- **Round.** The pull to the middle is the same every way and much stronger (0.7 where it was
+  0.12, in the plane's units), and a node's push reaches only three link lengths, as d3-force's
+  `distanceMax` allows. Before, every node pushed every other however far, so the main part of a
+  vault pushed a separate part far off to one side, as Will's screenshot showed, and the pull
+  was harder up and down, so the drawing took the canvas's wide shape. Now the whole
+  graph settles as one ball, each cluster a region of it and a separate part against its rim, as
+  in Manuscript's graph. A unit test draws three clusters and a separate star and checks that the
+  drawing is about as tall as it is wide and the star lies within two link lengths of the rest; it
+  fails on the old settings. The round drawing is fitted to the canvas's height, so a wide canvas
+  has room either side, as Manuscript's has. The forces in the graph's settings still scale these.
+- **A darker ground in the dark themes.** The drawing sits on three parts of the theme's darkest
+  tone to one of the page's, so it is darker than the page round it, as Manuscript's is; before,
+  it was a little lighter. The light themes keep their soft fill, already darker than the page.
+
+## DEC-137: A mode switch in the composer changes words, never places; the chat examples are one size
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “I don't like the way the chat box
+moves a bit when switching between ask edit and chat. The text input box shouldnt change nothing
+should change in terms of location. fixed position for everything please, only the texts should
+change”, “make the boxes even” and “remove the bracket section”.)
+- **The new chat starts at a fixed height.** It was centred in the pane, so whenever a mode's notes
+  under the box were a line taller or shorter, the box moved by half of that: up to 18 px between
+  Ask, Edit, Chat and Agent. It now starts a set distance from the top.
+- **The notes under the box keep one height.** The chips are one row that never wraps: a long
+  workspace or model name ends in an ellipsis. In Agent mode the agent menu stands in that row,
+  where the model chip was, instead of in a row of its own. Every mode's notes are drawn in the
+  same spot and only the current mode's show, so the notes are as tall as the tallest mode's in
+  every mode, and nothing under them moves either. The agents are loaded in every mode for this.
+  The suggested follow-ups in a conversation no longer hide in Agent mode, so the box above which
+  they sit does not jump there. This holds on Home, in the dock and in a conversation too: they
+  share the composer.
+- **Placeholders.** Chat's no longer adds “(Enter to send, Shift+Enter for a new line)”: people who
+  use chat apps know it. A new chat's Ask placeholder is “Ask about your notes, issues and
+  projects”; “Ask a follow-up” is kept for a conversation that has something to follow.
+- **Even examples.** The two groups of examples share one grid, each group a subgrid, and the
+  grid's three rows of tiles share the height of the tallest tile, so all six tiles are one size
+  and line up in rows. Before, each group was a column of its own, and a tile was as tall as its
+  text (81 to 117 px at the chat page's default width). In a narrow pane the groups stack and the
+  tiles stay one size.
+- An end-to-end test switches through the four modes and chooses an agent, and checks that the
+  box, the chips, the notes and the examples keep their places and sizes, and that the six tiles
+  are one size in three rows.
+
+## DEC-138: Delete and remove are red with the bin, always, and every delete asks in a popup
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “Delete UI should be standardised …
+Bin icon and red colour should be the standard across the whole project. Sometimes there's no
+bin icon, sometimes there's no red colour on the button, sometimes the red colour only appears
+when hovered. Make it standard.” and “when deleting a chat, the confirmation should be a popup.
+All delete confirmations should be a popup across the whole app as a standard.”)
+- **One look.** Every control that deletes or removes something shows the bin and is red all
+  the time: a text button is red on a soft red fill (`btn-delete`), an icon button a red bin
+  (`icon-btn is-delete`), a menu item red with the bin (`danger`). Before, the calendar's Remove
+  date was a plain button, the chat's, the jobs' and the keys' bins were grey, the Agents page's
+  and a board card's bins turned red only under the pointer, a label and a checklist item had a
+  “Remove” link, an x removed a checklist item, a property, an issue's link, a step of the
+  fallback chain, a graph group and a recent workspace, and Delete board was red words with no
+  icon. Menus with a delete have an icon on every item now, so the words line up.
+- **Every delete asks in a popup.** `ConfirmDelete` is the one popup: the question as its title,
+  what goes and whether it can come back, Cancel focused first so Enter does not delete, and a
+  solid red button with the bin that names the action. It replaced the rows of Delete and Keep
+  in the page (a chat, a scheduled job, a key, a timetable block, a calendar event, a note in
+  Recently deleted, a Telegram or Discord bot) and the browser's confirm box (the selected keys,
+  a provider on the Keys page, a timetable module). The popups that already asked (an issue, a
+  board, an agent, a note) have its look. A popup over another popup (an event, a block, the
+  Modules list) stands beside it in the code, so Escape closes only the top one.
+- **Three deletes ask now that did not:** removing an artefact's reference, uninstalling a skill
+  and Settings' Remove provider, which deleted a saved key at once. Removing a part of what is
+  being edited (a label, a checklist item, a property, a graph group, a step of the chain) and
+  taking a folder off the recent workspaces still act at once.
+- **The words match what happens.** A timetable block and a calendar event can be undone from
+  their corner card, so their popups say so; the event's said “This cannot be undone” before.
+  The note panel's Move to trash is Delete note, with the file tree's popup and words.
+- **A guard.** A unit test reads the web app's source with Vite's parser and fails a delete or
+  remove button or menu item without the bin or the red, and any `window.confirm`; it also
+  checks that it catches a planted bad control. `docs/ui-rules.md`, `AGENTS.md`, `DESIGN.md`
+  and the Kiro steering hold the rule.
+
+## DEC-139: Every Add asks in a popup, opened from the top right; several kinds share one Add
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “Change it from one "Add" (add
+something) instead of two. It should be a dropdown where the user can choose between workspace
+file and HTTPs link. When either is clicked it should be a pop up like every other add feature.
+Every add feature should be standardised.” and, on the Projects page's Add project form, an
+arrow to the top right with “pop up”.)
+- **The rule.** Adding a thing opens a popup titled Add, with Cancel and the plus button in its
+  foot, its first field focused. A page's Add is the last control at the right of its head, a
+  section's at the right of its heading, and a board column's or a Home card's plus at the right
+  of their heads. A page that adds more than one kind of thing has one Add with a menu of them.
+- **What changed.** Six adds were forms or fields in the page: Projects' Add project (a form at
+  the foot of the list), Artefacts' two buttons and the form they unfolded, Settings' Add
+  provider (a form under the providers), an agent's Add skill (a form that unfolded in its
+  panel), a board column's plus (a title field at the foot of the column that added on Enter)
+  and Home's Add a task for today (a field at the foot of the card). Each is a popup now.
+  Artefacts has one Add, whose menu offers Workspace file and HTTPS link; Projects' Add project
+  sits at the top right; Settings' Add provider sits at the right of the AI provider heading.
+- **One Add issue.** A column's plus and Home's plus open the board's Add issue popup, started
+  from the column's status or from today's date, so there is one way to add an issue. This
+  replaces the wireframe features' Requirement 9.1 (“opens nothing else”), amended to match.
+- **What stays in place.** A part of what is open for editing is added where it shows: a label or
+  a checklist item, a property, a linked note, a step in the fallback chain, a colour group, a
+  module in the Modules popup, a block's notes. Opening a folder as a workspace and copying the
+  sample are not adds, and keep their forms on the Workspace settings.
+- `docs/ui-rules.md`, `AGENTS.md`, `DESIGN.md` and the Kiro steering hold the rule.
+
+## DEC-140: A folder's menu is Manuscript's: Move folder to, Copy path, Rename (F2) and Delete (Del)
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: “Write clicking onto a folder in
+notes page should be closer to Manuscript”, with two screenshots of Manuscript's folder menu.
+Nexus's menu was looked at in the screenshots only; Manuscript's code was not read, DEC-116.)
+- **The menu.** Right-click (or the row's ⋯) on a folder in the notes tree opens, each item with
+  its icon: Add note, Add folder, Move folder to; Bookmark, Copy path, Show in system explorer
+  (in the desktop app only); then Rename (F2) and Delete (Del), Delete red with the bin. A note's
+  menu gains the same F2 and Del hints. F2 and Delete work on a focused row without the menu; the
+  hint is `aria-keyshortcuts`, so the item's name stays Rename or Delete.
+- **Copy path** is a group, as Manuscript's: Relative path (in the workspace) or Full path (on
+  disk, when the service knows the folder). The note's Copy path is the same group.
+- **Move folder to** asks in a popup of the other folders, with a search box; the folder itself,
+  the folders in it and its own parent are not offered. Rename edits the name in the tree.
+  Both move every note in the folder in one rename, and say so in a corner card with Undo.
+  Nothing moves while the folder has an unsaved draft, a link that would lead to another note or
+  a conversation that cites a note in it, as for one note (the manuscript-inspired spec).
+- **Delete** asks in a popup (DEC-138) and sends each note in the folder to Recently deleted, then
+  removes the empty folders. Undo restores the notes, and the folders with them; restoring a note
+  from Recently deleted now makes its folders again when they are gone. A folder holding anything
+  that is not a note (a picture, a hidden file) is refused, because Recently deleted keeps only
+  notes.
+- **A link check fixed on the way.** Moving a note compared each link's target before and after
+  the move by path, so a note that another note linked to by name could never move, though the
+  link still led to it. The check now follows the moved notes: it refuses only a link that would
+  lead to a different note, or to none. This holds for one note and for a folder.
+- **Windows.** The watcher holds a handle on every folder it watches, and Windows will not rename
+  a folder with a handle open inside it. A folder's move and delete let go of its watch first and
+  take it up again after (`WorkspaceService.releaseWatch`); without that the move failed with
+  “Another program has the folder open”.
+- Routes: `POST /folders/move` (`{ workspaceId, path, parent, name }`) and `POST /folders/trash`
+  (`{ workspaceId, path }`). Tests: `server/src/workspace/folder-actions.test.ts` (with the
+  watcher running) and `tests/e2e/folder-menu.spec.ts`. `docs/ui-rules.md` holds the menu rule.

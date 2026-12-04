@@ -6,6 +6,47 @@ not features.
 
 ## Product behaviour
 
+### Will's twelve screenshots: a round graph, a steady composer, one way to delete, one way to add and Manuscript's folder menu (verified by Claude Code, 4 December 2026)
+
+Will looked at the graph round and sent twelve screenshots. Manuscript was run and used, never
+read (DEC-116).
+- **A round graph (DEC-136).** The graph settles as one ball, each cluster a region of it and a
+  separate part against its rim, fitted to the canvas's height. In the dark themes it sits on a
+  ground darker than the page round it.
+- **A steady composer (DEC-137).** Switching between Ask, Edit, Chat and Agent changes only the
+  words: the box, the chips and the notes under it keep their places, on Home, in the dock, in
+  Chat and in a conversation. Chat's placeholder no longer explains Enter and Shift+Enter. The
+  six example tiles in a new chat are one size, in three rows.
+- **Delete (DEC-138).** Every control that deletes or removes something is red with the bin all
+  the time, and every delete asks in one popup (`ConfirmDelete`), with Cancel focused first:
+  never a row of Delete and Keep in the page, never the browser's confirm box. Removing an
+  artefact's reference, uninstalling a skill and Settings' Remove provider ask now too.
+- **Add (DEC-139).** Every Add opens a popup titled Add, from the top right of its page,
+  section, column or card: Projects' Add project, Settings' Add provider, an agent's Add skill,
+  a board column's plus and Home's Add a task for today, which opens Add issue due today.
+  Artefacts has one Add, with Workspace file and HTTPS link.
+- **A folder's menu (DEC-140)**, as Manuscript's: Add note, Add folder, Move folder to; Bookmark,
+  Copy path (Relative path or Full path), Show in system explorer in the desktop app; then
+  Rename (F2) and Delete (Del). A folder is renamed, moved or sent to Recently deleted with every
+  note in it, each with Undo. A note that another note links to by name can now be moved, which
+  the link check used to refuse.
+- `docs/ui-rules.md`, `AGENTS.md`, `DESIGN.md` and the Kiro steering hold the delete, add and
+  menu rules.
+
+Checks:
+- Typecheck and build after each change, with screenshots of the graph, the composer in each
+  mode, the Add popups and the folder menu, in light and dark.
+- Unit tests: the round layout (1 new), the delete guard (3 new: it reads the web app's source and
+  fails a delete or remove control without the bin or the red, and any `window.confirm`) and the
+  folder actions (8 new, one with the watcher running, seen failing on Windows without the fix).
+  All 811 unit tests and the 32 hook tests passed, and the secret scan.
+- New journeys: `chat-steady`, `add-standard` and `folder-menu`. The journeys each change touched
+  were updated and passed, among them `note-files`, `refresh`, `wf-board`, `wf-calendar`,
+  `keys-page` and the provider journeys.
+- The full suite once all the changes were in: 253 passed, 4 skipped and 1 failed, in 24
+  minutes. The failure was the new `folder-menu` journey reading the folder before Undo had
+  brought back its second note; it now waits for both, and passed three runs in a row.
+
 ### The graph, compared with Manuscript's detail by detail (verified by Claude Code, 4 December 2026)
 
 Will asked why Nexus's graph looked worse than Manuscript's on the same vault with unlinked

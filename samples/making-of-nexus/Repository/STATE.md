@@ -1,5 +1,30 @@
 # State
 
+- **Will's twelve screenshots (4 December 2026, Claude Code, Opus 5.5).** After the graph round
+  Will asked for:
+  - a darker ground and a rounder graph, as Manuscript's;
+  - one Add on Artefacts, with a menu of Workspace file and HTTPS link, every Add a popup like
+    the others, and the rule in the agents' docs;
+  - a folder's right-click menu closer to Manuscript's;
+  - every delete and remove button red with the bin, every delete asking in a popup, and both
+    rules in the agents' docs;
+  - Projects' Add project as a popup from the top right;
+  - the chat examples one size;
+  - no “(Enter to send …)” in Chat's placeholder, and nothing in the composer moving when the
+    mode changes.
+
+  The results:
+  - **Done** (DEC-136 to DEC-140), one commit each (`c52a273`, `29bff6a`, `fe9b5ab`, `0d6c353`,
+    `b94c0fa`). Details and checks are in FEATURES.md.
+  - **Found on the way:** the link check refused to move any note that another note linked to by
+    name, though the link still led to it; it now follows the moved notes (DEC-140). On Windows
+    the watcher's handles stopped a folder from being renamed; a folder's move and delete let go
+    of them first.
+  - **The full suite:** 253 passed, 4 skipped and 1 failed: the new `folder-menu` journey read the
+    folder before Undo had brought back its second note. It now waits for both, and passed three
+    runs in a row. All 811 unit tests and the 32 hook tests passed, and the secret scan.
+  - **Next:** the installer and Will's demo.
+
 - **Will's morning round (4 December 2026, Claude Code, Opus 5.5).** Will sent 16 screenshots
   at 4 am and asked for:
   - the editor's Format, Paragraph and Insert to open beside the menu on hover, never cut off;

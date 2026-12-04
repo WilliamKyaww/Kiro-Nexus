@@ -239,6 +239,19 @@ Listed in value order in the plan; each becomes a task here when started.
     `f91f3a0`, DEC-135).
 
   Checks are in FEATURES.md and STATE.md.
+- [x] **Will's twelve screenshots (4 December).** After the graph round, with Manuscript run and
+  used, never read (DEC-116):
+  - the graph as one round ball, on a darker ground in the dark themes (`c52a273`, DEC-136);
+  - a composer whose mode switch changes words, never places, and chat examples of one size
+    (`29bff6a`, DEC-137);
+  - delete and remove red with the bin, always, and every delete asking in a popup (`fe9b5ab`,
+    DEC-138);
+  - every Add asking in a popup, opened from the top right, with one Add on Artefacts
+    (`0d6c353`, DEC-139);
+  - a folder's menu as Manuscript's: Move folder to, Copy path, Rename (F2) and Delete (Del)
+    (`b94c0fa`, DEC-140).
+
+  Checks are in FEATURES.md and STATE.md.
 - [ ] Not started (Will chose demo readiness instead, 2 December): the Waiting status and a
   list view (D2); event colours and single-occurrence edits (D4). Archiving and deleting a
   board are done (DEC-052), and undo for deletes and other edits (D6) came with the corner

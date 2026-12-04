@@ -145,3 +145,15 @@ show Manuscript's side.
 | `4d4fa90` | Labels are regular weight and cut at a word boundary |
 | `6a9f5a9` | No hover tip covers the labels |
 | `f91f3a0` | The hover highlight ends when the pointer leaves the node |
+
+## After Will saw it
+
+Later the same day Will compared the result with Manuscript's graph of his own vault: "It's very
+good", and asked for a darker ground and a rounder drawing. [DEC-136](../../DECISIONS.md) made
+both changes:
+
+- G-03: in the dark themes the drawing sits on a ground darker than the page, as Manuscript's
+  does. The light themes keep their soft fill.
+- G-14: the drawing is one round ball, as Manuscript's is. The pull to the middle is the same
+  every way and stronger, and a node's push reaches only three link lengths, so a separate part
+  of the graph settles against the rest instead of being pushed off to one side.
