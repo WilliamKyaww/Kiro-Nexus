@@ -43,15 +43,15 @@ jobs:
       - name: The .deb, installed as a person would, on Ubuntu's default rules
         run: |
           sudo apt-get install -y "./out/linux/nexus_$(node -p "require('./package.json').version")_amd64.deb"
-          xvfb-run -a npm run package:linux-smoke -- deb
+          xvfb-run -a -s "-screen 0 1920x1080x24" npm run package:linux-smoke -- deb
       - name: The AppImage on Ubuntu's default rules
         id: appimage-ubuntu
         continue-on-error: true
-        run: xvfb-run -a npm run package:linux-smoke -- appimage
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run package:linux-smoke -- appimage
       - name: The AppImage where unprivileged namespaces are allowed, as on Debian, Fedora and Arch
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          xvfb-run -a npm run package:linux-smoke -- appimage
+          xvfb-run -a -s "-screen 0 1920x1080x24" npm run package:linux-smoke -- appimage
       - name: Secret scan
         run: npm run scan:secrets
       - name: Summary
@@ -62,6 +62,7 @@ jobs:
             sha256sum out/linux/*.deb out/linux/*.AppImage
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: nexus-linux
           path: |
