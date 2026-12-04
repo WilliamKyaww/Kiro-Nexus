@@ -2475,6 +2475,11 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   the canvas. Turning a switch re-forms the drawing from where it is. A search still only hides,
   so typing never moves the drawing. This replaces DEC-059's layout point.
 - **Sizes say how linked a node is.** A node's radius grows with the square root of its links
-  from a smaller start, up to 80 links: a note with one link is about 3.5 px across its middle
-  and a hub of 60 about 14 px, where before every node was 5 to 14 px and the drawing looked
-  like a field of dots of one size.
+  from a smaller start, up to 80 links: a note with one link has a radius of about 3.5 px and a
+  hub of 60 about 14 px, where before every radius was 5 to 14 px and the drawing looked like a
+  field of dots of one size.
+- **A canvas, and deeper colours.** The drawing sits on a soft fill with rounded corners, as the
+  Insights and side panels beside it do, so it reads as one surface. In the light themes a
+  cluster's or a group's colour is its data hue with an eighth of the ink mixed in, so a drawing
+  of many nodes reads as ink rather than as bright dots; the key's dots, the settings panel's
+  colours and the local graph match. The dark themes keep the hues as they are.

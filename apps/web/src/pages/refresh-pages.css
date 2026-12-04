@@ -127,7 +127,7 @@
 .shortcuts dd { margin: 0; color: var(--ink-2); }
 
 /* ---------- Graph: notes coloured by top-level folder (data hues) ---------- */
-.graph-node.is-note.is-foldered:not(.is-unlinked) .graph-shape { fill: var(--hue); }
+.graph-node.is-note.is-foldered:not(.is-unlinked) .graph-shape { fill: var(--graph-hue); }
 
 /* ---------- Issue peek over the board ---------- */
 .modal.issue-peek { width: min(1040px, calc(100vw - 32px)); }
