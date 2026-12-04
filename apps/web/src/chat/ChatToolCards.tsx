@@ -48,7 +48,7 @@ function AccessCard({ conversation, reason, question, latest }: { conversation: 
       <div className="permission-body">
         <p className="permission-title">Let Chat read this workspace?</p>
         {reason ? <p className="permission-reason">“{reason}”</p> : null}
-        <p className="permission-scope">It can search and read your notes and issues in this conversation. It cannot change anything, and a note it drafts is created only when you choose Create.</p>
+        <p className="permission-scope">It can search and read your notes and issues in this conversation. It cannot change anything, and a note it drafts is added only when you choose Add note.</p>
         {granted ? <p className="permission-done"><Icon name="check" />Allowed for this conversation.</p> : latest ? (
           <div className="permission-actions">
             <button type="button" className="btn btn-primary btn-sm" disabled={allow.isPending} onClick={() => allow.mutate()}>{allow.isPending ? "Allowing…" : "Allow and ask again"}</button>
@@ -73,7 +73,7 @@ export function DraftNote({ path: proposed, content, summary, onCreate }: { path
     <section className="draft-note" aria-label={`Drafted note ${proposed}`}>
       <header className="draft-note-head">
         <Icon name="note" />
-        <span className="draft-note-kind">New note</span>
+        <span className="draft-note-kind">Draft note</span>
         {made || onCreate ? <code className="draft-note-path">{made ?? proposed}</code> : (
           <label className="draft-note-path-field"><span className="visually-hidden">Path</span>
             <input value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} disabled={create.isPending} />
@@ -84,11 +84,11 @@ export function DraftNote({ path: proposed, content, summary, onCreate }: { path
       <div className="draft-note-body md"><ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown></div>
       <footer className="draft-note-foot">
         {made ? <>
-          <span className="draft-note-made"><Icon name="check" />Created</span>
+          <span className="draft-note-made"><Icon name="check" />Added</span>
           <Link className="btn btn-sm" to={notePathParam(made)}>Open note</Link>
         </> : <>
-          <button type="button" className="btn btn-primary btn-sm" disabled={create.isPending || !path.trim()} onClick={() => create.mutate()}>{create.isPending ? "Creating…" : "Create note"}</button>
-          <span className="draft-note-hint">Nothing is saved until you choose Create.</span>
+          <button type="button" className="btn btn-primary btn-sm" disabled={create.isPending || !path.trim()} onClick={() => create.mutate()}>{create.isPending ? "Adding…" : "Add note"}</button>
+          <span className="draft-note-hint">Nothing is saved until you choose Add note.</span>
         </>}
         <CopyText text={content} label="Copy Markdown" />
       </footer>

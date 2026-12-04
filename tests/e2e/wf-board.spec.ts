@@ -276,9 +276,9 @@ test("add in a column: Enter adds at the end without leaving the board, Escape c
   await page.keyboard.press("Escape");
   await expect(column(page, "done").locator('[data-testid^="card-"]')).toHaveCount(0);
   expect(await issuesOnDisk()).toHaveLength(3);
-  // The shell's New issue link: the board's New issue popup, its title focused.
+  // The shell's Add issue link: the board's Add issue popup, its title focused.
   await go(page, "/projects/NEX?new=issue");
-  await expect(page.getByRole("dialog", { name: "New issue" }).getByRole("textbox", { name: "New issue" })).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Add issue" }).getByRole("textbox", { name: "Issue title" })).toBeFocused();
   await expect.poll(() => new URL(page.url()).search).toBe("");
 });
 

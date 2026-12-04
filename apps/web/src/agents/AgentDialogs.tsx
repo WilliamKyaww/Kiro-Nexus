@@ -43,7 +43,7 @@ export function AgentEditor({ editing, ...props }: DialogProps & {
   return (
     <Modal
       open={editing !== null}
-      title={profile ? "Edit agent" : "New agent"}
+      title={profile ? "Edit agent" : "Add agent"}
       wide
       className="agents-dialog"
       onClose={close}
@@ -170,7 +170,7 @@ function AgentForm({
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         {stale
           ? <button type="button" className="btn btn-primary" onClick={() => void refresh().then(onClose)}>Reload roster</button>
-          : <button type="submit" className="btn btn-primary" disabled={busy}>Save agent</button>}
+          : <button type="submit" className="btn btn-primary" disabled={busy}>{profile ? "Save agent" : "Add agent"}</button>}
       </div>
     </form>
   );

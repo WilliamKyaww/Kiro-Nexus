@@ -102,10 +102,10 @@ test("create empty folders at root and nested destinations, then reuse one after
     await page.goto(`http://127.0.0.1:${svc!.port}/notes`);
   };
   await visit();
-  const open = page.getByRole("button", { name: "New folder", exact: true });
-  const dialog = page.getByRole("dialog", { name: "New folder" });
+  const open = page.getByRole("button", { name: "Add folder", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Add folder" });
   const name = dialog.getByLabel("Folder name");
-  const create = dialog.getByRole("button", { name: "Create folder" });
+  const create = dialog.getByRole("button", { name: "Add folder" });
   await open.click();
   await name.fill("Survey");
   await create.click();
@@ -128,12 +128,12 @@ test("create empty folders at root and nested destinations, then reuse one after
   svc = await startService(profile, ws);
   await visit();
   await expect(page.getByTitle("Survey/North", { exact: true })).toBeVisible();
-  // With no note open, the page offers Create a note, which opens the form (nexus-refresh).
-  await page.getByRole("button", { name: "Create a note" }).click();
-  const form = page.getByRole("form", { name: "Create a note" });
+  // With no note open, the page offers Add a note, which opens the form (nexus-refresh).
+  await page.getByRole("button", { name: "Add a note" }).click();
+  const form = page.getByRole("form", { name: "Add a note" });
   await form.getByLabel("Title").fill("Brief");
   await form.getByLabel("Folder (optional)").fill("Survey/North");
-  await form.getByRole("button", { name: "Create note" }).click();
+  await form.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByTitle("Survey/North/Brief.md", { exact: true })).toHaveAttribute("aria-current", "page");
   expect(await readFile(join(ws, "Survey", "North", "Brief.md"), "utf8")).toBe("# Brief\n\n");
 });
@@ -195,7 +195,7 @@ for (const width of [1360, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(await launchUrl(svc));
     await page.goto(`http://127.0.0.1:${svc.port}/notes`);
-    await expect(page.getByText("No notes yet. Create one below.")).toBeVisible();
+    await expect(page.getByText("No notes yet. Add one below.")).toBeVisible();
 
     const api = await apiSession(svc);
     const deep = "Atlas/Survey/North/Brief.md";

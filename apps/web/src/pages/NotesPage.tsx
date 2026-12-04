@@ -21,7 +21,6 @@ import { LocalGraph } from "../graph/LocalGraph";
 import { FileViewer } from "../notes/FileViewer";
 import { NewFolder } from "../notes/NewFolder";
 import { OutgoingLinks } from "../notes/OutgoingLinks";
-import { RenameNote } from "../notes/RenameNote";
 import { MoveNote } from "../notes/MoveNote";
 import { TrashList, TrashNote, useNoteBins } from "../notes/Trash";
 import { drafts } from "../notes/drafts";
@@ -104,6 +103,18 @@ export function NotesPage() {
   };
 
   const bins = useNoteBins(wsId, path);
+  const navigate = useNavigate();
+  // Rename from the file tree (Will, 3 December: the note's own Rename button went). A note with
+  // an unsaved draft keeps its name; the rename checks the revision it read just before.
+  const renameNote = async (from: string, name: string) => {
+    const target = [...from.split("/").slice(0, -1), /\.md$/i.test(name) ? name : name + ".md"].join("/");
+    if (drafts.get(wsId, from) || drafts.get(wsId, target)) throw new Error("Save or discard the draft before renaming.");
+    const note = await api.get<NoteView>(`/notes/content?path=${encodeURIComponent(from)}`);
+    const result = await api.post<{ path: string }>("/notes/rename", { workspaceId: wsId, path: from, name, revision: note.revision });
+    await client.invalidateQueries({ queryKey: ["notes"] });
+    if (path === from) navigate(notePathParam(result.path), { replace: true });
+    return result.path;
+  };
   return (
     <div className={`notes view-flush${path || file ? " has-note" : ""}${path && !file && showDetails ? " has-details" : ""}${path && !file && focusNote ? " note-focus" : ""}`}>
       {/* Rendered here, not in the keyed file tree: the tree remounts when the workspace loads,
@@ -115,9 +126,9 @@ export function NotesPage() {
           folders={folders} current={file || path} withDrafts={withDrafts} onNewNote={newNote}
           bookmarks={preferences.data?.bookmarks ?? EMPTY_PATHS} bookmarksBusy={preferencesBusy}
           setBookmark={(path, checked) => savePreference({ kind: "bookmark", path, checked })}
-          onArchive={bins.archive} onDelete={bins.askDelete}
+          onRename={renameNote} onArchive={bins.archive} onDelete={bins.askDelete}
           onNewFolder={parent => setFolderRequest({ parent, workspaceId: wsId })} toolbarStart={<>
-            <button className="note-icon is-add" type="button" aria-label="New note" title="New note" onClick={() => newNote()}><Icon name="plus" /></button>
+            <button className="note-icon is-add" type="button" aria-label="Add note" title="Add note" onClick={() => newNote()}><Icon name="plus" /></button>
             <NewFolder key={wsId} workspaceId={wsId} current={path} folders={folders}
               request={folderRequest?.workspaceId === wsId ? folderRequest : undefined} />
           </>} toolbarEnd={<>
@@ -127,7 +138,7 @@ export function NotesPage() {
             <TrashList key={`trash:${wsId}`} workspaceId={wsId} />
           </>} aboveTree={<>
             <NoteSearch />
-            {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Create one below.</p>}
+            {notes.isSuccess && paths.length === 0 && <p className="files-empty">No notes yet. Add one below.</p>}
           </>} />
         {bins.said ? <p className="file-feedback" role="status">{bins.said}</p> : null}
         {bins.confirmDialog}
@@ -137,7 +148,7 @@ export function NotesPage() {
         {showFiles && attachments.error && <ErrorNote error={attachments.error} />}
         {showFiles && attachments.data?.truncated && <p>Showing the first 10,000 attachments.</p>}
         {workspace.data?.workspace && <Link className="note-workspace" to="/workspace" title="Manage workspace">
-          <Icon name="folder" /><span>{workspace.data.workspace.name}</span><Icon name="chevron-right" /></Link>}
+          <Icon name="folder" /><span>{workspace.data.workspace.name}</span><Icon name="expand" /></Link>}
       </aside>
       {file ? <FileViewer key={`${wsId}:${file}`} path={file} workspaceId={wsId} /> : path ? <NoteEditor key={`${wsId}:${path}`} wsId={wsId} path={path} heading={heading} allNotes={paths} folders={folders}
         showDetails={showDetails} toggleDetails={() => setShowDetails(value => !value)} newNote={newNote}
@@ -154,7 +165,7 @@ export function NotesPage() {
             <h2>No note is open</h2>
             <p>Choose one in the file list, or find it by name.</p>
             <div className="note-empty-actions">
-              <button type="button" className="btn btn-primary" onClick={() => newNote()}><Icon name="plus" />Create a note</button>
+              <button type="button" className="btn btn-primary" onClick={() => newNote()}><Icon name="plus" />Add a note</button>
               <button type="button" onClick={() => window.dispatchEvent(new Event("nexus:palette"))} aria-keyshortcuts="Control+O">
                 <Icon name="search" />Go to a note<span className="kbd-pair"><kbd>Ctrl</kbd><kbd>O</kbd></span></button>
             </div>
@@ -227,8 +238,8 @@ function NewNoteForm({ folders, templates, zone }: {
     create.mutate({ path: `${dir ? dir + "/" : ""}${clean}.md`, title: clean, template: templates.includes(template) ? template : "" });
   };
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title="New note" className="new-note-dialog">
-    <form className="new-note" onSubmit={submit} aria-label="Create a note">
+    <Modal open={open} onClose={() => setOpen(false)} title="Add note" className="new-note-dialog">
+    <form className="new-note" onSubmit={submit} aria-label="Add a note">
       <label>Title<input ref={titleField} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Meeting notes" required /></label>
       <label>Folder (optional)<input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="meetings" list="known-folders" /></label>
       <datalist id="known-folders">
@@ -240,7 +251,7 @@ function NewNoteForm({ folders, templates, zone }: {
         {templates.length === 0 ? <option value="" disabled>Notes in templates/ appear here</option> : null}
       </select></label>
       <div className="row new-note-actions"><button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-        <button type="submit" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />Create note</button></div>
+        <button type="submit" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />Add note</button></div>
       {create.error ? <ErrorNote error={create.error} /> : null}
     </form>
     </Modal>
@@ -441,7 +452,6 @@ function NoteEditor({ wsId, path, heading, allNotes, folders, showDetails, toggl
           </div>
           <div className="note-bar">
             <p className="crumbs note-path" id="note-title"><PathCrumbs path={n.path} /></p>
-            <RenameNote workspaceId={wsId} path={path} revision={n.revision} dirty={dirty || save.isPending} />
             <div className="note-bar-actions">
               {/* Live preview, as Manuscript's pilcrow: a checkbox named Live Markdown laid over the icon. */}
               {mode !== "preview" ? (

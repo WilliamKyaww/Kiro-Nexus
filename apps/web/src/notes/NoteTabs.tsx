@@ -68,6 +68,6 @@ export function NoteTabs({ workspace, current, notes, onNew }: { workspace: stri
     })}</div>}
     {closed.length > 0 && <button type="button" className="note-icon" aria-label="Reopen closed tab" title="Reopen closed tab"
       onClick={() => choose(closed[0]!)}><Icon name="clock" /></button>}
-    <button type="button" className="note-icon is-add" aria-label="New note tab" title="New note" onClick={onNew}><Icon name="plus" /></button>
+    <button type="button" className="note-icon is-add" aria-label="Add tab" title="Add tab" onClick={onNew}><Icon name="plus" /></button>
   </div>;
 }

@@ -63,9 +63,9 @@ test("desktop window is sandboxed, shows the same UI and keeps a note across rel
   expect(await win.evaluate(() => Object.keys(window.nexusNative ?? {}).sort())).toEqual(["appInfo", "onNavigate", "pickWorkspaceFolder"]); // keys go to the service vault over HTTP (DEC-045)
 
   await win.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
-  await win.getByRole("button", { name: "Create a note" }).click();
+  await win.getByRole("button", { name: "Add a note" }).click();
   await win.getByRole("textbox", { name: "Title" }).fill("Desktop note");
-  await win.getByRole("button", { name: "Create note" }).click();
+  await win.getByRole("form", { name: "Add a note" }).getByRole("button", { name: "Add note" }).click();
   await win.getByRole("textbox", { name: /Markdown for Desktop note\.md/ }).fill("# Desktop note\n\n## Agenda\n\nWritten in Electron.\n");
   await win.getByRole("button", { name: "Save", exact: true }).click();
   await expect(win.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();

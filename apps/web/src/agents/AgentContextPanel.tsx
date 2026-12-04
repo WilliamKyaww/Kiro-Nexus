@@ -129,7 +129,7 @@ function SkillLibrary({ context, path, draftPath, refresh }: {
       <form className="agents-form" aria-label="Choose skills" onSubmit={save}>
         <fieldset className="agents-scope agents-skill-options">
           <legend>Skills</legend>
-          {skills.length === 0 && <p className="sub">No skills available. Create a Markdown skill to reuse a procedure.</p>}
+          {skills.length === 0 && <p className="sub">No skills available. Add a Markdown skill to reuse a procedure.</p>}
           {skills.map(({ path, available }) => (
             <div key={path}>
               <label>
@@ -146,17 +146,17 @@ function SkillLibrary({ context, path, draftPath, refresh }: {
         </fieldset>
         <div className="agents-actions">
           {context.skills.length > 0 && <button type="submit" className="btn btn-primary" disabled={busy}>Save skills</button>}
-          <button type="button" className="btn btn-primary" aria-expanded={editor === "write"} onClick={() => setEditor(editor === "write" ? null : "write")}><Icon name="plus" />New skill</button>
+          <button type="button" className="btn btn-primary" aria-expanded={editor === "write"} onClick={() => setEditor(editor === "write" ? null : "write")}><Icon name="plus" />Add skill</button>
           <button type="button" className="btn" aria-expanded={editor === "teach"} data-tip="Paste a finished task and let the model draft a reusable skill from it" onClick={() => setEditor(editor === "teach" ? null : "teach")}><Icon name="sparkle" />Teach a task</button>
           <Link className="btn" to="/capabilities"><Icon name="search" />Find skills</Link>
         </div>
       </form>
       {editor === "teach" && <TeachAgentSkill draftPath={draftPath} savePath={path} refresh={refresh} />}
       {editor === "write" && (
-        <form className="agents-form agents-new-skill" aria-label="New skill" onSubmit={create}>
+        <form className="agents-form agents-new-skill" aria-label="Add skill" onSubmit={create}>
           <label className="agents-field"><span>Skill name</span><input className="input" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
           <label className="agents-field"><span>Skill Markdown</span><textarea className="input textbox-lg" required maxLength={AGENT_CONTEXT_LIMIT} value={content} onChange={(event) => setContent(event.target.value)} /></label>
-          <div className="agents-actions"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="plus" />Create skill</button></div>
+          <div className="agents-actions"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="plus" />Add skill</button></div>
         </form>
       )}
       {message && <p className={message.error ? "agents-error" : "sub"} role={message.error ? "alert" : "status"}>{message.text}</p>}

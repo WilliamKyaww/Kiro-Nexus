@@ -70,8 +70,8 @@ export function BoardPage() {
     else next.set("view", view);
     setParams(next);
   };
-  // New issue opens a popup over the board, as Temporal's New task; the board stays put and
-  // says what was made (Will, 2 December). `/projects/<key>?new=issue` (the shell's New menu)
+  // Add issue opens a popup over the board, as Temporal's New task; the board stays put and
+  // says what was made (Will, 2 December). `/projects/<key>?new=issue` (the shell's Add menu)
   // opens it once.
   const [creating, setCreating] = useState(false);
   const wantsNew = params.get("new") === "issue";
@@ -108,7 +108,7 @@ export function BoardPage() {
                     detail: p.key, onSelect: () => navigate(`/projects/${encodeURIComponent(p.key)}`),
                   })),
                   { key: "sep", separator: true },
-                  { key: "new", label: <span className="board-switch-item"><Icon name="plus" />New project…</span>, onSelect: () => navigate("/projects?new=project") },
+                  { key: "new", label: <span className="board-switch-item"><Icon name="plus" />Add project…</span>, onSelect: () => navigate("/projects?new=project") },
                   ...((projects.data?.projects ?? []).some((p) => p.archivedAt)
                     ? [{ key: "archived", label: <span className="board-switch-item"><span className="board-switch-gap" />Archived boards…</span>, onSelect: () => navigate("/projects#archived") }] : []),
                 ]} />
@@ -117,7 +117,7 @@ export function BoardPage() {
                   { key: "rename", label: "Rename project…", onSelect: () => document.querySelector<HTMLButtonElement>('.board-page [aria-label="Rename project"]')?.click() },
                   { key: "view", label: view === "board" ? "Show as a list (Backlog)" : "Show as a board", onSelect: () => selectView(view === "board" ? "backlog" : "board") },
                   { key: "calendar", label: "Show on the calendar", onSelect: () => navigate(`/calendar?project=${encodeURIComponent(project.id)}`) },
-                  { key: "new", label: "New project…", onSelect: () => navigate("/projects?new=project") },
+                  { key: "new", label: "Add project…", onSelect: () => navigate("/projects?new=project") },
                   { key: "sep", separator: true },
                   project.archivedAt
                     ? { key: "restore", label: "Restore board", onSelect: () => archive.mutate({ project, archived: false }) }
@@ -129,7 +129,7 @@ export function BoardPage() {
         </div>
         <div className="board-new">
           <ChatBesidePage />
-          <button type="button" className="btn btn-primary" disabled={!project} onClick={() => setCreating(true)} data-tip="A new issue on this board"><Icon name="plus" />New issue</button>
+          <button type="button" className="btn btn-primary" disabled={!project} onClick={() => setCreating(true)} data-tip="Add an issue to this board"><Icon name="plus" />Add issue</button>
         </div>
         {/* The live region sits at the right of the tabs, so a move's sentence never shifts the board. */}
         <div className="board-tabs-row">

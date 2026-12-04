@@ -101,9 +101,16 @@ Every planning and implementing agent (Kiro, Codex, Claude Code or any other) ke
 These hold across the whole app. `DESIGN.md` ("Standing rules") has the detail.
 
 - **Add and create (Will, 3 December 2026, DEC-066).** Every button that adds or creates
-  something (New …, Add …, Create …, and an icon-only +) has the same colour and the plus:
-  `btn btn-primary` with `<Icon name="plus" />` before its label, or `is-add` on an icon-only
-  button. No exceptions across the platform.
+  something (and an icon-only +) has the same colour and the plus: `btn btn-primary` with
+  `<Icon name="plus" />` before its label, or `is-add` on an icon-only button. No exceptions
+  across the platform.
+- **One word: Add (Will, 3 December 2026, DEC-118).** Making something new is always "Add":
+  never "New" or "Create". That covers buttons, menu items, commands, shortcut lists, hover
+  tips, icon buttons' names, empty states and dialog titles: Add note, Add issue, Add event,
+  Add class, Add schedule, Add folder, Add project, Add agent, Add skill, Add chat, Add key,
+  Add HTTPS link. A popup that adds is titled "Add …" and confirms with "Add …" (the
+  timetable's "Add to timetable"); the same popup editing says "Edit …" and "Save". "New" may
+  still describe something, as in a field's name ("New label") or a review's "New issue NEX-2".
 - **No borders (DEC-057).** Tell surfaces apart by fill (`--fill-1`, `--fill-2`, `--fill-3`),
   never by an outline.
 - **Icon buttons.** Where the action is clear, use an icon button named with `aria-label` (the

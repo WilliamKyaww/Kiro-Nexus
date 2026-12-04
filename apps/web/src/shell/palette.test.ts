@@ -69,7 +69,7 @@ describe("the actions (nexus-refresh)", () => {
   it("are offered only once something is typed, by any of their words", async () => {
     const { matchingActions } = await import("./palette");
     expect(matchingActions("", true)).toEqual([]);
-    expect(matchingActions("new", true).map((a) => a.label)).toEqual(["New note", "New issue", "New event", "New chat", "Add a class to the timetable"]);
+    expect(matchingActions("new", true).map((a) => a.label)).toEqual(["Add note", "Add issue", "Add event", "Add chat", "Add a class to the timetable"]);
     expect(matchingActions("dark", true).map((a) => a.to)).toEqual(["action:theme"]);
     expect(matchingActions("new", false).map((a) => a.label)).toEqual([]);
     expect(matchingActions("check keys", false).map((a) => a.label)).toEqual(["Check all keys"]);

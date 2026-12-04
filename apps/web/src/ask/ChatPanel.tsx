@@ -89,13 +89,13 @@ export function ChatPanel({ workspaceId, slot, enabled }: { workspaceId: string;
       <header className="chat-head">
         <label className="chat-pick"><span className="visually-hidden">Conversation</span>
           <select aria-label="Conversation" value={id} onChange={e => setId(e.target.value)}>
-            <option value="">New chat</option>
+            <option value="">Add chat</option>
             {id && !conversations.data?.conversations.some(c => c.id === id) && <option value={id}>Current conversation</option>}
             {conversations.data?.conversations.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
           <Icon name="chevron-down" className="chat-pick-chev" />
         </label>
-        {id && <button type="button" className="icon-btn is-add" aria-label="New chat" onClick={() => setId("")}><Icon name="plus" /></button>}
+        {id && <button type="button" className="icon-btn is-add" aria-label="Add chat" onClick={() => setId("")}><Icon name="plus" /></button>}
         {id && <button type="button" className="icon-btn" aria-label="Expand chat" onClick={() => {
           const current = drafts.current.get(id);
           close();

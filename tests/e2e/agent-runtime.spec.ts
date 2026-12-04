@@ -603,7 +603,7 @@ test("uses the Chat note-draft gesture and saves the exact Markdown only on crea
   const address = new URL(await launchUrl(svc!));
   address.pathname = `/c/${run.conversationId}`;
   await page.goto(address.toString());
-  await page.getByRole("button", { name: "Create note", exact: true }).click();
+  await page.getByRole("button", { name: "Add note", exact: true }).click();
   await expect(page.getByRole("link", { name: "Open note" })).toBeVisible();
   expect(await readFile(target, "utf8")).toBe("# Lantern stock\n\nTwelve paper lanterns.\n");
 });

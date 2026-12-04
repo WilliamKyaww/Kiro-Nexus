@@ -137,7 +137,7 @@ test("isolated desktop web pane keeps the note, handles restrictions and dispose
     expect(security).toEqual({ separate: true, sandbox: true, isolated: true, node: false, network: true, bridge: "undefined", title: "Fictional guide", local: "blocked" });
     await pane.getByRole("button", { name: "Open in system browser" }).click();
     await expect.poll(() => app.evaluate(() => (globalThis as { openedUrl?: string }).openedUrl)).toBe("https://field.example.test/guide");
-    await win.getByRole("button", { name: "New folder", exact: true }).click();
+    await win.getByRole("button", { name: "Add folder", exact: true }).click();
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.contentView.children.at(-1)?.getVisible())).toBe(false);
     await win.getByRole("button", { name: "Cancel", exact: true }).click();
     await pane.getByRole("button", { name: "Close web pane" }).click();

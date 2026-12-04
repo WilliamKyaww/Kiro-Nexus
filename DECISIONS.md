@@ -2049,3 +2049,65 @@ folder workspace/vault in Nexus is not working. However, it works in Manuscript.
   (`.skb`), which Nexus never lists. With the rule, the vault's graph has 1,162 links between
   185 notes. Manuscript shows 185 items and 1,190 connections for the same vault.
 - **Not yet.** Backlinks, rename and move still follow `[[links]]` only (BACKLOG).
+
+## DEC-118: One word for making something: Add
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Make all the add buttons more
+universal, in terms of naming as well. Standardise the wording. We currently have new, add,
+create for creating new stuff. Stick to one word. Add this standardised wording bit to
+agents.md." Will chose "Add" when asked.)
+- **The rule.** Making something new says "Add", never "New" or "Create": buttons, menu items,
+  commands, the shortcut list, hover tips, icon buttons' names, empty states and dialog titles.
+  A popup that adds is titled "Add …" and confirms with "Add …"; the same popup editing says
+  "Edit …" and "Save". "New" may still describe something ("New label", a review's "New issue
+  NEX-2"), never start it.
+- **Changed across the app.**
+  - The side bar's + menu is named Add: Add note, Add issue, Add event. The command palette
+    has Add note, Add issue, Add event and Add chat. The shortcut list's E is Add event.
+  - Notes: Add note, Add folder, Add a note (the empty page), Add tab, Add your first note
+    (Home), and the right-click menu's Add note and Add folder.
+  - Projects: Add issue, Add project… and the Add project form. Calendar: Add event, Add timed
+    event on …, Add event at … and the Add event popup, which confirms with Add event (Save
+    event when editing). Timetable: the popup confirms with Add to timetable.
+  - Agents: Add agent (Add agent or Save agent in its popup), Add skill. Chat: Add chat; a
+    drafted note says Draft note, Add note and Added. Graph settings: Add group.
+  - Messaging's Create pairing link and Create pairing command became Get pairing link and Get
+    pairing command: they fetch a one-time code rather than add a thing.
+  - Hints: "Add a workspace agent…", "Add an agent for this workspace.", "Add a Markdown
+    skill…", "No notes yet. Add one below."
+- Recorded in `AGENTS.md` (UI rules) and `DESIGN.md` (Standing rules). DEC-066's look (the
+  accent and the plus) is unchanged.
+
+## DEC-119: A quieter file tree, and notes renamed in the tree
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "Make our folder section more similar
+to Manuscript's folder section. It's "quieter" and cleaner", and "remove the rename button it's
+unnecessary there". Will chose to keep the accent on the two add squares.)
+- **Quieter.** No file icons. Names in the second ink at 13.5px, folders at 550 with a 12px
+  chevron, faint indent guides. The open note is full ink at 650 on the hover fill instead of
+  an accent tint. The file toolbar's tools are grey until hovered; Add note and Add folder keep
+  the accent (DEC-066). This replaces the 2 December "readable at a glance" pass.
+- **Bookmarks.** A bold heading with a chevron, open by default, then each bookmark by its name
+  only (its path in the tip), in the tree's rows.
+- **The workspace at the foot** shows up and down chevrons, as Manuscript's vault switcher.
+- **Rename.** The note's header had the only Rename button. It is gone; the tree's right-click
+  menu has Rename…, which turns the row into its name's field. Enter renames, Escape keeps the
+  name, and leaving the field renames only when the name changed. A note with an unsaved draft
+  cannot be renamed (the item is greyed with "Unsaved"). The rename reads the note's revision
+  just before, so the server's revision check still applies, and a refusal (a taken name)
+  shows under the field.
+
+## DEC-120: The side bar's top and Home's hero stay put
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's requests: "When scrolling the left sidebar,
+Nexus and the workspace section should be sticky", "Same with the Home page … That header bit
+shouldn't be scrollable", "When left sidebar is minimised, expand sidebar button is cut off" and
+a screenshot of the format list unreadable in a dark theme.)
+- **Side bar.** The brand and the workspace switcher are one head, outside the Sections
+  navigation, that stays at the top of the side bar when a short window scrolls it, as the
+  foot already stays at the bottom. The switcher is still a button named "Workspace: …".
+- **Collapsed side bar.** The expand button sits under the logo, in full view.
+- **Home.** The hero (date, greeting, summary, shortcuts and clock) stays at the top while the
+  cards scroll under it, with a hairline once the page has scrolled.
+- **Dropdowns.** A select's open list takes the theme's colours from its options. The note's
+  format box is see-through, so in a dark theme its list fell back to white behind light text.

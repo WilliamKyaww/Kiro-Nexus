@@ -61,7 +61,7 @@ test("timetable: the sample week, a class added from a slot, filters, the person
   const form = page.getByRole("form", { name: "Add to your timetable" });
   await form.getByLabel("Title").fill("Fictional study group");
   await form.getByLabel("Type").selectOption("tutorial");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Add to timetable" }).click();
   await expect(grid.getByRole("button", { name: /^Fictional study group, Wednesday 14:00 to 15:00/ })).toBeVisible();
   const stored = JSON.parse(await readFile(join(base, "ws", ".nexus", "timetable.json"), "utf8"));
   expect(stored.entries.some((e: { title: string; weekday: number; start: string }) => e.title === "Fictional study group" && e.weekday === 3 && e.start === "14:00")).toBe(true);
@@ -99,7 +99,7 @@ test("shell: the side bar holds search, New and the theme, collapses to a rail w
   expect([side.x, side.y, Math.round(side.height)]).toEqual([0, 0, 900]);
   await expect(page.getByRole("button", { name: "Search", exact: true })).toHaveAttribute("aria-keyshortcuts", "Control+K");
   await expect(page.getByRole("switch", { name: "Dark mode" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
   const settings = (await sections(page).getByRole("link", { name: "Settings", exact: true }).boundingBox())!;
   const recent = (await page.getByRole("navigation", { name: "Recent notes" }).boundingBox())!;
   expect(settings.y).toBeGreaterThan(recent.y + recent.height - 1);
@@ -171,10 +171,10 @@ test("templates: a note in templates/ starts a new note with its placeholders fi
   await page.goto(await launchUrl(svc));
 
   await page.goto(`http://127.0.0.1:${svc.port}/notes?new=note`);
-  const form = page.getByRole("form", { name: "Create a note" });
+  const form = page.getByRole("form", { name: "Add a note" });
   await form.getByRole("textbox", { name: "Title" }).fill("Sprint retro");
   await form.getByLabel("Template").selectOption({ label: "Retro" });
-  await form.getByRole("button", { name: "Create note" }).click();
+  await form.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByRole("tab", { name: "Sprint retro.md" })).toBeVisible();
   const made = await readFile(join(base, "ws", "Sprint retro.md"), "utf8");
   expect(made).toMatch(/^# Sprint retro\n\nHeld on \w+day, \d{4}-\d{2}-\d{2}\.\n\n## Went well/);
@@ -323,7 +323,7 @@ test("notes: no note open offers Create and Go to (Ctrl+O); live preview shows b
   await page.goto(await launchUrl(svc));
   await page.goto(`http://127.0.0.1:${svc.port}/notes`);
   await expect(page.getByRole("heading", { name: "No note is open" })).toBeVisible();
-  await expect(page.getByRole("form", { name: "Create a note" })).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Add a note" })).toHaveCount(0);
   await page.keyboard.press("Control+o");
   await expect(page.getByRole("dialog", { name: "Search notes, issues and pages" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -385,7 +385,7 @@ test("home: Temporal's dashboard greets for the hour, ticks off today's tasks, a
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
 });
 
-test("board: Switch board lists every project and offers New project; Board actions rename and open the calendar", async ({ page }) => {
+test("board: Switch board lists every project and offers Add project; Board actions rename and open the calendar", async ({ page }) => {
   svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
   const api = await apiSession(svc);
   await api("POST", "/projects", { key: "FIC", name: "Fictional side project" });
@@ -393,7 +393,7 @@ test("board: Switch board lists every project and offers New project; Board acti
   await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
   await page.getByRole("button", { name: "Switch board" }).click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem")).toHaveText([/Nexus hackathon/, /Fictional side project/, /New project/]);
+  await expect(menu.getByRole("menuitem")).toHaveText([/Nexus hackathon/, /Fictional side project/, /Add project/]);
   await menu.getByRole("menuitem", { name: /Fictional side project/ }).click();
   await expect(page).toHaveURL(/\/projects\/FIC$/);
   await expect(page.getByRole("heading", { name: "FIC Fictional side project" })).toBeVisible();
@@ -408,8 +408,8 @@ test("board: Switch board lists every project and offers New project; Board acti
 
   await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
   await page.getByRole("button", { name: "Switch board" }).click();
-  await page.getByRole("menuitem", { name: /New project/ }).click();
-  await expect(page.getByRole("form", { name: "Create a project" }).getByLabel("Key")).toBeFocused();
+  await page.getByRole("menuitem", { name: /Add project/ }).click();
+  await expect(page.getByRole("form", { name: "Add a project" }).getByLabel("Key")).toBeFocused();
 });
 
 test("keys: outside a text field, / searches and 1 to 9 open the side bar's sections in order", async ({ page }) => {
@@ -490,22 +490,22 @@ test("boards: archive hides a board and its issues from the side bar, switcher a
   expect(((await api("GET", "/projects")).body.projects as Array<{ key: string }>).map((p) => p.key)).toEqual(["NEX"]);
 });
 
-test("2 December: New issue is a popup that keeps the board; a card deletes after asking; a note archives, deletes to Recently deleted and is deleted for good", async ({ page }) => {
+test("2 December: Add issue is a popup that keeps the board; a card deletes after asking; a note archives, deletes to Recently deleted and is deleted for good", async ({ page }) => {
   svc = await startService(join(base, "profile"), join(base, "ws"), ["--init-sample"]);
   const api = await apiSession(svc);
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.goto(await launchUrl(svc));
   await page.goto(`http://127.0.0.1:${svc.port}/projects/NEX`);
 
-  // New issue: title, priority and a checklist item, then Ctrl+Enter; the board stays put.
-  await page.getByRole("button", { name: "New issue", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "New issue" });
-  await dialog.getByRole("textbox", { name: "New issue" }).fill("Fictional poster");
+  // Add issue: title, priority and a checklist item, then Ctrl+Enter; the board stays put.
+  await page.getByRole("button", { name: "Add issue", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add issue" });
+  await dialog.getByRole("textbox", { name: "Issue title" }).fill("Fictional poster");
   await dialog.getByLabel("Priority").selectOption("high");
   await dialog.getByRole("textbox", { name: "New checklist item" }).fill("Draft the layout");
   await dialog.getByRole("textbox", { name: "New checklist item" }).press("Enter");
   await expect(dialog.getByRole("button", { name: "Remove Draft the layout" })).toBeVisible();
-  await dialog.getByRole("textbox", { name: "New issue" }).press("Control+Enter");
+  await dialog.getByRole("textbox", { name: "Issue title" }).press("Control+Enter");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/projects\/NEX$/);
   await expect(page.locator(".board-announce")).toHaveText("NEX-2 created in To do.");

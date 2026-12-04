@@ -65,7 +65,7 @@ export function EntryDialog({ open, entry, weekday, start, owner, modules, owner
     <Modal open={open} onClose={onClose} title={entry ? "Edit entry" : "Add to your timetable"} wide footer={
       <>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="tt-entry-form" className="btn btn-primary" disabled={saving || !form.title.trim()}>{saving ? "Saving…" : entry ? "Save" : "Add"}</button>
+        <button type="submit" form="tt-entry-form" className="btn btn-primary" disabled={saving || !form.title.trim()}>{saving ? "Saving…" : entry ? "Save" : "Add to timetable"}</button>
       </>
     }>
       <form id="tt-entry-form" className="form-stack" onSubmit={(e) => void submit(e)} aria-label={entry ? "Edit entry" : "Add to your timetable"}>

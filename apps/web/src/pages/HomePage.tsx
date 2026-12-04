@@ -91,7 +91,7 @@ function StartActions() {
           <Icon name="note" />{first === SAMPLE_NOTE ? "Open the kickoff meeting note" : `Open ${first.replace(/\.md$/i, "")}`}
         </Link>
       ) : (
-        <Link className="btn btn-primary" to="/notes?new=note"><Icon name="plus" />Create your first note</Link>
+        <Link className="btn btn-primary" to="/notes?new=note"><Icon name="plus" />Add your first note</Link>
       )}
       <Link className="btn" to="/projects"><Icon name="board" />Open projects</Link>
     </div>

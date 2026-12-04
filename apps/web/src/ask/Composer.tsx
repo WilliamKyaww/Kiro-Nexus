@@ -90,7 +90,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
   const scope = agent ? AGENT_SOURCES.filter(source => agent.scope[source]).map(source => SOURCE_LABEL[source]) : [];
   const agentNotice = !activeWorkspace ? "Open a workspace to choose an agent."
     : roster.isPending ? "Loading agents…" : roster.isError ? "Nexus could not load the workspace agents."
-      : !profiles.length ? "Create an agent for this workspace." : !agent ? "Choose a workspace agent."
+      : !profiles.length ? "Add an agent for this workspace." : !agent ? "Choose a workspace agent."
         : !chatAvailable ? "Add a key to enable agent replies." : null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -173,7 +173,7 @@ export function Composer({ conversationId, busy = false, onStarted, initialQuest
         }}
           disabled={!canSend || busy} aria-invalid={fieldError ? true : undefined}
           aria-describedby={fieldId + "-mode" + (fieldError ? " " + fieldId + "-error" : "")}
-          placeholder={agentMode ? (agent ? `Message ${agent.name}` : "Choose an agent below") : !canSend ? "Set up an AI provider to ask questions" : chatting ? "Message the model (Enter to send, Shift+Enter for a new line)" : editing ? "Create the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
+          placeholder={agentMode ? (agent ? `Message ${agent.name}` : "Choose an agent below") : !canSend ? "Set up an AI provider to ask questions" : chatting ? "Message the model (Enter to send, Shift+Enter for a new line)" : editing ? "Add the missing issue, link it to its meeting note and update the note line" : compact ? "Ask a follow-up" : "Which action from the kickoff still has no issue?"}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e);
             else if (e.key === "Enter" && !e.shiftKey && (rememberMode || chatting) && !e.nativeEvent.isComposing) submit(e);

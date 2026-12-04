@@ -131,7 +131,7 @@ function MessagingPanel({ workspaceId, workspaceRoot, platform }: { workspaceId:
         {connection.status === "reconnect" || connection.status === "token-refused" ? <TokenForm onToken={reconnect} label={label} reconnect /> : null}
         {!connection.peer && ready ? <div className="messaging-pairing">
           {connection.installUrl ? <p><a href={connection.installUrl} target="_blank" rel="noreferrer">Install in a private Discord server</a> so you can open a DM with the bot.</p> : null}
-          <button className="btn" type="button" disabled={action.isPending} onClick={() => action.mutate({ type: "pair" })}>{platform === "discord" ? "Create pairing command" : "Create pairing link"}</button>
+          <button className="btn" type="button" disabled={action.isPending} onClick={() => action.mutate({ type: "pair" })}>{platform === "discord" ? "Get pairing command" : "Get pairing link"}</button>
           {link?.url && connection.pairingExpiresAt ? <p><a href={link.url} target="_blank" rel="noreferrer">Open private chat in Telegram</a> and choose Start within five minutes.</p> : null}
           {link?.command && connection.pairingExpiresAt ? <div className="messaging-command"><p>Send this command to the bot in a one-to-one DM within five minutes.</p>
             <div className="row"><input className="input" aria-label="Discord pairing command" value={link.command} readOnly onFocus={event => event.target.select()} />

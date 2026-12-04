@@ -247,38 +247,38 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
   test("New opens the note, issue and event forms, by keyboard and pointer", async ({ page }) => {
     svc = await startService(join(base, "profile"), await sampleCopy());
     await page.goto(await launchUrl(svc));
-    const newButton = page.getByRole("button", { name: "New", exact: true });
+    const newButton = page.getByRole("button", { name: "Add", exact: true });
     await expect(newButton).toHaveAttribute("aria-haspopup", "menu");
     await expect(newButton).toHaveAttribute("aria-expanded", "false");
     await newButton.focus();
     await page.keyboard.press("Enter");
     await expect(newButton).toHaveAttribute("aria-expanded", "true");
     const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem")).toHaveText(["New note", "New issue", "New event"]);
-    await expect(menu.getByRole("menuitem", { name: "New note" })).toBeFocused();
+    await expect(menu.getByRole("menuitem")).toHaveText(["Add note", "Add issue", "Add event"]);
+    await expect(menu.getByRole("menuitem", { name: "Add note" })).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(menu.getByRole("menuitem", { name: "New issue" })).toBeFocused();
+    await expect(menu.getByRole("menuitem", { name: "Add issue" })).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    await expect(menu.getByRole("menuitem", { name: "New event" })).toBeFocused(); // wraps
+    await expect(menu.getByRole("menuitem", { name: "Add event" })).toBeFocused(); // wraps
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(newButton).toBeFocused();
 
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter"); // New note
+    await page.keyboard.press("Enter"); // Add note
     await expect(page).toHaveURL(/\/notes$/);
     await expect(page.getByRole("textbox", { name: "Title" })).toBeFocused();
     await page.keyboard.press("Escape"); // the new-note form is a dialog (nexus-refresh)
 
     await newButton.click();
-    await page.getByRole("menuitem", { name: "New issue" }).click();
+    await page.getByRole("menuitem", { name: "Add issue" }).click();
     await expect(page).toHaveURL(/\/projects\/NEX(\?new=issue)?$/);
-    await expect(page.getByRole("dialog", { name: "New issue" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Add issue" })).toBeVisible();
     await page.keyboard.press("Escape");
 
     await newButton.click();
-    await page.getByRole("menuitem", { name: "New event" }).click();
+    await page.getByRole("menuitem", { name: "Add event" }).click();
     await expect(page).toHaveURL(/\/calendar(\?new=event)?$/);
   });
 
@@ -299,18 +299,18 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await page.getByRole("list", { name: "Boards" }).getByRole("link", { name: /Nexus hackathon/ }).click();
     await expect(page).toHaveURL(/\/projects\/NEX$/);
 
-    const switcher = sections(page).getByRole("button", { name: `Workspace: ${firstName}` });
+    const switcher = page.getByRole("button", { name: `Workspace: ${firstName}` });
     await expect(switcher).toHaveAttribute("aria-haspopup", "menu");
     await switcher.click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem")).toHaveText([/^second/, "Open another folder…", "Manage workspaces…"]);
     await expect(menu.getByRole("menuitem").first()).toContainText(second);
     await menu.getByRole("menuitem", { name: /^second/ }).click();
-    await expect(sections(page).getByRole("button", { name: "Workspace: Fictional second team" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Workspace: Fictional second team" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "What do you need?" })).toBeVisible();
     expect((await api("GET", "/workspace")).body.workspace.root).toBe(second);
 
-    await sections(page).getByRole("button", { name: "Workspace: Fictional second team" }).click();
+    await page.getByRole("button", { name: "Workspace: Fictional second team" }).click();
     // Open another folder… is a popup, as Manuscript's (2 December): choose a folder in Nexus's
     // own folder browser (a browser tab cannot learn a picked folder's path), then open it.
     await page.getByRole("menuitem", { name: "Open another folder…" }).click();
@@ -323,7 +323,7 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     await dialog.getByRole("button", { name: "Use this folder" }).click();
     await expect(dialog.getByLabel("Or type its path")).toHaveValue(first);
     await dialog.getByRole("button", { name: "Open", exact: true }).click();
-    await expect(sections(page).getByRole("button", { name: `Workspace: ${firstName}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Workspace: ${firstName}` })).toBeVisible();
     expect((await api("GET", "/workspace")).body.workspace.root).toBe(first);
   });
 
@@ -332,7 +332,7 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     svc = await startService(join(base, "profile"), await sampleCopy());
     await page.goto(await launchUrl(svc));
     await expect(page.getByRole("button", { name: "Search", exact: true })).toBeInViewport();
-    await expect(page.getByRole("button", { name: "New", exact: true })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Add", exact: true })).toBeInViewport();
     await expect(page.getByRole("link", { name: "Open the kickoff meeting note" })).toBeInViewport();
     // UI port: at 390 px the lists are in the navigation drawer, so the one button is the top
     // bar's menu button (it replaced "Recent notes and projects").
@@ -351,7 +351,7 @@ test.describe("the shell's New menu, workspace switcher and projects", () => {
     const box = await palette(page).boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     const menuBox = await page.getByRole("menu").boundingBox();
     expect(menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 390).toBe(true);
   });
@@ -375,11 +375,11 @@ test("evidence: screenshots of the shell in both themes, at desktop and 390 px",
       await shoot(`${prefix}-home`);
       // UI port: on a phone the lists and the workspace switcher are in the navigation drawer.
       if (size === "mobile") { await page.getByRole("button", { name: "Open navigation" }).click(); await shoot(`${prefix}-lists`); await page.keyboard.press("Escape"); }
-      await page.getByRole("button", { name: "New", exact: true }).click();
+      await page.getByRole("button", { name: "Add", exact: true }).click();
       await shoot(`${prefix}-new-menu`);
       await page.keyboard.press("Escape");
       if (size === "mobile") await page.getByRole("button", { name: "Open navigation" }).click();
-      await sections(page).getByRole("button", { name: /^Workspace:/ }).click();
+      await page.locator("#sidebar").getByRole("button", { name: /^Workspace:/ }).click();
       await shoot(`${prefix}-workspace-menu`);
       await page.keyboard.press("Escape");
       if (size === "mobile") await page.keyboard.press("Escape");

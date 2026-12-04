@@ -17,7 +17,7 @@ export function ProjectsPage() {
   const navigate = useNavigate();
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<{ projects: Project[] }>("/projects") });
   const issues = useQuery({ queryKey: ["issues", "all"], queryFn: () => api.get<{ issues: Issue[] }>("/issues") });
-  // "New issue" from the command palette: the first project's board opens with its new-issue field.
+  // "Add issue" from the command palette: the first project's board opens with its new-issue field.
   const [params] = useSearchParams();
   useEffect(() => {
     const first = projects.data?.projects.find((p) => !p.archivedAt);
@@ -25,7 +25,7 @@ export function ProjectsPage() {
   }, [params, projects.data, navigate]);
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
-  // "New project…" from a board's menus: the form's first field, ready to type.
+  // "Add project…" from a board's menus: the form's first field, ready to type.
   const keyField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (params.get("new") !== "project" || !projects.isSuccess) return;
@@ -119,11 +119,11 @@ export function ProjectsPage() {
         </section>
       ) : null}
       <section className="set-group projects-new" aria-labelledby="projects-new-h">
-        <form className="set-form" onSubmit={submit} aria-label="Create a project">
-          <h2 id="projects-new-h">New project</h2>
+        <form className="set-form" onSubmit={submit} aria-label="Add a project">
+          <h2 id="projects-new-h">Add project</h2>
           <label>Key<input ref={keyField} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="NEX" required pattern="[A-Z][A-Z0-9]{1,9}" title="2 to 10 capital letters or digits, starting with a letter" /></label>
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nexus hackathon" required /></label>
-          <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />Create project</button></div>
+          <div className="set-submit"><button type="submit" className="btn btn-primary" disabled={create.isPending}><Icon name="plus" />Add project</button></div>
           {create.error ? <ErrorNote error={create.error} /> : null}
         </form>
       </section>

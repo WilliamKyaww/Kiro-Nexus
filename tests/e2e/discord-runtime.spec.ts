@@ -47,7 +47,7 @@ test("pairs a Discord DM, resumes one session, and delivers a later brief to the
     expect(discord.gateway).toEqual([{ op: 2, intents: 4096 }]);
     const connection = (await status()).connection;
     expect(connection.id).not.toBe(other.body.id);
-    await panel.getByRole("button", { name: "Create pairing command" }).click();
+    await panel.getByRole("button", { name: "Get pairing command" }).click();
     const field = panel.getByRole("textbox", { name: "Discord pairing command" });
     await expect(field).toBeVisible();
     const command = await field.inputValue();

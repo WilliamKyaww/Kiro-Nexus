@@ -168,8 +168,8 @@ test("Chat: drafts a note that only the user's click creates, and reads the work
   const draft = page.getByRole("region", { name: "Drafted note Fixture note.md" });
   await expect(draft).toContainText("Drafted by the test double.");
   await expect(stat(join(base, "ws", "Fixture note.md"))).rejects.toThrow();
-  await draft.getByRole("button", { name: "Create note" }).click();
-  await expect(draft).toContainText("Created");
+  await draft.getByRole("button", { name: "Add note" }).click();
+  await expect(draft).toContainText("Added");
   expect(await readFile(join(base, "ws", "Fixture note.md"), "utf8")).toBe("# Fixture note\n\nDrafted by the test double.");
 
   // A question about the workspace asks first; Allow reads it and asks again.

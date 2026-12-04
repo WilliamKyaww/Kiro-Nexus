@@ -34,24 +34,24 @@ test("note and linked issue: create, navigate both ways, protect stale saves, su
   expect(page.url()).not.toContain("launch=");
   await expect(page.getByText("AI is off", { exact: true })).toBeVisible();
 
-  // Create a note with headings.
+  // Add a note with headings.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Notes" }).click();
-  await page.getByRole("button", { name: "Create a note" }).click();
+  await page.getByRole("button", { name: "Add a note" }).click();
   await page.getByRole("textbox", { name: "Title" }).fill("Kickoff");
   await page.getByLabel("Folder (optional)").fill("meetings");
-  await page.getByRole("button", { name: "Create note" }).click();
+  await page.getByRole("form", { name: "Add a note" }).getByRole("button", { name: "Add note" }).click();
   const editor = page.getByRole("textbox", { name: /Markdown for meetings\/Kickoff\.md/ });
   await editor.fill("# Kickoff\n\n## Decisions\n\nOne workspace.\n\n## Actions\n\n- [ ] Write the judge instructions\n");
   await page.keyboard.press("Control+s");
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
   expect(await readFile(join(ws, "meetings", "Kickoff.md"), "utf8")).toBe("# Kickoff\n\n## Decisions\n\nOne workspace.\n\n## Actions\n\n- [ ] Write the judge instructions\n");
 
-  // Create a project and an issue, then link the Actions heading.
+  // Add a project and an issue, then link the Actions heading.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click();
   await page.getByLabel("Key").fill("NEX");
   await page.getByLabel("Name").fill("Nexus hackathon");
-  await page.getByRole("button", { name: "Create project" }).click();
-  // New issue is a popup over the board; the board stays, and the card opens the issue.
+  await page.getByRole("button", { name: "Add project", exact: true }).click();
+  // Add issue is a popup over the board; the board stays, and the card opens the issue.
   await createIssueOnBoard(page, "Write the judge instructions");
   await page.getByRole("link", { name: "NEX-1 Write the judge instructions" }).click();
   await expect(page.getByRole("heading", { name: "NEX-1 Write the judge instructions" })).toBeVisible();

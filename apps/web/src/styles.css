@@ -207,6 +207,9 @@ input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color
 }
 textarea { padding: 7px 10px; line-height: 1.5; }
 select { font-size: 13px; cursor: pointer; }
+/* A select's open list takes the theme's colours from its options, even where the select itself is
+   see-through (the note's format box): otherwise a dark theme showed light text on white. */
+select option, select optgroup { background-color: var(--raised); color: var(--ink); }
 input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
 /* A disabled checkbox keeps the browser's own disabled look: a note's read-only task list uses one. */
@@ -349,17 +352,20 @@ label > input, label > select, label > textarea { font-weight: 400; }
 [aria-checked="true"] > .theme-switch-track { border-color: var(--accent); background: var(--accent); }
 [aria-checked="true"] > .theme-switch-track .theme-switch-knob { transform: translateX(12px); background: var(--on-accent); }
 .theme-switch-state { min-width: 20px; color: var(--ink-3); font-size: 12px; font-weight: 650; }
-/* The side bar. Its grid keeps Settings at the bottom: the Sections navigation spans the first
-   three rows as a subgrid, and the Projects and Recent notes lists fill the free middle row. */
-.sidebar { grid-column: 1; grid-row: 2; position: sticky; top: var(--topbar-h); align-self: start; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; height: calc(100dvh - var(--topbar-h)); overflow-y: auto; padding: 2px 10px 10px; }
-.sidebar-sections { grid-column: 1; grid-row: 1 / span 3; display: grid; grid-template-rows: subgrid; min-height: 0; }
+/* The side bar. Its grid keeps Settings at the bottom: the head (brand and workspace switcher)
+   comes first, the Sections navigation spans the next three rows as a subgrid, and the Projects
+   and Recent notes lists fill the free middle row. */
+.sidebar { grid-column: 1; grid-row: 2; position: sticky; top: var(--topbar-h); align-self: start; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; height: calc(100dvh - var(--topbar-h)); overflow-y: auto; padding: 2px 10px 10px; }
+/* A grid, so its children's margins stay inside the background that covers what scrolls under it. */
+.sidebar-head { grid-column: 1; grid-row: 1; display: grid; min-width: 0; }
+.sidebar-sections { grid-column: 1; grid-row: 2 / span 3; display: grid; grid-template-rows: subgrid; min-height: 0; }
 .sidebar-top { grid-row: 1; display: grid; align-content: start; gap: 2px; min-width: 0; }
-.sidebar-lists { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 8px; }
+.sidebar-lists { grid-column: 1; grid-row: 3; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 8px; }
 .nav-foot { grid-row: 3; padding-top: 10px; }
 .sidebar-status { grid-column: 1; grid-row: 4; display: flex; align-items: center; gap: 7px; margin: 8px 10px 0; color: var(--ink-3); font-size: 12px; }
 .sidebar-status::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--faint); }
 .sidebar-status.ok::before { background: var(--ok); }
-/* The workspace switcher at the top of Sections. */
+/* The workspace switcher at the top of the side bar. */
 .menu-wrap { position: relative; }
 .workspace-switch { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 0; margin-bottom: 10px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); box-shadow: var(--rise); color: var(--ink); text-align: left; }
 .workspace-switch:hover:not(:disabled) { border-color: var(--line-2); background: var(--raised); }
@@ -528,6 +534,7 @@ body:has(.review-bar) .panel { margin-bottom: calc(var(--review-bar-h, 64px) + 2
   .sidebar { position: fixed; z-index: 25; top: var(--topbar-h); bottom: 0; left: 0; align-self: stretch; width: 268px; height: auto; padding-top: 10px; background: var(--shell); transform: translateX(-100%); visibility: hidden; transition: transform 0.22s var(--ease), visibility 0.22s; }
   /* Opening shows the drawer at once, so focus can move into it; closing keeps it visible while it slides out. */
   .nav-open .sidebar { transform: none; visibility: visible; box-shadow: var(--pop); transition: transform 0.22s var(--ease), visibility 0s; }
+  .sidebar-head { position: sticky; top: -10px; z-index: 3; margin-top: -10px; padding-top: 10px; background: var(--shell); }
   .nav-open .scrim { display: block; position: fixed; z-index: 24; inset: var(--topbar-h) 0 0; align-self: stretch; justify-self: stretch; background: var(--scrim); }
   .panel { grid-column: 1; min-height: calc(100dvh - var(--topbar-h)); margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
   .review-bar { left: 50%; width: calc(100% - 24px); }

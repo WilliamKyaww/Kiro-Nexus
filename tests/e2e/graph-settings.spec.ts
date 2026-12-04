@@ -109,7 +109,7 @@ test("the settings panel searches, adds tags, attachments and unwritten notes, c
 
   // Groups colour what their search finds; other notes take their folder's colour.
   await openSection(settings, "Groups");
-  await settings.getByRole("button", { name: "New group" }).click();
+  await settings.getByRole("button", { name: "Add group" }).click();
   await settings.getByLabel("Group 1 search").fill("path:moor");
   await expect(heather).toHaveClass(/is-grouped/);
   await settings.getByRole("radiogroup", { name: "Group 1 colour" }).getByRole("radio", { name: "Rose" }).click();
@@ -269,7 +269,7 @@ test("the search reads the notes' text, #tags in the text are tags, and the side
 
   // A group's search reads the text too.
   await openSection(settings, "Groups");
-  await settings.getByRole("button", { name: "New group" }).click();
+  await settings.getByRole("button", { name: "Add group" }).click();
   await settings.getByLabel("Group 1 search").fill("boardwalk");
   await expect(peat).toHaveClass(/is-grouped/);
   await expect(byId(page, "note:moor/Heather walk.md")).not.toHaveClass(/is-grouped/);

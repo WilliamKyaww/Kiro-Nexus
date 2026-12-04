@@ -31,11 +31,11 @@ test("write Markdown memory and choose a skill across restart", async ({ page })
     await panel.getByRole("button", { name: "Save memory" }).click();
     await expect(panel.getByText("Memory saved.")).toBeVisible();
 
-    await panel.getByRole("button", { name: "New skill" }).click();
+    await panel.getByRole("button", { name: "Add skill" }).click();
     const skill = "# Weekly review\n\n1. Read decisions.\n2. Check the matching issue.";
     await panel.getByLabel("Skill name").fill("Weekly review");
     await panel.getByLabel("Skill Markdown").fill(skill);
-    await panel.getByRole("button", { name: "Create skill" }).click();
+    await panel.getByRole("form", { name: "Add skill" }).getByRole("button", { name: "Add skill" }).click();
     const selected = panel.getByRole("checkbox", { name: "Weekly review" });
     await expect(selected).not.toBeChecked();
     await selected.check();

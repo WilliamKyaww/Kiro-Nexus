@@ -64,7 +64,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
         </div>
         {agents.length > 0 && !roster.isError && (
           <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-            <Icon name="plus" /> New agent
+            <Icon name="plus" /> Add agent
           </button>
         )}
       </header>
@@ -127,7 +127,7 @@ export function AgentsPage({ workspaceId }: { workspaceId: string }) {
           <h2>No agents yet</h2>
           <p>Give your first agent a role and choose which workspace sources it can use.</p>
           <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-            <Icon name="plus" /> New agent
+            <Icon name="plus" /> Add agent
           </button>
         </div>
       ))}

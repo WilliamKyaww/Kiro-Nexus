@@ -25,29 +25,29 @@ async function open(page: Page, path = "/") {
 test("M1: on a phone with a note open, the new-note fields wait behind a button that opens them at the title", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, `/notes?path=${KICKOFF}`);
-  const form = page.getByRole("form", { name: "Create a note" });
+  const form = page.getByRole("form", { name: "Add a note" });
   const title = form.getByRole("textbox", { name: "Title" });
   await expect(page.locator(".preview h1")).toBeVisible();
   await expect(title).toBeHidden();
   // The note starts near the top: only the search and the chips stand above its bar.
   expect((await page.locator(".note-bar").boundingBox())!.y).toBeLessThan(260);
 
-  await page.getByRole("button", { name: "New note", exact: true }).click();
+  await page.getByRole("button", { name: "Add note", exact: true }).click();
   await expect(title).toBeVisible();
   await expect(title).toBeFocused();
 
-  // With no note open the page says so and offers Create a note, which opens the fields at the
-  // title (nexus-refresh, after Manuscript); the shell's New note still lands on the title.
+  // With no note open the page says so and offers Add a note, which opens the fields at the
+  // title (nexus-refresh, after Manuscript); the shell's Add note still lands on the title.
   await page.goto(`http://127.0.0.1:${svc!.port}/notes`);
   await expect(page.getByRole("heading", { name: "No note is open" })).toBeVisible();
-  await page.getByRole("button", { name: "Create a note" }).click();
-  await expect(page.getByRole("form", { name: "Create a note" }).getByRole("textbox", { name: "Title" })).toBeFocused();
+  await page.getByRole("button", { name: "Add a note" }).click();
+  await expect(page.getByRole("form", { name: "Add a note" }).getByRole("textbox", { name: "Title" })).toBeFocused();
   await page.keyboard.press("Escape");
   await page.goto(`http://127.0.0.1:${svc!.port}/notes?path=${KICKOFF}`);
   await expect(page.locator(".preview h1")).toBeVisible();
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New note" }).click();
-  await expect(page.getByRole("form", { name: "Create a note" }).getByRole("textbox", { name: "Title" })).toBeFocused();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add note" }).click();
+  await expect(page.getByRole("form", { name: "Add a note" }).getByRole("textbox", { name: "Title" })).toBeFocused();
 });
 
 test("M2: at 390 px the backlog fits the screen, and status and priority keep their words for assistive technology", async ({ page }) => {

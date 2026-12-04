@@ -70,7 +70,7 @@ test("connects and pairs one verified private chat, keeps the credential isolate
   const record = await view();
   expect(record.credential).toBe("os-protected");
   expect(double.calls.map(item => item.method)).toEqual(expect.arrayContaining(["getMe", "getWebhookInfo", "getUpdates"]));
-  await page.getByRole("button", { name: "Create pairing link" }).click();
+  await page.getByRole("button", { name: "Get pairing link" }).click();
   const link = page.getByRole("link", { name: "Open private chat in Telegram" });
   await expect(link).toBeVisible();
   const nonce = new URL((await link.getAttribute("href"))!).searchParams.get("start")!;

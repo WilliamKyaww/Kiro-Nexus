@@ -107,7 +107,7 @@ export function Timetable({ dates, selected, today, now, zone, events, onSelectD
           <div key={date} className={`timetable-day-head${date === selected ? " selected" : ""}${date === today ? " today" : ""}`}>
             <div className="timetable-date">
               <strong>{dates.length === 1 ? dayTitle(date) : <><span aria-hidden="true">{dayTitle(date).slice(0, 3)} {Number(date.slice(-2))}</span><span className="sr-only">{dayTitle(date)}</span></>}</strong>
-              {onNew ? <button type="button" className="icon-btn is-add" aria-label={`New timed event on ${dayTitle(date)}`}
+              {onNew ? <button type="button" className="icon-btn is-add" aria-label={`Add timed event on ${dayTitle(date)}`}
                 onClick={() => onNew(date, "09:00")}><Icon name="plus" /></button> : null}
             </div>
             {dayEntries(date)}
@@ -121,7 +121,7 @@ export function Timetable({ dates, selected, today, now, zone, events, onSelectD
             data-timetable-date={date} role="group" aria-label={`Timed events on ${dayTitle(date)}`}>
             {hours.map((hour) => onNew
               ? <button type="button" key={hour} className="timetable-slot" tabIndex={-1}
-                  aria-label={`New event at ${minuteClock(hour * 60)} on ${dayTitle(date)}`}
+                  aria-label={`Add event at ${minuteClock(hour * 60)} on ${dayTitle(date)}`}
                   onClick={() => onNew(date, minuteClock(hour * 60))} />
               : <div key={hour} className="timetable-slot" />)}
             {date === today && current >= first * 60 && current < last * 60

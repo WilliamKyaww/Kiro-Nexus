@@ -50,7 +50,7 @@ test("at 1360 px: no top bar, a full-height 248 px side bar with search, New and
   await expect(search).toHaveAttribute("aria-keyshortcuts", "Control+K");
   await expect(search.locator("kbd")).toHaveText(["Ctrl", "K"]);
   await expect(page.locator("#sidebar").getByRole("switch", { name: "Dark mode" })).toBeVisible();
-  await expect(page.locator("#sidebar").getByRole("button", { name: "New", exact: true })).toBeVisible();
+  await expect(page.locator("#sidebar").getByRole("button", { name: "Add", exact: true })).toBeVisible();
   await search.click();
   await expect(page.getByRole("dialog", { name: "Search notes, issues and pages" })).toBeVisible();
   const dialog = (await page.getByRole("dialog", { name: "Search notes, issues and pages" }).boundingBox())!;
@@ -58,7 +58,7 @@ test("at 1360 px: no top bar, a full-height 248 px side bar with search, New and
   await page.keyboard.press("Escape");
   await expect(search).toBeFocused();
 
-  await expect(sections(page).getByRole("button", { name: /^Workspace:/ })).toBeVisible();
+  await expect(page.locator("#sidebar").getByRole("button", { name: /^Workspace:/ })).toBeVisible();
   const home = sections(page).getByRole("link", { name: "Home", exact: true });
   await expect(home).toHaveAttribute("aria-current", "page");
   expect(await home.locator("svg").evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--accent-icon"));
@@ -138,7 +138,7 @@ test("at 390 px search and New are 34 px icon buttons that keep their names, and
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   const search = banner(page).getByRole("button", { name: "Search", exact: true });
-  const add = banner(page).getByRole("button", { name: "New", exact: true });
+  const add = banner(page).getByRole("button", { name: "Add", exact: true });
   const toggle = banner(page).getByRole("switch", { name: "Dark mode" });
   for (const [name, control] of [["Search", search], ["New", add]] as const) {
     const b = (await control.boundingBox())!;

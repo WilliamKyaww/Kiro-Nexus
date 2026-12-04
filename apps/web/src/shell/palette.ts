@@ -39,10 +39,10 @@ export function matchingPages(query: string, hasWorkspace: boolean): PaletteOpti
  * one the dialog runs itself.
  */
 export const ACTIONS: Array<{ label: string; words: string; to: string; needsWorkspace: boolean }> = [
-  { label: "New note", words: "new note create write", to: "/notes?new=note", needsWorkspace: true },
-  { label: "New issue", words: "new issue task card create", to: "/projects?new=issue", needsWorkspace: true },
-  { label: "New event", words: "new event meeting create", to: "/calendar?new=event", needsWorkspace: true },
-  { label: "New chat", words: "new chat conversation ask ai", to: "/chat", needsWorkspace: true },
+  { label: "Add note", words: "new note create write", to: "/notes?new=note", needsWorkspace: true },
+  { label: "Add issue", words: "new issue task card create", to: "/projects?new=issue", needsWorkspace: true },
+  { label: "Add event", words: "new event meeting create", to: "/calendar?new=event", needsWorkspace: true },
+  { label: "Add chat", words: "new chat conversation ask ai", to: "/chat", needsWorkspace: true },
   { label: "Add a class to the timetable", words: "add class timetable lecture lab new", to: "/timetable?add=1", needsWorkspace: true },
   { label: "Switch between light and dark", words: "theme dark light mode switch toggle", to: "action:theme", needsWorkspace: false },
   { label: "Check all keys", words: "check keys health providers ai test", to: "/keys?check=1", needsWorkspace: false },

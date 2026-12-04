@@ -456,18 +456,39 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 .note-tab-bar { align-items: flex-end; padding-top: 4px; }
 .note-tab-bar .note-tab-actions { align-self: center; }
 
-/* ---------- A file tree you can read at a glance, as Obsidian's (Will, 2 December): the files
-   panel is a distinct surface, names are full-strength ink, folders are bolder than notes, the
-   indent guides are visible and the open note stands out. ---------- */
+/* ---------- A quieter file tree, as Manuscript's (Will, 3 December, DEC-119): no file icons,
+   names in the second ink, folders only a little bolder, faint indent guides, and the open note
+   in full ink and bold on a soft fill rather than the accent. The two add squares keep the
+   accent (DEC-066); the other tools are grey until hovered. ---------- */
 .notes { --notes-rail: var(--rail); }
-.notes .files { border-right-color: var(--line-strong); }
-.notes .files .tree a, .notes .files .folder { color: var(--ink); font-size: 13.5px; }
-.notes .files .tree a .i { opacity: 0.7; }
-.notes .files .folder { font-weight: 620; }
-.notes .files .folder > .i { color: var(--ink-3); }
-.notes .files .tree details > ul { background-image: linear-gradient(var(--line-strong), var(--line-strong)); }
-.notes .files .tree a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink); font-weight: 600; }
-.notes .files .tree a[aria-current="page"] .i { opacity: 1; }
+.notes .files .tree a, .notes .files .folder { color: var(--ink-2); font-size: 13.5px; }
+.notes .files .folder { font-weight: 550; }
+.notes .files .folder > .i { width: 12px; height: 12px; color: var(--ink-3); }
+.notes .files .tree a { padding-inline-start: calc(24px + min(var(--tree-depth, 0), 6) * 12px); }
+.notes .files .tree a:hover, .notes .files .folder:hover { color: var(--ink); }
+.notes .files .tree a[aria-current="page"] { background: var(--hover); color: var(--ink); font-weight: 650; }
+.notes .files .tree a[aria-current="page"] .draft-dot { background: var(--ink); }
+.files-toolbar .note-icon:not(.is-add) { color: var(--ink-3); }
+.files-toolbar .note-icon:not(.is-add):hover:not(:disabled) { color: var(--ink); }
+/* Bookmarks: a quiet heading that folds, then rows like the tree's. */
+.notes .file-bookmarks { padding: 0 2px 6px; font-size: 13px; }
+.notes .file-bookmarks summary { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; color: var(--ink); font-size: 12.5px; font-weight: 650; list-style: none; }
+.notes .file-bookmarks summary::-webkit-details-marker { display: none; }
+.notes .file-bookmarks summary:hover { background: var(--hover); }
+.notes .file-bookmarks summary .i { width: 12px; height: 12px; margin: 0; color: var(--ink-3); vertical-align: 0; transition: transform 0.12s var(--ease); }
+.notes .file-bookmarks[open] > summary .i { transform: rotate(90deg); }
+.notes .file-bookmarks ul { display: grid; gap: 1px; max-height: 9rem; margin: 2px 0 0; padding: 0; }
+.bookmark-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 0; padding: 4px 8px 4px 24px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); font: 400 13.5px/1.4 var(--font); text-align: start; }
+.bookmark-row:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.bookmark-row[aria-current="page"] { color: var(--ink); font-weight: 650; }
+.bookmark-row .i { width: 13px; height: 13px; flex: none; margin: 0; color: var(--ink-3); }
+/* Renaming in place: the row becomes its name's field. */
+.tree-rename { padding: 1px 2px 1px calc(18px + min(var(--tree-depth, 0), 6) * 12px); }
+.tree-rename input { width: 100%; min-height: 26px; padding: 0 6px; font-size: 13.5px; }
+.tree-rename .field-error { margin: 4px 0 2px; font-size: 12px; }
+/* The workspace at the foot, as Manuscript's vault switcher: quiet, with the up and down chevrons. */
+.note-workspace { border-top: 0; color: var(--ink-2); font-size: 12.5px; font-weight: 550; border-radius: 6px; }
+.note-workspace:hover { background: var(--hover); }
 
 /* Delete in a note's right-click menu (2 December). */
 .note-context button.is-danger { color: var(--bad); }
@@ -488,5 +509,5 @@ body:has(.review-bar) .notes .files { height: calc(100dvh - var(--topbar-h) - va
 /* Seven tools fit the 221 px file list (Archive and Recently deleted joined it, 2 December). */
 .files-toolbar { gap: 1px; }
 .files-toolbar .note-icon { width: 27px; }
-/* The two add squares (New note, New folder) stand apart, and from the tools after them. */
+/* The two add squares (Add note, Add folder) stand apart, and from the tools after them. */
 .files-toolbar .note-icon.is-add { margin-inline-end: 4px; }

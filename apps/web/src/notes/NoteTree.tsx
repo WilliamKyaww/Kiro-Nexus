@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router";
 import { noteNodeId } from "@nexus/schema";
@@ -45,7 +45,37 @@ function initiallyOpen(folder: HTMLDetailsElement | null) {
   if (folder) folder.open = true;
 }
 
-export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder, onArchive, onDelete }: {
+const noteName = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
+
+/**
+ * Renaming a note in place, in its row (Will, 3 December: the note's own Rename button went, and
+ * as in Manuscript the tree renames). Enter renames and Escape keeps the name; leaving the field
+ * renames only when the name changed.
+ */
+function TreeRename({ path, depth, rename, done }: { path: string; depth: number; rename: (path: string, name: string) => Promise<string>; done: (path: string) => void }) {
+  const [name, setName] = useState(noteName(path));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const next = name.trim();
+    if (busy) return;
+    if (!next || next === noteName(path)) { done(path); return; }
+    setBusy(true);
+    setError("");
+    try { done(await rename(path, next)); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Could not rename the note."); setBusy(false); }
+  };
+  return <form className="tree-rename" aria-label={`Rename ${noteName(path)}`} onSubmit={submit} style={{ "--tree-depth": depth } as CSSProperties}>
+    <input autoFocus aria-label="New note name" value={name} maxLength={255} required disabled={busy} spellCheck={false}
+      onFocus={e => e.target.select()} onChange={e => { setName(e.target.value); setError(""); }}
+      onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(path); } }}
+      onBlur={() => { if (!busy) { if (error || name.trim() === noteName(path)) done(path); else void submit(); } }} />
+    {error ? <p className="field-error" role="alert">{error}</p> : null}
+  </form>;
+}
+
+export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks, bookmarksBusy, setBookmark, toolbarStart, toolbarEnd, aboveTree, onNewNote, onNewFolder, onRename, onArchive, onDelete }: {
   paths: readonly string[];
   folders: readonly string[];
   files: readonly string[];
@@ -59,6 +89,8 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
   aboveTree: ReactNode;
   onNewNote: (folder: string) => void;
   onNewFolder: (parent: string) => void;
+  /** Rename a note in its folder; rejects with the reason when it cannot. */
+  onRename?: (path: string, name: string) => Promise<string>;
   /** Archive a note, or ask before moving it to Recently deleted (2 December). */
   onArchive?: (path: string) => void;
   onDelete?: (path: string) => void;
@@ -66,6 +98,7 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
   const [order, setOrder] = useState<TreeOrder>("name-asc"), [options, setOptions] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [context, setContext] = useState<{ at: MenuPoint; path: string; folder: boolean } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
   const includeFiles = files.length > 0;
   const times = useQuery({ queryKey: ["tree-times", includeFiles], enabled: options || !order.startsWith("name"),
@@ -98,6 +131,17 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
     setFeedback("");
     setContext({ at: menuPoint(event), path, folder });
   };
+  // Focus goes back to the note's row, under its new name once the list has it.
+  const endRename = (path: string) => {
+    setRenaming(null);
+    let tries = 20;
+    const focusRow = () => {
+      const row = tree.current?.querySelector<HTMLElement>(`a[title="${CSS.escape(path)}"]`);
+      if (row) row.focus({ preventScroll: true });
+      else if (tries-- > 0) requestAnimationFrame(focusRow);
+    };
+    requestAnimationFrame(focusRow);
+  };
   const revealFolder = (path: string) => {
     const summary = tree.current?.querySelector<HTMLElement>(`summary[data-folder="${CSS.escape(path)}"]`);
     for (let target = summary?.closest("details"); target; target = target.parentElement?.closest("details")) target.open = true;
@@ -126,12 +170,15 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
       ))}
       {parent.notes.map(path => (
         <li key={path}>
-          <Link ref={current === path ? currentLink : undefined} to={/\.md$/i.test(path) ? notePathParam(path) : attachmentUrl(path)}
-            aria-current={current === path ? "page" : undefined} title={path}
-            onContextMenu={e => openContext(e, path, false)} onKeyDown={e => openContext(e, path, false)}>
-            <Icon name="note" /><span className="tree-name">{path.split("/").pop()!.replace(/\.md$/i, "")}</span>
-            {withDrafts.has(path) && <span className="draft-dot" title="Unsaved draft"><span className="visually-hidden"> · unsaved draft</span></span>}
-          </Link>
+          {renaming === path && onRename ? <TreeRename path={path} depth={depth} rename={onRename} done={endRename} /> : (
+            <Link ref={current === path ? currentLink : undefined} to={/\.md$/i.test(path) ? notePathParam(path) : attachmentUrl(path)}
+              aria-current={current === path ? "page" : undefined} title={path}
+              onContextMenu={e => openContext(e, path, false)} onKeyDown={e => openContext(e, path, false)}>
+              {/* No file icon, as Manuscript's quieter tree (Will, 3 December). */}
+              <span className="tree-name">{noteName(path)}</span>
+              {withDrafts.has(path) && <span className="draft-dot" title="Unsaved draft"><span className="visually-hidden"> · unsaved draft</span></span>}
+            </Link>
+          )}
         </li>
       ))}
     </>;
@@ -159,20 +206,21 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
       </select></label>
     </div>
     {aboveTree}
-    {bookmarks.some(path => paths.includes(path) || folders.includes(path) || files.includes(path)) && <details className="file-bookmarks">
-      <summary><Icon name="bookmark" />Bookmarks</summary>
+    {/* Bookmarks, as Manuscript's: a quiet heading that folds, each item by its name (its path in the tip). */}
+    {bookmarks.some(path => paths.includes(path) || folders.includes(path) || files.includes(path)) && <details className="file-bookmarks" open>
+      <summary><Icon name="chevron-right" />Bookmarks</summary>
       <ul>{bookmarks.filter(path => paths.includes(path) || folders.includes(path) || files.includes(path)).map(path =>
-        <li key={path}><button type="button" className="link-button" title={path} onClick={() => {
+        <li key={path}><button type="button" className="bookmark-row" title={path} aria-current={current === path ? "page" : undefined} onClick={() => {
           if (folders.includes(path)) revealFolder(path);
           else navigate(paths.includes(path) ? notePathParam(path) : attachmentUrl(path));
-        }}>{path}</button></li>)}</ul>
+        }}>{folders.includes(path) ? <Icon name="folder" /> : null}<span className="tree-name">{noteName(path)}</span></button></li>)}</ul>
     </details>}
     {(paths.length > 0 || files.length > 0 || hasFolders) && <ul ref={tree} className="tree" aria-label="Note files">{rows(root, 0)}</ul>}
     {feedback && <p className="file-feedback" role="status">{feedback}</p>}
     {context && <ContextActions at={context.at} label={context.folder ? "Folder actions" : "File actions"} dismiss={() => setContext(null)}>
       {context.folder ? <>
-        <ContextAction icon="plus" onClick={() => { setContext(null); onNewNote(context.path); }}>New note</ContextAction>
-        <ContextAction icon="folder-plus" onClick={() => { setContext(null); onNewFolder(context.path); }}>New folder</ContextAction>
+        <ContextAction icon="plus" onClick={() => { setContext(null); onNewNote(context.path); }}>Add note</ContextAction>
+        <ContextAction icon="folder-plus" onClick={() => { setContext(null); onNewFolder(context.path); }}>Add folder</ContextAction>
       </> : <>
         <ContextAction icon="note" onClick={() => {
           setContext(null);
@@ -182,6 +230,8 @@ export function NoteTree({ paths, folders, current, withDrafts, files, bookmarks
           setContext(null);
           navigate("/graph?focus=" + encodeURIComponent(noteNodeId(context.path)));
         }}>Show in graph</ContextAction>}
+        {paths.includes(context.path) && onRename ? <ContextAction icon="edit" disabled={withDrafts.has(context.path)}
+          hint={withDrafts.has(context.path) ? "Unsaved" : undefined} onClick={() => { setContext(null); setRenaming(context.path); }}>Rename…</ContextAction> : null}
       </>}
       <hr />
       <ContextAction icon="bookmark" disabled={bookmarksBusy} onClick={() => {

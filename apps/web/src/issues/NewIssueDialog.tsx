@@ -66,15 +66,15 @@ export function NewIssueDialog({ open, onClose, projectId, status = "todo", onCr
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="New issue" wide className="new-issue-dialog"
+    <Modal open={open} onClose={onClose} title="Add issue" wide className="new-issue-dialog"
       footer={<>
         <span className="ni-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to create</span>
         <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button type="submit" form="new-issue-form" className="btn btn-primary" disabled={!canCreate}><Icon name="plus" />{create.isPending ? "Creating…" : "Create issue"}</button>
+        <button type="submit" form="new-issue-form" className="btn btn-primary" disabled={!canCreate}><Icon name="plus" />{create.isPending ? "Adding…" : "Add issue"}</button>
       </>}>
-      <form id="new-issue-form" className="new-issue" onSubmit={submit} onKeyDown={onKey} aria-label="Create an issue">
+      <form id="new-issue-form" className="new-issue" onSubmit={submit} onKeyDown={onKey} aria-label="Add an issue">
         <div className="ni-main">
-          <label className="ni-title"><span className="visually-hidden">New issue</span>
+          <label className="ni-title"><span className="visually-hidden">Issue title</span>
             <input ref={title} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="What needs doing?" maxLength={200} required />
           </label>
           <label className="ni-field">Description

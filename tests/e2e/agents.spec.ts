@@ -23,8 +23,8 @@ test("agents keep separate profiles, show a missing model and work at phone widt
     await page.goto(await launchUrl(service));
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Agents", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No agents yet" })).toBeVisible();
-    await page.getByRole("button", { name: "New agent" }).click();
-    const create = page.getByRole("dialog", { name: "New agent" });
+    await page.getByRole("button", { name: "Add agent" }).click();
+    const create = page.getByRole("dialog", { name: "Add agent" });
     await expect(create.getByText("No models are available.", { exact: false })).toBeVisible();
     // A new agent is offered the first avatar no agent shows, and any of the twelve can be chosen (DEC-069).
     await expect(create.getByRole("radio", { name: "Red" })).toBeChecked();
@@ -36,7 +36,7 @@ test("agents keep separate profiles, show a missing model and work at phone widt
     await create.getByLabel("Name").fill("Notes steward");
     await create.getByLabel("Persona").fill("Read fictional meeting decisions.");
     await create.getByRole("checkbox", { name: "Notes" }).check();
-    await create.getByRole("button", { name: "Save agent" }).click();
+    await create.getByRole("button", { name: "Add agent" }).click();
     await expect(page.getByRole("heading", { name: "Notes steward" })).toBeVisible();
     const avatar = (name: string) => page.getByRole("list", { name: "Workspace agents" }).getByRole("listitem")
       .filter({ has: page.getByRole("heading", { name }) }).locator("img.agent-avatar");
@@ -47,14 +47,14 @@ test("agents keep separate profiles, show a missing model and work at phone widt
       key: fixtureKey,
     });
     expect(key.status).toBe(201);
-    await page.getByRole("button", { name: "New agent" }).click();
+    await page.getByRole("button", { name: "Add agent" }).click();
     await expect(create.getByRole("radio", { name: "Red" })).toBeChecked();
     await create.getByLabel("Name").fill("Schedule scout");
     await create.getByLabel("Persona").fill("Track upcoming fictional deadlines.");
     await create.getByRole("checkbox", { name: "Issues" }).check();
     await create.getByRole("checkbox", { name: "Calendar" }).check();
     await create.getByLabel("Model").selectOption({ label: modelId });
-    await create.getByRole("button", { name: "Save agent" }).click();
+    await create.getByRole("button", { name: "Add agent" }).click();
     await expect(page.getByRole("heading", { name: "Schedule scout" })).toBeVisible();
 
     const stored = await readFile(join(workspace, ".nexus", "agents.json"), "utf8");

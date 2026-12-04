@@ -56,7 +56,7 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
   const zone = formZone(opened, timeZone);
   const editing = event !== null;
   const series = !!event?.repeatCount;
-  const heading = series ? "Edit weekly series" : editing ? "Edit event" : "New event";
+  const heading = series ? "Edit weekly series" : editing ? "Edit event" : "Add event";
 
   useEffect(() => {
     const d = dialog.current;
@@ -308,7 +308,7 @@ export function EventDialog({ event, defaultDate, defaultStart, defaultProject, 
           </div>
         ) : null}
         <div className="row event-actions">
-          <button type="submit" className="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={busy || gone || conflict !== null || confirming !== null}>Save event</button>
+          <button type="submit" className="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={busy || gone || conflict !== null || confirming !== null}>{editing ? "Save event" : "Add event"}</button>
           <button type="button" className="btn" onClick={cancel} disabled={busy || confirming !== null}>Cancel</button>
           {editing ? <button type="button" className="btn danger" disabled={busy || gone || confirming !== null} onClick={() => setConfirming("delete")}>{series ? "Delete series" : "Delete event"}</button> : null}
         </div>

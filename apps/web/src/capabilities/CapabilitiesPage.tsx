@@ -132,7 +132,7 @@ export function CapabilitiesPage({ workspaceId, workspaceRoot }: { workspaceId: 
     </header>
     {roster.isPending ? <p role="status">Loading agents…</p> : null}
     {roster.error ? <><ErrorNote error={roster.error} /><button type="button" className="btn" onClick={() => void roster.refetch()}>Reload agents</button></> : null}
-    {roster.isSuccess && !agents.length ? <p>Create a workspace agent to manage capabilities. <Link to="/agents">Open Agents</Link></p> : null}
+    {roster.isSuccess && !agents.length ? <p>Add a workspace agent to manage capabilities. <Link to="/agents">Open Agents</Link></p> : null}
     {active ? <>
       <div className="cap-toolbar">
         <div className="cap-tabs" role="group" aria-label="Capability type">{(["Skills", "Tools", "Connectors"] as const).map(kind => (

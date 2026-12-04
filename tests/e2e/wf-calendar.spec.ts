@@ -56,14 +56,14 @@ test("day and week share the schedule, with timed slots, overlap, and a narrow d
   await expect(timetable.getByRole("button", { name: "Room booking" })).toBeVisible();
   await expect(timetable.getByRole("button", { name: /NEX-1/ })).toBeVisible();
 
-  const slot = timed.getByRole("button", { name: "New event at 14:00 on Wednesday 2 December" });
+  const slot = timed.getByRole("button", { name: "Add event at 14:00 on Wednesday 2 December" });
   await slot.click();
-  const form = page.getByRole("dialog", { name: "New event" });
+  const form = page.getByRole("dialog", { name: "Add event" });
   await expect(form.getByLabel("Date", { exact: true })).toHaveValue("2026-12-02");
   await expect(form.getByLabel("Start", { exact: true })).toHaveValue("14:00");
   await form.getByLabel("Title", { exact: true }).fill("Pack the exhibition kit");
   await form.getByLabel("End", { exact: true }).fill("15:00");
-  await form.getByRole("button", { name: "Save event" }).click();
+  await form.getByRole("button", { name: "Add event" }).click();
   await expect(form).toHaveCount(0);
   await expect(timed.getByRole("button", { name: /Pack the exhibition kit/ })).toBeVisible();
   expect((await calendarOnDisk(ws)).events).toContainEqual(expect.objectContaining({ title: "Pack the exhibition kit", start: inLondon("14:00") }));
@@ -94,7 +94,7 @@ test("event classification and project filters use saved calendar records", asyn
   await page.goto(await launchUrl(svc));
   await go(page, "/calendar?view=month&month=2026-12");
   await day(page, "2026-12-02").getByRole("button", { name: "Add event on Wednesday 2 December" }).click();
-  const dialog = page.getByRole("dialog", { name: "New event" });
+  const dialog = page.getByRole("dialog", { name: "Add event" });
   await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue("2026-12-02");
   await dialog.getByLabel("Title", { exact: true }).fill("Venue logistics");
   await dialog.getByLabel("All day", { exact: true }).uncheck();
@@ -148,7 +148,7 @@ test("schedule work from an issue and return through its saved calendar event", 
   await page.goto(await launchUrl(svc));
   await go(page, "/issues/NEX-1");
   await page.getByRole("link", { name: "Schedule work" }).click();
-  const form = page.getByRole("dialog", { name: "New event" });
+  const form = page.getByRole("dialog", { name: "Add event" });
   const title = form.getByLabel("Title", { exact: true });
   await expect(title).toHaveValue("Build calendar view");
   await expect(form.getByRole("combobox", { name: "Category", exact: true })).toHaveValue("focus");
@@ -161,7 +161,7 @@ test("schedule work from an issue and return through its saved calendar event", 
   await expect(title).toHaveValue("Calendar build session");
   await form.getByLabel("Start", { exact: true }).fill("14:00");
   await form.getByRole("button", { name: "1 hour" }).click();
-  await form.getByRole("button", { name: "Save event" }).click();
+  await form.getByRole("button", { name: "Add event" }).click();
   await expect(form).toHaveCount(0);
   await svc.stop();
   svc = await startService(profile, ws);
@@ -180,8 +180,8 @@ test("weekly series retains wall time across DST, and the reminder opens the lat
   svc = await startService(join(base, "profile"), ws, ["--init-sample"], { NEXUS_TEST_CLOCK: "2027-04-01T07:55:00.000Z" });
   await page.goto(await launchUrl(svc));
   await go(page, "/calendar?month=2027-03");
-  await page.getByRole("button", { name: "New event", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "New event" });
+  await page.getByRole("button", { name: "Add event", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Add event" });
   await form.getByLabel("Title", { exact: true }).fill("Release readiness");
   await form.getByLabel("Date", { exact: true }).fill("2027-03-25");
   await form.getByLabel("All day", { exact: true }).uncheck();
@@ -189,7 +189,7 @@ test("weekly series retains wall time across DST, and the reminder opens the lat
   await form.getByRole("button", { name: "1 hour" }).click();
   await form.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("weekly");
   await form.getByRole("spinbutton", { name: "Occurrences" }).fill("3");
-  await form.getByRole("button", { name: "Save event" }).click();
+  await form.getByRole("button", { name: "Add event" }).click();
   await expect(form).toHaveCount(0);
   const [series] = (await calendarOnDisk(ws)).events;
   expect(series).toMatchObject({ repeatCount: 3, start: { dateTime: "2027-03-25T10:00:00.000Z" } });
@@ -268,13 +268,13 @@ test("events: create one by keyboard, see it on its day, open its note, edit it,
   await go(page, "/calendar?month=2026-12");
 
   // Escape closes the form and gives focus back to the button that opened it.
-  await page.getByRole("button", { name: "New event" }).focus();
+  await page.getByRole("button", { name: "Add event", exact: true }).focus();
   await page.keyboard.press("Enter");
-  const create = page.getByRole("dialog", { name: "New event" });
+  const create = page.getByRole("dialog", { name: "Add event" });
   await expect(create.getByLabel("Title", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(create).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "New event" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeFocused();
 
   await page.keyboard.press("Enter");
   await expect(create.getByLabel("Title", { exact: true })).toBeFocused();
@@ -334,7 +334,7 @@ test("events: create one by keyboard, see it on its day, open its note, edit it,
   await confirm.getByRole("button", { name: "Yes, delete event" }).click();
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Demo rehearsal/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "New event" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeFocused();
   expect((await calendarOnDisk(ws)).events).toEqual([]);
 });
 
@@ -347,7 +347,7 @@ test("events: the New menu's link opens the form focused, a stale edit offers bo
 
   // /calendar?new=event (the shell's New menu).
   await go(page, "/calendar?new=event");
-  const create = page.getByRole("dialog", { name: "New event" });
+  const create = page.getByRole("dialog", { name: "Add event" });
   await expect(create.getByLabel("Title", { exact: true })).toBeFocused();
   await expect(page).not.toHaveURL(/new=event/);
   await create.getByRole("button", { name: "Cancel" }).click();
@@ -381,19 +381,19 @@ test("events: the New menu's link opens the form focused, a stale edit offers bo
 
   // An invalid row written outside Nexus: shown, and nothing can be written until it is fixed.
   await go(page, "/calendar?month=2026-12");
-  await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeEnabled();
   const good = (await calendarOnDisk(ws)).events[0]!;
   await writeFile(join(ws, ".nexus", "calendar.json"), JSON.stringify({ schemaVersion: 1, events: [good, { id: "evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E2", title: "Nowhere", start: { dateTime: "2026-12-06T10:00:00.000Z", timeZone: "Mars/Olympus" } }] }, null, 2) + "\n");
   const problems = page.getByRole("region", { name: "Nexus will not change the calendar until its file is fixed" });
   await expect(problems).toContainText('evt_01KAR5Y3S2M8Q4K7Y2C9X5V6E2: Nexus does not recognise the time zone "Mars/Olympus" in its start.');
-  await expect(page.getByRole("button", { name: "New event" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeDisabled();
   await expect(day(page, "2026-12-05").getByRole("button", { name: /Judging call with Hein/ })).toBeVisible();
   await day(page, "2026-12-05").getByRole("button", { name: /Judging call with Hein/ }).click();
   await expect(page.getByRole("button", { name: "Edit event" })).toBeDisabled();
   // Fixed outside Nexus: writes are offered again.
   await writeFile(join(ws, ".nexus", "calendar.json"), JSON.stringify({ schemaVersion: 1, events: [good] }, null, 2) + "\n");
   await expect(problems).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "New event" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeEnabled();
 });
 
 test("the agenda lists days from today in time order, marks a pending date, and Notifications lists what is scheduled", async ({ page }) => {

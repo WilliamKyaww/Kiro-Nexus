@@ -22,8 +22,9 @@
   :root { --topbar-h: 0px; --sidebar-w: 248px; }
   .app { grid-template-rows: minmax(100dvh, auto); background: var(--panel); }
   .app.rail { --sidebar-w: 60px; }
-  /* Rows: the brand, the sections' top, the lists (which take the free height and scroll), the
-     Settings link, then the foot. The Sections navigation spans rows 2 to 4 as a subgrid. */
+  /* Rows: the head (brand and workspace switcher), the sections' top, the lists (which take the
+     free height and scroll), the Settings link, then the foot. The Sections navigation spans
+     rows 2 to 4 as a subgrid. */
   .sidebar {
     grid-row: 1; top: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; height: 100dvh; padding: 10px 10px 10px;
     border-right: 0; background: var(--rail);
@@ -31,7 +32,8 @@
        it (New, the workspace switcher) is not painted over by the page. */
     z-index: 30;
   }
-  .sidebar-brand { grid-row: 1; }
+  /* The head stays at the top when a short window scrolls the side bar, as the foot stays at the bottom. */
+  .sidebar-head { grid-row: 1; position: sticky; top: -10px; z-index: 3; margin-top: -10px; padding-top: 10px; background: var(--rail); }
   .sidebar-sections { grid-row: 2 / span 3; }
   .sidebar-lists { grid-row: 3; }
   .sidebar-foot { grid-row: 5; }
@@ -68,7 +70,8 @@
 
   /* The icon rail */
   .app.rail .sidebar { align-items: stretch; padding: 10px 8px; }
-  .app.rail .sidebar-brand { flex-direction: column; gap: 6px; padding: 0; }
+  .app.rail .sidebar-brand { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 0; }
+  .app.rail .rail-btn { flex: none; }
   .app.rail .brand-name, .app.rail .nav-group-label, .app.rail .sidebar-lists, .app.rail .keys,
   .app.rail .workspace-switch > .i, .app.rail .theme-switch-track, .app.rail .badge { display: none; }
   /* Names stay for assistive technology and the tooltips; only the text is hidden. */

@@ -314,17 +314,21 @@ function Shell() {
           </header>
         ) : null}
         <div className="sidebar" id="sidebar" ref={sidebar} onClick={onSidebarClick} onBlur={onSidebarBlur}>
-          {!narrow ? (
-            <div className="sidebar-brand">
-              <span className="brand"><img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" /><span className="brand-name">Nexus</span></span>
-              <button type="button" className="icon-btn rail-btn" onClick={toggleRail} aria-label={rail ? "Expand the side bar" : "Collapse the side bar"} title={`${rail ? "Expand" : "Collapse"} the side bar (Ctrl+\\)`}><Icon name="panel-left" /></button>
-            </div>
-          ) : null}
+          {/* The brand and the workspace switcher stay in view while the rest scrolls (Will,
+              3 December: "Nexus and the workspace section should be sticky"). */}
+          <div className="sidebar-head">
+            {!narrow ? (
+              <div className="sidebar-brand">
+                <span className="brand"><img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" /><span className="brand-name">Nexus</span></span>
+                <button type="button" className="icon-btn rail-btn" onClick={toggleRail} aria-label={rail ? "Expand the side bar" : "Collapse the side bar"} title={`${rail ? "Expand" : "Collapse"} the side bar (Ctrl+\\)`}><Icon name="panel-left" /></button>
+              </div>
+            ) : null}
+            <WorkspaceMenu view={workspace.data} />
+          </div>
           {/* Only the section links are links here: tests and users find them by name. Settings
               is pinned to the bottom of the side bar, still inside Sections. */}
           <nav aria-label="Sections" className="sidebar-sections">
             <div className="sidebar-top">
-              <WorkspaceMenu view={workspace.data} />
               {!narrow ? (
                 <div className="sidebar-quick">
                   <SearchButton hasWorkspace={!!ws} onOpen={() => setPaletteOpen(true)} />

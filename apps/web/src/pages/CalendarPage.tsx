@@ -256,8 +256,8 @@ export function CalendarPage() {
             <button type="button" aria-keyshortcuts="D" data-tip="One day by the hour (D)" aria-pressed={view === "day"} onClick={() => nav.selectView("day")}>Day</button>
             <button type="button" data-tip="Everything coming up, as a list" aria-pressed={view === "agenda"} onClick={() => nav.selectView("agenda")}>Agenda</button>
           </div>
-          <button type="button" className="btn btn-primary" aria-keyshortcuts="E" data-tip="New event (E)" ref={newButton} onClick={() => newEvent(newDate)} disabled={!writable}
-            aria-describedby={events.data && !writable ? "calendar-problems-h" : undefined}><Icon name="plus" />New event</button>
+          <button type="button" className="btn btn-primary" aria-keyshortcuts="E" data-tip="Add event (E)" ref={newButton} onClick={() => newEvent(newDate)} disabled={!writable}
+            aria-describedby={events.data && !writable ? "calendar-problems-h" : undefined}><Icon name="plus" />Add event</button>
         </div>
         {/* Inside the header, so the filters stay with it while the agenda scrolls (Will, 2 December). */}
         <CalendarFilters projects={projects.data?.projects ?? []} projectId={projectId} entries={entries} category={category} update={go} />

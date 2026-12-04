@@ -22,7 +22,7 @@ function eventTime(time: EventTime) {
 const headings = { "issue.create": "Issue draft", "issue.status": "Issue draft", "event.create": "Calendar event preview", "event.update": "Event change",
   "timetable.create": "Timetable slot draft", "note.create": "Note draft" } as const;
 const confirmLabels = { "issue.create": "Open for review", "issue.status": "Open for review", "event.create": "Confirm event", "event.update": "Confirm change",
-  "timetable.create": "Add to timetable", "note.create": "Create note" } as const;
+  "timetable.create": "Add to timetable", "note.create": "Add note" } as const;
 
 export function AgentApprovalCard({ approval, conversationId, actionable }: { approval: AgentApproval; conversationId: string; actionable: boolean }) {
   const client = useQueryClient();

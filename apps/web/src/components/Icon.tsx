@@ -77,6 +77,17 @@ const PATHS = {
   timetable: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M8.5 13.5h3v3h-3z" /></>,
   stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
   chat: <path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3.5V16.5h0a1 1 0 0 1-1-1z" />,
+  // The editor's right-click menu, an icon on every item as Manuscript's (Will, 3 December).
+  scissors: <><circle cx="6.5" cy="17" r="2.5" /><circle cx="17.5" cy="17" r="2.5" /><path d="M8.3 15.2 18 4.5M15.7 15.2 6 4.5" /></>,
+  clipboard: <><rect x="5.5" y="5" width="13" height="15.5" rx="2" /><path d="M9 5V3.5h6V5M9 11h6M9 15h4" /></>,
+  type: <path d="M5.5 7V5h13v2M12 5v14M9.5 19h5" />,
+  "select-all": <path d="M5 8.5V5h3.5M15.5 5H19v3.5M19 15.5V19h-3.5M8.5 19H5v-3.5M11 5h2M11 19h2M5 11v2M19 11v2" />,
+  bold: <path d="M7.5 5h5.5a3.5 3.5 0 0 1 0 7H7.5zm0 7h6.5a3.5 3.5 0 0 1 0 7H7.5z" />,
+  heading: <path d="M6.5 5v14M17.5 5v14M6.5 12h11" />,
+  insert: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></>,
+  extract: <path d="M13.5 3.5H7a.5.5 0 0 0-.5.5v16a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5v-6M14 10l6.5-6.5M15.5 3.5h5v5" />,
+  // A table: GitHub-flavoured tables in the live preview (DEC-123).
+  table: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 10h17M3.5 14.5h17M10 10v9" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
