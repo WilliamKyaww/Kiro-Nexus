@@ -9,6 +9,9 @@
   --graph-tag: var(--hue-green, #16a34a);
   --graph-file: var(--hue-gold, #d97706);
   --graph-hot: var(--accent);
+  /* A highlighted node's links, and the grey the rest of the drawing turns meanwhile (DEC-135). */
+  --graph-hot-line: color-mix(in srgb, var(--ink) 62%, transparent);
+  --graph-quiet: color-mix(in srgb, var(--ink-3) 26%, var(--graph-bg));
   --graph-stage: clamp(360px, calc(100dvh - var(--topbar-h) - 206px - var(--graph-review-space, 0px)), 850px);
 }
 body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64px); }
@@ -87,11 +90,9 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
    stroke not scaling, the dashes are in screen pixels. */
 .graph-edge.is-mention { stroke-dasharray: 5 4; }
 .graph-edge.is-extra { stroke-dasharray: 1.5 3; }
-.graph-edge.is-hot { stroke: var(--graph-hot); stroke-width: calc(var(--graph-link-width, 1px) * 1.6); stroke-opacity: 1; }
+.graph-edge.is-hot { stroke: var(--graph-hot-line); stroke-width: calc(var(--graph-link-width, 1px) * 1.4); stroke-opacity: 1; }
 .graph-arrow { fill: var(--graph-edge); fill-opacity: 0.9; }
-.graph-arrow.is-hot { fill: var(--graph-hot); fill-opacity: 1; }
-/* A soft light behind the highlighted node. */
-.graph-glow { fill: var(--graph-hot); opacity: 0.3; filter: blur(7px); pointer-events: none; }
+.graph-arrow.is-hot { fill: var(--graph-hot-line); fill-opacity: 1; }
 .graph-svg.is-dragging, .graph-svg.is-dragging .graph-node { cursor: grabbing; }
 
 .graph-node { cursor: pointer; }
@@ -116,9 +117,9 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-page .graph-node.is-grouped.is-unlinked .graph-shape { fill: var(--graph-bg); stroke: var(--graph-hue); }
 /* A note with no links: a hollow ring, so it stands out without relying on colour. */
 .graph-node.is-unlinked.is-note .graph-shape { fill: var(--graph-bg); stroke: color-mix(in srgb, var(--ink-3) 85%, transparent); stroke-width: 1.5px; }
-/* Hovered or focused: the node lights up in the accent colour, as in Obsidian. */
-.graph-node.is-selected:not(.is-unlinked) .graph-shape { fill: var(--ink); }
-.graph-page .graph-svg .graph-node.is-hot:not(.is-missing) .graph-shape { fill: var(--graph-hot); stroke: var(--graph-bg); stroke-width: 1.5px; }
+/* Hovered, focused or selected: the node keeps its own colour inside a ring (DEC-135), so it
+   still says which cluster it is in. */
+.graph-page .graph-svg .graph-node.is-hot:not(.is-missing) .graph-shape { stroke: var(--graph-bg); stroke-width: 1.5px; }
 /* The rings: iris round the selected item, the focus colour round the focused one. */
 .graph-ring { fill: none; stroke: none; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .graph-node.is-selected .graph-ring { stroke: var(--accent); }
@@ -127,12 +128,13 @@ body:has(.review-bar) .graph-page { --graph-review-space: var(--review-bar-h, 64
 .graph-label { fill: color-mix(in srgb, var(--ink) 88%, var(--graph-bg)); stroke: var(--graph-bg); paint-order: stroke; stroke-linejoin: round; font-family: var(--font); font-weight: 500; pointer-events: none; }
 .graph-label.is-near { fill: var(--ink); }
 .graph-label.is-strong { fill: var(--ink); font-weight: 600; }
-/* While a node is highlighted, the rest of the drawing steps well back. */
-.graph-svg.is-focusing .graph-node:not(.is-hot, .is-near, .is-selected), .graph-svg.is-focusing .graph-label.is-dim { opacity: 0.2; }
-.graph-svg.is-focusing .graph-edge:not(.is-hot), .graph-svg.is-focusing .graph-arrow:not(.is-hot) { opacity: 0.12; }
-/* An insight or a cluster lights its nodes up, and the rest steps back the same way. */
-.graph-svg.is-lighting .graph-node:not(.is-lit, .is-selected) { opacity: 0.16; }
-.graph-svg.is-lighting .graph-edge:not(.is-lit), .graph-svg.is-lighting .graph-arrow { opacity: 0.08; }
+/* While a node is highlighted, the rest of the drawing turns a quiet grey and its links fade
+   (DEC-135): it stays in place and legible, where fading it to a fifth left pastel ghosts of
+   every colour. An insight or a cluster lights its nodes up the same way. */
+.graph-page .graph-svg.is-focusing .graph-node:not(.is-hot, .is-near, .is-selected) .graph-shape,
+.graph-page .graph-svg.is-lighting .graph-node:not(.is-lit, .is-selected) .graph-shape { fill: var(--graph-quiet); stroke: var(--graph-bg); }
+.graph-svg.is-focusing .graph-edge:not(.is-hot), .graph-svg.is-focusing .graph-arrow:not(.is-hot) { opacity: 0.4; }
+.graph-svg.is-lighting .graph-edge:not(.is-lit), .graph-svg.is-lighting .graph-arrow { opacity: 0.3; }
 
 @media (prefers-reduced-motion: no-preference) {
   .graph-edge, .graph-shape, .graph-ring { transition: stroke 0.15s ease-out, stroke-width 0.15s ease-out, fill 0.15s ease-out; }

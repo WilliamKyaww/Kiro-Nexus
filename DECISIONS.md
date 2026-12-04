@@ -2480,6 +2480,12 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   field of dots of one size.
 - **A canvas, and deeper colours.** The drawing sits on a soft fill with rounded corners, as the
   Insights and side panels beside it do, so it reads as one surface. In the light themes a
-  cluster's or a group's colour is its data hue with an eighth of the ink mixed in, so a drawing
+  cluster's or a group's colour is its data hue with a sixth of the ink mixed in, so a drawing
   of many nodes reads as ink rather than as bright dots; the key's dots, the settings panel's
   colours and the local graph match. The dark themes keep the hues as they are.
+- **Hover keeps the colours.** The node under the pointer, or in focus, keeps its own colour
+  inside its ring, where it used to turn the accent colour behind a blurred glow; its neighbours
+  keep theirs, its links are drawn in dark ink, and the rest of the drawing turns a quiet grey
+  with its links faded. Before, the rest faded to a fifth of its strength and left pastel
+  ghosts of every colour. A selected node no longer turns black, and an insight or a cluster
+  lights its nodes up the same way.

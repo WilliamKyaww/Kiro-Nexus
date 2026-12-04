@@ -7,7 +7,7 @@
 // dragged, and the others respond. Labels fade in as the view zooms in, after the text fade
 // threshold; arrows show which way each link points. After Manuscript's graph (DEC-126) labels
 // sit beside their nodes, a mention's line is dashed and a tag's dotted, and the nodes an insight
-// or a cluster lights up stay bright while the rest steps back.
+// or a cluster lights up stay bright while the rest turns grey (DEC-135).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import "./graph.css";
 import { Icon } from "../components/Icon";
@@ -277,7 +277,6 @@ export function GraphDrawing({ items: allItems, pairs, kinds, directed, highligh
   };
 
   const hotEdge = (a: string, b: string) => (route.size ? route.has(a) && route.has(b) && Math.abs(route.get(a)! - route.get(b)!) === 1 : hot === a || hot === b);
-  const hotPoint = hotItem && positions.get(hotItem.id);
   return (
     <><div className="graph-viewport-tools" role="group" aria-label="Graph viewport">
       <button className="btn" type="button" aria-label="Zoom in" title="Zoom in" onClick={() => setCamera(c => zoomAt(c, 1.25))} disabled={camera.zoom >= 8}><Icon name="plus" /></button>
@@ -348,7 +347,6 @@ export function GraphDrawing({ items: allItems, pairs, kinds, directed, highligh
       onMouseLeave={() => { if (!gesture.current) onHot(null); }}
       onBlur={(e) => { if (!svg.current?.contains(e.relatedTarget as Node | null)) onHot(null); }}
     >
-      {hotPoint && hotItem ? <circle className="graph-glow" aria-hidden="true" cx={hotPoint.x} cy={hotPoint.y} r={radius(hotItem) * 2.6} /> : null}
       <g className="graph-edges" aria-hidden="true">
         {pairs.map(([a, b]) => {
           const pa = positions.get(a), pb = positions.get(b);
