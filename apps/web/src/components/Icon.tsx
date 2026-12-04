@@ -88,6 +88,10 @@ const PATHS = {
   extract: <path d="M13.5 3.5H7a.5.5 0 0 0-.5.5v16a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5v-6M14 10l6.5-6.5M15.5 3.5h5v5" />,
   // A table: GitHub-flavoured tables in the live preview (DEC-123).
   table: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 10h17M3.5 14.5h17M10 10v9" /></>,
+  // A timetable block's popup (DEC-124): where it is, how it repeats, and its module.
+  pin: <><path d="M12 20.5s-6.5-5.4-6.5-10.5a6.5 6.5 0 0 1 13 0c0 5.1-6.5 10.5-6.5 10.5z" /><circle cx="12" cy="10" r="2.4" /></>,
+  repeat: <path d="M16.5 3.5 19 6l-2.5 2.5M5 11.5V10a4 4 0 0 1 4-4h10M7.5 20.5 5 18l2.5-2.5M19 12.5V14a4 4 0 0 1-4 4H5" />,
+  book: <path d="M5 18.5V5.5a2 2 0 0 1 2-2h11.5v13H7a2 2 0 0 0-2 2 2 2 0 0 0 2 2h11.5M9 7.5h6" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

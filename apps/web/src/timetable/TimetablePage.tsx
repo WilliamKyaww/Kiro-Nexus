@@ -2,7 +2,7 @@
 // grid of classes and personal blocks that repeat each week, with Classes only or Full schedule
 // (calendar events too), category and module chips, a person switcher, click-to-add, and drag to
 // move or resize. Data lives in the workspace's `.nexus/timetable.json`.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@nexus/schema";
 import { api, ApiError } from "../api";
 import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
 import { EntryDialog, ModulesDialog, kindLabel } from "./TimetableDialogs";
 import { addDays, appliesOn, clock, entryRange, lanes, rangeTitle, snap, weekOf, WEEKDAYS } from "./layout";
 import "./timetable.css";
@@ -21,7 +22,7 @@ const categoryLabel: Record<TimetableCategory, string> = {
 };
 const HOUR_PX = 48;
 
-interface Drag { id: string; mode: "move" | "resize"; startY: number; startX: number; day: number; start: number; end: number; colWidth: number; moved: boolean }
+interface Drag { id: string; date: string; mode: "move" | "resize"; startY: number; startX: number; day: number; start: number; end: number; colWidth: number; moved: boolean }
 
 export function TimetablePage() {
   const client = useQueryClient();
@@ -37,10 +38,12 @@ export function TimetablePage() {
   const person = params.get("who") ?? "me";
   const [category, setCategory] = useState<TimetableCategory | "all">("all");
   const [modulesOn, setModulesOn] = useState<Set<string>>(new Set());
-  const [dialog, setDialog] = useState<{ entry: TimetableEntry | null; weekday: number; start: string } | null>(
+  // Adding (with a copy's fields when duplicating) or editing an entry.
+  const [dialog, setDialog] = useState<{ entry: TimetableEntry | null; copy?: TimetableEntry; weekday: number; start: string } | null>(
     () => (params.get("add") === "1" ? { entry: null, weekday: 1, start: "09:00" } : null));
   const [modulesOpen, setModulesOpen] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  // The block whose popup is open, and the date it was opened on.
+  const [selected, setSelected] = useState<{ id: string; date: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [mobileDay, setMobileDay] = useState(() => dates.indexOf(today) >= 0 ? dates.indexOf(today) : 0);
 
@@ -55,7 +58,7 @@ export function TimetablePage() {
   const linkedEntry = params.get("entry");
   useEffect(() => {
     if (linkedEntry && data.data?.entries.some(entry => entry.id === linkedEntry && entry.owner === person && appliesOn(entry, anchor))) {
-      setSelected(linkedEntry);
+      setSelected({ id: linkedEntry, date: anchor });
       const day = dates.indexOf(anchor);
       if (day >= 0) setMobileDay(day);
     }
@@ -106,13 +109,13 @@ export function TimetablePage() {
   // Drag to move (whole block) or resize (bottom edge), snapped to 15 minutes.
   const [drag, setDrag] = useState<Drag | null>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const onPointerDown = (e: ReactPointerEvent, entry: TimetableEntry, mode: Drag["mode"]) => {
+  const onPointerDown = (e: ReactPointerEvent, entry: TimetableEntry, mode: Drag["mode"], date: string) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     const col = grid.current?.querySelector<HTMLElement>(".tt-day");
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     const [start, end] = entryRange(entry);
-    setDrag({ id: entry.id, mode, startY: e.clientY, startX: e.clientX, day: entry.weekday, start, end, colWidth: col?.offsetWidth ?? 120, moved: false });
+    setDrag({ id: entry.id, date, mode, startY: e.clientY, startX: e.clientX, day: entry.weekday, start, end, colWidth: col?.offsetWidth ?? 120, moved: false });
   };
   const preview = (d: Drag, x: number, y: number) => {
     const dm = snap(((y - d.startY) / hourPx) * 60);
@@ -137,7 +140,7 @@ export function TimetablePage() {
     setGhost(null);
     const entry = data.data?.entries.find((x) => x.id === d.id);
     if (!entry) return;
-    if (!d.moved) { setSelected(entry.id); return; }
+    if (!d.moved) { setSelected({ id: entry.id, date: d.date }); return; }
     if (p.day === entry.weekday && clock(p.start) === entry.start && clock(p.end) === entry.end) return;
     try {
       await api.patch(`/timetable/entries/${entry.id}`, { baseRevision: entry.revision, patch: { weekday: p.day, start: clock(p.start), end: clock(Math.min(p.end, 24 * 60 - 1)) } });
@@ -148,7 +151,7 @@ export function TimetablePage() {
 
   const remove = async (entry: TimetableEntry) => {
     try { await api.del(`/timetable/entries/${entry.id}?baseRevision=${entry.revision}`); setMessage(`Deleted ${entry.title}.`); } catch (e) { setMessage(e instanceof ApiError ? e.message : "Could not delete it."); }
-    setSelected(null);
+    closeEntry();
     await refresh();
   };
   const addSample = async () => {
@@ -162,7 +165,7 @@ export function TimetablePage() {
   const owners = ["me", ...new Set([...(people.data?.names ?? []), ...(data.data?.entries ?? []).map((e) => e.owner)].filter((n) => n !== "me"))];
   const usedModules = (data.data?.modules ?? []).filter((m) => (data.data?.entries ?? []).some((e) => e.moduleId === m.id && e.owner === person));
   const empty = data.isSuccess && !(data.data.entries ?? []).some((e) => e.owner === person);
-  const selectedEntry = selected ? data.data?.entries.find((e) => e.id === selected) ?? null : null;
+  const selectedEntry = selected ? data.data?.entries.find((e) => e.id === selected.id) ?? null : null;
   const zoneEvents = (date: string) => (events.data?.events ?? []).filter((ev) => "dateTime" in ev.start && localDateOf(ev.start.dateTime, zone) === date);
   const allDay = (date: string) => (events.data?.events ?? []).filter((ev) => "date" in ev.start && ev.start.date <= date && (!ev.end || !("date" in ev.end) || ev.end.date >= date));
   const nowMin = clockMinutes(localTimeOf(now, zone));
@@ -262,16 +265,16 @@ export function TimetablePage() {
                   const dayShift = g ? g.day - weekday : 0;
                   return (
                     <div
-                      key={e.id} className={`tt-block hue-${hue}${isClass(e.kind) ? " is-class" : " is-personal"}${en - s < 45 ? " is-short" : ""}${selected === e.id ? " is-selected" : ""}${g ? " is-ghost" : ""}`}
+                      key={e.id} className={`tt-block hue-${hue}${isClass(e.kind) ? " is-class" : " is-personal"}${en - s < 45 ? " is-short" : ""}${selected?.id === e.id ? " is-selected" : ""}${g ? " is-ghost" : ""}`}
                       style={{ top: top(s), height: Math.max(20, top(en) - top(s)), left: `calc(${(lane / n) * 100}% + 2px)`, width: `calc(${100 / n}% - 4px)`, transform: dayShift ? `translateX(calc(${dayShift} * (100% * ${n} + 4px)))` : undefined }}
                       role="button" tabIndex={0} aria-label={`${e.title}, ${WEEKDAYS[e.weekday - 1]} ${e.start} to ${e.end}`}
-                      onPointerDown={(ev) => onPointerDown(ev, e, "move")}
-                      onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setSelected(e.id); } }}
+                      onPointerDown={(ev) => onPointerDown(ev, e, "move", d)}
+                      onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setSelected({ id: e.id, date: d }); } }}
                     >
                       <strong className="tt-title">{e.title}</strong>
                       <span className="tt-time">{clock(s)} – {clock(en)}</span>
                       {en - s >= 60 ? <span className="tt-meta">{kindLabel[e.kind]}{e.location ? ` · ${e.location}` : ""}</span> : null}
-                      <span className="tt-resize" aria-hidden="true" onPointerDown={(ev) => onPointerDown(ev, e, "resize")} />
+                      <span className="tt-resize" aria-hidden="true" onPointerDown={(ev) => onPointerDown(ev, e, "resize", d)} />
                     </div>
                   );
                 })}
@@ -281,34 +284,98 @@ export function TimetablePage() {
         </div>
       </div>
 
-      {selectedEntry ? (
-        <EntryDetails entry={selectedEntry} module={selectedEntry.moduleId ? modules.get(selectedEntry.moduleId) ?? null : null}
-          onClose={closeEntry} onEdit={() => { setDialog({ entry: selectedEntry, weekday: selectedEntry.weekday, start: selectedEntry.start }); closeEntry(); }} onDelete={() => void remove(selectedEntry)} />
-      ) : null}
-      <EntryDialog open={!!dialog} entry={dialog?.entry ?? null} weekday={dialog?.weekday ?? 1} start={dialog?.start ?? "09:00"} owner={person}
+      <EntryDetails entry={selectedEntry} date={selected?.date ?? anchor} module={selectedEntry?.moduleId ? modules.get(selectedEntry.moduleId) ?? null : null} onClose={closeEntry}
+        onEdit={() => { if (selectedEntry) { setDialog({ entry: selectedEntry, weekday: selectedEntry.weekday, start: selectedEntry.start }); closeEntry(); } }}
+        onDuplicate={() => { if (selectedEntry) { setDialog({ entry: null, copy: selectedEntry, weekday: selectedEntry.weekday, start: selectedEntry.start }); closeEntry(); } }}
+        onDelete={() => { if (selectedEntry) void remove(selectedEntry); }} onSaved={refresh} />
+      <EntryDialog open={!!dialog} entry={dialog?.entry ?? null} copy={dialog?.copy ?? null} weekday={dialog?.weekday ?? 1} start={dialog?.start ?? "09:00"} owner={person}
         modules={data.data?.modules ?? []} owners={owners} onClose={() => setDialog(null)} onSaved={(text) => { setMessage(text); void refresh(); }} />
       <ModulesDialog open={modulesOpen} modules={data.data?.modules ?? []} onClose={() => setModulesOpen(false)} onChanged={() => void refresh()} />
     </section>
   );
 }
 
-function EntryDetails({ entry, module, onClose, onEdit, onDelete }: { entry: TimetableEntry; module: TimetableModule | null; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
+const longDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const dayMonth = (date: string, withYear: boolean) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+const lengthOf = (minutes: number) => {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return hours ? `${hours} hour${hours > 1 ? "s" : ""}${rest ? ` ${rest} min` : ""}` : `${rest} min`;
+};
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * A block's popup (Will, 3 December, DEC-124), after Temporal's: its kind, category and Weekly as
+ * chips; the day it was opened on, its times and length; how it repeats and which week of its
+ * dates this is; its module, place and person; its notes, added or edited in place; and Delete,
+ * Duplicate and Edit at the foot.
+ */
+function EntryDetails({ entry, date, module, onClose, onEdit, onDuplicate, onDelete, onSaved }: {
+  entry: TimetableEntry | null; date: string; module: TimetableModule | null;
+  onClose: () => void; onEdit: () => void; onDuplicate: () => void; onDelete: () => void; onSaved: () => Promise<unknown>;
+}) {
+  const [shown, setShown] = useState(entry?.id);
   const [confirm, setConfirm] = useState(false);
-  return (
-    <aside className="tt-details" role="dialog" aria-label={entry.title}>
-      <header><h2>{entry.title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
-      <p className="muted">{WEEKDAYS[entry.weekday - 1]}s, {entry.start} – {entry.end}{entry.from || entry.until ? ` · ${entry.from ?? "…"} to ${entry.until ?? "…"}` : " · every week"}</p>
-      <dl>
-        <dt>Type</dt><dd>{kindLabel[entry.kind]}</dd>
-        {module ? <><dt>Module</dt><dd><span className={`mod-dot hue-${module.hue}`} aria-hidden="true" /> {module.code} · {module.name}</dd></> : null}
-        {entry.location ? <><dt>Where</dt><dd>{entry.location}</dd></> : null}
-        <dt>Whose</dt><dd>{entry.owner === "me" ? "Me" : entry.owner}</dd>
-        {entry.notes ? <><dt>Notes</dt><dd className="tt-notes">{entry.notes}</dd></> : null}
-      </dl>
-      <footer>
-        {confirm ? <><span>Delete this entry?</span><button type="button" className="btn btn-sm btn-danger" onClick={onDelete}>Delete</button><button type="button" className="btn btn-sm" onClick={() => setConfirm(false)}>Keep</button></>
-          : <><button type="button" className="btn btn-sm btn-primary" onClick={onEdit}>Edit</button><button type="button" className="btn btn-sm" onClick={() => setConfirm(true)}>Delete</button></>}
-      </footer>
-    </aside>
-  );
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (shown !== entry?.id) { setShown(entry?.id); setConfirm(false); setDraft(null); setError(null); }
+  const saveNotes = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!entry || draft === null) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.patch(`/timetable/entries/${entry.id}`, { baseRevision: entry.revision, patch: { notes: draft.trim() || null } });
+      await onSaved();
+      setDraft(null);
+    } catch (err) { setError(err instanceof ApiError ? err.message : "Could not save the notes."); } finally { setSaving(false); }
+  };
+  const footer = !entry ? null : confirm ? <>
+    <span key="ask" className="tt-entry-confirm">Delete {entry.title} from every week?</span>
+    <button key="keep" type="button" className="btn" onClick={() => setConfirm(false)}>Keep</button>
+    <button key="sure" type="button" className="btn btn-danger" onClick={onDelete}><Icon name="trash" />Delete</button>
+  </> : <>
+    <button key="delete" type="button" className="btn tt-entry-delete" onClick={() => setConfirm(true)}><Icon name="trash" />Delete</button>
+    <button key="duplicate" type="button" className="btn" onClick={onDuplicate}><Icon name="copy" />Duplicate</button>
+    <button key="edit" type="button" className="btn btn-primary" onClick={onEdit}><Icon name="edit" />Edit</button>
+  </>;
+  let body = null;
+  if (entry) {
+    const hue = entry.hue ?? module?.hue ?? (isClass(entry.kind) ? "iris" : "teal");
+    const weeks = entry.from && entry.until ? Math.floor((Date.parse(entry.until) - Date.parse(entry.from)) / WEEK_MS) + 1 : null;
+    const week = entry.from ? Math.floor((Date.parse(date) - Date.parse(entry.from)) / WEEK_MS) + 1 : null;
+    const range = entry.from && entry.until ? `${dayMonth(entry.from, entry.from.slice(0, 4) !== entry.until.slice(0, 4))} to ${dayMonth(entry.until, true)}`
+      : entry.from ? `from ${dayMonth(entry.from, true)}` : entry.until ? `until ${dayMonth(entry.until, true)}` : "no end date";
+    body = <>
+      <div className="tt-entry-chips">
+        <span className={`tt-entry-chip is-kind hue-${hue}`}><span className="mod-dot" aria-hidden="true" />{kindLabel[entry.kind]}</span>
+        {isClass(entry.kind) ? <span className="tt-entry-chip">{categoryLabel.classes}</span> : null}
+        <span className="tt-entry-chip"><Icon name="repeat" />Weekly</span>
+      </div>
+      <ul className="tt-entry-rows">
+        <li><Icon name="clock" /><span><strong>{longDate(date)}</strong> · {entry.start} – {entry.end} <span className="muted">· {lengthOf(clockMinutes(entry.end) - clockMinutes(entry.start))}</span></span></li>
+        <li><Icon name="repeat" /><span>Every {WEEKDAYS[entry.weekday - 1]} <span className="muted">· {range}{week && weeks && week <= weeks ? ` · week ${week} of ${weeks}` : ""}</span></span></li>
+        {module ? <li><Icon name="book" /><span><span className={`mod-dot hue-${module.hue}`} aria-hidden="true" /> <strong>{module.code}</strong> · {module.name}</span></li> : null}
+        {entry.location ? <li><Icon name="pin" /><span>{entry.location}</span></li> : null}
+        <li><Icon name="person" /><span>{entry.owner === "me" ? "Me" : entry.owner}</span></li>
+      </ul>
+      <section className="tt-entry-notes" aria-labelledby="tt-entry-notes-h">
+        <h3 id="tt-entry-notes-h">Notes</h3>
+        {draft !== null ? (
+          <form className="tt-entry-notes-form" onSubmit={(event) => void saveNotes(event)} aria-label="Notes">
+            <textarea className="input textbox" aria-label="Notes" value={draft} maxLength={1000} autoFocus onChange={(event) => setDraft(event.target.value)} />
+            <div className="row">
+              <button type="button" className="btn btn-sm" onClick={() => { setDraft(null); setError(null); }}>Cancel</button>
+              <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>{saving ? "Saving…" : "Save notes"}</button>
+            </div>
+            {error ? <p className="form-error" role="alert">{error}</p> : null}
+          </form>
+        ) : entry.notes ? <p className="tt-notes">{entry.notes}</p> : <p className="muted">No notes for this {isClass(entry.kind) ? "class" : "block"} yet.</p>}
+        {draft === null ? (entry.notes
+          ? <button type="button" className="btn btn-sm" onClick={() => setDraft(entry.notes ?? "")}><Icon name="edit" />Edit notes</button>
+          : <button type="button" className="btn btn-sm btn-primary" onClick={() => setDraft("")}><Icon name="plus" />Add notes</button>) : null}
+      </section>
+    </>;
+  }
+  return <Modal open={!!entry} onClose={onClose} title={entry?.title ?? ""} className="tt-entry" footer={footer}>{body}</Modal>;
 }

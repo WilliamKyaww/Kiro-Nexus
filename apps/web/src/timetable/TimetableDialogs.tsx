@@ -29,8 +29,9 @@ const blank = (weekday: number, start: string, owner: string) => {
   };
 };
 
-export function EntryDialog({ open, entry, weekday, start, owner, modules, owners, onClose, onSaved }: {
-  open: boolean; entry: TimetableEntry | null; weekday: number; start: string; owner: string; modules: TimetableModule[]; owners: string[];
+/** Adds an entry (from a copy's fields when duplicating, DEC-124) or edits one. */
+export function EntryDialog({ open, entry, copy, weekday, start, owner, modules, owners, onClose, onSaved }: {
+  open: boolean; entry: TimetableEntry | null; copy?: TimetableEntry | null; weekday: number; start: string; owner: string; modules: TimetableModule[]; owners: string[];
   onClose: () => void; onSaved: (message: string) => void;
 }) {
   const [form, setForm] = useState(blank(weekday, start, owner));
@@ -39,11 +40,12 @@ export function EntryDialog({ open, entry, weekday, start, owner, modules, owner
   useEffect(() => {
     if (!open) return;
     setError(null);
-    setForm(entry ? {
-      title: entry.title, kind: entry.kind, moduleId: entry.moduleId ?? "", owner: entry.owner, weekday: entry.weekday, start: entry.start, end: entry.end,
-      location: entry.location ?? "", notes: entry.notes ?? "", from: entry.from ?? "", until: entry.until ?? "", hue: entry.hue,
+    const from = entry ?? copy;
+    setForm(from ? {
+      title: from.title, kind: from.kind, moduleId: from.moduleId ?? "", owner: from.owner, weekday: from.weekday, start: from.start, end: from.end,
+      location: from.location ?? "", notes: from.notes ?? "", from: from.from ?? "", until: from.until ?? "", hue: from.hue,
     } : blank(weekday, start, owner));
-  }, [open, entry, weekday, start, owner]);
+  }, [open, entry, copy, weekday, start, owner]);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();

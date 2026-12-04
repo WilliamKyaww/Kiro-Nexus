@@ -2135,3 +2135,25 @@ the type as a separate choice and the category optional.)
   Social, Wellbeing, Life admin, Work or Other. There is no Study category, although the
   question put to Will listed one. The category shows as a chip beside the job's name. It is
   optional in the schema (`category`), so existing jobs read unchanged.
+
+## DEC-124: A timetable block opens a popup, as Temporal's
+
+3 December 2026 (Claude Code, Opus 5.5, at Will's request: "May be a full popup is better for
+the Timetable page when clicking onto a block rather than just something on the bottom right.
+Copy Temporal's UI where relevant and applicable", with a screenshot of Temporal's class popup.)
+- **A centred popup** replaces the small panel in the bottom right corner. It is named by the
+  block's title, closes with Escape, the close button or a click outside, and gives focus back
+  to the block.
+- **Chips** under the title: the kind in the block's colour (Lecture, Gym…), Classes for a
+  class, and Weekly.
+- **Rows led by icons**: the date the block was opened on with its times and length ("Monday
+  30 November · 09:15 – 10:45 · 1 hour 30 min"); how it repeats, with its dates and, when it
+  has both, which week this is ("Every Monday · 28 September to 11 December 2026 · week 10 of
+  11"); the module's code and name; the place; and whose block it is.
+- **Notes** on their own fill: the block's notes, or "No notes for this class yet." Add notes
+  (or Edit notes) writes them in place, with Cancel and Save notes, without opening the form.
+  Temporal's notes are separate documents; a block's notes stay one text field here.
+- **The foot**: Delete on its own at the left, in red, then Duplicate and Edit. Delete asks
+  first ("Delete … from every week?", Keep or Delete). Duplicate opens Add to your timetable
+  filled from the block, so nothing is added until Add to timetable.
+- Temporal's module link is left out: Nexus has no page per module.

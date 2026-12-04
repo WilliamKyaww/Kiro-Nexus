@@ -51,15 +51,30 @@
 .tt-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
 .tt-event { --hue: var(--ink-3); border-style: dashed; border-left-style: solid; background: var(--surface); cursor: default; }
 
-.tt-details { position: fixed; z-index: 35; right: 24px; bottom: 24px; width: min(340px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--grid); border-radius: 12px; background: var(--raised); box-shadow: var(--pop); }
-.tt-details header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.tt-details h2 { margin: 2px 0 4px; font-size: 15px; }
-.tt-details p { margin: 0 0 10px; font-size: 12.5px; }
-.tt-details dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; font-size: 13px; }
-.tt-details dt { color: var(--ink-3); }
-.tt-details dd { display: flex; align-items: center; gap: 6px; margin: 0; }
+/* A block's popup (Will, 3 December, DEC-124), after Temporal's: chips, rows led by icons, the
+   notes on their own fill, and Delete apart from Duplicate and Edit at the foot. */
+.tt-entry { width: min(520px, calc(100vw - 32px)); }
+.tt-entry .modal-head h2 { font-size: 18px; }
+.tt-entry-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.tt-entry-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--fill-2); color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.tt-entry-chip .i { width: 13px; height: 13px; }
+.tt-entry-chip.is-kind { background: color-mix(in srgb, var(--hue) 16%, var(--raised)); color: color-mix(in srgb, var(--hue) 72%, var(--ink)); }
+.tt-entry-chip .mod-dot { width: 8px; height: 8px; }
+.tt-entry-rows { display: grid; gap: 11px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 13.5px; }
+.tt-entry-rows li { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 12px; overflow-wrap: anywhere; }
+.tt-entry-rows li > .i { width: 16px; height: 16px; margin-top: 1px; color: var(--ink-3); }
+.tt-entry-rows .mod-dot { vertical-align: 0; }
+.tt-entry-notes { display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--fill-2); }
+.tt-entry-notes .btn:not(.btn-primary, .btn-danger, .btn-ghost) { background: var(--fill-3); }
+.tt-entry-notes .btn:not(.btn-primary, .btn-danger, .btn-ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 15%, var(--panel)); }
+.tt-entry-notes h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.tt-entry-notes p { margin: 0; font-size: 13px; }
+.tt-entry-notes-form { display: grid; gap: 8px; justify-self: stretch; }
+.tt-entry-notes-form .row { justify-content: flex-end; gap: 6px; }
 .tt-notes { white-space: pre-wrap; }
-.tt-details footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tt-entry .modal-foot { align-items: center; }
+.tt-entry-delete { margin-inline-end: auto; color: var(--bad); }
+.tt-entry-confirm { margin-inline-end: auto; font-size: 13px; }
 
 .tt-modules { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
 .tt-modules li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--grid); border-radius: 9px; }

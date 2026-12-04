@@ -76,11 +76,27 @@ test("timetable: the sample week, a class added from a slot, filters, the person
   await page.getByLabel("Whose timetable").selectOption("Hein");
   await expect(grid.getByRole("button", { name: /^Café shift, Wednesday 17:00/ })).toBeVisible();
   await page.getByLabel("Whose timetable").selectOption("me");
+  // A block's popup (DEC-124): its chips and times, notes added in place, Duplicate and Delete.
   await grid.getByRole("button", { name: /^Fictional study group/ }).click();
   const details = page.getByRole("dialog", { name: "Fictional study group" });
+  for (const text of ["Tutorial", "Classes", "Weekly", "14:00 – 15:00", "1 hour", "Every Wednesday", "No notes for this class yet."]) await expect(details).toContainText(text);
+  await details.getByRole("button", { name: "Add notes" }).click();
+  await details.getByRole("textbox", { name: "Notes" }).fill("Fictional problem sheet 4.");
+  await details.getByRole("button", { name: "Save notes" }).click();
+  await expect(details.getByText("Fictional problem sheet 4.")).toBeVisible();
+  const noted = JSON.parse(await readFile(join(base, "ws", ".nexus", "timetable.json"), "utf8"));
+  expect(noted.entries.find((e: { title: string }) => e.title === "Fictional study group").notes).toBe("Fictional problem sheet 4.");
+  await details.getByRole("button", { name: "Duplicate" }).click();
+  await expect(form.getByLabel("Title")).toHaveValue("Fictional study group");
+  await expect(form.getByLabel("Notes")).toHaveValue("Fictional problem sheet 4.");
+  await form.getByLabel("Title").fill("Fictional revision group");
+  await page.getByRole("button", { name: "Add to timetable" }).click();
+  await expect(grid.getByRole("button", { name: /^Fictional revision group, Wednesday 14:00 to 15:00/ })).toBeVisible();
+  await grid.getByRole("button", { name: /^Fictional study group/ }).click();
   await details.getByRole("button", { name: "Delete" }).click();
   await details.getByRole("button", { name: "Delete" }).click();
   await expect(grid.getByRole("button", { name: /^Fictional study group/ })).toHaveCount(0);
+  await expect(grid.getByRole("button", { name: /^Fictional revision group/ })).toHaveCount(1);
 
   // Full schedule adds calendar events beside the timetable.
   await api("POST", "/events", { title: "Fictional venue visit", start: { dateTime: new Date().toISOString().slice(0, 10) + "T08:00:00.000Z", timeZone: "Europe/London" }, end: null });
