@@ -117,11 +117,13 @@ export function GraphPage() {
   const [lit, setLit] = useState<{ key: string; nodes: ReadonlySet<string> } | null>(null);
   const clearLit = useCallback(() => setLit(null), []);
 
-  // The layout covers every node, so the filters hide nodes without moving the others.
-  const ids = useMemo(() => model?.items.map((i) => i.id) ?? [], [model]);
+  // The layout covers what the switches show (DEC-135), so a hidden kind leaves no hole: turning
+  // one on or off re-forms the drawing from where it is. A search only hides, so typing never
+  // moves the drawing. Each cluster's members are drawn together.
+  const ids = useMemo(() => (model ? visibleItems(model, { issues: settings.issues, unlinked: settings.unlinked }).map((i) => i.id) : []), [model, settings.issues, settings.unlinked]);
   const forces = useMemo(() => ({ centre: settings.centre, repel: settings.repel, link: settings.linkForce, distance: settings.linkDistance }),
     [settings.centre, settings.repel, settings.linkForce, settings.linkDistance]);
-  const live = useSimulation(ids, model?.pairs ?? [], forces, { animate: !reduced });
+  const live = useSimulation(ids, model?.pairs ?? [], forces, { animate: !reduced, groups: clustering?.of });
   const canAnimate = !reduced && ids.length <= ANIMATE_UP_TO;
   // On a narrow screen the drawing is turned to portrait, x for y.
   const shown = useMemo(() => {

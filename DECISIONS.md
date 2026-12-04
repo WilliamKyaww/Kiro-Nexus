@@ -1441,7 +1441,8 @@ prettier", after a YouTube walkthrough of Obsidian's graph view).
   words): plain words match a title, path, key or tag. Animate builds the drawing outward from
   the most linked nodes, not in the order files were created.
 - **Superseded in part.** DEC-060 replaces the Tags point and the Not taken from Obsidian
-  point.
+  point, and DEC-135 the layout point: the Issues and Unlinked notes switches re-form the
+  drawing, while a search still only hides.
 
 ## DEC-060: The graph searches the notes' text, and #tags in the text are tags
 
@@ -2446,3 +2447,30 @@ that the demo can be easier". Will chose one button per page, each filling just 
 - **The composer's placeholder** no longer names the kickoff sample in every workspace: Ask
   says "Ask about your notes, issues and projects", and Edit "Describe the change to your notes
   or issues".
+
+## DEC-135: The graph laid out and drawn after a side-by-side look at Manuscript's
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "Please compare Manuscript's graph in
+detail. Then look at ours. Create a list of everything that's different in a detail granular
+fashion… why our graph looks ugly compared to Manuscript's when on the same workspace vault
+(unlinked notes removed)". Will chose a list and the changes, each change in its own commit.)
+- **How it was compared.** Claude Code ran Manuscript with a throwaway profile on a copy of the
+  making-of sample, opened its graph with unlinked notes hidden, and took screenshots of its window
+  as opened, hovered and zoomed, beside Nexus's graph of the same copy at the same size. Nothing
+  of Manuscript's was read (DEC-116). `docs/design/graph-comparison-2026-12-04.md` lists every
+  difference found and what became of it.
+- **The layout is a velocity simulation in an open plane**, as d3-force and Obsidian's graph are,
+  in place of Fruchterman and Reingold's inside the box. Every node pushes every other away,
+  computed with Barnes and Hut's quadtree, a well-linked node a little harder. A link pulls its
+  ends to a rest length, more weakly between well-linked nodes, and the end with fewer links
+  moves more. Each cluster's members are drawn gently towards the cluster's middle. A pull to the
+  middle, a little harder up and down, gives the drawing the box's shape, and the result is
+  fitted to the box. With the old layout, a cluster linked to a hub sat on the hub and pushed the
+  hub's own notes out into a ring round it (Repository index in the sample); each cluster now has
+  a place of its own, and a hub's notes gather round it. The same graph still gives the same
+  drawing, 500 nodes still lay out in well under the 1.5 s the tests allow, and drags, warm starts,
+  the opening glide and Animate work as before.
+- **The layout covers what the switches show.** With Issues or Unlinked notes off, those nodes no
+  longer keep their places in the layout, so the drawing has no holes where they were and fills
+  the canvas. Turning a switch re-forms the drawing from where it is. A search still only hides,
+  so typing never moves the drawing. This replaces DEC-059's layout point.

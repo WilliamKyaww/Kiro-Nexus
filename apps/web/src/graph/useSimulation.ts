@@ -5,7 +5,7 @@
 // built. With reduced motion, or for a large graph, a layout the page starts settles at once
 // instead; a drag still moves the nodes it pulls.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { type Forces, layoutSize, type Point, Simulation } from "./layout";
+import { type Forces, type Point, Simulation } from "./layout";
 
 /** Above this many nodes a layout settles at once, as before, to keep the page quick. */
 export const ANIMATE_UP_TO = 300;
@@ -93,12 +93,16 @@ export function creationOrder(ids: readonly string[], pairs: ReadonlyArray<reado
   return order;
 }
 
-export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<readonly [string, string]>, forces: Forces, options: { animate: boolean }): LiveLayout {
+export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<readonly [string, string]>, forces: Forces,
+  options: { animate: boolean; groups?: ReadonlyMap<string, number> }): LiveLayout {
   const animate = options.animate && ids.length <= ANIMATE_UP_TO;
   const [, render] = useReducer((n: number) => n + 1, 0);
   const signature = useMemo(() => `${ids.join("\n")}\u0001${pairs.map(([a, b]) => `${a}\u0000${b}`).join("\n")}`, [ids, pairs]);
   const forcesRef = useRef(forces);
   forcesRef.current = forces;
+  // The clusters come from the same graph as the ids, so a new graph brings its own.
+  const groupsRef = useRef(options.groups);
+  groupsRef.current = options.groups;
   /** The simulation on screen: the one for this graph, or Animate's replay of it. */
   const live = useRef<Simulation | null>(null);
   const auto = useRef(true);
@@ -114,18 +118,14 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
   const cached = useRef<{ s: Simulation | null; v: number; positions: Map<string, Point> }>({ s: null, v: -1, positions: new Map() });
 
   // A new graph: start warm from the last drawing where there was one, otherwise from scratch.
+  // The plane has no box round it (DEC-135), so the last positions carry over as they are.
   const made = useMemo(() => {
-    const last = live.current;
-    let from: Map<string, Point> | undefined;
-    if (last) {
-      const size = layoutSize(new Set(ids).size);
-      const sx = size.width / last.width, sy = size.height / last.height;
-      from = new Map([...last.raw()].map(([id, p]) => [id, { x: p.x * sx, y: p.y * sy }]));
-    }
+    const from = live.current?.raw();
     // A dropped node still in the graph stays put in the new layout too.
-    const pinned = new Map([...held.current].flatMap((id) => (from?.has(id) ? [[id, from.get(id)!] as const] : [])));
-    held.current = new Set(pinned.keys());
-    const s = new Simulation(ids, pairs, { forces: forcesRef.current, from, heat: 0.5, pinned });
+    const kept = [...held.current].filter((id) => from?.has(id));
+    held.current = new Set(kept);
+    const s = new Simulation(ids, pairs, { forces: forcesRef.current, from, heat: 0.5, groups: groupsRef.current });
+    for (const id of kept) s.hold(id);
     opening.current = null;
     if (animate && !ids.some((id) => from?.has(id))) {
       s.coolTo(SHOWN_HEAT);
@@ -212,7 +212,7 @@ export function useSimulation(ids: readonly string[], pairs: ReadonlyArray<reado
     if (!animate) { s.settle(); version.current++; render(); }
   }, [animate]);
   const replay = useCallback((created?: Readonly<Record<string, string>>) => {
-    const s = new Simulation(ids, pairs, { forces: forcesRef.current });
+    const s = new Simulation(ids, pairs, { forces: forcesRef.current, groups: groupsRef.current });
     live.current = s;
     held.current.clear();
     opening.current = null;

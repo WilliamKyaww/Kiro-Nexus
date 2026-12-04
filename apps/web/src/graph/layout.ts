@@ -1,14 +1,20 @@
 // A deterministic force-directed layout for the graph (wireframe features, Requirement 12.6;
 // design, "Stream D"), run as a simulation the page can step once per frame (after Obsidian's
-// live graph). No dependency: a simulation after Fruchterman and Reingold, with
-// - starting positions from a hash of each node id, so the same workspace gives the same drawing;
-// - a fixed number of iterations and a cooling step limit;
-// - repulsion (k² / d) only between nodes in neighbouring cells of a uniform grid, so 500 nodes
-//   stay fast;
-// - a spring along each link with a rest length, and a gentle pull to the centre so unlinked
-//   nodes stay in view;
+// live graph). No dependency. Since DEC-135 (Will, 4 December 2026: "why our graph looks ugly
+// compared to Manuscript's") it is a velocity simulation in an open plane, as d3-force and
+// Obsidian's graph are, instead of Fruchterman and Reingold's inside the box:
+// - starting places on a sunflower spiral, each node's turn fixed by a hash of its id, so the same
+//   workspace gives the same drawing;
+// - every node pushes every other away, computed by Barnes and Hut's quadtree so 500 nodes stay
+//   fast, a well-linked node a little harder, so hubs and their clusters keep apart;
+// - a spring along each link with a rest length, weaker between well-linked nodes, moving the
+//   less linked end more, so a hub's notes gather round it in a disc rather than a ring;
+// - with the page's clusters, a gentle pull of each member towards its cluster's middle, so each
+//   colour has a place of its own;
+// - a pull to the middle, a little harder up and down, so the drawing takes the box's shape;
 // - four forces the user can tune: centre, repel, link strength and link distance;
-// - the result centred and enlarged (at most 3 times) to fill the box.
+// - a fixed number of iterations as the heat falls to nothing, with each speed damped;
+// - the result fitted to the box: centred, and scaled to fill the space inside the padding.
 // Nodes and edges are put in a fixed order first, so the input's order does not matter either.
 // The page can also start from earlier positions (a warm start), pin a node being dragged and
 // heat the simulation again.
@@ -35,16 +41,27 @@ export interface LayoutOptions {
   forces?: Forces;
 }
 export interface SimulationOptions extends LayoutOptions {
-  /** Earlier positions, in the simulation's own space (`Simulation.raw()`), to start from. */
+  /** Earlier positions, in the simulation's own plane (`Simulation.raw()`), to start from. */
   from?: ReadonlyMap<string, Point>;
   /** How hot a warm start begins, from 0 (still) to 1 (a full layout). */
   heat?: number;
-  /** Nodes held still throughout, at points in the simulation space (the local graph's note). */
+  /** Nodes held still throughout, at points of the drawing's box (the local graph's note). */
   pinned?: ReadonlyMap<string, Point>;
+  /** Each node's cluster: the members of one are drawn together. Nodes not in it belong to none. */
+  groups?: ReadonlyMap<string, number>;
 }
 export interface Layout { width: number; height: number; positions: Map<string, Point> }
 
-export const LAYOUT_DEFAULTS = { padding: 48, iterations: 300, ratio: 1.63, minWidth: 880, areaPerNode: 6000, fit: 3 } as const;
+/** `fit` is the most a drawing is enlarged to fill its box, so two linked notes are not drawn at its far sides. */
+export const LAYOUT_DEFAULTS = { padding: 48, iterations: 300, ratio: 1.63, minWidth: 880, areaPerNode: 6000, fit: 6 } as const;
+
+/**
+ * The plane's own units, at the default forces: a link's rest length, a node's push, how much more
+ * a well-linked node pushes (by its links plus one, to this power), the pull to the middle, how
+ * much harder that pull is up and down than the box's shape alone asks, the pull to a cluster's
+ * middle, the share of its speed a node loses each step, and Barnes and Hut's θ.
+ */
+export const PLANE = { distance: 30, charge: 45, chargeByLinks: 0.5, centre: 0.12, squash: 0.7, cluster: 0.15, damping: 0.4, theta: 0.9 } as const;
 
 /** A landscape box that grows with the number of nodes: 880 × 540 up to about 30 nodes. */
 export function layoutSize(nodes: number): { width: number; height: number } {
@@ -74,8 +91,88 @@ function random(seed: number): () => number {
   };
 }
 
-const add = (a: Float64Array, i: number, v: number) => { a[i] = a[i]! + v; };
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+/** A small fixed nudge for two points on one spot, so they part the same way every time. */
+const nudge = (a: number, b: number): [number, number] => [1e-3 * ((((a * 31 + b * 17) % 13) - 6) || 1), 1e-3 * ((((a * 7 + b * 29) % 11) - 5) || 1)];
+
+/**
+ * Barnes and Hut's quadtree, built afresh each step: every cell knows the total push of the nodes
+ * inside it and where that push is centred, so a far cell acts as one node.
+ */
+class QuadTree {
+  readonly x0: number[] = [];
+  readonly y0: number[] = [];
+  readonly size: number[] = [];
+  /** Four children per cell, -1 where there is none. */
+  readonly kids: number[] = [];
+  /** The one node a leaf holds, or -1. */
+  readonly node: number[] = [];
+  /** Nodes on the very spot of a leaf's node, after the tree is as deep as it goes. */
+  readonly extra = new Map<number, number[]>();
+  readonly charge: number[] = [];
+  readonly cx: number[] = [];
+  readonly cy: number[] = [];
+
+  constructor(private readonly x: Float64Array, private readonly y: Float64Array, private readonly push: Float64Array) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < x.length; i++) {
+      minX = Math.min(minX, x[i]!); maxX = Math.max(maxX, x[i]!);
+      minY = Math.min(minY, y[i]!); maxY = Math.max(maxY, y[i]!);
+    }
+    this.cell(minX, minY, Math.max(maxX - minX, maxY - minY, 1) * 1.0001);
+    for (let i = 0; i < x.length; i++) this.insert(i);
+    this.total(0);
+  }
+
+  isLeaf(c: number): boolean { return this.kids[4 * c] === -1 && this.kids[4 * c + 1] === -1 && this.kids[4 * c + 2] === -1 && this.kids[4 * c + 3] === -1; }
+
+  private cell(x0: number, y0: number, size: number): number {
+    this.x0.push(x0); this.y0.push(y0); this.size.push(size);
+    this.kids.push(-1, -1, -1, -1); this.node.push(-1);
+    this.charge.push(0); this.cx.push(0); this.cy.push(0);
+    return this.size.length - 1;
+  }
+
+  /** The child of `c` that the point lies in, made if need be. */
+  private child(c: number, i: number): number {
+    const half = this.size[c]! / 2;
+    const right = this.x[i]! >= this.x0[c]! + half ? 1 : 0, below = this.y[i]! >= this.y0[c]! + half ? 1 : 0;
+    const k = 4 * c + 2 * below + right;
+    if (this.kids[k] === -1) this.kids[k] = this.cell(this.x0[c]! + right * half, this.y0[c]! + below * half, half);
+    return this.kids[k]!;
+  }
+
+  private insert(i: number): void {
+    let c = 0;
+    for (let depth = 0; ; depth++) {
+      if (this.isLeaf(c)) {
+        const held = this.node[c]!;
+        if (held === -1) { this.node[c] = i; return; }
+        if (depth > 48) { this.extra.set(c, [...(this.extra.get(c) ?? []), i]); return; }
+        this.node[c] = -1;
+        this.node[this.child(c, held)] = held;
+      }
+      c = this.child(c, i);
+    }
+  }
+
+  private total(c: number): void {
+    let q = 0, sx = 0, sy = 0;
+    for (const i of [this.node[c]!, ...(this.extra.get(c) ?? [])]) {
+      if (i < 0) continue;
+      q += this.push[i]!; sx += this.push[i]! * this.x[i]!; sy += this.push[i]! * this.y[i]!;
+    }
+    for (let k = 0; k < 4; k++) {
+      const kid = this.kids[4 * c + k]!;
+      if (kid < 0) continue;
+      this.total(kid);
+      q += this.charge[kid]!; sx += this.charge[kid]! * this.cx[kid]!; sy += this.charge[kid]! * this.cy[kid]!;
+    }
+    this.charge[c] = q;
+    this.cx[c] = q ? sx / q : this.x0[c]!;
+    this.cy[c] = q ? sy / q : this.y0[c]!;
+  }
+}
 
 export class Simulation {
   readonly width: number;
@@ -84,10 +181,15 @@ export class Simulation {
   private readonly index: Map<string, number>;
   private readonly x: Float64Array;
   private readonly y: Float64Array;
+  private readonly vx: Float64Array;
+  private readonly vy: Float64Array;
+  /** Each node's number of links. */
+  private readonly degree: Float64Array;
   private readonly links: ReadonlyArray<readonly [number, number]>;
+  /** Each cluster of two or more, as node indices, largest first. */
+  private readonly clusters: ReadonlyArray<readonly number[]>;
   private readonly box: { left: number; right: number; top: number; bottom: number; cx: number; cy: number };
   private readonly iterations: number;
-  private readonly start: number;
   private forces: Forces;
   private step = 0;
   private readonly pinned = new Set<number>();
@@ -108,8 +210,8 @@ export class Simulation {
     this.index = new Map(order.map((id, i) => [id, i]));
     this.x = new Float64Array(n);
     this.y = new Float64Array(n);
-    const { left, right, top, bottom } = this.box;
-    this.start = Math.min(right - left, bottom - top) / 8;
+    this.vx = new Float64Array(n);
+    this.vy = new Float64Array(n);
     // Each undirected pair once, self-links and unknown ids dropped, in a fixed order.
     const pairs = new Set<number>();
     for (const [a, b] of edges) {
@@ -118,32 +220,49 @@ export class Simulation {
       pairs.add(Math.min(i, j) * n + Math.max(i, j));
     }
     this.links = [...pairs].sort((p, q) => p - q).map((p) => [Math.floor(p / n), p % n] as const);
+    this.degree = new Float64Array(n);
+    for (const [i, j] of this.links) { this.degree[i] = this.degree[i]! + 1; this.degree[j] = this.degree[j]! + 1; }
+    // Clusters by their members, whatever numbers the caller gave them.
+    const byCluster = new Map<number, number[]>();
+    order.forEach((id, i) => {
+      const c = options.groups?.get(id);
+      if (c === undefined) return;
+      if (!byCluster.has(c)) byCluster.set(c, []);
+      byCluster.get(c)!.push(i);
+    });
+    this.clusters = [...byCluster.values()].filter((m) => m.length > 1).sort((a, b) => b.length - a.length || a[0]! - b[0]!);
 
+    // Starting places on a sunflower spiral, as d3-force's are, in an order fixed by the ids' hashes.
+    const spiral = [...order.keys()].sort((a, b) => hash(order[a]!) - hash(order[b]!) || a - b);
+    spiral.forEach((i, turn) => {
+      const r = 10 * Math.sqrt(0.5 + turn), angle = turn * Math.PI * (3 - Math.sqrt(5));
+      this.x[i] = r * Math.cos(angle);
+      this.y[i] = r * Math.sin(angle);
+    });
     const from = options.from;
     const placed = new Array<boolean>(n).fill(false);
     order.forEach((id, i) => {
       const p = from?.get(id);
-      if (p) { this.x[i] = clamp(p.x, left, right); this.y[i] = clamp(p.y, top, bottom); placed[i] = true; return; }
-      const next = random(hash(id));
-      this.x[i] = left + next() * (right - left);
-      this.y[i] = top + next() * (bottom - top);
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { this.x[i] = p.x; this.y[i] = p.y; placed[i] = true; }
     });
-    if (from && placed.some(Boolean)) {
+    if (placed.some(Boolean)) {
       // A node new to a warm start begins beside a neighbour that was already placed.
       for (const [i, j] of this.links) {
         const [fresh, known] = placed[i] && !placed[j] ? [j, i] : placed[j] && !placed[i] ? [i, j] : [-1, -1];
         if (fresh < 0) continue;
         const next = random(hash(order[fresh]!));
-        this.x[fresh] = clamp(this.x[known]! + (next() - 0.5) * this.start, left, right);
-        this.y[fresh] = clamp(this.y[known]! + (next() - 0.5) * this.start, top, bottom);
+        this.x[fresh] = this.x[known]! + (next() - 0.5) * PLANE.distance;
+        this.y[fresh] = this.y[known]! + (next() - 0.5) * PLANE.distance;
         placed[fresh] = true;
       }
       this.heat(options.heat ?? 0.4);
     }
+    // A point of the box, taken as the plane's middle at its own scale.
     for (const [id, p] of options.pinned ?? []) {
       const i = this.index.get(id);
       if (i === undefined) continue;
-      this.x[i] = clamp(p.x, left, right); this.y[i] = clamp(p.y, top, bottom);
+      this.x[i] = p.x - this.box.cx;
+      this.y[i] = p.y - this.box.cy;
       this.pinned.add(i);
     }
   }
@@ -164,78 +283,93 @@ export class Simulation {
     const n = this.ids.length;
     if (this.done) return false;
     if (n < 2) { this.step = this.iterations; return false; }
-    const { x, y, box: { left, right, top, bottom, cx, cy } } = this;
-    const { width, height } = this;
+    const { x, y, vx, vy, degree } = this;
     const f = this.forces;
-    const k = 0.75 * Math.sqrt(((right - left) * (bottom - top)) / n); // the ideal distance
-    const k2 = k * k * (f.repel / DEFAULT_FORCES.repel);
-    const reach = 2 * k; // repulsion is ignored beyond this, which the grid relies on
-    const gravity = (k / Math.max(right - left, bottom - top)) * (f.centre / DEFAULT_FORCES.centre);
-    const rest = 0.5 * k * (f.distance / DEFAULT_FORCES.distance);
-    const aspect = (right - left) / Math.max(1, bottom - top);
-    const cols = Math.max(1, Math.ceil(width / reach)), rows = Math.max(1, Math.ceil(height / reach));
-    const dx = new Float64Array(n), dy = new Float64Array(n);
-    const head = new Int32Array(cols * rows).fill(-1), nextInCell = new Int32Array(n), cellOf = new Int32Array(n);
+    // The heat, from 1 down to nothing: every force is scaled by it.
+    const alpha = 1 - this.step / this.iterations;
 
-    for (let i = n - 1; i >= 0; i--) {
-      const c = Math.min(cols - 1, Math.max(0, Math.floor(x[i]! / reach)));
-      const r = Math.min(rows - 1, Math.max(0, Math.floor(y[i]! / reach)));
-      cellOf[i] = r * cols + c;
-      nextInCell[i] = head[r * cols + c]!;
-      head[r * cols + c] = i;
+    // Links: each pulls its ends towards its rest length. Between well-linked nodes it is weaker,
+    // and the end with fewer links moves more (d3-force's link strength and bias).
+    const rest = PLANE.distance * (f.distance / DEFAULT_FORCES.distance);
+    if (f.link > 0) {
+      for (const [i, j] of this.links) {
+        let ex = x[j]! + vx[j]! - x[i]! - vx[i]!, ey = y[j]! + vy[j]! - y[i]! - vy[i]!;
+        let d = Math.sqrt(ex * ex + ey * ey);
+        if (d < 1e-9) { [ex, ey] = nudge(i, j); d = Math.sqrt(ex * ex + ey * ey); }
+        const pull = ((d - rest) / d) * alpha * f.link / Math.min(degree[i]!, degree[j]!);
+        ex *= pull; ey *= pull;
+        const share = degree[i]! / (degree[i]! + degree[j]!);
+        vx[j] = vx[j]! - ex * share; vy[j] = vy[j]! - ey * share;
+        vx[i] = vx[i]! + ex * (1 - share); vy[i] = vy[i]! + ey * (1 - share);
+      }
     }
-    // Repulsion: each pair within reach once (j > i), from the 3 × 3 cells around i.
-    if (k2 > 0) {
+
+    // Every pair pushes apart, by the quadtree: a cell far enough away (its size over its distance
+    // under θ) pushes as one node.
+    const strength = PLANE.charge * (f.repel / DEFAULT_FORCES.repel);
+    if (strength > 0) {
+      const push = new Float64Array(n);
+      for (let i = 0; i < n; i++) push[i] = strength * (1 + degree[i]!) ** PLANE.chargeByLinks;
+      const tree = new QuadTree(x, y, push);
+      const theta2 = PLANE.theta * PLANE.theta;
+      const stack: number[] = [];
       for (let i = 0; i < n; i++) {
-        const c = cellOf[i]! % cols, r = Math.floor(cellOf[i]! / cols);
-        for (let rr = Math.max(0, r - 1); rr <= Math.min(rows - 1, r + 1); rr++) {
-          for (let cc = Math.max(0, c - 1); cc <= Math.min(cols - 1, c + 1); cc++) {
-            for (let j = head[rr * cols + cc]!; j !== -1; j = nextInCell[j]!) {
-              if (j <= i) continue;
-              let ex = x[i]! - x[j]!, ey = y[i]! - y[j]!;
-              let d2 = ex * ex + ey * ey;
-              if (d2 < 1e-6) {
-                // Two nodes on one spot: part them in a direction fixed by their indices.
-                ex = ((i * 31 + j * 17) % 13) - 6 || 1; ey = ((i * 7 + j * 29) % 11) - 5 || 1;
-                d2 = ex * ex + ey * ey;
-              }
-              if (d2 >= reach * reach) continue;
-              const d = Math.sqrt(d2);
-              const push = k2 / d / d;
-              add(dx, i, ex * push); add(dy, i, ey * push);
-              add(dx, j, -ex * push); add(dy, j, -ey * push);
-            }
+        if (this.pinned.has(i)) continue;
+        stack.length = 0;
+        stack.push(0);
+        while (stack.length) {
+          const c = stack.pop()!;
+          let q = tree.charge[c]!;
+          if (!q) continue;
+          const leaf = tree.isLeaf(c);
+          let ex = tree.cx[c]! - x[i]!, ey = tree.cy[c]! - y[i]!;
+          let d2 = ex * ex + ey * ey;
+          const w = tree.size[c]!;
+          if (!leaf && (w * w) / theta2 >= d2) {
+            for (let k = 0; k < 4; k++) { const kid = tree.kids[4 * c + k]!; if (kid >= 0) stack.push(kid); }
+            continue;
           }
+          if (leaf && (tree.node[c] === i || tree.extra.get(c)?.includes(i))) {
+            // A leaf holding this node: only the others on its spot push it.
+            q -= push[i]!;
+            if (q <= 1e-12) continue;
+            [ex, ey] = nudge(i, c);
+            d2 = ex * ex + ey * ey;
+          }
+          if (d2 < 1e-12) { [ex, ey] = nudge(i, c); d2 = ex * ex + ey * ey; }
+          // Closer than one unit, the push stops growing as fast (d3-force's distanceMin).
+          if (d2 < 1) d2 = Math.sqrt(d2);
+          const k = (q * alpha) / d2;
+          vx[i] = vx[i]! - ex * k;
+          vy[i] = vy[i]! - ey * k;
         }
       }
     }
-    // Attraction along edges: a linear spring towards its rest length, which with the repulsion
-    // keeps linked nodes a little over k apart. Fruchterman and Reingold's d² / k pulls a
-    // well-connected graph into a tight ball, so it is not used.
-    if (f.link > 0) {
-      for (const [i, j] of this.links) {
-        const ex = x[i]! - x[j]!, ey = y[i]! - y[j]!;
-        const d = Math.sqrt(ex * ex + ey * ey) || 1;
-        const pull = f.link * Math.max(0, 1 - rest / d);
-        add(dx, i, -ex * pull); add(dy, i, -ey * pull);
-        add(dx, j, ex * pull); add(dy, j, ey * pull);
-      }
-    }
-    // The pull to the centre, stronger across the box's shorter side.
+
+    // The pull to the middle, harder up and down so the drawing takes the box's landscape shape.
+    const centre = PLANE.centre * (f.centre / DEFAULT_FORCES.centre) * alpha;
+    const squash = PLANE.squash * ((this.box.right - this.box.left) / Math.max(1, this.box.bottom - this.box.top));
     for (let i = 0; i < n; i++) {
-      add(dx, i, -gravity * (x[i]! - cx));
-      add(dy, i, -gravity * aspect * (y[i]! - cy));
+      vx[i] = vx[i]! - x[i]! * centre;
+      vy[i] = vy[i]! - y[i]! * centre * squash;
     }
-    // Move each node at most the temperature, which cools to a small floor. A pinned node stays.
-    const t = this.start * Math.max(0.02, 1 - this.step / this.iterations);
+
+    // Each cluster's members drawn a little towards its middle.
+    for (const members of this.clusters) {
+      let mx = 0, my = 0;
+      for (const i of members) { mx += x[i]!; my += y[i]!; }
+      mx /= members.length; my /= members.length;
+      const pull = PLANE.cluster * alpha;
+      for (const i of members) { vx[i] = vx[i]! + (mx - x[i]!) * pull; vy[i] = vy[i]! + (my - y[i]!) * pull; }
+    }
+
+    // Move, losing part of each speed. A pinned node stays where it is.
     for (let i = 0; i < n; i++) {
-      if (this.pinned.has(i)) continue;
-      const len = Math.sqrt(dx[i]! * dx[i]! + dy[i]! * dy[i]!);
-      if (len > 0) {
-        const m = Math.min(len, t) / len;
-        x[i] = Math.min(right, Math.max(left, x[i]! + dx[i]! * m));
-        y[i] = Math.min(bottom, Math.max(top, y[i]! + dy[i]! * m));
-      }
+      if (this.pinned.has(i)) { vx[i] = 0; vy[i] = 0; continue; }
+      vx[i] = vx[i]! * (1 - PLANE.damping);
+      vy[i] = vy[i]! * (1 - PLANE.damping);
+      x[i] = x[i]! + vx[i]!;
+      y[i] = y[i]! + vy[i]!;
     }
     this.step++;
     return !this.done;
@@ -251,12 +385,12 @@ export class Simulation {
     return this;
   }
 
-  /** Positions in the simulation's own space, for a warm start. */
+  /** Positions in the simulation's own plane, for a warm start. */
   raw(): Map<string, Point> {
     return new Map(this.ids.map((id, i) => [id, { x: this.x[i]!, y: this.y[i]! }]));
   }
 
-  /** Centre the drawing in the box and enlarge it, up to 3 times, to fill the space inside the padding. */
+  /** Centre the drawing in the box and scale it to fill the space inside the padding, enlarging it at most `fit` times. */
   private transform(): { scale: number; mx: number; my: number } {
     if (this.frozen) return this.frozen;
     const { left, right, top, bottom } = this.box;
@@ -265,11 +399,10 @@ export class Simulation {
       minX = Math.min(minX, this.x[i]!); maxX = Math.max(maxX, this.x[i]!);
       minY = Math.min(minY, this.y[i]!); maxY = Math.max(maxY, this.y[i]!);
     }
+    if (!this.ids.length) return { scale: 1, mx: 0, my: 0 };
     const fx = maxX - minX > 1e-6 ? (right - left) / (maxX - minX) : Infinity;
     const fy = maxY - minY > 1e-6 ? (bottom - top) / (maxY - minY) : Infinity;
-    // It already fits inside, so it is never shrunk.
-    const scale = Math.max(1, Math.min(LAYOUT_DEFAULTS.fit, fx, fy));
-    return { scale, mx: (minX + maxX) / 2, my: (minY + maxY) / 2 };
+    return { scale: Math.min(LAYOUT_DEFAULTS.fit, fx, fy), mx: (minX + maxX) / 2, my: (minY + maxY) / 2 };
   }
 
   /** Where each node is drawn, inside the box and its padding, to a tenth of a unit. */
@@ -289,10 +422,21 @@ export class Simulation {
     const i = this.index.get(id);
     if (i === undefined) return;
     if (!this.frozen) this.freeze();
-    const { left, right, top, bottom, cx, cy } = this.box;
+    const { cx, cy } = this.box;
     const { scale, mx, my } = this.frozen!;
-    this.x[i] = clamp(mx + (at.x - cx) / scale, left, right);
-    this.y[i] = clamp(my + (at.y - cy) / scale, top, bottom);
+    this.x[i] = mx + (at.x - cx) / scale;
+    this.y[i] = my + (at.y - cy) / scale;
+    this.vx[i] = 0;
+    this.vy[i] = 0;
+    this.pinned.add(i);
+  }
+
+  /** Hold a node still where it is now (a node the user dropped, kept in a new layout). */
+  hold(id: string): void {
+    const i = this.index.get(id);
+    if (i === undefined) return;
+    this.vx[i] = 0;
+    this.vy[i] = 0;
     this.pinned.add(i);
   }
 

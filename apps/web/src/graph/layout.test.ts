@@ -1,4 +1,4 @@
-// The graph layout (wireframe features, task 5.2): deterministic, inside its box, linked nodes
+// The graph layout (wireframe features, task 5.2; DEC-135): deterministic, inside its box, linked nodes
 // drawn closer together, and fast enough for 500 nodes.
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FORCES, LAYOUT_DEFAULTS, layoutGraph, layoutSize, Simulation } from "./layout";
@@ -135,6 +135,52 @@ describe("the graph layout", () => {
     simulation.unpin(id);
     simulation.thaw();
     expect(simulation.done).toBe(true);
+  });
+
+  it("draws a second cluster linked to a hub beside the hub's notes, not on the hub with its notes in a ring round it (DEC-135)", () => {
+    // A hub with 40 notes of its own, and a cluster of 15 that link to each other, to the hub and to some of its notes.
+    const leaves = Array.from({ length: 40 }, (_, i) => `note:leaf ${i}.md`);
+    const map = Array.from({ length: 15 }, (_, i) => `note:map/${i}.md`);
+    const edges: Array<readonly [string, string]> = leaves.map((leaf) => ["note:hub.md", leaf] as const);
+    map.forEach((m, i) => edges.push(["note:hub.md", m], [m, map[(i + 1) % 15]!], [m, map[(i + 4) % 15]!], [m, leaves[(i * 3) % 40]!]));
+    const groups = new Map<string, number>([["note:hub.md", 0], ...leaves.map((l) => [l, 0] as const), ...map.map((m) => [m, 1] as const)]);
+    const positions = new Simulation(["note:hub.md", ...leaves, ...map], edges, { groups }).settle().positions();
+    const hub = positions.get("note:hub.md")!;
+    const middle = (ids: string[]) => ({ x: ids.reduce((a, id) => a + positions.get(id)!.x, 0) / ids.length, y: ids.reduce((a, id) => a + positions.get(id)!.y, 0) / ids.length });
+    const reach = leaves.map((leaf) => distance(positions.get(leaf)!, hub)).sort((a, b) => a - b);
+    const median = reach[reach.length / 2]!;
+    expect(distance(middle(map), hub)).toBeGreaterThan(median);
+    expect(distance(middle(map), middle(leaves))).toBeGreaterThan(median);
+  });
+
+  it("draws each cluster's members together, apart from the other clusters (DEC-135)", () => {
+    // Three groups of 12, each linked within itself and to the next by a single link.
+    const ids = Array.from({ length: 36 }, (_, i) => `note:${Math.floor(i / 12)}/${i}.md`);
+    const edges: Array<readonly [string, string]> = [];
+    for (let g = 0; g < 3; g++) {
+      for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j += 3) edges.push([ids[12 * g + i]!, ids[12 * g + j]!]);
+      if (g < 2) edges.push([ids[12 * g]!, ids[12 * (g + 1)]!]);
+    }
+    const groups = new Map(ids.map((id, i) => [id, Math.floor(i / 12)]));
+    const positions = new Simulation(ids, edges, { groups }).settle().positions();
+    const middle = (g: number) => {
+      const own = ids.slice(12 * g, 12 * g + 12).map((id) => positions.get(id)!);
+      return { x: own.reduce((a, p) => a + p.x, 0) / 12, y: own.reduce((a, p) => a + p.y, 0) / 12 };
+    };
+    const middles = [0, 1, 2].map(middle);
+    ids.forEach((id, i) => {
+      const own = Math.floor(i / 12), p = positions.get(id)!;
+      for (let g = 0; g < 3; g++) if (g !== own) expect(distance(p, middles[own]!), id).toBeLessThan(distance(p, middles[g]!));
+    });
+  });
+
+  it("keeps a held node where it is through a warm start", () => {
+    const { ids, edges } = fixture(30, 40);
+    const first = new Simulation(ids, edges).settle();
+    const warm = new Simulation(ids, edges, { from: first.raw(), heat: 0.5 });
+    warm.hold(ids[3]!);
+    warm.settle();
+    expect(warm.raw().get(ids[3]!)).toEqual(first.raw().get(ids[3]!));
   });
 
   it("starts warm from earlier positions, placing a new node beside its neighbour", () => {
