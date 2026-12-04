@@ -2474,3 +2474,7 @@ fashion… why our graph looks ugly compared to Manuscript's when on the same wo
   longer keep their places in the layout, so the drawing has no holes where they were and fills
   the canvas. Turning a switch re-forms the drawing from where it is. A search still only hides,
   so typing never moves the drawing. This replaces DEC-059's layout point.
+- **Sizes say how linked a node is.** A node's radius grows with the square root of its links
+  from a smaller start, up to 80 links: a note with one link is about 3.5 px across its middle
+  and a hub of 60 about 14 px, where before every node was 5 to 14 px and the drawing looked
+  like a field of dots of one size.

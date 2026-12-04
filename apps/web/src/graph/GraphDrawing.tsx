@@ -25,7 +25,8 @@ export const edgeStyle = (kind: LinkKind | undefined): EdgeStyle => (kind === "m
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 /** Screen sizes in CSS pixels; the drawing converts them to its own units. */
-const SIZE = { base: 3.5, perLink: 1.7, maxLinks: 40, ring: 3.5, hit: 11, label: 12, labelGap: 5, arrow: 5.5 } as const;
+/** A node grows with the square root of its links (DEC-135): a note with one link is small and a hub of 60 about four times as wide. */
+const SIZE = { base: 2, perLink: 1.55, maxLinks: 80, ring: 3.5, hit: 11, label: 12, labelGap: 5, arrow: 5.5 } as const;
 /** Below this count the canvas has room to show labels for all nodes. */
 export const ALL_LABELS_UP_TO = 40;
 /** A press that moves further than this, in CSS pixels, drags the node instead of opening it. */
