@@ -35,14 +35,21 @@ export async function firstRun({ exe, appDir, where, version, base, shots, check
     if (afterLaunch) await afterLaunch(app);
 
     const win = await app.firstWindow();
-    await win.getByRole("heading", { name: "Workspace", level: 1 }).waitFor({ timeout: 30_000 });
-    check("service started and the Workspace page loaded", true, new URL(win.url()).origin);
+    // With no workspace, Nexus opens on Settings' Workspace (DEC-130).
+    const sampleField = win.getByRole("textbox", { name: /New folder for a copy of the fictional sample/ });
+    await sampleField.waitFor({ timeout: 30_000 });
+    check("service started and Settings' Workspace loaded", true, new URL(win.url()).origin);
     check("window title", (await win.title()).includes("Nexus"), await win.title());
 
-    await win.getByRole("textbox", { name: /New folder for a copy of the fictional sample/ }).fill(sample);
+    await sampleField.fill(sample);
     await win.getByRole("button", { name: "Copy and open" }).click();
-    const kickoff = win.getByRole("complementary", { name: "Notes" }).getByRole("link", { name: "2026-11-24 kickoff" });
-    await kickoff.waitFor({ timeout: 30_000 });
+    await win.getByRole("heading", { name: "Notes", level: 1 }).waitFor({ timeout: 30_000 });
+    // A workspace's folders start folded the first time it is opened.
+    const tree = win.getByRole("list", { name: "Note files" });
+    const meetings = tree.locator("summary", { hasText: "meetings" });
+    const kickoff = tree.getByRole("link", { name: "2026-11-24 kickoff" });
+    await meetings.waitFor({ timeout: 30_000 });
+    if (!(await kickoff.isVisible())) await meetings.click();
     await kickoff.click();
     await win.getByText("Hein builds the calendar view").first().waitFor({ timeout: 15_000 });
     check("sample copied and the kickoff note opens", existsSync(join(sample, "meetings", "2026-11-24 kickoff.md")));
