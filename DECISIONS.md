@@ -2274,3 +2274,19 @@ use to develop it.")
 - **The graph.** The index links every document, so it is an index in DEC-126's sense: never a
   bridge or one end of a suggested connection. The sample's insights then suggest, for example,
   linking DECISIONS with the source-of-truth map, and FEATURES with STATE.
+
+## DEC-128: Nexus's icons come from Will's logo on a transparent background
+
+4 December 2026 (Claude Code, Opus 5.5, at Will's request: "I've added a background removed
+version for our Nexus logo … Can you change the in-app logo icon and taskbar icon to it. If I like
+it we'll keep it, if not we won't.")
+- **The source** is `assets/brand/Nexus logo background removed.png`: the N alone, 1254 px, on a
+  transparent background. The navy-field logo (`nexus-logo-source.png`, DEC-065) stays as the
+  Apple touch icon's source, as iOS fills transparency with black.
+- **Cut from it**, with the N filling nine tenths of the side and no tile: the window, taskbar
+  and installer icon (`icon.ico`, 16 to 256 px, and `icon.png`), the favicons, and the side bar
+  mark (`logo.png`). The N stays clear on light, dark and Nexus's own side bar at 16 px.
+- **Made by** `scripts/brand-icons.ps1`, which Windows runs with its own System.Drawing, so a
+  new logo needs one command. Pixels are scaled premultiplied, so the N's edges keep their colour.
+- **On trial.** It is one commit, so reverting it brings the navy tiles back. An installed Nexus
+  shows the new taskbar icon once its installer is rebuilt.
